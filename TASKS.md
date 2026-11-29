@@ -7253,7 +7253,7 @@ verification: `npx playwright test tests/tombstone-namespace.spec.js --project=l
   `git diff --check`.
 
 ### TASK-103 · D-094 storage history and thaw rules (chat bridge + shared safety rules)
-status: codex
+status: review
 owner: Claude builder (Codex as fallback) · independent QA/review · Claude (verdict)
 risk: High (food-safety clock in the shared rules the app also loads; pantry writes)
 source: owner decisions 2026-11-29 (D-094 items 1-5, 7)

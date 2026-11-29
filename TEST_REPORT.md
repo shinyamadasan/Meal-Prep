@@ -1946,3 +1946,89 @@ untested: production Firestore, live ChatGPT, coverage instrumentation.
 - `npm run test:ledger-contract`: 13 passed. The two Playwright specs that read bridge files
   (`food-safety-parity.spec.js`, `ready-food-parity.spec.js`): 7 passed. Full `npm test` not re-run for this
   two-file bridge change (round 8 run on 8f7d35b: 910/912, only the two known failures).
+
+## TASK-103 · 2026-11-29
+Builder: Claude sub-agent standing in for Codex. Branch `task-103-thaw-history` (base `c2ddd28`).
+static: `node --check` on every changed/new JS file (shared/foodSafety.js, mcp.js, pantryItems.js,
+  inventory.js, nameSafety.js, the new/changed tests and fixture generator): clean.
+  `git diff c2ddd28 --check`: clean. No `app.js` / `index.html` / `style.css` change.
+bridge: `npm run test:bridge` 535 passed, 0 failed (512 on `prop041-p2`; +18 storage-history,
+  +5 Node history-parity tests).
+property: `test/storage-history.node.js` seeded (0x7A5C103) 10,000 sequences, every D-093 safety type
+  (raw-poultry, raw-seafood, raw-meat, cured-meat, cooked) by a known name and a typed unknown name,
+  start in fridge / chat freezer / app freezer, 1-6 steps with day gaps 0..10, freeze and thaw by
+  each method (thawedToday or thawedOn). Checked every step: `purchaseDate` unchanged; expired
+  exactly when the model's total fridge days exceed the limit, `fridgeDaysUsed` >= limit, or a
+  cold-water/microwave thaw day has passed (so never later than the limit); days left equal the
+  model; a quick thaw is expired the next day; bridge read (`readBackItem`) = shared read
+  (`pantryDateSignal` / `pantryLotAvailable`, or `pantryFridgeClock` at the type limit). Reached:
+  726 freezes, 2366 / 1695 / 1699 fridge / cold-water / microwave thaws, refusals
+  expired_cannot_freeze 12952, needs_storage_history 4422, past_safety_limit 3913 (typed unknown
+  names thawed past their clock), cook_before_refreezing 70; 28551 expired and 26213 usable reads.
+parity: `tests/fixtures/food-safety-parity-history.json` 281 cases x 3 todays; regenerating it gives
+  no diff; `tests/fixtures/food-safety-parity.json` unchanged. Browser spec
+  (`tests/food-safety-parity.spec.js`) 5 passed; Node `test/food-safety-parity.node.js` 13 passed.
+mutation (`npm run test:bridge` per mutant, file restored after each; failing-test count):
+  | mutant (one guard / clock branch disabled) | fails |
+  |---|---|
+  | S1 history: fridgeSince after today accepted | 4 |
+  | S2 history: fridgeSince before purchase accepted | 4 |
+  | S3 history: unknown thawMethod accepted | 4 |
+  | S4 clock: history branch off (purchase clock) | 19 |
+  | S5 clock: quick-thaw one-day cap off | 6 |
+  | S6 clock: unsafe-before-freeze off | 9 |
+  | S7 clock: unsafe daysLeft clamp (<= -1) off | 4 |
+  | S8 estimate: history start off | 12 |
+  | S9 estimate: quick-thaw end off | 4 |
+  | S10 signal: out-of-fridge unsafe read off | 7 |
+  | S11 signal: `|| unsafeBeforeFreeze` in expired condition off | 0 (equivalent, see below) |
+  | S12 signal: `unsafe-before-freeze` safety off | 6 |
+  | N1 name/type clock: history off | 4 |
+  | N2 name/type clock: unsafe flag off | 2 |
+  | I1 read: frozen lot unsafe by name/type clock off | 2 |
+  | I2 read: `|| unsafeBeforeFreeze` in name expired condition off | 0 (equivalent) |
+  | I3 read: history label note off | 3 |
+  | P1 read-back `storageHistory` off | 7 |
+  | P2 add: fridgeDaysBeforeFreeze without freezer accepted | 2 |
+  | P3 add: fridgeDaysBeforeFreeze > days since bought accepted | 2 |
+  | P4 add: needs_storage_history off | 3 |
+  | P5 add: fridgeDaysBeforeFreeze not recorded | 3 |
+  | P6 validate: future thawedOn accepted | 2 |
+  | P7 validate: thaw fields without storage fridge accepted | 2 |
+  | P8 validate: bought_date_not_thaw (thaw fields + boughtDate) off | 2 |
+  | P9 update: thaw fields on a lot not in the freezer accepted | 1 |
+  | P10 update: bought_date_not_thaw (storage-only thaw) off | 6 |
+  | P11 freeze: expired_cannot_freeze (clock) off | 2 |
+  | P12 freeze: `|| unsafeBeforeFreeze` in the clock guard off | 0 (equivalent) |
+  | P13 freeze: expired_cannot_freeze (expired read) off | 3 |
+  | P14 freeze: cook_before_refreezing off | 2 |
+  | P15 freeze: cooked-dish exception off | 2 |
+  | P16 freeze: current stint not added | 3 |
+  | P17 freeze: fridgeDaysUsed not written | 5 |
+  | P18 thaw: needs_thaw_method off | 2 |
+  | P19 thaw: day before frozenOn / purchase accepted | 1 |
+  | P20 thaw: needs_storage_history off | 3 |
+  | P21 thaw: history conflict accepted | 1 |
+  | P22 thaw: smaller user count taken | 1 |
+  | P23 thaw: fridgeSince = today, not the thaw day | 4 |
+  | P24 thaw: thawMethod not written | 5 |
+  | P25 thaw: non-safety shelf shift off | 1 |
+  | P26 undo: `|| unsafeBeforeFreeze` in restore-to-freezer guard off | 0 (equivalent) |
+  | P27 undo: quick-thaw restore allowed | 1 |
+  Equivalent mutants: `pantryFridgeClock` clamps `daysLeft` to <= -1 (or leaves it null) whenever
+  `unsafeBeforeFreeze` is set, so `daysLeft < 0 || daysLeft == null` already covers the flag in
+  S11 / I2 / P12 / P26. Double mutants with the clamp also off: S7+S11 6, S7+I2 5 (more than S7 alone,
+  4), S7+P12 4, S7+P26 4 (the expired-read refusal P13 still refuses). The checks are kept as
+  defence in depth. All mutants reverted; `git status` clean after the run.
+full local: `npm test` (Playwright local, port 47813, Sunday 2026-11-29) 911 passed, 2 failed — the
+  two known failures only: `tombstone-namespace.spec.js:426` (until TASK-102) and
+  `release-hardening.spec.js:292` (Sunday, until TASK-105). `feature-evidence/` restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+self-review/qa: Code Health and the applicable AI checks in `QA.md`: app.js, index.html, style.css
+  untouched; `shared/` change additive (only records with history fields take new paths); no
+  ingredient-name words added; every write through `requestWriteTool()`; every refusal throws before
+  the commit (zero writes, `requestId` unspent, tested through MCP); no saveData/cloudReady,
+  tombstone, OAuth, route or secret change; no debug leftovers.
+untested: production Firestore, live ChatGPT, the app's own UI on history records (app unchanged;
+  shared verdicts checked in the browser by the parity spec), wrangler dry run, coverage
+  instrumentation.

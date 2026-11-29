@@ -2589,3 +2589,101 @@ findings (recorded, not fixed):
 - Tests: `test/mcp-review8.node.js` SF3 test extended (six ground-word wrappers read ground/2; pork/beef kidney
   beans read variety/2; shumai, lumpia and lumpiang shanghai wrappers clear).
 - README: should-fix 3 bullet updated.
+
+## TASK-103 — D-094 storage history and thaw rules (branch: task-103-thaw-history; base: prop041-p2 c2ddd28)
+Builder: Claude sub-agent standing in for Codex. No `app.js`, `index.html` or app UI change; no
+ingredient-name words added (D-094 item 7); no deploy, no production access. Commits: `f0531fc`
+(shared clock), `1d7bece` (bridge rules + TASK-099 tests updated), `49e516b` (history parity
+fixture, browser + Node), `23a94ad` (`test/storage-history.node.js`), `938730e` (README + last-day
+freeze undo test), then this entry.
+- **Shared clock (`shared/foodSafety.js`, additive).** `THAW_METHODS`, `QUICK_THAW_METHODS`,
+  `pantryFridgeHistory(p, today)` (complete history or null: `fridgeDaysUsed` a safe integer >= 0, a
+  real `fridgeSince` not after today and not before a real `purchaseDate`, `thawMethod` absent or
+  valid) and `pantryFridgeClock(p, limitDays, today)` (history: limit - (`fridgeDaysUsed` + days since
+  `fridgeSince`), cold-water/microwave capped at `fridgeSince`; else the D-089 purchase clock;
+  `fridgeDaysUsed` >= limit sets `unsafeBeforeFreeze` and clamps `daysLeft` to <= -1).
+  `pantryFridgeSafety` uses it and adds `unsafeBeforeFreeze: true` only when set;
+  `pantryDateSignal` reads expired with safety `unsafe-before-freeze` (also out of the fridge, when
+  the record carries `fridgeDaysUsed`); `pantryDaysLeft` counts a fridge history lot's estimate from
+  `fridgeSince - fridgeDaysUsed` and ends a quick thaw on the thaw day. Records without history
+  fields take the old code paths (original parity fixture unchanged and passing).
+- **Bridge reads.** `stricterNameClock` (nameSafety.js) uses `pantryFridgeClock` for name and type
+  clocks; new `hasFridgeDaysUsed`. `get_inventory` (`pantrySafety`): history-aware name/type clock,
+  a frozen lot that used up its name/type limit before freezing reads expired, new reason
+  `unsafe-before-freeze`, and the label states the history ("in the fridge since D after N fridge
+  day(s) before freezing" / "thawed by cold water|microwave on D: cook it that day, never refreeze
+  it raw"). Read-back items carry `storageHistory` (or `null`).
+- **Bridge writes (pantryItems.js, mcp.js).** New args: `fridgeDaysBeforeFreeze` (add + update,
+  0..3650), `thawedOn`, `thawMethod` (update). Freeze: `fridgeDaysUsed` += current stint,
+  `frozenOn` = today, `fridgeSince` removed; refusals `expired_cannot_freeze` (past limit, used up
+  before an earlier freeze, expired read) and `cook_before_refreezing`. Thaw: `needs_thaw_method` ->
+  `needs_thaw_date` -> `frozen_printed_date` -> thaw-day range (`thawedOn` field error before
+  `frozenOn` / purchase) -> `needs_storage_history` (no recorded freezing, or a count that cannot fit);
+  writes `fridgeSince`, `thawMethod`, keeps max(recorded, given) `fridgeDaysUsed`, removes
+  `frozenOn`; `purchaseDate` is never changed (the old `next.purchaseDate = today` and the
+  `later_bought_date` thaw exception are removed); `boughtDate` with a thaw is `bought_date_not_thaw`.
+  Add into the freezer: `frozenOn` = today, `fridgeDaysUsed` = `fridgeDaysBeforeFreeze` ?? 0;
+  bought earlier with no count is `needs_storage_history`. Undo: restoring raw food last thawed by
+  cold water / microwave into the freezer, or a lot unsafe before freezing, is `unsafe_restore`.
+- **Changed TASK-099 expectations** (each annotated `TASK-103` in the test):
+  - `mcp-pantry-items.node.js` schema test: add lists `fridgeDaysBeforeFreeze`; update lists
+    `fridgeDaysBeforeFreeze`, `thawMethod`, `thawedOn`; descriptions name the new codes; read-back
+    items include `storageHistory: null`. Malformed-args test: new thaw-field cases.
+  - "a fridge lot already past its fridge safety limit is refused; the same lot in the freezer is
+    recorded": the earlier-bought freezer add is now `needs_storage_history`, then made with
+    `fridgeDaysBeforeFreeze: 1` (`frozenOn` today, bought date kept).
+  - "moving raw poultry from the freezer to the fridge needs the thaw method, day and storage
+    history" (was: needs the thaw day): `needs_thaw_method` -> `needs_thaw_date` ->
+    `needs_storage_history` -> made; `purchaseDate` stays 2026-10-01 (was set to the thaw day).
+  - M1: a thaw `boughtDate` is `bought_date_not_thaw` (was the thaw day); `thawedOn` reaches
+    `unrecognized_food`; the typed thaw sends method and history.
+  - M2b-c: freezing an expired lot is `expired_cannot_freeze` (was `past_safety_limit`); the "thaw
+    exception" (a thaw may move the bought date later) is removed.
+  - should-fix 1 (garlic, prepared): bought date stays 2026-09-01; `shelfLifeDays` = fridge life +
+    days from purchase to thaw (was: bought date set to the thaw day, fridge life). Jam: thaw
+    `boughtDate` -> `bought_date_not_thaw`, `thawedOn` 2026-11-25 -> shelf life + 116.
+  - MF1 undo-of-thaw tests: thaw sends `thawMethod` / `fridgeDaysBeforeFreeze`; bought date stays;
+    `fridgeSince` is the thaw day.
+  - MF-A passed use-by frozen: `expired_cannot_freeze` (was `not_usable`); the MF-A thaw sends method
+    and history.
+  - R4 MF-2 minced: freeze `expired_cannot_freeze`; thaw `boughtDate` T-3 -> `bought_date_not_thaw`;
+    `thawedOn` T-3 -> `past_safety_limit`; thaw today with method/history.
+  - R4 SF printed thaw: adds `thawMethod` (still `frozen_printed_date`). R4 SF storage-only w-old /
+    w-useby and R5 MF-A u-old: `expired_cannot_freeze` (was `past_safety_limit` / `not_usable`).
+  - `mcp-food-type.node.js`: freezer add bought `DAY(-30)` is `needs_storage_history`, then made with
+    `fridgeDaysBeforeFreeze: 1`.
+  - `mcp-review7.node.js` "Chicken Curry" freeze: `expired_cannot_freeze` (was `past_safety_limit`),
+    still with the cooked note.
+- **Tests added.** `test/storage-history.node.js` (18 tests: hand-computed shared clock, every
+  refusal through MCP with zero writes and `requestId` unspent, same-day freeze/thaw, cycles never
+  extend fridge time, undo/replay/stale revision, cold-water undo refused, last-day freeze undo
+  refused, bridge read = shared read with name/type clocks, and the seeded 10,000-sequence property
+  test over every D-093 safety type by known and typed names). `tests/fixtures/food-safety-parity-
+  history.json` (281 cases, generated by `food-safety-parity-history-gen.js`) checked in the browser
+  (`tests/food-safety-parity.spec.js`) and in Node (`test/food-safety-parity.node.js`).
+- **README** (bridge): TASK-099 thaw-restart text, `thawedToday` / thaw `boughtDate` wording and the
+  old owner decision point replaced by a TASK-103 / D-094 section.
+blockers: none for review. Deploy is held.
+deviations / interpretations (for review):
+  - `fridgeDaysUsed` >= limit is expired in any storage (freezer too), so it "stays expired" after
+    any thaw. Freezing on the last usable day therefore records `fridgeDaysUsed` = limit and the lot
+    reads `unsafe-before-freeze` at once; undoing that freeze is refused (`readsSaferThan`). Tested.
+  - History fields are written only on fridge safety lots. A lot that is not one (eggs, garlic, jam)
+    keeps its bought date on a thaw and gets `shelfLifeDays` extended by the days from purchase to
+    the thaw, so its estimate still counts from the thaw day.
+  - A recorded `fridgeDaysUsed` plus a user `fridgeDaysBeforeFreeze` takes the larger (stricter).
+  - `cook_before_refreezing` applies to raw lots only; a cooked dish (`cooked-leftover` class) last
+    thawed quickly may be refrozen. Undo of a quick thaw is refused.
+  - A thaw day before `frozenOn` / purchase is a field error on `thawedOn` (no code prefix), like the
+    other day-range errors; it writes nothing and says what to ask.
+  - The quick-thaw estimate (`pantryDaysLeft`) also ends on the thaw day, so the app shows "use
+    today" rather than days of estimate on a lot the limit says is gone tomorrow.
+findings (recorded, not fixed; app files frozen):
+  - F1 The app writes no history: a lot frozen in the app needs the user's count before a chat thaw
+    (`needs_storage_history`), and a lot thawed in the app is read by its bought date.
+  - F2 The app's thaw help (`THAWED_FOOD_DATE_HELP`) still tells the user to set the bought date to
+    the thaw day; the bridge refuses that from chat (`bought_date_not_thaw`).
+  - F3 The app has no label for safety `unsafe-before-freeze`; it shows its generic past-limit text.
+  - F4 Four mutants are equivalent while the clamp holds (see TEST_REPORT): the extra
+    `|| unsafeBeforeFreeze` checks are kept as defence in depth.
+→ status set to `review` in TASKS.md
