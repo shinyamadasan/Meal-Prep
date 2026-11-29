@@ -8,7 +8,8 @@ import { routeRequest } from '../src/index.js';
 import { MCP_ISSUER, MCP_RESOURCE, MCP_SCOPE, MCP_WRITE_SCOPE } from '../src/mcpAuth.js';
 import * as pantryItems from '../src/operations/pantryItems.js';
 import { testEnv } from './support/fixtures.js';
-import { createFakeFirestore } from './support/fakeFirestore.js';
+import { createFakeFirestore, simulateAppWrite } from './support/fakeFirestore.js';
+import { historyMayBeIncomplete } from '../src/operations/historyStamp.js';
 import '../../../shared/foodSafety.js';
 
 const FoodSafety = globalThis.MealPrepFoodSafety;
@@ -21,9 +22,15 @@ const OWNER = 'test-owner-subject';
 const DAY = (n) => new Date(Date.parse(TODAY + 'T00:00:00Z') + n * DAY_MS).toISOString().slice(0, 10);
 const HISTORY_FIELDS = ['fridgeDaysUsed', 'fridgeSince', 'frozenOn', 'thawMethod'];
 
+// A stored lot. One carrying storage history is, by default, as chat last wrote it: historyAt equals
+// its updatedAt (historyStamp.js). A fixture for a lot the app has changed since passes APP_TOUCHED.
+const STAMP = '2026-11-20T00:00:00.000Z';
+const APP_TOUCHED = { historyAt: '2026-11-19T00:00:00.000Z' };
 function lot(id, name, extra = {}) {
-  return Object.assign({ id, name, quantity: 1, unit: 'kg', category: 'Protein', staple: false, storage: 'fridge', purchaseDate: TODAY,
-    shelfLifeDays: 2, updatedAt: '2026-11-20T00:00:00.000Z' }, extra);
+  const record = Object.assign({ id, name, quantity: 1, unit: 'kg', category: 'Protein', staple: false, storage: 'fridge', purchaseDate: TODAY,
+    shelfLifeDays: 2, updatedAt: STAMP }, extra);
+  if (HISTORY_FIELDS.some((key) => key in extra) && !('historyAt' in extra)) record.historyAt = record.updatedAt;
+  return record;
 }
 
 function seed(...extra) {
@@ -429,7 +436,7 @@ test('S1: same-day thaw -> refreeze cycles each add a day; bought and frozen the
   assert.equal(stored(b, 'c').purchaseDate, TODAY);
   // The app moved a chat-frozen lot out (frozenOn stays, no fridgeSince) and chat refreezes it the
   // same day: that stint began with a thaw too, so it adds 1.
-  const b2 = bridge(seed(lot('a', 'Pork Chop', { shelfLifeDays: 3, purchaseDate: TODAY, fridgeDaysUsed: 1, frozenOn: TODAY })));
+  const b2 = bridge(seed(lot('a', 'Pork Chop', Object.assign({ shelfLifeDays: 3, purchaseDate: TODAY, fridgeDaysUsed: 1, frozenOn: TODAY }, APP_TOUCHED))));
   ok(await b2.call('update_pantry_item', { ingredientId: 'a', storage: 'freezer' }));
   assert.equal(stored(b2, 'a').fridgeDaysUsed, 2);
 });
@@ -452,7 +459,9 @@ test('undo restores every history field exactly; a replay writes nothing; a stal
   assert.match(text(stale), /^revision_conflict: /);
   assert.equal(b.snapshot(), afterThaw, 'stale revision: nothing written');
   ok(await b.raw('undo_request', { requestId: thawId, undoRequestId: nextId('undo'), expectedRevision: 6 }));
-  assert.deepEqual(stored(b, 'f'), Object.assign({}, frozen, { updatedAt: new Date(CLOCK_MS).toISOString() }));
+  // The marker follows the restamp: the restored copy was in step, so it still is.
+  const restamp = new Date(CLOCK_MS).toISOString();
+  assert.deepEqual(stored(b, 'f'), Object.assign({}, frozen, { updatedAt: restamp, historyAt: restamp }));
 
   const freezeId = nextId('freeze');
   ok(await b.raw('update_pantry_item', { requestId: freezeId, expectedRevision: 7, ingredientId: 'c', storage: 'freezer' }));
@@ -534,7 +543,7 @@ test('MF-1: undoing a thaw after fridge days have passed since it is refused; a 
   const sameId = nextId('thaw');
   ok(await b3.raw('update_pantry_item', { requestId: sameId, expectedRevision: 5, ingredientId: 'f', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }));
   ok(await b3.raw('undo_request', { requestId: sameId, undoRequestId: nextId('undo'), expectedRevision: 6 }));
-  assert.deepEqual(stored(b3, 'f'), Object.assign({}, frozen, { updatedAt: new Date(CLOCK_MS).toISOString() }));
+  assert.deepEqual(stored(b3, 'f'), Object.assign({}, frozen, { updatedAt: new Date(CLOCK_MS).toISOString(), historyAt: new Date(CLOCK_MS).toISOString() }));
   // The unit rule itself (both sides of the boundary).
   const current = lot('f', 'Chicken Breast', { purchaseDate: DAY(-20), fridgeDaysUsed: 0, fridgeSince: DAY(-1), thawMethod: 'fridge' });
   assert.match(pantryItems.unsafeRestoreReason(current, frozen, TODAY), /since 2026-11-26/);
@@ -543,7 +552,7 @@ test('MF-1: undoing a thaw after fridge days have passed since it is refused; a 
 
 test('MF-2: a chat-thawed lot refrozen in the app keeps its recorded days; the user\'s count for the unrecorded stint is added', async () => {
   // The app refroze a chat-thawed lot: fridgeDaysUsed and fridgeSince stay, no frozenOn.
-  const appRefrozen = lot('r', 'Chicken Breast', { storage: 'freezer', purchaseDate: DAY(-10), fridgeDaysUsed: 1, fridgeSince: DAY(-5), thawMethod: 'fridge' });
+  const appRefrozen = lot('r', 'Chicken Breast', Object.assign({ storage: 'freezer', purchaseDate: DAY(-10), fridgeDaysUsed: 1, fridgeSince: DAY(-5), thawMethod: 'fridge' }, APP_TOUCHED));
   const b = bridge(seed(appRefrozen, Object.assign({}, appRefrozen, { id: 'r2' }), Object.assign({}, appRefrozen, { id: 'r3' })));
   const why = await updateRefused(b, { ingredientId: 'r', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }, 'needs_storage_history');
   assert.match(why, /was thawed on 2026-11-22/);
@@ -572,9 +581,9 @@ test('MF-2: a chat-thawed lot refrozen in the app keeps its recorded days; the u
 test('MF-3: raw food refrozen (in the app) after a cold-water or microwave thaw reads not usable and is never thawed again from chat', async () => {
   for (const method of ['cold-water', 'microwave']) {
     // Chat thawed it by `method` on D-3; the app put it back in the freezer the same day.
-    const raw = lot('q', 'Chicken Breast', { storage: 'freezer', purchaseDate: DAY(-20), fridgeDaysUsed: 0, fridgeSince: DAY(-3), thawMethod: method });
-    const typed = lot('t', 'Item X5', { foodType: 'raw-poultry', storage: 'freezer', purchaseDate: DAY(-20), fridgeDaysUsed: 0, fridgeSince: DAY(-3), thawMethod: method });
-    const dish = lot('d', 'Leftover Adobo', { category: '', foodType: 'cooked', shelfLifeDays: 4, storage: 'freezer', purchaseDate: DAY(-20), fridgeDaysUsed: 0, fridgeSince: DAY(-3), thawMethod: method });
+    const raw = lot('q', 'Chicken Breast', Object.assign({ storage: 'freezer', purchaseDate: DAY(-20), fridgeDaysUsed: 0, fridgeSince: DAY(-3), thawMethod: method }, APP_TOUCHED));
+    const typed = lot('t', 'Item X5', Object.assign({ foodType: 'raw-poultry', storage: 'freezer', purchaseDate: DAY(-20), fridgeDaysUsed: 0, fridgeSince: DAY(-3), thawMethod: method }, APP_TOUCHED));
+    const dish = lot('d', 'Leftover Adobo', Object.assign({ category: '', foodType: 'cooked', shelfLifeDays: 4, storage: 'freezer', purchaseDate: DAY(-20), fridgeDaysUsed: 0, fridgeSince: DAY(-3), thawMethod: method }, APP_TOUCHED));
     const b = bridge(seed(raw, typed, dish));
     for (const id of ['q', 't']) {
       const read = await safetyOf(b, id);
@@ -614,7 +623,7 @@ test('S3: freezing a lot with conflicting history counts the stricter days', asy
   assert.equal(stored(b, 'c').fridgeDaysUsed, 2);
   // A chat-frozen lot the app moved back to the fridge, whose bought date was later moved past its
   // frozenOn: the freeze counts every day since the recorded freeze (3), not since the bought date (1).
-  const b2 = bridge(seed(lot('a', 'Pork Chop', { shelfLifeDays: 3, purchaseDate: DAY(-1), fridgeDaysUsed: 0, frozenOn: DAY(-3) })));
+  const b2 = bridge(seed(lot('a', 'Pork Chop', Object.assign({ shelfLifeDays: 3, purchaseDate: DAY(-1), fridgeDaysUsed: 0, frozenOn: DAY(-3) }, APP_TOUCHED))));
   assert.equal((await safetyOf(b2, 'a')).daysLeft, 0, '3 of 3 days used');
   ok(await b2.call('update_pantry_item', { ingredientId: 'a', storage: 'freezer' }));
   assert.equal(stored(b2, 'a').fridgeDaysUsed, 3);
@@ -651,6 +660,146 @@ test('get_inventory: a history lot reads as the shared rules read it; the name a
   assert.equal(a.reason, 'past-safety-limit');
 });
 
+// ── TASK-103 round 3: detecting an app change since chat recorded a freeze (historyAt) ─────────
+
+// The app's applyPantryStorage(): storage flips and stampUpdated() sets updatedAt; no history field
+// changes. `stamp` is the phone's clock (default: one second after the bridge's current time).
+function appMove(b, id, storage, stamp) {
+  simulateAppWrite(b.fake, (fields) => {
+    const p = fields.pantry.find((x) => String(x.id) === id);
+    if (storage) p.storage = storage;
+    else p.quantity += 1; // any other app edit (stampUpdated too)
+    p.updatedAt = stamp || new Date(b.deps.now() + 1000).toISOString();
+  });
+}
+
+test('round 3: chat freeze and add-to-freezer write historyAt = updatedAt; a thaw marks it current; other chat writes keep it in step', async () => {
+  const b = bridge(seed(lot('c', 'Chicken Breast', { purchaseDate: DAY(-1), quantity: 2 })));
+  ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'freezer' }));
+  let c = stored(b, 'c');
+  assert.equal(c.historyAt, c.updatedAt, 'freeze');
+  assert.equal(c.historyAt, new Date(CLOCK_MS).toISOString());
+  const added = ok(await b.call('add_pantry_item', { name: 'Tilapia', storage: 'freezer', boughtDate: TODAY, quantity: 1, unit: 'kg' }));
+  const t = stored(b, added.item.ingredientId);
+  assert.equal(t.historyAt, t.updatedAt, 'add into the freezer');
+  // A non-safety lot gets no marker (no history).
+  const peas = ok(await b.call('add_pantry_item', { name: 'Frozen Peas', foodType: 'produce', storage: 'freezer', boughtDate: TODAY, quantity: 1, unit: 'kg' }));
+  assert.equal('historyAt' in stored(b, peas.item.ingredientId), false);
+  // Chat writes that do not move the lot keep the marker in step (a later clock: a new stamp).
+  b.setDay(1);
+  ok(await b.call('consume_stock', { ingredientId: 'c', quantity: 1, expectedUnit: 'kg' }));
+  c = stored(b, 'c');
+  assert.notEqual(c.updatedAt, new Date(CLOCK_MS).toISOString(), 'a new stamp');
+  assert.equal(c.historyAt, c.updatedAt, 'consume_stock keeps it current');
+  ok(await b.call('set_inventory_quantity', { ingredientId: 'c', quantity: 3, expectedUnit: 'kg' }));
+  assert.equal(stored(b, 'c').historyAt, stored(b, 'c').updatedAt, 'set_inventory_quantity keeps it current');
+  // Not touched by the app: the thaw is the normal one (recorded 1 day, no question).
+  b.setDay(5);
+  const thawed = ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }));
+  assert.equal(stored(b, 'c').fridgeDaysUsed, 1);
+  assert.equal(thawed.item.safety.daysLeft, 1, '1 of 2 used');
+  assert.equal(stored(b, 'c').historyAt, stored(b, 'c').updatedAt, 'thaw');
+});
+
+test('round 3: the app took a chat-frozen lot out and put it back: the next chat thaw asks (needs_storage_history); the count is added', async () => {
+  const b = bridge(seed(lot('c', 'Pork Chop', { shelfLifeDays: 3, purchaseDate: TODAY })));
+  ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'freezer' }));
+  assert.equal(stored(b, 'c').fridgeDaysUsed, 0);
+  // D+2 the app moves it to the fridge, D+4 back to the freezer: 2 fridge days chat never saw. The
+  // record now looks exactly like one that stayed frozen, except updatedAt.
+  b.setDay(2); appMove(b, 'c', 'fridge');
+  b.setDay(4); appMove(b, 'c', 'freezer');
+  const c = stored(b, 'c');
+  assert.deepEqual([c.storage, c.fridgeDaysUsed, c.frozenOn], ['freezer', 0, TODAY]);
+  b.setDay(10);
+  const why = await updateRefused(b, { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }, 'needs_storage_history');
+  assert.match(why, /was frozen on 2026-11-27 \(recorded from chat, 0 fridge days used before that\)/);
+  assert.match(why, /changed in the app since chat recorded that/);
+  assert.match(why, /Ask the user how many days it was in the fridge since it was frozen on 2026-11-27 - whether it left the freezer since then/);
+  assert.match(why, /0 if it never left the freezer/);
+  // The count must fit between the freeze and the thaw day.
+  const fit = await updateRefused(b, { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedOn: DAY(3), fridgeDaysBeforeFreeze: 4 }, 'needs_storage_history');
+  assert.match(fit, /was frozen on 2026-11-27, so it cannot have spent 4 days in the fridge since then and been thawed on 2026-11-30/);
+  // The user says 2: ADDED to the recorded 0 -> 2 of 3 used; the thawed lot has 1 day left.
+  const thawed = ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true, fridgeDaysBeforeFreeze: 2 }));
+  assert.equal(stored(b, 'c').fridgeDaysUsed, 2);
+  assert.equal(thawed.item.safety.daysLeft, 1);
+  assert.equal(stored(b, 'c').purchaseDate, TODAY);
+  assert.equal(stored(b, 'c').historyAt, stored(b, 'c').updatedAt, 'answered: current again');
+});
+
+test('round 3: added, never replaced - the user count goes on top of the recorded days and can expire the lot', async () => {
+  // Recorded 2 of 3 days before the chat freeze; the app touched it; the user says 1 more: 3 = the
+  // limit (usable today only). Says 2: 4 > 3, unsafe before freeze. A replace (2 or 1) would read safer.
+  const frozen = lot('c', 'Pork Chop', { shelfLifeDays: 3, storage: 'freezer', purchaseDate: DAY(-20), fridgeDaysUsed: 2, frozenOn: DAY(-18) });
+  const b = bridge(seed(frozen, Object.assign({}, frozen, { id: 'd' })));
+  appMove(b, 'c'); appMove(b, 'd'); // an app edit that is not a move: still asked (chat cannot tell)
+  await updateRefused(b, { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }, 'needs_storage_history');
+  const one = ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true, fridgeDaysBeforeFreeze: 1 }));
+  assert.equal(stored(b, 'c').fridgeDaysUsed, 3);
+  assert.equal(one.item.safety.daysLeft, 0);
+  const two = ok(await b.call('update_pantry_item', { ingredientId: 'd', storage: 'fridge', thawMethod: 'fridge', thawedToday: true, fridgeDaysBeforeFreeze: 2 }));
+  assert.equal(stored(b, 'd').fridgeDaysUsed, 4);
+  assert.equal(two.item.safety.reason, 'unsafe-before-freeze');
+  // 0 (it never left the freezer): the recorded days stay.
+  const b2 = bridge(seed(frozen));
+  appMove(b2, 'c', 'freezer');
+  ok(await b2.call('update_pantry_item', { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true, fridgeDaysBeforeFreeze: 0 }));
+  assert.equal(stored(b2, 'c').fridgeDaysUsed, 2, 'never lowered');
+});
+
+test('round 3: a phone clock behind the Worker, a missing marker and a chat write after the app edit are all still detected', async () => {
+  const frozen = lot('c', 'Chicken Breast', { storage: 'freezer', purchaseDate: DAY(-10), fridgeDaysUsed: 1, frozenOn: DAY(-9), quantity: 3 });
+  // The app's stamp is EARLIER than historyAt (its clock is behind): not equal, so still asked.
+  const b = bridge(seed(frozen));
+  appMove(b, 'c', 'freezer', '2026-11-19T12:00:00.000Z');
+  assert.ok(stored(b, 'c').updatedAt < stored(b, 'c').historyAt, 'fixture: app stamp before the marker');
+  await updateRefused(b, { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }, 'needs_storage_history', 'skewed');
+  // A chat write after the app edit does not hide it: the stale marker stays stale.
+  ok(await b.call('consume_stock', { ingredientId: 'c', quantity: 1, expectedUnit: 'kg' }));
+  assert.notEqual(stored(b, 'c').historyAt, stored(b, 'c').updatedAt);
+  await updateRefused(b, { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }, 'needs_storage_history', 'after a chat write');
+  // History fields with no marker at all (written before this rule, or by anything else): asked.
+  const unmarked = Object.assign({}, frozen);
+  delete unmarked.historyAt;
+  const b2 = bridge(seed(unmarked));
+  await updateRefused(b2, { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }, 'needs_storage_history', 'no marker');
+  // The unit rule: equal -> current; differs or missing -> may be incomplete; no history -> nothing to check.
+  assert.equal(historyMayBeIncomplete(frozen), false);
+  assert.equal(historyMayBeIncomplete(Object.assign({}, frozen, { updatedAt: '2026-11-21T00:00:00.000Z' })), true);
+  assert.equal(historyMayBeIncomplete(unmarked), true);
+  assert.equal(historyMayBeIncomplete(lot('n', 'Chicken Breast')), false);
+});
+
+test('round 3: undo is unaffected - an undone freeze or thaw leaves the marker in step, so the next chat move is the normal one', async () => {
+  const b = bridge(seed(lot('c', 'Chicken Breast', { purchaseDate: DAY(-1) })));
+  const freezeId = nextId('freeze');
+  ok(await b.raw('update_pantry_item', { requestId: freezeId, expectedRevision: 5, ingredientId: 'c', storage: 'freezer' }));
+  ok(await b.raw('undo_request', { requestId: freezeId, undoRequestId: nextId('undo'), expectedRevision: 6 }));
+  assert.equal(HISTORY_FIELDS.some((key) => key in stored(b, 'c')), false, 'the freeze undone: no history');
+  ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'freezer' }));
+  assert.equal(stored(b, 'c').fridgeDaysUsed, 1);
+  // Thaw, undo the thaw the same day: back in the freezer with its history, marker in step.
+  const thawId = nextId('thaw');
+  ok(await b.raw('update_pantry_item', { requestId: thawId, expectedRevision: b.fake.store.fields.version, ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }));
+  ok(await b.raw('undo_request', { requestId: thawId, undoRequestId: nextId('undo'), expectedRevision: b.fake.store.fields.version }));
+  const c = stored(b, 'c');
+  assert.deepEqual([c.storage, c.fridgeDaysUsed, c.frozenOn], ['freezer', 1, TODAY]);
+  assert.equal(c.historyAt, c.updatedAt);
+  b.setDay(3);
+  const again = ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }));
+  assert.equal(again.item.safety.daysLeft, 1, 'no question: 1 used, 1 left');
+  // An undo restoring a copy the app had touched keeps it stale: the next thaw still asks.
+  const b2 = bridge(seed(lot('d', 'Chicken Breast', { storage: 'freezer', purchaseDate: DAY(-5), fridgeDaysUsed: 0, frozenOn: DAY(-5) })));
+  appMove(b2, 'd', 'freezer');
+  const touchedThaw = nextId('thaw');
+  ok(await b2.raw('update_pantry_item', { requestId: touchedThaw, expectedRevision: b2.fake.store.fields.version, ingredientId: 'd', storage: 'fridge',
+    thawMethod: 'fridge', thawedToday: true, fridgeDaysBeforeFreeze: 1 }));
+  ok(await b2.raw('undo_request', { requestId: touchedThaw, undoRequestId: nextId('undo'), expectedRevision: b2.fake.store.fields.version }));
+  assert.notEqual(stored(b2, 'd').historyAt, stored(b2, 'd').updatedAt);
+  await updateRefused(b2, { ingredientId: 'd', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }, 'needs_storage_history', 'after the undo');
+});
+
 // ── Class-level property test (seeded) ─────────────────────────────────────────────────────
 
 function mulberry32(seedValue) {
@@ -685,6 +834,10 @@ const SEQUENCES = 10_000;
 // unsafeRestoreReason), app-side moves that flip storage and keep every history field (the app writes
 // no history), user counts below the recorded one, and repeated same-day stints (gap 0 about a third
 // of the time).
+// Round 3: every app step stamps updatedAt like the app's stampUpdated() (applyPantryStorage and every
+// other pantry edit), sometimes from a phone clock behind the Worker's; some app steps only edit the
+// lot (no move). Chat detects the stamp (historyAt != updatedAt) and asks before relying on a freeze
+// it recorded (needs_storage_history); the user's true count of fridge days since that freeze is added.
 //
 // Actual fridge days: every closed fridge stint by its calendar length, except a stint that began with
 // a thaw the bridge can see (a chat thaw, or the app moving a chat-frozen lot out) and was closed by a
@@ -692,14 +845,14 @@ const SEQUENCES = 10_000;
 // Invariants, at every step:
 //   - the bought date never changes;
 //   - the days the bridge counts (the read in the fridge; fridgeDaysUsed in the freezer after a chat
-//     freeze) are never fewer than the actual days, minus the days the bridge cannot see (below);
+//     freeze nothing else has touched) are never fewer than ALL the actual fridge days;
+//   - a chat thaw records at least every closed fridge day, including those the app made;
 //   - a lot is never usable past its limit, nor after the day of a cold-water / microwave thaw (raw),
 //     nor once a raw lot is refrozen after such a thaw;
 //   - the bridge read equals the shared read;
 //   - while only chat has moved the lot, the counts are exact (fridgeDaysUsed, days left).
-// The one stint the bridge cannot see: the app takes a chat-frozen lot out and puts it back before
-// chat thaws it. The record is then identical to one that stayed frozen (README "Known gaps"); those
-// days are tracked as `hidden` and reported in the counts.
+// A frozen lot the app has touched since chat's freeze has no count until chat asks (null below), the
+// same as a lot the app froze: in the freezer it is quality-only, as in the app.
 function codeOf(error) {
   return String(error && error.message).split(':')[0];
 }
@@ -710,7 +863,7 @@ test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, lo
   const pick = (list) => list[Math.floor(rand() * list.length)];
   const counts = { sequences: 0, freezes: 0, thaws: {}, refusals: {}, expiredReads: 0, usableReads: 0, unsafeBeforeFreeze: 0,
     appFrozenStart: 0, appMoves: { freeze: 0, thaw: 0 }, undo: { allowed: 0, refused: 0, refusedLateThaw: 0 }, staleThaws: 0,
-    belowRecorded: 0, sameDayBumps: 0, refrozenQuick: 0, hiddenSequences: 0, inexactChecks: 0 };
+    belowRecorded: 0, sameDayBumps: 0, refrozenQuick: 0, touchedThaws: 0, touchedTrips: 0, skewedStamps: 0, inexactChecks: 0 };
   let nowMs = CLOCK_MS;
   const quickMethod = (method) => FoodSafety.QUICK_THAW_METHODS.includes(method);
 
@@ -721,12 +874,13 @@ test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, lo
     const pre = int(0, spec.limit);
     const start = pick(['fridge', 'freezer', 'app-freezer']);
     let record;
-    // storage, actual closed fridge days, the open stint (start day, began with a visible thaw), the
-    // days the bridge cannot see, fridge days since the latest chat thaw (closed by the app), the
+    // storage, actual closed fridge days, the open stint (start day, began with a visible thaw), fridge
+    // days since the latest chat freeze (closed by the app), fridge days since the latest chat thaw
+    // (closed by the app), the
     // latest thaw (quick? raw? day), a raw lot refrozen after a quick thaw, the day it last went into
     // the freezer, and the exact chat-only model (counted = what the bridge records).
     const model = { storage: start === 'fridge' ? 'fridge' : 'freezer', actualClosed: 0, openStart: null, openVisibleThaw: false,
-      hidden: 0, sinceChatThaw: 0, quick: false, quickDay: null, tainted: false, freezeDay: 0, exact: true, counted: 0,
+      sinceChatFreeze: 0, sinceChatThaw: 0, quick: false, quickDay: null, tainted: false, freezeDay: 0, exact: true, counted: 0,
       recorded: start !== 'app-freezer' };
     if (start === 'app-freezer') {
       // Frozen in the app: no storage history at all. It used `truth` fridge days before.
@@ -774,6 +928,7 @@ test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, lo
         return clock.daysLeft == null ? null : spec.limit - clock.daysLeft;
       }
       if (!pantryItems.HISTORY_FIELDS.some((key) => key in record) || !isCalendarDayString(record.frozenOn)) return null;
+      if (record.historyAt !== record.updatedAt) return null; // touched by the app since: asked at the thaw
       return record.fridgeDaysUsed > spec.limit ? Infinity : record.fridgeDaysUsed;
     };
 
@@ -782,9 +937,9 @@ test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, lo
       const today = DAY(d);
       const bridgeRead = pantryItems.readBackItem(record, today).safety;
       const where = label + ' day ' + d + ' ' + JSON.stringify({ model, bridgeRead, record });
-      // Counted >= actual - hidden.
+      // Counted >= actual: every fridge day, whoever moved the lot.
       const counted = countedNow(d);
-      const actual = actualNow(d) - model.hidden;
+      const actual = actualNow(d);
       if (counted != null) assert.ok(counted >= actual, where + ': counted ' + counted + ' < actual ' + actual);
       // Never usable past the limit, after the quick-thaw day, or once refrozen raw after a quick thaw.
       if (bridgeRead.usable) {
@@ -859,26 +1014,38 @@ test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, lo
         continue;
       }
 
-      // ── An app-side move: storage flips, every history field stays ──
+      // ── An app-side step: stampUpdated() sets updatedAt (sometimes from a phone clock behind the
+      // Worker's, never equal to a chat stamp); a move flips storage and keeps every history field ──
       if (action < 0.30) {
         undoable = null;
+        const skewed = rand() < 0.3;
+        if (skewed) counts.skewedStamps += 1;
+        const appStamp = new Date(skewed ? nowMs - (1000 * int(1, 5000) + 1) : nowMs + 1).toISOString();
+        if (rand() < 0.2) {
+          // An edit that is not a move (quantity, staple, dates in the app): the history is still
+          // right, but chat cannot tell, so it asks; the true answer is the same count.
+          record = Object.assign({}, record, { quantity: record.quantity + 1, updatedAt: appStamp });
+          counts.appMoves.touch = (counts.appMoves.touch || 0) + 1;
+          check(day);
+          continue;
+        }
         model.exact = false;
         if (model.storage === 'fridge') {
           const len = day - model.openStart;
           model.actualClosed += len;
-          if (isCalendarDayString(record.frozenOn)) model.hidden += len;
+          if (isCalendarDayString(record.frozenOn)) { model.sinceChatFreeze += len; counts.touchedTrips += 1; }
           if (isCalendarDayString(record.fridgeSince)) model.sinceChatThaw += len;
           if (raw && model.quick) model.tainted = true;
           model.storage = 'freezer';
           model.freezeDay = day;
           model.openStart = null;
-          record = Object.assign({}, record, { storage: 'freezer' });
+          record = Object.assign({}, record, { storage: 'freezer', updatedAt: appStamp });
           counts.appMoves.freeze += 1;
         } else {
           model.storage = 'fridge';
           model.openStart = day;
           model.openVisibleThaw = isCalendarDayString(record.frozenOn);
-          record = Object.assign({}, record, { storage: 'fridge' });
+          record = Object.assign({}, record, { storage: 'fridge', updatedAt: appStamp });
           counts.appMoves.thaw += 1;
         }
         check(day);
@@ -911,6 +1078,7 @@ test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, lo
         model.freezeDay = day;
         model.openStart = null;
         model.sinceChatThaw = 0;
+        model.sinceChatFreeze = 0;
         model.recorded = true;
         model.quick = false;
         record = result.record;
@@ -927,7 +1095,15 @@ test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, lo
         if (back === 0 && rand() < 0.5) args.thawedToday = true; else args.thawedOn = DAY(thawDay);
         const recordedFreeze = isCalendarDayString(record.frozenOn) && Number.isSafeInteger(record.fridgeDaysUsed);
         const staleSince = !recordedFreeze && Number.isSafeInteger(record.fridgeDaysUsed) && isCalendarDayString(record.fridgeSince);
-        if (!recordedFreeze && !(raw && quickMethod(record.thawMethod))) {
+        const touched = recordedFreeze && record.historyAt !== record.updatedAt;
+        if (touched && !(raw && quickMethod(record.thawMethod))) {
+          // A chat freeze the app has touched since: asked, nothing changed; then the user's true
+          // count of fridge days since that freeze (0 if it never left), which is ADDED.
+          assert.throws(() => pantryItems.updatePantryItem([record], {}, args, opts), /needs_storage_history: .*since it was frozen on /);
+          counts.refusals.needs_storage_history = (counts.refusals.needs_storage_history || 0) + 1;
+          args.fridgeDaysBeforeFreeze = model.sinceChatFreeze;
+          counts.touchedThaws += 1;
+        } else if (!recordedFreeze && !(raw && quickMethod(record.thawMethod))) {
           // Not recorded: needs_storage_history first, nothing changed; then the user's true count
           // (the days since the latest chat thaw, or all the days before the app froze it).
           assert.throws(() => pantryItems.updatePantryItem([record], {}, args, opts), /needs_storage_history: /);
@@ -958,8 +1134,13 @@ test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, lo
         }
         assert.ok(!(raw && model.tainted), label + ': a raw lot refrozen after a quick thaw is never thawed by chat');
         undoable = { kind: 'thaw', before: record, model: structuredClone(model) };
+        // Every closed fridge day is in the thawed record, whoever moved the lot (no hidden days).
+        assert.ok(result.record.fridgeDaysUsed >= model.actualClosed, label + ' thaw day ' + day + ': recorded ' +
+          result.record.fridgeDaysUsed + ' < actual ' + model.actualClosed + ' ' + JSON.stringify({ model, record }));
+        assert.equal(result.record.historyAt, result.record.updatedAt, label + ': a chat thaw marks its history current');
         if (model.exact) {
-          model.counted = recordedFreeze ? Math.max(model.counted, args.fridgeDaysBeforeFreeze ?? 0) : args.fridgeDaysBeforeFreeze;
+          if (touched) model.counted += args.fridgeDaysBeforeFreeze;
+          else model.counted = recordedFreeze ? Math.max(model.counted, args.fridgeDaysBeforeFreeze ?? 0) : args.fridgeDaysBeforeFreeze;
           assert.equal(result.record.fridgeDaysUsed, model.counted, label + ': fridgeDaysUsed after the thaw');
         }
         assert.ok(result.record.fridgeDaysUsed >= (Number.isSafeInteger(record.fridgeDaysUsed) ? record.fridgeDaysUsed : 0), label + ': never lowered');
@@ -968,6 +1149,7 @@ test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, lo
         model.openStart = thawDay;
         model.openVisibleThaw = true;
         model.sinceChatThaw = 0;
+        model.sinceChatFreeze = 0;
         model.recorded = true;
         model.quick = quickMethod(method);
         model.quickDay = model.quick ? thawDay : null;
@@ -983,7 +1165,6 @@ test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, lo
         assert.equal(pantryItems.readBackItem(record, DAY(next)).safety.usable, false, label + ': quick thaw, next day');
       }
     }
-    if (model.hidden > 0) counts.hiddenSequences += 1;
     counts.sequences += 1;
   }
   // Not vacuous: every branch was reached many times (the seed is fixed; the counts are reported).
@@ -998,6 +1179,8 @@ test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, lo
   assert.ok(counts.appMoves.freeze > 500 && counts.appMoves.thaw > 500, JSON.stringify(counts));
   assert.ok(counts.undo.allowed > 100 && counts.undo.refused > 100 && counts.undo.refusedLateThaw > 20, JSON.stringify(counts));
   assert.ok(counts.staleThaws > 50 && counts.belowRecorded > 100 && counts.sameDayBumps > 100 && counts.refrozenQuick > 20, JSON.stringify(counts));
+  // The previously invisible trip (a chat-frozen lot out and back in the app) is reached and asked for.
+  assert.ok(counts.touchedThaws > 500 && counts.touchedTrips > 300 && counts.appMoves.touch > 500 && counts.skewedStamps > 1000, JSON.stringify(counts));
 });
 
 function isCalendarDayString(value) {

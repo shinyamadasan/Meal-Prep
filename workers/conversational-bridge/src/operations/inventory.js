@@ -13,6 +13,8 @@
 import { InsufficientStockError, NotFoundError, ValidationError } from '../errors.js';
 import { fridgeClock, hasFridgeDaysUsed, stricterNameClock } from './nameSafety.js';
 import { convertQuantity, INVENTORY_UNITS } from './quantity.js';
+// D-094: every chat write keeps the storage-history marker (historyAt) in step only when it was.
+import { stampWrite } from './historyStamp.js';
 // Shared food-safety rules (TASK-091, D-090): defines globalThis.MealPrepFoodSafety, the same rules
 // the app uses. The get_inventory safety verdict (TASK-092), add_stock's merge gate (TASK-094) and
 // the staple classification (TASK-097) all read it.
@@ -437,7 +439,7 @@ export function setQuantity(pantry, { ingredientId, quantity, unit }) {
   if (index === -1) throw new NotFoundError('No pantry record with ingredientId "' + ingredientId + '".');
 
   const next = pantry.slice();
-  const updated = Object.assign({}, next[index], { quantity, updatedAt: new Date().toISOString() });
+  const updated = stampWrite(next[index], Object.assign({}, next[index], { quantity }), new Date().toISOString());
   if (unit != null) updated.unit = unit;
   next[index] = updated;
   return { pantry: next, item: toInventoryItem(updated), unchanged: false };
@@ -585,7 +587,7 @@ export function setStockLevel(pantry, { ingredientId, level, makeStaple }, today
   if (!converted && record.stockLevel === level) {
     return { pantry, item: toInventoryItem(record), previousLevel, level, converted: false, unchanged: true };
   }
-  const updated = Object.assign({}, record, { stockLevel: level, updatedAt: new Date().toISOString() });
+  const updated = stampWrite(record, Object.assign({}, record, { stockLevel: level }), new Date().toISOString());
   if (converted) {
     updated.staple = true;
     // Review should-fix 3: a stray non-positive count on a presence item would read as "full with
@@ -662,7 +664,7 @@ export function markOutOfStock(pantry, deletionsPantry, { ingredientId }) {
       return { pantry, deletionsPantry, item: toInventoryItem(record), unchanged: true, removed: false };
     }
     const next = pantry.slice();
-    const updated = Object.assign({}, record, { stockLevel: 'empty', updatedAt: new Date().toISOString() });
+    const updated = stampWrite(record, Object.assign({}, record, { stockLevel: 'empty' }), new Date().toISOString());
     next[index] = updated;
     return { pantry: next, deletionsPantry, item: toInventoryItem(updated), unchanged: false, removed: false };
   }
@@ -686,7 +688,7 @@ export function markInStock(pantry, { ingredientId }) {
     return { pantry, item: toInventoryItem(record), unchanged: true };
   }
   const next = pantry.slice();
-  const updated = Object.assign({}, record, { stockLevel: 'full', updatedAt: new Date().toISOString() });
+  const updated = stampWrite(record, Object.assign({}, record, { stockLevel: 'full' }), new Date().toISOString());
   // Same as set_stock_level full (and the app's syncStapleToGrocery): a restocked staple must be
   // able to reach Shop again when it next runs low (TASK-098 re-review should-fix 1).
   delete updated.suggestDismissed;
@@ -741,10 +743,9 @@ export function consumeStock(pantry, deletionsPantry, { ingredientId, quantity, 
   }
 
   const next = pantry.slice();
-  const updated = Object.assign({}, record, {
-    quantity: record.quantity - amount,
-    updatedAt: new Date().toISOString()
-  });
+  const updated = stampWrite(record, Object.assign({}, record, {
+    quantity: record.quantity - amount
+  }), new Date().toISOString());
   next[index] = updated;
   return {
     pantry: next,
@@ -875,10 +876,9 @@ export function addStock(pantry, deletionsPantry, { ingredientId, quantity, expe
   }
 
   const next = pantry.slice();
-  const updated = Object.assign({}, record, {
-    quantity: exactTotal,
-    updatedAt: new Date().toISOString()
-  });
+  const updated = stampWrite(record, Object.assign({}, record, {
+    quantity: exactTotal
+  }), new Date().toISOString());
   if (classification === 'staple') {
     updated.stockLevel = 'full';
     delete updated.suggestDismissed;

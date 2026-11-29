@@ -27,6 +27,7 @@ import {
   isFoodType, isSafetyFoodType, isUnreadableName, knownIngredient, knownNameMeatWords, noFridgeLimit, readFridgeLimit,
   stricterNameClock, unrecognizedSafetyFood, unrecognizedSafetyRule
 } from './nameSafety.js';
+import { HISTORY_FIELDS, historyMayBeIncomplete, stampHistoryWrite, stampWrite } from './historyStamp.js';
 import '../../../../shared/foodSafety.js';
 import '../../../../shared/readyFoodContract.js';
 
@@ -41,8 +42,9 @@ export const PRINTED_DATE_KINDS = Object.freeze(['use-by', 'best-before']);
 // on the thaw day only and is never refrozen raw.
 export const THAW_METHODS = FoodSafety.THAW_METHODS;
 export const MAX_FRIDGE_DAYS_BEFORE_FREEZE = 3650;
-// The storage-history fields (D-094 item 2), written only here.
-export const HISTORY_FIELDS = Object.freeze(['fridgeDaysUsed', 'fridgeSince', 'frozenOn', 'thawMethod']);
+// The storage-history fields (D-094 item 2), written only here; historyAt marks them current
+// (historyStamp.js).
+export { HISTORY_FIELDS };
 export const MAX_NAME_LENGTH = 200;
 export const MAX_UNIT_LENGTH = 40;
 export { FOOD_TYPES, FOOD_TYPE_CATEGORY };
@@ -480,6 +482,7 @@ export function addPantryItem(pantry, deletionsPantry, args, { today, nowMs, ran
     }
     record.fridgeDaysUsed = args.fridgeDaysBeforeFreeze !== undefined ? args.fridgeDaysBeforeFreeze : 0;
     record.frozenOn = today;
+    stampHistoryWrite(record, record.updatedAt);
   }
 
   if (args.confirmNewLot !== true) {
@@ -845,6 +848,11 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   const recordedFreeze = isCalendarDay(record.frozenOn) && hasFridgeDaysUsed(record);
   const staleSince = thawing && safetyLot && !recordedFreeze && hasFridgeDaysUsed(record) && isCalendarDay(record.fridgeSince)
     ? record.fridgeSince : null;
+  // D-094 (TASK-103 round 3, tech-lead decision): a freeze chat recorded, on a lot the app has changed
+  // since (its updatedAt no longer equals historyAt, or historyAt is missing): the app may have taken
+  // it out and put it back, which leaves the record looking exactly as if it stayed frozen. Those
+  // fridge days are asked for and added (historyStamp.js).
+  const touchedFreeze = thawing && safetyLot && recordedFreeze && historyMayBeIncomplete(record) ? record.frozenOn : null;
   if (thawing) {
     const bounds = [['purchaseDate', record.purchaseDate, 'it was bought'], ['frozenOn', record.frozenOn, 'it was frozen']];
     if (staleSince) bounds.push(['fridgeSince', staleSince, 'it was last thawed']);
@@ -857,6 +865,14 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   }
   if (thawing && safetyLot) {
     const given = args.fridgeDaysBeforeFreeze;
+    if (touchedFreeze && given === undefined) {
+      throw needsStorageHistoryError(name, 'was frozen on ' + touchedFreeze + ' (recorded from chat, ' + record.fridgeDaysUsed +
+        ' fridge day' + (record.fridgeDaysUsed === 1 ? '' : 's') + ' used before that), but it has been changed in the app since ' +
+        'chat recorded that, so it may have left the freezer and gone back in; fridge days spent out of the freezer still count ' +
+        'after it thaws.',
+      'since it was frozen on ' + touchedFreeze + ' - whether it left the freezer since then, and if so for how many days (0 if ' +
+        'it never left the freezer; a day partly in the fridge counts as a whole day) -');
+    }
     if (!recordedFreeze && given === undefined) {
       if (staleSince) {
         throw needsStorageHistoryError(name, 'was thawed on ' + staleSince + ' (recorded from chat, ' + record.fridgeDaysUsed +
@@ -868,19 +884,28 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
       throw needsStorageHistoryError(name, 'has no recorded freezing history (it was frozen in the app, or before chat recorded ' +
         'freezing), so the fridge days it used before it was frozen are not known, and they still count after it thaws.');
     }
-    // The user's count never lowers a recorded one (D-094 addendum): with a recorded freeze it is
-    // the stricter of the two; with an unrecorded stint it is ADDED to the recorded days (a stint that
-    // began with a thaw counts at least 1 day, S1).
+    // The user's count never lowers a recorded one (D-094 addendum): with a recorded freeze chat can
+    // trust it is the stricter of the two; with an unrecorded stint (or fridge days since a freeze the
+    // app may have broken) it is ADDED to the recorded days (a stint that began with a thaw counts at
+    // least 1 day, S1).
     let used;
-    if (recordedFreeze) used = Math.max(record.fridgeDaysUsed, given !== undefined ? given : 0);
+    if (touchedFreeze) used = record.fridgeDaysUsed + given;
+    else if (recordedFreeze) used = Math.max(record.fridgeDaysUsed, given !== undefined ? given : 0);
     else if (staleSince) used = record.fridgeDaysUsed + Math.max(1, given);
     else used = (hasFridgeDaysUsed(record) ? record.fridgeDaysUsed : 0) + given;
     // The user's count must fit between the start of the stint it describes and the thaw.
-    const stintFrom = staleSince || record.purchaseDate;
+    const stintFrom = touchedFreeze || staleSince || record.purchaseDate;
     if (given !== undefined && isCalendarDay(stintFrom) && dayNumber(stintFrom) + given > dayNumber(thawDay)) {
-      throw needsStorageHistoryError(name, (staleSince ? 'was last thawed on ' : 'was bought on ') + stintFrom + ', so it cannot ' +
-        'have used ' + given + ' fridge days ' + (staleSince ? 'after that' : 'before it was frozen') + ' and been thawed on ' +
-        thawDay + '.', staleSince ? 'after it was thawed on ' + staleSince + ' before it went back into the freezer' : undefined);
+      let what = 'was bought on ' + stintFrom + ', so it cannot have used ' + given + ' fridge days before it was frozen';
+      let ask;
+      if (touchedFreeze) {
+        what = 'was frozen on ' + stintFrom + ', so it cannot have spent ' + given + ' days in the fridge since then';
+        ask = 'since it was frozen on ' + stintFrom + ' (0 if it never left the freezer)';
+      } else if (staleSince) {
+        what = 'was last thawed on ' + stintFrom + ', so it cannot have used ' + given + ' fridge days after that';
+        ask = 'after it was thawed on ' + staleSince + ' before it went back into the freezer';
+      }
+      throw needsStorageHistoryError(name, what + ' and been thawed on ' + thawDay + '.', ask);
     }
     next.fridgeDaysUsed = used;
     next.fridgeSince = thawDay;
@@ -991,7 +1016,13 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   if (unchanged) {
     return { pantry, record, item: readBackItem(record, today), storageSource, unchanged: true, thawed: false };
   }
-  next.updatedAt = new Date(nowMs).toISOString();
+  // historyAt (historyStamp.js): a freeze or a safety-lot thaw records the history, complete as of
+  // now; any other edit keeps the marker in step only when it was, and only if the lot stays where it
+  // is (a storage change that writes no history leaves it stale, so the next thaw asks).
+  const nowIso = new Date(nowMs).toISOString();
+  if (freezing || (thawing && safetyLot)) stampHistoryWrite(next, nowIso);
+  else if (fromStorage === toStorage) stampWrite(record, next, nowIso);
+  else next.updatedAt = nowIso;
   const nextPantry = pantry.slice();
   nextPantry[index] = next;
   return { pantry: nextPantry, record: next, item: readBackItem(next, today), storageSource, unchanged: false, thawed: thawing };

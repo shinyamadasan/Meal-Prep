@@ -1010,13 +1010,18 @@ fish, or a food the bridge cannot classify".
   only with `fridgeDaysBeforeFreeze` from the user (`needs_storage_history` otherwise), and the app
   still reads a thawed lot by its bought date until it is edited there. The app's thaw help text
   still says to set the bought date to the thaw day; the bridge refuses that (`bought_date_not_thaw`).
-- **An app round trip over a chat freeze is invisible** (TASK-103 review 1, found by the S7 property
-  model). If the app moves a chat-frozen lot to the fridge and back to the freezer before chat thaws
-  it, the record is identical to one that stayed frozen (the app changes only `storage`), so the
-  fridge days of that round trip are not counted at the chat thaw. While it sits in the fridge they
-  are counted (recorded days plus every day since `frozenOn`), and a chat freeze from there counts
-  them. Closing it needs an app write path (D-090 keeps app writes out of this task). The property
-  test tracks these days as `hidden` (about 660 of 10,000 sequences) and checks every other day.
+- **An app edit since a chat freeze is detected, not described** (TASK-103 round 3; replaces the
+  review-1 gap "an app round trip over a chat freeze is invisible"). The bridge sees only that the
+  app changed the lot (`updatedAt` no longer equals `historyAt`), not what it changed, so every app
+  edit to a chat-frozen lot - a quantity, the staple flag, a date, not only a move - makes the next
+  chat thaw ask (`needs_storage_history`), and the fridge days come from the user's answer. While
+  such a lot is in the freezer it reads like a lot the app froze (quality only, as in the app) until
+  that question is answered. Lots chat froze before this rule carry no `historyAt` and are asked
+  about once. No app path was found that moves a lot without stamping `updatedAt`:
+  `applyPantryStorage()` (used by `setPantryStorage()` and `moveSelectedPantryItems()`) calls
+  `stampUpdated()`, an import/restore re-stamps every revived record, and the load-time backfill
+  only fills an `updatedAt` that is missing (chat always writes one). The cloud/local merge keeps
+  whole records, so the two fields travel together.
 - **No chat path corrects a wrong `thawMethod`.** A thaw recorded with the wrong method stays as
   recorded (a fridge-thawed lot recorded as cold-water stays the stricter, use-today one); a same-day
   undo removes it, after that the user corrects it in the app. A thaw is never re-sent to change it
@@ -1078,12 +1083,35 @@ decision point.
   raw in the app; asked before the method). Writes `fridgeSince` = the thaw day, `thawMethod`,
   removes `frozenOn`. Same-day freeze then thaw is allowed and changes nothing about the days used.
   `boughtDate` with a thaw is `bought_date_not_thaw`.
+- **Has the app changed the lot since chat recorded its history? (`historyAt`, TASK-103 round 3,
+  D-094 owner rule: unknown or conflicting safety information fails conservatively).** The app writes
+  no storage history, but every app edit of a pantry lot stamps `updatedAt` (`stampUpdated()`, also
+  in `applyPantryStorage()`). Every chat write that records history (a freeze, a safety-lot thaw, a
+  safety lot added into the freezer) also writes `historyAt` = the `updatedAt` it stamps. Chat writes
+  that do not move the lot (`consume_stock`, `add_stock`, `set_inventory_quantity`,
+  `set_stock_level`, `mark_in_stock`, `mark_out_of_stock`, an `update_pantry_item` that keeps the
+  storage, and `undo_request`'s restore of the request's own copy) move `historyAt` with the new
+  `updatedAt` only when the two were equal before; an `update_pantry_item` that changes the storage
+  without recording history leaves it behind. So `historyAt === updatedAt` means nothing but chat has
+  written the lot since chat last recorded its history. **Detection rule:** a thaw of a lot with a
+  recorded freeze (`frozenOn` and `fridgeDaysUsed`) whose `updatedAt` differs from `historyAt`, or
+  that has history fields and no `historyAt`, is refused `needs_storage_history`: chat asks whether
+  the item left the freezer since `frozenOn` and for how many fridge days (0 if it never left; a day
+  partly in the fridge counts as a whole day). That count is ADDED to the recorded `fridgeDaysUsed`
+  (never replaces or lowers it), must fit between `frozenOn` and the thaw day, and then the normal
+  rules apply; the thaw writes a fresh `historyAt`. The test is equality, not "later than": a phone
+  clock behind the Worker's stamps an app edit EARLIER than `historyAt`, and it is still caught. A
+  freeze needs no such check: it counts every calendar day since `fridgeSince` (or, with incomplete
+  history, since the bought date or `frozenOn`), which no app round trip in between can shorten. The
+  shared read is unchanged: a lot the app moved out of a chat freeze has no `fridgeSince`, so it is
+  already read by the bought-date clock (recorded days plus every day since `frozenOn` at least).
 - **Add into the freezer** (`add_pantry_item` `storage: 'freezer'`, safety lot): `frozenOn` = today,
   `fridgeDaysUsed` = `fridgeDaysBeforeFreeze` (0 when bought today). Bought earlier with no count is
   `needs_storage_history`. `fridgeDaysBeforeFreeze` goes only with the freezer and never exceeds the
   days since purchase.
 - **Every refusal** writes nothing, leaves the `requestId` unspent, and tells chat what to ask the
-  user. Undo restores the history fields exactly; undoing a cold-water or microwave thaw is refused
+  user. Undo restores the history fields exactly (`historyAt` follows the restamped `updatedAt` only
+  when the restored copy had them equal); undoing a cold-water or microwave thaw is refused
   (`unsafe_restore`: it would refreeze raw food), and so is undoing any thaw after its thaw day
   (`unsafe_restore`: the fridge days since then would be dropped). Only a same-day undo of a
   mistaken thaw is made.
