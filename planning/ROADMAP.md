@@ -106,6 +106,14 @@ needed to unblock. Resolve, then re-add to the top of the Task Queue.
 Bugs, gaps, and dead code. Fixing one = delete it here (note it in the git commit).
 
 ### Bugs / broken
+- **Shared fridge-safety rule misses "mince" (found in TASK-099 review 5, 2026-11-28)** — the `ground`
+  rule in `FRIDGE_SAFETY_LIMITS` (`shared/foodSafety.js` on `prop041-p1`) matches "minced" but not
+  "mince", so "Pork mince" falls to the 3-day whole-cut rule in the app (FDA: 1-2 days for ground). The
+  chat bridge applies the stricter 2-day limit itself. Fixing the shared rule changes app behaviour, so
+  it waits for a lift of the D-090 scope freeze.
+- **Shared rules read marinated or sauced raw meat as a condiment** — e.g. "Chicken wings in BBQ sauce",
+  "Pork belly with seasoning": no fridge limit in the app. The chat bridge treats them as raw protein
+  and only accepts them in the freezer. Same D-090 constraint.
 - **Family sharing acceptance flow** — invitations write to `familyInvitations` but there's no UI to
   accept; `status` stays `pending` forever. (Feature is Hidden anyway.)
 - **Sentry inactive** — code loads only when `SENTRY_DSN` is set; it's empty.
