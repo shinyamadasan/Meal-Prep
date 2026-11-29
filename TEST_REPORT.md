@@ -5,6 +5,58 @@
 
 ---
 
+## TASK-099 · 2026-11-28 · STRICT review 5 (MF-A..MF-C, should-fixes)
+Builder: Claude sub-agent standing in for Codex.
+syntax: `node --check` on `nameSafety.js`, `pantryItems.js`, `inventory.js`, `mcp.js`,
+  `test/mcp-pantry-items.node.js`: clean.
+bridge: `npm run test:bridge` 435 passed, 0 failed (428 before). `test/mcp-pantry-items.node.js`
+  55 tests (48 before). New (`T` = 2026-11-27):
+  MF-A 16 bypass forms ("Chicken wings w/ BBQ sauce", "+", "/", " - ", ";", "(BBQ sauce)", plain,
+  "BBQ sauce chicken wings", "on", "plus marinade", "Pork chops w/ rub", "Salmon fillet w/ butter",
+  "Pork belly + seasoning", "Beef strips (oyster sauce)", "Chicken thighs marinade", "Chicken n
+  gravy"): counter `unsafe_storage`, freezer/fridge without a date `needs_bought_date`, no storage
+  `needs_storage` (each with explicit requestId asserted unspent, zero writes), plus the R4 raw
+  protein checks. Storage-only exception, category Protein and '': unknown-storage lot to counter
+  `unsafe_storage` (dated and undated), undated to freezer `unknown_bought_date`, past-limit to
+  freezer `past_safety_limit`. 36 non-meat/preserved names accepted on the counter (Steak sauce,
+  Fish balls, Fish sauce, Chicken stock, Beef broth, Goat cheese, Oyster mushrooms, Oyster sauce,
+  Tuna mayo, Chicken-flavored ramen, Hamburger buns, Lamb's lettuce (both apostrophes), Hearts of
+  palm, Artichoke hearts, Quail eggs, Eel sauce, Gooseberries, Veggie burger patties, Vegan chicken
+  nuggets, Plant-based ground beef, Meatless meatballs, Dried Fish (Tuyo), Dried squid, Canned /
+  Tinned / Jarred names...). Still raw: "Chicken wings with vegan dip", "Artichoke hearts with
+  chicken", "Chicken wings with dried herbs", "Beef balls", "Beef steak sauce", "Pork rib, oyster
+  sauce", "Fish sauce chicken".
+  Should-fix friction: "Mackerel in tomato sauce", "Pork and beans", "Vienna sausage", "Liver
+  spread" counter `unsafe_storage`; "Canned ..." versions accepted on the counter; "Cod fillet"
+  fridge `unrecognized_food`.
+  MF-B lot {Chicken wings in BBQ sauce, Protein, fridge, T-1, shelf 7} (shared rule asserted null):
+  printedDate T+30, T+30 best-before, T+2 refused `unsafe_printed_date` (requestId unspent, record
+  unchanged); T+1 made. Pork mince {fridge, T-1}: T+2 and T+30 best-before refused, T+1 made; add
+  Pork mince fridge bought T printed T+30 refused, T+2 made; Chicken Breast (shared rule) T+30 made.
+  MF-C get_inventory: Pork/Beef/Lamb mince, Beef patties, Pork meatballs fridge bought T-3, three
+  shapes each (bridge Protein shelf 2, app Protein shelf 3, app no category shelf 7): expired,
+  past-safety-limit, "ground, 2-day limit", daysLeft -1, not usable; T-1 daysLeft 1 usable; freezer
+  not past-safety-limit. Chicken wings in BBQ sauce fridge: no date `no-bought-date` not usable;
+  T-3 past-safety-limit; T-1 daysLeft 1; printed T+30 daysLeft 1. Ground pork T-1 daysLeft equals
+  the shared ground rule, usable. Parity fixtures (incl. chicken-curry-past-cooked-limit,
+  dried-fish-excluded) unchanged.
+  SF "Fridge" / " FRIDGE " Chicken Breast bought T-4 shelf 30 (shared alone asserted usable): read
+  expired past-safety-limit not usable; stored storage reported and unchanged.
+  Updated: R4 MF-2 fixture now asserts the shared rules alone call the T-3 Pork mince usable and the
+  bridge read is expired / past-safety-limit (MF-C); its refusals are unchanged.
+mutations (each applied in place, `npm run test:bridge`, reverted with `git checkout`):
+  false friend anywhere after the meat word -> 11 fail; any false friend anywhere in the name -> 7
+  fail; veggie word anywhere -> 1 fail; balls after any meat -> 1 fail; "dried" anywhere in the
+  name -> 4 fail; a fixed form anywhere clears the whole name -> 23 fail; MF-B update guard off -> 1
+  fail; MF-B add guard off -> 1 fail; MF-C read clock off -> 2 fail; MF-C without the cooked
+  parity yield -> 3 fail; "Fridge" normalisation off -> 1 fail.
+app: `npm test` (port 47813 free) 911 passed, 1 failed — only the known
+  `tests/tombstone-namespace.spec.js` "Firestore payload and load round-trip namespaced tombstones"
+  date failure. Rewritten `feature-evidence/task-079/home-*.png` restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+diff: `git diff --check` clean.
+result: all gates as expected. TASK-099 stays `review`.
+
 ## TASK-099 · 2026-11-28 · STRICT review 4 (MF-1..MF-3, should-fixes)
 Builder: Claude sub-agent standing in for Codex.
 bridge: `npm run test:bridge` 428 passed, 0 failed (424 before the new tests).

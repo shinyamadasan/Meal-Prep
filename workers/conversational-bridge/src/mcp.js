@@ -635,8 +635,9 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         'the user ("stored in the fridge - say if not"). For raw meat, poultry, fish, other foods with a fridge safety limit ' +
         'and foods the bridge cannot classify, storage and bought date are never guessed: on needs_storage or ' +
         'needs_bought_date ask the user (use today only if they said "today" or "just bought"); they are never kept on the ' +
-        'counter (unsafe_storage). A fridge lot already past its fridge safety limit is refused (past_safety_limit). On ' +
-        'unrecognized_food or unsafe_storage, ask for the ingredient\'s name as the app lists it, or ask the user to check ' +
+        'counter (unsafe_storage). A fridge lot already past its fridge safety limit is refused (past_safety_limit), and so ' +
+        'is a printed date that ends after that limit (unsafe_printed_date). A name that only says canned, tinned or jarred ' +
+        'is not treated as raw meat. On unrecognized_food, unsafe_storage or unsafe_printed_date, ask for the ingredient\'s name as the app lists it, or ask the user to check ' +
         'the item in the app. A prepared ingredient needs storage (fridge or freezer); in the freezer with no printed date ' +
         'it gets the ready-food freezer life, in the fridge the ready-food fridge life, never longer than the raw ' +
         'ingredient\'s; this tool ' +

@@ -5,6 +5,57 @@
 
 ---
 
+## TASK-099 — STRICT review 5 fixes (branch: task-099-register-edit; on da48ed2)
+Builder: Claude sub-agent standing in for Codex. Bridge only: no `app.js`, `shared/`, ledger,
+`index.html` or stored-shape change; no deploy. Every new refusal throws before the
+`requestWriteTool()` commit (zero writes, no request record, `requestId` unspent) and tells chat to
+ask the user to check the item in the app. WIP `02dd5ec` (MF-A, MF-B, MF-C, should-fix tests).
+- **New module `src/operations/nameSafety.js`.** The name-only rules, `unrecognizedSafetyRule()`,
+  `fridgeRuleFor()`, `stricterNameClock()` and `fridgeClock()` moved out of `pantryItems.js` so the
+  write paths and the `inventory.js` read path use one clock (no import cycle: it imports only the
+  shared rules).
+- **MF-A (fail closed on names).** The connector split (`NAME_ONLY_CONNECTORS`) and per-part false
+  friends are gone. For a name `INGREDIENT_DB` does not know, every meat or fish word occurrence is
+  read; it is cleared only when a false-friend word follows it immediately as one phrase (spaces or
+  hyphens only, optionally a sauce-style word: curry, bbq, barbecue, teriyaki, satay), "balls"
+  follows fish/squid/shrimp/prawn/cuttlefish/lobster/crab, a veggie word comes just before it in the
+  same phrase (at most two non-joining words between), "dried" comes right before it, or it is part
+  of a fixed non-meat form (lamb's lettuce incl. typographic apostrophe, hearts of palm,
+  artichoke/palm/celery/romaine/lettuce hearts, gooseberries). A name with canned/tinned/jarred is
+  not a raw safety lot. The strictest uncleared occurrence wins. "Chicken wings w/ / + / / / - / ; /
+  (...) / plain / on / plus ...", "Pork chops w/ rub", "Salmon fillet w/ butter", "Pork belly +
+  seasoning", "Beef strips (oyster sauce)", "Chicken thighs marinade", "Chicken n gravy" are raw
+  protein. "cubes" is no longer a false friend ("Beef cubes" is raw beef). No other shared exclusion
+  word (beans, tofu, eggs, lentils) clears a meat word.
+- **MF-B (printed date within the name clock).** `printedPastNameClock()`: on `update_pantry_item`,
+  a NEW printed date (or kind change) on a safety lot ending up in the fridge that ends after
+  `stricterNameClock()` (shared rule null or looser), or on a lot with no bought date, is refused
+  `unsafe_printed_date`. Same check on `add_pantry_item` in the fridge. A shared-rule lot is
+  unaffected (the shared read already caps it).
+- **MF-C (read path).** `pantrySafety()` applies `stricterNameClock()` to fridge lots: past it ->
+  `expired` / `past-safety-limit` (label "ground, 2-day limit"), usable false; no bought date ->
+  `expired` / `no-bought-date`; otherwise `daysLeft` = the sooner clock (and use-soon). Stricter
+  only. Parity exception: a lot the shared rules read as `cooked-leftover` ("Chicken Curry",
+  fixture `chicken-curry-past-cooked-limit`) keeps the shared verdict on read
+  (`yieldToCooked`); writes keep the stricter raw clock ("Chicken adobo cut" matches the shared
+  cooked words). `pastStricterLimit()` now asks the shared rules alone
+  (`FoodSafety.pantryLotAvailable`) whether the lot would read usable, so its existing refusals
+  are unchanged now that the bridge read is stricter.
+- **Should-fixes.** Stored storage that lower-cases to "fridge" ("Fridge", " FRIDGE ") is read as
+  the fridge for the safety verdict only (`fridgeCased()`); the item reports the stored value,
+  nothing is written; other storages are not normalised (would read looser). README documents the
+  accepted friction ("Mackerel in tomato sauce", "Pork and beans", "Vienna sausage", "Liver spread"
+  refused on the counter unless named canned/tinned/jarred; workaround) and that an unrecognised
+  fish such as "Cod fillet" stays refused in the fridge by design. No allowlists added.
+- **Docs.** README TASK-099 section: "Names fail closed", "Accepted friction", "The stricter fridge
+  limit wins, on writes and reads", `unsafe_printed_date` bullet, Known gaps (canned anywhere
+  clears a name). `add_pantry_item` tool description names `unsafe_printed_date` and the canned rule.
+- **Classification changes vs da48ed2** (373 names from the bridge tests, the food-safety parity
+  fixture and extra probes): newly raw protein — the 16 review-5 bypass forms, "Fish sauce
+  chicken" (poultry/2), "Beef balls" and "Beef steak sauce" (whole-cut/3); stricter class —
+  "Beef Tapa"/"Beef tapa" whole-cut/3 -> cured-processed/2; no longer a raw safety lot — "Jarred
+  liver spread" (jarred). Every other name is unchanged.
+
 ## TASK-099 — STRICT review 4 fixes (branch: task-099-register-edit; on 4a17b64)
 Builder: Claude sub-agent standing in for Codex. Bridge only: no `app.js`, `shared/`, ledger,
 `index.html` or stored-shape change. Every new refusal throws before the `requestWriteTool()`
