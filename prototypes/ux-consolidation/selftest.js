@@ -513,7 +513,11 @@ function measure() {
       // Stale list: the expired set changes while the sheet is open → nothing is removed.
       await btn('More kitchen tools').click();
       await btn(/^Remove expired \(1\)/, false).click();
-      await page.evaluate(() => { S.ing.find(i => i.name === 'Pechay').kept = true; });
+      await page.evaluate(() => {
+        const pechay = S.ing.find(i => i.name === 'Pechay');
+        if (typeof isKeptToday === 'function') pechay.keptOn = localISO();
+        else pechay.kept = true; // Run the same stale-confirm check on the review baseline.
+      });
       await btn('Remove 1').click();
       await expectText(page.locator('#toast-msg'), /The expired list changed/);
       if (!(await page.evaluate(() => S.ing.some(i => i.name === 'Pechay')))) throw new Error('stale confirm removed Pechay');
@@ -815,9 +819,8 @@ function measure() {
       await reset();
       const today = await localDate(0);
       await page.evaluate(useBy => {
-        // Include the old days field so this also reproduces on the review baseline.
         S.ing.push({ id: 'printed-onion', name: 'Onion', amt: 2, unit: 'pcs', storage: 'Fridge',
-          purchaseDate: localISO(-1), useBy, days: 0, printed: true });
+          purchaseDate: localISO(-1), useBy, printed: true });
       }, today);
       await openPrepAheads();
       await btn('Made Chopped onions').click();
@@ -1013,6 +1016,284 @@ function measure() {
     await btn('We\'re out of…').click(); await snap('out-sheet-full'); await closeSheet();
     await nav('Cook').click(); await btn('Instant').click(); await snap('cook-instant');
     await nav('Kitchen').click(); await btn(/^Ready/, false).click(); await snap('kitchen-ready');
+    // Class-level checks use the real handlers with small fixtures so each entry point can be audited.
+    const relativeDateFields = state => {
+      const found = [];
+      const walk = (value, path) => {
+        if (!value || typeof value !== 'object') return;
+        for (const [key, child] of Object.entries(value)) {
+          const field = path + '.' + key;
+          if (/days|^(ago|kept|fridgeLife|freezerLife)$/i.test(key)) found.push(field);
+          walk(child, field);
+        }
+      };
+      walk(state, 'S');
+      return found;
+    };
+
+    await job('43 Absolute clocks advance across midnight and Keep expires', 0, async () => {
+      await page.clock.install({ time: testTime });
+      await page.reload();
+      const fields = relativeDateFields(await page.evaluate(() => S));
+      if (fields.length) throw new Error('relative date fields on load: ' + fields.join(', '));
+      await page.evaluate(() => {
+        A.keep({ kind: 'ing', id: 'i2' });
+        A.keep({ kind: 'ing', id: 'i13' });
+        A.move({ id: 'm1' });
+      });
+      const freezer = await page.evaluate(() => {
+        const m = S.ready.find(m => m.id === 'm1');
+        return [m.cookedDate, dateSignal(m, 'ready').remaining];
+      });
+      if (freezer[0] !== await localDate(-2) || freezer[1] !== 88) throw new Error('move reset the cooked date or freezer clock');
+      await page.evaluate(() => { A.move({ id: 'm1' }); go('kitchen'); });
+      await expectText(kitchenRow('Leftover fried rice'), /1d left/);
+      const clocks = () => page.evaluate(() => Object.fromEntries(['ing', 'ready', 'prepped'].flatMap(kind => S[kind].map(lot => {
+        const { date, remaining } = dateSignal(lot, kind);
+        return [lot.id, { date, remaining }];
+      }))));
+      const before = await clocks();
+      await page.evaluate(() => readySheet('m1'));
+      await expectText(sheet, /1d left/);
+      const kept = () => page.evaluate(() => ({
+        dates: ['i2', 'i13'].map(id => S.ing.find(i => i.id === id).keptOn),
+        visible: attention().filter(x => ['i2', 'i13'].includes(x.id)).length
+      }));
+      const today = await localDate(0);
+      const hidden = await kept();
+      if (hidden.visible !== 0 || hidden.dates.some(date => date !== today)) throw new Error('Keep did not save today and hide both tiers');
+      try {
+        await page.clock.fastForward(2 * 864e5);
+        const after = await clocks();
+        for (const [id, clock] of Object.entries(before)) {
+          const expected = clock.remaining == null ? null : clock.remaining - 2;
+          if (after[id].date !== clock.date || after[id].remaining !== expected) throw new Error(id + ' did not age by two days');
+        }
+        if ((await kept()).visible !== 2) throw new Error('kept Expired and Check rows did not return');
+        if (await kitchenRow('Leftover fried rice').count()) throw new Error('open Ready view still shows expired fried rice');
+        await expectText(kitchenRow('Cooked rice'), /Today/);
+        await expectText(sheet, /Expired/);
+        if (await sheet.locator('[data-act="eat"]').count()) throw new Error('open Ready sheet still offers Eat 1');
+        await closeSheet();
+      } finally {
+        await page.clock.setFixedTime(testTime);
+      }
+    });
+
+    await job('44 Every stock, Shop and plan mutation refreshes Shop, including Undo', 0, async () => {
+      const results = await page.evaluate(() => {
+        const input = (id, value) => { $(id).value = value; };
+        const add = text => { A['add-sheet'](); input('add-lines', text); A['save-add'](); };
+        const bought = id => A.bought({ id });
+        const actions = {
+          reset: () => { S.plan = []; A.reset(); },
+          'flavor-save (new)': () => { A['flavor-edit']({}); input('fl-name', 'Test sauce'); A['flavor-save']({}); },
+          'flavor-save (edit)': () => { A['flavor-edit']({ id: 'f1' }); input('fl-name', 'Test sauce'); A['flavor-save']({ id: 'f1' }); },
+          'flavor-delete': () => A['flavor-delete']({ id: 'f1' }),
+          'add-starters': () => A['add-starters'](),
+          eat: () => A.eat({ id: 'm1' }),
+          move: () => A.move({ id: 'm3' }),
+          toss: () => A.toss({ kind: 'ing', id: 'i1' }),
+          keep: () => A.keep({ kind: 'ing', id: 'i2' }),
+          'use-prepped': () => A['use-prepped']({ id: 'x1' }),
+          level: () => A.level({ id: 'i24' }),
+          'mark-out': () => A['mark-out']({ kind: 'ing', id: 'i1' }),
+          'not-anymore-confirm': () => A['not-anymore-confirm']({ kind: 'ing', id: 'i1', name: 'Chicken thigh' }),
+          'remove-expired-confirm': () => A['remove-expired-confirm']({ ids: 'ing:i2' }),
+          'save-add': () => add('Pechay 2 bunches'),
+          'save-leftover': () => { A['leftover-sheet'](); input('lo-name', 'Takeout'); A['save-leftover'](); },
+          'save-cooked': () => { A['cooked-sheet']({ id: 'r5' }); $('left').textContent = '2'; A['save-cooked']({ id: 'r5' }); },
+          'add-missing': () => A['add-missing']({ id: 'r14' }),
+          'add-shop': () => A['add-shop']({ name: 'Test item' }),
+          'plan-add': () => A['plan-add']({ id: 'r14' }),
+          'pick (add)': () => { A.picker(); $('[unused]'); document.querySelector('#pick-list [data-act="pick"][data-id="r14"]').click(); },
+          'pick (remove)': () => { A.picker(); document.querySelector('#pick-list [data-act="pick"][data-id="r4"]').click(); },
+          serv: () => A.serv({ id: 'b1', d: '1' }),
+          unplan: () => A.unplan({ id: 'b1' }),
+          'prep-step': () => { A.prepday(); document.querySelector('[data-act="prep-step"]').click(); },
+          'save-batch': () => { A['batch-done']({ id: 'b2' }); A['save-batch']({ id: 'b2' }); },
+          'save-made (sauce)': () => { A['made-sheet']({ kind: 'sauce', id: 'f1' }); A['save-made'](); },
+          'save-made (raw)': () => { A['made-sheet']({ id: 'p6' }); A['made-source']({ id: 'i1' }); A['save-made'](); },
+          'save-made (cooked)': () => { A['made-sheet']({ id: 'p1' }); A['save-made'](); },
+          bought: () => bought('s1'),
+          'bought (plan)': () => bought(S.shop.find(s => s.name === 'Pechay').id),
+          unbuy: () => { bought('s1'); A.unbuy({ id: S.bought[0].id }); },
+          'unshop (manual)': () => A.unshop({ id: 's1' }),
+          'unshop (plan)': () => A.unshop({ id: S.shop.find(s => s.src === 'plan').id }),
+          restock: () => A.restock(),
+          'clear-shop': () => A['clear-shop'](),
+          submit: () => { go('shop'); input('shop-add', 'Test item'); document.querySelector('[data-form="add-item"]').requestSubmit(); }
+        };
+        const snapshot = rows => JSON.stringify(rows.map(({ id, ...row }) => row));
+        const report = [];
+        const check = action => {
+          const shop = snapshot(S.shop);
+          // The fallback executes the original recompute when this test runs against 7d5cba0.
+          const expected = typeof planShopRows === 'function' ? planShopRows() : (syncPlanShop(), S.shop);
+          report.push({ action, equal: shop === snapshot(expected), state: clone(S) });
+        };
+        for (const [name, action] of Object.entries(actions)) {
+          try {
+            closeSheet();
+            S = freshState();
+            undoFn = null;
+            syncPlanShop();
+            render();
+            action();
+            check(name);
+            if (undoFn) {
+              $('toast-undo').click();
+              check(name + ' / Undo');
+            }
+          } catch (error) {
+            report.push({ action: name, error: error.message });
+          }
+        }
+        return report;
+      });
+      const stale = results.filter(x => !x.equal).map(x => x.action + (x.error ? ': ' + x.error : ''));
+      if (stale.length) throw new Error('Shop differs from fresh recompute after: ' + stale.join(', '));
+      const invalid = results.flatMap(x => relativeDateFields(x.state).map(field => x.action + ': ' + field));
+      if (invalid.length) throw new Error('relative dates after mutation: ' + invalid.slice(0, 8).join(', '));
+    });
+
+    await job('45 Every entry point preserves preparation class, safety class and clock', 0, async () => {
+      const failures = await page.evaluate(() => {
+        const errors = [];
+        const resetSample = () => { closeSheet(); S = freshState(); syncPlanShop(); render(); };
+        const must = (condition, text) => { if (!condition) throw new Error(text); };
+        const run = (label, test) => { try { resetSample(); test(); } catch (e) { errors.push(label + ': ' + e.message); } };
+        const check = (name, kind, preparation, foodType, remaining, options) => {
+          const item = S[kind].filter(lot => lot.name === name).at(-1);
+          must(item, name + ' missing from ' + kind);
+          must(item.foodType === foodType, name + ' stored as ' + item.foodType + ', expected ' + foodType);
+          if (kind === 'ready') must(item.cookedDate === localISO(), 'missing cookedDate');
+          else if (kind === 'ing') {
+            must(Boolean(item.prepared) === (preparation === 'prepared-raw'), 'wrong raw preparation state');
+            must(item.purchaseDate === (options?.sourceAge ? localISO(options.sourceAge) : localISO()), 'wrong bought date');
+          }
+          if (typeof classifyFood === 'function') {
+            const type = classifyFood(name, options);
+            must(type.kind === kind && type.preparation === preparation && type.foodType === item.foodType, 'record differs from classifier');
+            must(dateSignal(item, kind).remaining === remaining, 'wrong date limit');
+          }
+        };
+        const purchases = [
+          ['Chicken thigh', 'ing', 'raw', 'poultry', 2, 'g'],
+          ['Pechay', 'ing', 'raw', undefined, 5, 'bunches'],
+          ['Marinated chicken', 'ing', 'prepared-raw', 'poultry', 2, 'g'],
+          ['Cooked rice', 'ready', 'cooked', undefined, 3, 'cups']
+        ];
+        for (const entry of ['add-sheet', 'bought-other', 'bought']) {
+          for (const [name, kind, prep, foodType, remaining, unit] of purchases) run(entry + ' / ' + name, () => {
+            // Force creation so a fresh clock can be checked independently of the merge rule.
+            S[kind] = S[kind].filter(lot => lot.name !== name);
+            if (entry === 'bought') {
+              S.shop.push({ id: 'test-purchase', name, src: 'manual', amt: 2, unit });
+              A.bought({ id: 'test-purchase' });
+            } else {
+              A[entry]();
+              $('add-lines').value = name + ' 2 ' + unit;
+              A['save-add']();
+            }
+            check(name, kind, prep, foodType, remaining);
+          });
+        }
+        const made = id => A['made-sheet']({ id });
+        run('Made it / known prepared-raw', () => {
+          made('p6'); A['made-source']({ id: 'i1' }); A['save-made']();
+          check('Marinated chicken', 'ing', 'prepared-raw', 'poultry', 1, { sourceAge: -1 });
+        });
+        run('Made it / known cooked', () => {
+          made('p4'); A['save-made']();
+          check('Boiled eggs', 'ready', 'cooked', undefined, 3);
+        });
+        run('Made it / sauce', () => {
+          A['made-sheet']({ kind: 'sauce', id: 'f1' }); $('muse').value = localISO(1); A['save-made']();
+          check('Soy-Calamansi', 'prepped', 'prepared-raw', undefined, 1, { sauce: true });
+        });
+        const custom = (name, preparation) => {
+          A['custom-prep'](); $('prep-name').value = name; A['prep-name'](); A['classify-prep']({ v: preparation });
+        };
+        for (const [source, type] of [['Chicken thigh', 'poultry'], ['Pechay', undefined], ['Snapper', 'seafood'], ['Ground pork', 'ground'],
+          ['Fresh sausage', 'raw-sausage'], ['Liver', 'variety'], ['Pork chops', 'whole-cut']]) {
+          run('Made another prep-ahead / ' + source, () => {
+            S.ing.push({ id: 'source', name: source, foodType: type, amt: 4, unit: 'g', storage: 'Fridge', purchaseDate: localISO(-1) });
+            const name = 'Prepped ' + source;
+            custom(name, 'prepared-raw'); A['made-source']({ id: 'source' }); A['save-made']();
+            check(name, 'ing', 'prepared-raw', type, type === 'whole-cut' ? 2 : type ? 1 : null,
+              { preparation: 'prepared-raw', foodType: type, sourceAge: -1 });
+          });
+          run('Made another prep-ahead / expired ' + source, () => {
+            S.ing.push({ id: 'source', name: source, amt: 4, unit: 'g', storage: 'Fridge', purchaseDate: localISO(-5),
+              foodType: source === 'Chicken thigh' ? undefined : type, useBy: type ? undefined : localISO(-2) });
+            custom('Seasoned ' + source, 'prepared-raw');
+            must(document.querySelector('.prep-source[value="source"]').disabled, 'expired source was selectable');
+            A['made-source']({ id: 'source' });
+            must(!$('mq-input-0'), 'expired source reached save form');
+          });
+        }
+        run('Made another prep-ahead / cooked', () => {
+          custom('Test cooked batch', 'cooked'); A['save-made']();
+          check('Test cooked batch', 'ready', 'cooked', undefined, 3, { preparation: 'cooked' });
+        });
+        for (const [rid, left] of [['r2', 2], ['r4', 4], ['r5', 3]]) {
+          const r = recipe(rid);
+          const checkCooked = () => check(r.name, 'ready', 'cooked', undefined, left, { preparation: 'cooked' });
+          run('I cooked this / ' + r.name, () => { A['cooked-sheet']({ id: rid }); $('left').textContent = '2'; A['save-cooked']({ id: rid }); checkCooked(); });
+          run('prep-day Done / ' + r.name, () => {
+            S.plan.push({ id: 'test-batch', rid, servings: 2 });
+            A['batch-done']({ id: 'test-batch' }); A['save-batch']({ id: 'test-batch' }); checkCooked();
+          });
+        }
+        run('Leftovers / freezer', () => {
+          A['leftover-sheet'](); $('lo-name').value = 'Takeout'; $('lo-s').value = 'Freezer'; A['save-leftover']();
+          check('Takeout', 'ready', 'cooked', undefined, 90, { preparation: 'cooked' });
+        });
+        return errors;
+      });
+      if (failures.length) throw new Error(failures.join(' | '));
+    });
+
+    await job('46 Expired ready food appears only in Review across suggestion surfaces', 0, async () => {
+      const failures = await page.evaluate(() => {
+        const errors = [];
+        for (const storage of ['Fridge', 'Freezer']) {
+          closeSheet();
+          S = freshState();
+          const expired = S.ready.find(m => m.id === 'm4');
+          Object.assign(expired, { cookedDate: localISO(-100), storage, protein: 'Egg' });
+          const fresh = S.ready.find(m => m.id === 'm2');
+          const id = '[data-id="' + expired.id + '"]';
+          const deny = (surface, scope, positive) => {
+            if (!scope || scope.querySelector(id) || (positive && !scope.querySelector('[data-id="' + fresh.id + '"]'))) errors.push(storage + ' / ' + surface);
+          };
+          go('home'); deny('Home Ready to eat', $('eat-now'), true);
+          go('cook', { mode: 'instant' });
+          deny('Cook Heat & eat', [...document.querySelectorAll('main .card')].find(el => el.querySelector('h3')?.textContent === 'Heat & eat'), true);
+          go('kitchen', { seg: 'ready' }); deny('Kitchen Ready', document.querySelector('main'), true);
+          S.kq = 'Cooked rice'; render(); deny('Kitchen search', document.querySelector('main'));
+          flavorSheet('f1');
+          const pairing = $('sheet').querySelector('.status-box');
+          if (!pairing || !pairing.textContent.includes(fresh.name) || pairing.textContent.includes(expired.name)) errors.push(storage + ' / flavor pairing');
+          closeSheet();
+          go('cook', { mode: 'flavors' });
+          const prep = [...document.querySelectorAll('#prep-aheads .row')].find(el => el.textContent.includes('Cooked rice'));
+          if (!prep || prep.textContent.includes('Ready:')) errors.push(storage + ' / prep-ahead stock hint');
+          S.cq = 'Cooked rice'; render();
+          const searchHint = [...document.querySelectorAll('main .row')].find(el => el.querySelector('.row-title')?.textContent === 'Cooked rice');
+          if (!searchHint || searchHint.textContent.includes('Ready:')) errors.push(storage + ' / Cook search prep-ahead hint');
+          if (haveLot('Cooked rice') === expired || cookPlan(recipe('r2'), 1).some(row => row.lot === expired)) errors.push(storage + ' / recipe stock and deduction');
+          go('kitchen', { filter: 'soon' });
+          if (!document.querySelector('main ' + id) || document.querySelector('main [data-act="eat"]' + id)) errors.push(storage + ' / Review row');
+          readySheet(expired.id);
+          if ($('sheet').querySelector('[data-act="eat"]')) errors.push(storage + ' / Review details');
+        }
+        return errors;
+      });
+      if (failures.length) throw new Error(failures.join(' | '));
+    });
+
     if (cfg.scheme === 'dark' && cfg.w === 390 && SHOTS) {
       await page.screenshot({ path: path.join(SHOTS, 'proto-13-kitchen-dark.png') });
     }

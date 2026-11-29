@@ -43,12 +43,16 @@
       "PASS 39 Source picker includes Chicken thigh added through Kitchen",
       "PASS 40 Stock actions and Undo immediately refresh planned Shop rows",
       "PASS 41 Buying Cooked rice adds Ready food and leaves raw Rice Out",
-      "PASS 42 A typed fridge use-by can only shorten the cooked default"
+      "PASS 42 A typed fridge use-by can only shorten the cooked default",
+      "PASS 43 Absolute clocks advance across midnight and Keep expires",
+      "PASS 44 Every stock, Shop and plan mutation refreshes Shop, including Undo",
+      "PASS 45 Every entry point preserves preparation class, safety class and clock",
+      "PASS 46 Expired ready food appears only in Review across suggestion surfaces"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2902,
+    "textSamples": 2903,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat 1\"",
@@ -163,12 +167,16 @@
       "PASS 39 Source picker includes Chicken thigh added through Kitchen",
       "PASS 40 Stock actions and Undo immediately refresh planned Shop rows",
       "PASS 41 Buying Cooked rice adds Ready food and leaves raw Rice Out",
-      "PASS 42 A typed fridge use-by can only shorten the cooked default"
+      "PASS 42 A typed fridge use-by can only shorten the cooked default",
+      "PASS 43 Absolute clocks advance across midnight and Keep expires",
+      "PASS 44 Every stock, Shop and plan mutation refreshes Shop, including Undo",
+      "PASS 45 Every entry point preserves preparation class, safety class and clock",
+      "PASS 46 Expired ready food appears only in Review across suggestion surfaces"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2902,
+    "textSamples": 2903,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
@@ -283,12 +291,16 @@
       "PASS 39 Source picker includes Chicken thigh added through Kitchen",
       "PASS 40 Stock actions and Undo immediately refresh planned Shop rows",
       "PASS 41 Buying Cooked rice adds Ready food and leaves raw Rice Out",
-      "PASS 42 A typed fridge use-by can only shorten the cooked default"
+      "PASS 42 A typed fridge use-by can only shorten the cooked default",
+      "PASS 43 Absolute clocks advance across midnight and Keep expires",
+      "PASS 44 Every stock, Shop and plan mutation refreshes Shop, including Undo",
+      "PASS 45 Every entry point preserves preparation class, safety class and clock",
+      "PASS 46 Expired ready food appears only in Review across suggestion surfaces"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2851,
+    "textSamples": 2852,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat 1\"",
@@ -403,12 +415,16 @@
       "PASS 39 Source picker includes Chicken thigh added through Kitchen",
       "PASS 40 Stock actions and Undo immediately refresh planned Shop rows",
       "PASS 41 Buying Cooked rice adds Ready food and leaves raw Rice Out",
-      "PASS 42 A typed fridge use-by can only shorten the cooked default"
+      "PASS 42 A typed fridge use-by can only shorten the cooked default",
+      "PASS 43 Absolute clocks advance across midnight and Keep expires",
+      "PASS 44 Every stock, Shop and plan mutation refreshes Shop, including Undo",
+      "PASS 45 Every entry point preserves preparation class, safety class and clock",
+      "PASS 46 Expired ready food appears only in Review across suggestion surfaces"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2851,
+    "textSamples": 2852,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",

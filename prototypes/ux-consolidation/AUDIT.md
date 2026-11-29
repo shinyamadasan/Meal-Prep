@@ -229,8 +229,9 @@ captures them mid-flow.
 ## 8. Self-test and accessibility (re-run after review)
 
 Method: [`selftest.js`](selftest.js) runs Playwright (Chromium) against the file directly with
-`isMobile` + `hasTouch`. Every non-`file:` request is logged and aborted. It clicks only visible labels
-and accessible names (`getByRole('button', { name })`, `getByLabel`). It runs four configurations:
+`isMobile` + `hasTouch`. Every non-`file:` request is logged and aborted. The everyday jobs click visible labels and accessible names (`getByRole('button', { name })`,
+`getByLabel`). The class regressions also invoke the real handlers with isolated state fixtures and
+advance the page clock. The suite runs four configurations:
 390×844 light, 390×844 dark, 360×780 light and 360×780 dark (`colorScheme`). After each step it
 measures every visible element across about 30 screens, sheets and toasts. Raw output:
 [`selftest-results.json`](selftest-results.json). The re-check used Playwright 1.61.
@@ -241,10 +242,10 @@ inspected Kitchen › Ready and the marinated chicken sheet at 390px.
 
 | Config | Jobs | Console errors | Network requests | Horizontal scroll |
 |---|---|---|---|---|
-| 390×844 light | 42/42 pass | 0 | 0 | none |
-| 390×844 dark | 42/42 pass | 0 | 0 | none |
-| 360×780 light | 42/42 pass | 0 | 0 | none |
-| 360×780 dark | 42/42 pass | 0 | 0 | none |
+| 390×844 light | 46/46 pass | 0 | 0 | none |
+| 390×844 dark | 46/46 pass | 0 | 0 | none |
+| 360×780 light | 46/46 pass | 0 | 0 | none |
+| 360×780 dark | 46/46 pass | 0 | 0 | none |
 
 The jobs are the 8 everyday jobs in §2, plus: (9) Flavor authoring (empty-name error, add, edit,
 delete, Undo, Freezer-friendly filter, starter prompt that never re-offers a deleted starter and
@@ -302,6 +303,19 @@ declared and inherited raw protein classes, the source picker after Kitchen Add,
 Undo after each stock action, cooked rice purchase receipts, and use-by dates that only shorten
 the cooked fridge window. All six jobs fail on `60b830f` in all four configurations.
 
+Class regressions against `7d5cba0` (§10, jobs 43–46):
+
+| Job | Coverage | Failure on `7d5cba0` |
+|---|---|---|
+| 43 | Absolute dates in seed state, a fridge/freezer round trip, and two days of aging with the Kitchen and a Ready sheet open. Keep and Still good end at midnight. | Ready seeds, cooked prep and history stored relative counts. |
+| 44 | Each stock, Shop or plan mutation handler, including servings, picker add/remove, receipts, corrections, and available Undo actions. Compare the resulting Shop with a fresh recompute and inspect the whole state for relative date fields after each action. | Changing servings left the planned quantities stale. Other handlers also left the list out of sync with a fresh recompute. |
+| 45 | Kitchen Add, Bought something else?, check-off, named and custom Made it, I cooked this, prep-day Done and manual leftovers. Checks the stored collection, preparation, safety class and dates. Exercises all declared raw safety classes as custom sources, including rejection after expiry. | Chicken thigh lost its poultry class, freeform Cooked rice went to Ingredients, a custom prep accepted an expired poultry lot, and cooked recipe/leftover records lacked cooked dates. |
+| 46 | Expired fridge and freezer Ready records across Home, Heat & eat, Kitchen and its search, flavor pairings, prep-ahead hints and recipe stock/deductions. Review and its record sheet offer no Eat 1 for either record. | Expired batches reached suggestion lists, flavor pairings and Eat 1 on the record sheet. |
+
+All four class jobs fail on `7d5cba0` in all four configurations. Existing jobs 25 and 37 changed
+only their fixtures for the date model. Job 25 sets today's `keptOn` to simulate a concurrent
+change, and job 37 drops its redundant `days: 0` field because it already has a printed use-by.
+
 Jobs 2, 3, 4, 6, 10 and 11 also gained checks for the second-review fixes: the cook sheet's deductions
 (tuna 2 → 1 can, cooked rice 3 → 2 cups, untracked Cucumber unticked and still in Kitchen afterwards,
 Soy sauce listed as a staple that is not deducted); picker search, Low effort and View; the live prep-day
@@ -315,10 +329,10 @@ held to 4.5:1, with no large-text allowance):
 
 | Config | Text samples | Lowest text ratio | Text < 4.5 |
 |---|---|---|---|
-| 390×844 light | 2,902 | 4.65 (primary button text) | 0 |
-| 390×844 dark | 2,902 | 4.80 (recipe initial tile) | 0 |
-| 360×780 light | 2,851 | 4.65 | 0 |
-| 360×780 dark | 2,851 | 4.80 | 0 |
+| 390×844 light | 2,903 | 4.65 (primary button text) | 0 |
+| 390×844 dark | 2,903 | 4.80 (recipe initial tile) | 0 |
+| 360×780 light | 2,852 | 4.65 | 0 |
+| 360×780 dark | 2,852 | 4.80 | 0 |
 
 **Non-text UI contrast** (WCAG 1.4.11, held to 3:1). The self-test now measures five kinds of element.
 The **focus ring** is the `--focus` outline that sits 2px outside every visible button, input, select,
@@ -452,8 +466,10 @@ belongs in its own reviewed app task (for example, treating a compound hyphenate
   finding that *I cooked this* offered to deduct expired Pechay.
 - *Raw clocks.* The prototype counts prepared-raw sources from their bought date. It will use
   thaw-history-aware clocks from `shared/foodSafety.js` after TASK-103.
-- *Cooked use-by.* A typed use-by can only shorten the 3-day fridge or 90-day freezer default for a
-  cooked prep-ahead. The 4-day fridge cap still applies.
+- *Cooked use-by.* The app's manual Ready form takes shelf-life days. Typing 4 gives a four-day
+  fridge window. The prototype's optional use-by is a calendar date. It can only shorten the
+  three-day fridge default or the 90-day freezer default. Recipe batches use their recipe's
+  storage limits and the app's four-day fridge cap.
 - *Cooked prep-ahead purchases.* The app's `stockPurchasedGroceryItem()` buys the exact name as
   pantry stock. The prototype logs a measured Cooked rice purchase in Ready as cooked today.
   For a row without an amount, check-off opens the prep-ahead sheet to enter portions. Both paths
@@ -478,7 +494,7 @@ four configurations before the fixes.
 
 | Job | Finding | Fix in the prototype |
 |---|---|---|
-| 34 | A typed use-by could give fridge Ready food ten days, and the freezer default was 60 | **Cooked on** defaults to today and accepts earlier dates. `readyDaysLeft()` uses the 3-day fridge and 90-day freezer defaults from `shared/readyFoodContract.js`. A typed use-by can shorten either window. |
+| 34 | A typed use-by could give fridge Ready food ten days, and the freezer default was 60 | **Cooked on** defaults to today and accepts earlier dates. `dateSignal()` uses the 3-day fridge and 90-day freezer defaults from `shared/readyFoodContract.js`. A typed use-by can shorten either window. |
 | 35 | A prepared-raw lot with blank use-by skipped the source picker and its clock | Pick the raw lot or lots used. A batch carries the oldest bought date, the earliest limit and the strictest applicable safety class. An earlier typed use-by still applies. Saving deducts each source and rechecks that it's available. Undo restores those sources and removes the prepared lot. **Not from kitchen stock** states that it creates a new lot bought today. |
 | 36 | Eating the last Cooked rice portion left Shop stale | **Eat 1** uses the existing `syncPlanShop()` refresh after deducting the portion. Shop keeps the two rice rows distinct when both are needed. Undo restores stock and refreshes Shop through the same function. |
 
@@ -492,3 +508,21 @@ four configurations before the fixes.
 | 40 | Stock mutations and their Undo refresh plan-derived Shop rows through `syncPlanShop()`. Shop keeps cooked rice and made sauces distinct from their raw or plain alternatives. |
 | 41 | A Shop purchase stocks the exact row identity. Cooked rice goes to Ready and its receipt leaves the raw Rice staple alone. |
 | 42 | A typed cooked use-by can only shorten the fridge default. |
+
+
+**Structural rework after `7d5cba0`**
+
+- Stock and history store calendar dates. `dateSignal()` derives the remaining time and attention
+  tier for pantry lots, sauces and Ready food. Moving a Ready batch changes storage and keeps the
+  original cooked date, like `setCookedStorage()`. The midnight refresh updates the open view and
+  date-sensitive sheets. `keptOn` suppresses an Expired or Check alert for the current day.
+- Stock, plan and Shop writes and Undo finish through `commit()`. It recomputes the planned Shop
+  rows and renders the active screen. A deliberate Shop removal or Clear stores a dismissal for
+  the derived row so a refresh preserves that action. Undo restores the row.
+- `classifyFood()` uses existing prep-ahead definitions and declared stock classes. Purchases, Made
+  it and cooked batches use the same record constructor. Named and custom prepared-raw paths share
+  source validation at selection and save. Inherited dates and the oldest source bought date carry
+  through to the new lot.
+- `readyAvailable()` applies the Ready suggestion filter to Home, Heat & eat, Kitchen, recipe stock
+  and flavor pairings. Past-window freezer batches appear in Review as Check. Ready batches past a
+  fridge window or typed use-by appear in Review as Expired. Neither gets an Eat 1 action.
