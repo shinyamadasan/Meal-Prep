@@ -808,9 +808,10 @@ fish, or a food the bridge cannot classify".
     "Sabaw ng isda" and "Sabaw ng hipon" read as fish again (typed produce or condiment is
     `food_type_conflict`, as at 798e88e).
   - **False positives fixed (should-fix 3):** "Buko meat" and "Beyond meat" (right before "meat"),
-    "Meat pie crust" (right after), "Siomai wrapper(s)" (a wrapper after a ground-meat word),
+    "Meat pie crust" (right after), "Siomai / shumai / lumpia wrapper(s)" (review 9: only those; "Mince wrapper" stays ground),
     "Drumsticks (moringa)" / "Drumsticks (malunggay)" and "Kidney beans" (fixed non-meat forms; the
-    rest of the name is still read: "Kidney beans with pork" is pork). Left as they are (stricter
+    rest of the name is still read: "Kidney beans with pork" is pork; review 9: "Pork kidney beans" keeps
+    the kidney). Left as they are (stricter
     only, accepted): "Jarred liver spread", "Liver spread", "Pork and beans", "Crab sticks".
 - **The stricter fridge limit wins, on writes and reads (review 4 MF-2, review 5 MF-B/MF-C).** Where
   the shared rule is missing or looser than the bridge's name-only rule, the bridge uses the

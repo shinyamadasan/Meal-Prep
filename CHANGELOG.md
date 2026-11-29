@@ -2577,3 +2577,15 @@ findings (recorded, not fixed):
   - F1 A lot without `storage` whose name INGREDIENT_DB can place is merged with the inferred
     storage stated back; a lot it cannot place is unknown and refused (TASK-092 rule, unchanged).
 → status set to `review` in TASKS.md
+
+## TASK-099 — STRICT review 9 must-fix (Claude, trivial fix, 2026-11-29)
+
+- `nameSafety.js`: removed the `NAME_ONLY_GROUND.clearAfter` wrapper clear, which cleared every ground word
+  ("Hamburger wrapper", "Mince wrapper", "Giniling wrapper", "Meatball wrappers", "Burger patty wrapper",
+  "Ground meat wrapper" — looser than 798e88e and a560a46). Replaced with a `FIXED_NON_MEAT` form for
+  siomai / shu mai / lumpia(ng) (shanghai) wrapper(s) only.
+- Review 9 should-fix 1: the "kidney beans" clear no longer applies when a meat word sits right before it
+  ("Pork kidney beans", "Beef kidney beans" keep the 2-day variety-meat clock).
+- Tests: `test/mcp-review8.node.js` SF3 test extended (six ground-word wrappers read ground/2; pork/beef kidney
+  beans read variety/2; shumai, lumpia and lumpiang shanghai wrappers clear).
+- README: should-fix 3 bullet updated.

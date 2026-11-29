@@ -164,9 +164,7 @@ const NAME_ONLY_GROUND = { safetyClass: 'ground', days: 2, match: new RegExp('\\
   'giniling', 'hamburgers?', 'stew[ -]+meats?', 'mince', 'meat[ -]?balls?', '(?:burger[ -]+)?patty', 'patties',
   // Review 7 MF-2 / should-fix 3: ground meat named as such, and Filipino ground-meat products.
   '(?:ground|minced?)[ -]+meats?', 'embutido', 'siomai', 'shu[ -]?mai', 'lumpia(?:ng)?[ -]+shanghai', '(?:lumpia|shanghai)[ -]+fillings?'
-].join('|') + ')\\b', 'i'),
-// Review 8 should-fix 3: a siomai / shumai / lumpia wrapper is a dough sheet, not ground meat.
-clearAfter: /^[ -]+wrappers?\b/i };
+].join('|') + ')\\b', 'i') };
 // Meat and fish words the shared regex does not list. Sardines and anchovies are left out on purpose:
 // they are commonly canned and kept on the counter.
 const NAME_ONLY_EXTRA = [
@@ -258,7 +256,10 @@ const FIXED_NON_MEAT = new RegExp([
   // Review 8 should-fix 2: only these broths ("sabaw ng isda" and "sabaw ng hipon" read as fish).
   '\\bsabaw[ -]+ng[ -]+(?:manok|baka|baboy|buto|gulay)\\b',
   // Review 8 should-fix 3: moringa pods named "drumsticks (moringa)", and kidney beans.
-  '\\bdrumsticks?[ -]*\\(\\s*(?:moringa|malunggay)\\s*\\)', '\\bkidney[ -]+beans?\\b'
+  '\\bdrumsticks?[ -]*\\(\\s*(?:moringa|malunggay)\\s*\\)', '(?<!\\b(?:pork|beef|lamb|veal|goat|chicken|baboy|baka|kambing)[ -]+)\\bkidney[ -]+beans?\\b',
+  // Review 9 MF-1: only a siomai / shumai / lumpia wrapper is a dough sheet; other ground words keep their clock.
+  // Review 9 should-fix 1: a meat word right before kidney beans keeps the kidney ("Pork kidney beans").
+  '\\b(?:siomai|shu[ -]?mai|lumpia(?:ng)?(?:[ -]+shanghai)?)[ -]+wrappers?\\b'
 ].join('|'), 'gi');
 
 // A false friend must follow the meat word as one phrase: only spaces or hyphens between, with at most

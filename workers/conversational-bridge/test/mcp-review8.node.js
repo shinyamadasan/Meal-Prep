@@ -313,14 +313,18 @@ test('SF2: "Sabaw ng isda" and "Sabaw ng hipon" read as fish again; the listed b
 test('SF3: buko / Beyond meat, meat pie crust, siomai wrappers, moringa drumsticks and kidney beans are not meat', async () => {
   for (const [name, foodType] of [['Buko meat', 'produce'], ['Beyond meat', 'pantry'], ['Meat pie crust', 'bread-grain'], ['Siomai wrapper', 'bread-grain'],
     ['Siomai wrappers', 'bread-grain'], ['Drumsticks (moringa)', 'produce'], ['Drumsticks (malunggay)', 'produce'], ['Moringa drumsticks', 'produce'],
-    ['Kidney beans', 'produce'], ['Red kidney beans', 'pantry']]) {
+    ['Kidney beans', 'produce'], ['Red kidney beans', 'pantry'], ['Shumai wrappers', 'bread-grain'], ['Lumpia wrapper', 'bread-grain'],
+    ['Lumpiang shanghai wrapper', 'bread-grain']]) {
     assert.equal(reads(name), null, name);
     ok(await bridge().call('add_pantry_item', { name, foodType, storage: 'fridge' }), name);
   }
   // Only the word they belong to is cleared; the documented stricter-only names stay as they are.
   for (const [name, expected] of [['Kidney', 'variety/2'], ['Pork kidney', 'variety/2'], ['Kidney beans with pork', 'whole-cut/3'], ['Siomai', 'ground/2'],
     ['Beyond meat and chicken', 'poultry/2'], ['Buko meat with shrimp', 'seafood/2'], ['Drumsticks', 'poultry/2'], ['Jarred liver spread', 'variety/1'],
-    ['Liver spread', 'variety/1'], ['Pork and beans', 'whole-cut/3'], ['Crab sticks', 'seafood/1']]) {
+    ['Liver spread', 'variety/1'], ['Pork and beans', 'whole-cut/3'], ['Crab sticks', 'seafood/1'],
+    // Review 9: the wrapper clear is siomai / shumai / lumpia only; a meat word before kidney beans keeps the kidney.
+    ['Mince wrapper', 'ground/2'], ['Hamburger wrapper', 'ground/2'], ['Giniling wrapper', 'ground/2'], ['Meatball wrappers', 'ground/2'],
+    ['Burger patty wrapper', 'ground/2'], ['Ground meat wrapper', 'ground/2'], ['Pork kidney beans', 'variety/2'], ['Beef kidney beans', 'variety/2']]) {
     await assertReadsAsMeat(name, expected);
   }
 });

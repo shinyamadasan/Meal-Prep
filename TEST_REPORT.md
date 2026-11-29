@@ -1936,3 +1936,12 @@ self-review/qa: Code Health and the applicable AI checks in `QA.md` passed: app.
   requestId, expectedRevision and updateTime guards unchanged; every refusal throws before the
   commit (zero writes, no request record); no debug leftovers; removed helpers have no callers.
 untested: production Firestore, live ChatGPT, coverage instrumentation.
+
+## TASK-099 — STRICT review 9 must-fix (Claude, 2026-11-29)
+
+- `node --check` nameSafety.js: clean. `git diff --check`: clean.
+- `npm run test:bridge`: 512 passed, 0 failed.
+- Mutation: restoring the a/8f7d35b `nameSafety.js` (broad wrapper clear, kidney clear without the meat-word
+  guard) → 1 failing test (the extended SF3 test); restored fix → 512/512.
+- `npm run test:ledger-contract`: 13 passed. `npm test` not re-run: this fix touches only bridge files, which
+  the Playwright suite does not load (round 8 run on 8f7d35b: 910/912, only the two known failures).
