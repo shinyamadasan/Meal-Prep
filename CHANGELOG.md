@@ -5,6 +5,104 @@
 
 ---
 
+## TASK-099 — STRICT review 7 rework: MF-1, MF-2, should-fixes 1-5 (branch: task-099-register-edit; on 798e88e)
+Builder: Claude sub-agent standing in for Codex. Bridge only (`workers/conversational-bridge`) plus
+this file and TEST_REPORT.md: no `app.js`, `shared/`, ledger or `index.html` change; no deploy.
+Commits: `0dd4dbd` (implementation + pinned tests updated), `82ea452` (new
+`test/mcp-review7.node.js`), then README and this entry.
+- **MF-1 (Claude's decision as tech lead, applying D-093 "name words only tighten").** A declared
+  or stored `foodType: 'cooked'` never removes a raw clock the name gives. `nameSafety.js`:
+  `namedOrTypedCooked` is replaced by `namedCooked(name)` — the name must say cooked / leftover(s)
+  and must NOT also say raw, uncooked, marinated, marinade, fresh, cut(s), pack(s), bone(s), half- /
+  par- / semi-cooked, partly / partially, or "for <dish>"; the `record.foodType === 'cooked'` branch
+  is gone. New `governingNameRule(record, today)` is the one name rule after that yield, and
+  `stricterNameClock` no longer takes `{ yieldToCooked }`: the read path (`inventory.js`
+  `pantrySafety`), `readFridgeLimit`, the add path (`fridgeClock`, past-limit, printed-date checks,
+  the shelf-life cap) and `fridgeLifeFor` all use the same yield, so **writes and reads agree**.
+  Repros, each typed `cooked`, fridge, bought D0, and untyped app-shaped (category '' and Protein):
+  "Raw chicken adobo cut", "Raw shrimp for curry", "Uncooked chicken adobo", "Marinated chicken
+  adobo", "Chicken for curry", "Raw fish soup pack", "Chicken soup bones" read expired (not usable)
+  on D+3; "Cooked chicken curry" / "Leftover pork stew" keep 4 days (stored shelf life 4, a bought
+  date 3 days back accepted).
+- **Pinned "Chicken Curry typed cooked" test changed (intended).** Typed `cooked` it is now the
+  2-day poultry clock on the write (`shelfLifeDays` 2, bought 3 days back `past_safety_limit`) and
+  on the read (expired / past-safety-limit on D+3; before: usable on the 4-day cooked rule, and a
+  chat-registered one showed "estimated window passed" D+3-D+4). This resolves the review-6
+  "write path does not yield" finding the other way: neither path yields to a declared type.
+- **Tool description (`src/mcp.js`, `add_pantry_item`).** Besides routing ready-to-eat food to
+  `record_ready_food`, it now says a cooked dish whose name names raw poultry, fish or meat is held
+  to the raw clock even with `foodType: 'cooked'` unless the name says cooked or leftover (and not
+  raw / uncooked / marinated / fresh / cut / pack / bones / "for <dish>"); that a known canned or
+  shelf meat name in the fridge needs `foodType` (an opened can is `cooked`); `unreadable_name`
+  (ask the user to retype); and that jarred clears only fish and a raw / uncooked / fresh word
+  blocks the canned clear.
+- **MF-2.** Bare `meat` / `meats` (whole cut, 3 days), cleared only by "coconut / imitation /
+  plant-based meat" right before and "meat tenderizer / tenderiser / substitute / alternative /
+  analogue", "meat-free" right after; "ground / minced / mince meat" are 2-day ground.
+  `DB_DERIVED_RULES`: built once at module load from `INGREDIENT_DB` — every entry whose shared
+  fridge class (`pantryFridgeSafety` on the entry as a fridge lot) is poultry, seafood, ground,
+  whole-cut, raw-sausage, variety or cured-processed adds its name and aliases (lowercased,
+  word-bounded, optional plural s, parenthesised parts split) with **that entry's class and fridge
+  limit**. The hand-written lists stay. "Karne ng baka", "Karne ng baboy", "Raw meat", "Meat",
+  "Ground meat", "Minced meat", "Mixed meat" typed `produce` -> `food_type_conflict`; "Coconut
+  meat" typed produce accepted.
+- **Should-fix 1.** `knownNameMeatWords(name, today)`: a known (exact or alias) name with no shared
+  fridge rule whose words read as raw meat, fish or cured meat ("Tuna flakes", "Tuna in oil", "Tuna
+  in water", "Corned beef", "Karne norte", "Palm corned beef", "Beef cubes") needs `foodType` in the
+  fridge: `add_pantry_item` (given or inferred storage fridge) and `update_pantry_item` moving it
+  into the fridge with no stored or sent type -> `needs_food_type` (message: ask the user; an opened
+  can is `cooked`). `foodTypeConflict` takes the lot's storage: in the fridge a non-safety type on
+  such a name conflicts; a safety type governs the clock. Counter / freezer unchanged (no type).
+- **Should-fix 2.** `normalizeNameForMatch`: NFKC, `\p{Cf}` (zero-width space / joiner, word
+  joiner, soft hyphen, BOM) and U+180E removed, camelCase and `_` as spaces, typographic
+  apostrophes, lowercased — for matching only; the name is stored as given. The known-name check
+  stays on the trimmed exact name (as the shared rules read it), so "Chicken_Breast" is read by the
+  words, never treated as the known Chicken Breast that the shared read would not recognise.
+  `isUnreadableName`: Latin mixed with Cyrillic or Greek letters -> new refusal `unreadable_name`
+  on `add_pantry_item` (ask the user to retype).
+- **Should-fix 3.** New words: whole cut spareribs, tenderloin, ribeye / rib eye, soup bones,
+  trotters, cerdo; variety bone marrow, sisig; poultry drumstick(s), wing(s), thigh(s), pollo,
+  poulet, "breast" alone or with cut words only; seafood frog legs, crabmeat, langoustine, abalone,
+  uni, roe, ikura, sashimi, ceviche, lox, gravlax, surimi, tinapa, sapsap, tamban, dilis, dulong,
+  espada, dalag, pampano, talakitok, bisugo, pescado(s), camarones; ground embutido, siomai /
+  shumai, lumpia / shanghai filling, lumpiang shanghai; cured hamonado (2); fish-or-meat kikiam,
+  tartare, carpaccio. Fixed non-meat forms: drumstick leaves / pods, moringa / malunggay
+  drumsticks, Carabao mango(es), winged / wing beans, "sabaw ng ..."; bagoong / patis are false
+  friends after a seafood word and "bagoong" / "fermented" before one clears it (these came up
+  because should-fix 1 now reads known aliases such as "drumstick leaves", "Carabao mango",
+  "shrimp bagoong", "sabaw ng baka").
+- **Should-fix 4.** A raw / uncooked / fresh word anywhere blocks the canned clear; jarred / jar
+  forms clear only seafood-class words; "style" / "styled" between never clears.
+- **Should-fix 5.** `cookedTypeNote`: `past_safety_limit` (add and update) and
+  `unsafe_printed_date` on a lot typed `cooked` whose clock comes from the name
+  (`stricterNameClock(...).fromName`) say the name names raw poultry, fish or meat, ask the user
+  whether it is cooked, and point cooked ready-to-eat food to `record_ready_food`.
+- **Tests.** New `test/mcp-review7.node.js` (11 tests); `mcp-food-type.node.js` (Chicken Curry
+  pin, "Chicken eggs and liver" now variety/1), `mcp-safety.node.js` (parity: "Smoked Sausage"
+  gains a 7-day cured clock, verdict unchanged), `mcp-pantry-items.node.js` ("Jarred liver spread"
+  -> "Canned liver spread" in the cleared list) updated for the intended changes.
+- **Behaviour changes for names that previously needed no extra input (all stricter):**
+  - Known canned / shelf meat names in the FRIDGE ("Tuna flakes", "Tuna in oil", "Tuna in water",
+    "Corned beef", "Karne norte", "Palm corned beef", "Beef cubes") now need `foodType`.
+  - Unknown names now read as raw protein that did not before (so they need a safety type, and a
+    non-safety type is `food_type_conflict`): bare "meat"; INGREDIENT_DB-derived words ("karne",
+    "baka", "baboy", "sugpo", "calamares", "alimasag", "tahong", "franks", "jamon", ...); the
+    should-fix 3 words; "Jarred chicken / pork / liver spread"; "Canned-style ..."; "Canned raw
+    ...". Workaround as before: say canned or tinned (jarred for fish).
+  - Shorter limits: "liver" / "atay" read 1-day variety and crab / mussel / clam words 1-day
+    seafood in unknown names (the DB limit; before 2). "Smoked Sausage" gains a 7-day cured clock
+    (before none).
+  - A lot typed `cooked` whose name names raw poultry / fish / meat and does not say cooked /
+    leftover (e.g. "Chicken Curry") runs on the raw clock on read and write.
+  - Names mixing Latin with Cyrillic / Greek letters are refused (`unreadable_name`).
+  - None of these loosen anything: every change only adds a refusal, a question or a shorter clock.
+- **Docs.** README: the cooked-leftover yield paragraph rewritten (MF-1, writes = reads, behaviour
+  change, cooked-type wording), friction workaround (jarred fish only), and a new "Review 7 name
+  rules" bullet (meat words, DB-derived words, known canned names in the fridge, normalisation,
+  `unreadable_name`, new words, canned rules).
+blockers: none for review.
+→ status stays `review` in TASKS.md (not changed by this builder)
+
 ## TASK-099 — D-093 foodType + STRICT review 6 fixes, finished (branch: task-099-register-edit; on 13ccb91)
 Builder: Claude sub-agent standing in for Codex. Bridge only (`workers/conversational-bridge`) plus
 this file and TEST_REPORT.md: no `app.js`, `shared/`, ledger or `index.html` change; no deploy.

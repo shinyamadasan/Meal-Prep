@@ -716,8 +716,58 @@ fish, or a food the bridge cannot classify".
   fish named without saying so, such as "Mackerel in tomato sauce", "Pork and beans", "Vienna
   sausage", "Liver spread", "Beef jerky" or "Bacon bits", reads as meat: typed `pantry` it is
   `food_type_conflict`, typed `cured-meat` it is refused on the counter (`unsafe_storage`).
-  **Workaround:** have the user say canned, tinned or jarred next to the meat word ("Canned pork and
-  beans", "Jarred liver spread"), which records it on the counter, or record it in the app.
+  **Workaround:** have the user say canned or tinned next to the meat word ("Canned pork and beans",
+  "Canned liver spread"; jarred works for fish only since review 7), which records it on the
+  counter, or record it in the app.
+- **Review 7 name rules (STRICT review 7, `nameSafety.js`).**
+  - **Bare meat words (MF-2):** `meat` / `meats` read as raw meat (whole cut, 3 days): "Raw meat",
+    "Meat", "Mixed meat", "Meat for sinigang"; "Ground meat", "Minced meat", "Mince meat" are 2-day
+    ground. Cleared only by "coconut meat", "imitation meat", "plant-based meat" (right before) and
+    "meat tenderizer / tenderiser / substitute / alternative", "meat-free" (right after); the veggie
+    words still clear what follows them ("Meat-free sausages"). "Luncheon meat" stays 3-day cured.
+  - **INGREDIENT_DB-derived words (MF-2):** at module load, every `INGREDIENT_DB` entry whose shared
+    fridge class is a raw-protein class (poultry, seafood, ground, whole cut, raw sausage, variety,
+    cured) adds its name and aliases (lowercased, word-bounded, optional plural s; "Pork Belly
+    (Liempo)" gives "pork belly" and "liempo") as name words with **that entry's class and fridge
+    limit** (`DB_DERIVED_RULES`). So "Karne ng baka", "Karne ng baboy", "Baka strips", "Sugpo heads",
+    "Calamares rings" read as raw protein. The hand-written lists stay. **Behaviour change:** words
+    from entries with a 1-day limit now read 1 day in unknown names ("liver", "atay" 1-day variety;
+    "crab", "alimasag", "tahong", "mussels", "clams", "halaan" 1-day seafood; before 2), and "Smoked
+    Sausage" (which the shared rules exclude from raw sausage and give no limit) gets the 7-day cured
+    clock of the Hotdog alias "sausage" (stricter only; the parity fixture verdict is unchanged).
+  - **Known canned / shelf names in the fridge (should-fix 1):** a name `INGREDIENT_DB` knows whose
+    entry has no shared fridge rule but whose words read as raw meat, fish or cured meat ("Tuna
+    flakes", "Tuna in oil", "Tuna in water", "Corned beef", "Karne norte", "Beef cubes") needs
+    `foodType` in the fridge (`needs_food_type`; an opened can is `cooked`), on `add_pantry_item`
+    and when `update_pantry_item` moves it into the fridge. The declared type then governs: a
+    non-safety type in the fridge is `food_type_conflict`, a safety type sets the clock. On the
+    counter or in the freezer these names need no type, as before. **Behaviour change:** these
+    names used to be accepted in the fridge with no type and no limit.
+  - **Names are normalised before matching (should-fix 2):** NFKC (full-width letters), invisible
+    format characters removed (zero-width space / joiner, word joiner, soft hyphen: `\p{Cf}`), `_`
+    and camelCase boundaries as spaces. "Chicken_thighs", "ChickenThighs", "Chic<zero-width
+    space>ken" and full-width "ｃｈｉｃｋｅｎ" read as poultry. The name is stored exactly as given.
+    The known-name check stays on the exact trimmed name (as the shared rules read it), so
+    "Chicken_Breast" is an unknown name read by these words, not the known Chicken Breast.
+  - **`unreadable_name` (new refusal code, should-fix 2):** `add_pantry_item` refuses a name that
+    mixes Latin letters with Cyrillic or Greek letters ("Сhicken" with a Cyrillic С), zero writes,
+    `requestId` unspent; chat asks the user to retype the name. All-Cyrillic or all-Greek names
+    and accented Latin ("Crème fraîche") are not refused for this.
+  - **New words (should-fix 3):** whole cut (3 days): spareribs, tenderloin, ribeye / rib eye, soup
+    bones, trotters, cerdo; variety (2): bone marrow, sisig; poultry (2): drumstick(s), wing(s),
+    thigh(s), pollo, poulet, and "breast" alone or with cut words only ("Boneless skinless
+    breasts", "Breast fillets"; not "Breast milk"); seafood (2): frog legs, crabmeat, langoustine,
+    abalone, uni, roe, ikura, sashimi, ceviche, lox, gravlax, surimi, tinapa, sapsap, tamban,
+    dilis, dulong, espada, dalag, pampano, talakitok, bisugo, pescado, camarones; ground (2):
+    embutido, siomai, lumpia / shanghai filling, lumpiang shanghai; cured (2): hamonado; fish or
+    meat (2): kikiam, tartare, carpaccio. Fixed non-meat forms added: drumstick leaves / pods,
+    moringa / malunggay drumsticks, Carabao mango(es), winged / wing beans, "sabaw ng ..." (broth);
+    bagoong and patis are false friends after a seafood word, and "bagoong" / "fermented" right
+    before one clears it ("Shrimp bagoong", "Bagoong hipon").
+  - **Canned rules (should-fix 4):** a raw / uncooked / fresh word anywhere in the name blocks the
+    canned / tinned / jarred clear ("Canned raw chicken", "Fresh tuna (canned)"); "jarred" / "in a
+    jar" / "(jarred)" clears only fish and seafood words ("Jarred tuna" passes; "Jarred chicken",
+    "Jarred pork", "Jarred liver spread" do not); "-style" never clears ("Canned-style chicken").
 - **The stricter fridge limit wins, on writes and reads (review 4 MF-2, review 5 MF-B/MF-C).** Where
   the shared rule is missing or looser than the bridge's name-only rule, the bridge uses the
   name-only clock (`stricterNameClock` / `fridgeClock` in `nameSafety.js`): "Pork mince", "Lamb
@@ -735,19 +785,29 @@ fish, or a food the bridge cannot classify".
   fridge, past the name-only clock the lot reads `expired` / `past-safety-limit`, not usable; with no
   bought date `expired` / `no-bought-date`; otherwise `daysLeft` is the sooner of the two clocks (a
   printed date never outruns it). This only ever makes the read stricter. One exception keeps parity
-  with the app: where the shared rules read the lot as a cooked leftover AND the name says "cooked"
-  or "leftover(s)", or the stored `foodType` is `cooked`, the name words yield to the shared 4-day
-  rule on read ("Cooked chicken adobo", "Leftover pork stew"). Dish words alone (adobo, curry, stew,
-  soup) no longer yield (review 6 MF-1), because they also name raw cuts: "Chicken adobo cut",
-  "Chicken for curry", "Raw chicken for adobo" and "Pork mince for curry" bought on D0 read expired
-  on D+3, "Pork adobo cut" on D+4, whether chat or the app created them. **Behaviour change:** a
-  "Chicken Curry" lot with no `foodType` (app-created) now runs on the raw poultry clock (the
-  parity fixture's daysLeft moves from -1 to -3; intended); typed `cooked` it gets the 4-day rule. A
-  chat-registered "Chicken Curry" typed `cooked` keeps the write path's stricter clock (the write
-  paths never yield): its `shelfLifeDays` is capped at the 2-day poultry name limit, a bought date 3
-  days back is refused (`past_safety_limit`), and on read it shows "estimated window passed" from
-  D+3 until the 4-day limit expires it on D+5 (stricter only; recorded as a TASK-099 finding).
-  Ready-to-eat food the user cooked belongs in `record_ready_food`. A stored storage of
+  with the app (review 7 MF-1, Claude's decision applying D-093 "name words only tighten"): where the
+  shared rules read the lot as a cooked leftover AND the **name itself** says "cooked" or
+  "leftover(s)" AND does not also say raw, uncooked, marinated, marinade, fresh, cut(s), pack(s),
+  bone(s), half- / par- / semi-cooked, partly / partially, or "for <dish>" (`namedCooked`), the name
+  words yield to the shared 4-day rule ("Cooked chicken curry", "Cooked chicken adobo", "Leftover
+  pork stew"). **A declared or stored `foodType: 'cooked'` never yields:** it never removes a raw
+  clock the name gives. Dish words alone (adobo, curry, stew, soup) do not yield either, because
+  they also name raw cuts. So "Raw chicken adobo cut", "Raw shrimp for curry", "Uncooked chicken
+  adobo", "Marinated chicken adobo", "Chicken for curry", "Raw fish soup pack", "Chicken soup
+  bones", "Leftover raw chicken" and "Cooked fish soup pack" bought on D0 read expired on D+3 -
+  typed `cooked`, untyped, chat- or app-created. **Writes and reads agree** (one clock,
+  `stricterNameClock` / `governingNameRule`): the add path's shelf-life cap, past-limit check,
+  printed-date guards and the thaw cap use the same yield, so "Cooked chicken curry" typed `cooked`
+  is stored with a 4-day shelf life and accepted when bought 3 days back, and "Chicken Curry" typed
+  `cooked` is stored with 2 days, reads expired on D+3 and is refused when bought 3 days back.
+  **Behaviour change (review 7, intended):** a "Chicken Curry" lot with `foodType: 'cooked'` (chat-
+  or app-stored) now runs on the 2-day poultry clock on read too (before: the 4-day cooked rule on
+  read and "estimated window passed" from D+3 for a chat-registered one). Ready-to-eat food the user
+  cooked belongs in `record_ready_food`, or is named as cooked ("Cooked chicken curry"); the tool
+  description says so. A refusal on a lot typed `cooked` whose name sets the clock
+  (`past_safety_limit`, `unsafe_printed_date`) says that the name names raw poultry, fish or meat,
+  that chat should ask the user whether it is cooked, and that cooked ready-to-eat food goes to
+  `record_ready_food` (review 7 should-fix 5). A stored storage of
   "Fridge" in any case (e.g. "Fridge", " FRIDGE ") is read as the fridge for the safety verdict only
   (stricter: the shared rules would skip the fridge limits); the item still reports the stored value
   and nothing is written. "Freezer" or "Counter" in another case is not normalised (that could only

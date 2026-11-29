@@ -5,6 +5,108 @@
 
 ---
 
+## TASK-099 · 2026-11-29 · STRICT review 7 rework (MF-1, MF-2, should-fixes 1-5; code 0dd4dbd, tests 82ea452)
+Builder: Claude sub-agent standing in for Codex.
+syntax: `node --check` on `src/operations/nameSafety.js`, `pantryItems.js`, `inventory.js`,
+  `quantity.js`, `readyFood.js`, `requests.js` and `src/mcp.js`: clean.
+bridge: `npm run test:bridge` 502 passed, 0 failed (491 before; +11 in the new
+  `test/mcp-review7.node.js`). `D` = household day 2026-11-27. Every refusal asserts the code, zero
+  commits, an unchanged store and request map, and the requestId unspent.
+  1. MF-1 raw-named dishes: "Raw chicken adobo cut", "Raw shrimp for curry", "Uncooked chicken
+     adobo", "Marinated chicken adobo", "Chicken for curry", "Raw fish soup pack", "Chicken soup
+     bones", and cooked-word-but-raw names ("Leftover raw chicken", "Marinated chicken (cooked)",
+     "Half-cooked chicken adobo", "Leftover chicken for adobo", "Cooked fish soup pack", "Leftover
+     chicken soup bones", "Fresh chicken, cooked", "Cooked chicken cuts", "Leftover marinated
+     chicken"; shared rule asserted cooked-leftover for '' and Protein). Typed `cooked` via
+     `add_pantry_item`: stored `shelfLifeDays` 2, usable D..D+2 with 2-d days left, expired /
+     past-safety-limit / not usable D+3; bought D-3 `past_safety_limit` with the cooked note ("names
+     raw poultry, fish or meat", "record_ready_food"). App-shaped (category '' and Protein, untyped
+     and typed cooked): expired / not usable D+3.
+  2. MF-1 cooked names: "Cooked chicken curry", "Leftover pork stew", "Cooked chicken adobo",
+     "Leftovers chicken soup" typed cooked: `shelfLifeDays` 4, 4-day clock D..D+5; bought D-3
+     accepted (usable, 1 day left — the write agrees with the read); D-5 `past_safety_limit`;
+     app-shaped '' shelf 4: the same 4-day clock.
+  3. MF-1 update: untyped "Chicken Curry" -> foodType cooked made, still not usable D+3; typed
+     cooked bought D-3 -> freezer `past_safety_limit` with the cooked note.
+  4. MF-2 meat words: "Raw meat", "Meat", "Meats", "Mixed meat", "Meat for sinigang" whole-cut/3;
+     "Ground meat", "Minced meat", "Mince meat" ground/2; "Karne ng baka", "Karne ng baboy", "Baboy
+     adobo cut", "Hiniwang baka" whole-cut/3 — typed produce `food_type_conflict`, no type in the
+     fridge `needs_food_type`, raw-meat recorded with the name's days. Cleared: "Coconut meat",
+     "Young coconut meat" (produce), "Imitation meat", "Plant-based meat", "Meat substitute",
+     "Meat-free sausages", "Meatless burger" (pantry), "Meat tenderizer / tenderiser" (condiment).
+     Not cleared for another word: "Coconut meat and pork belly", "Meat tenderizer chicken".
+  5. MF-2 DB-derived: `DB_DERIVED_RULES` built; every raw-protein INGREDIENT_DB entry's name and
+     alias part, as "Market <part> portion" (asserted unknown), reads as raw protein at no more
+     than the entry's fridge limit (>80 names); "Baka strips", "Baboy cubes" whole-cut/3, "Sugpo
+     heads", "Calamares rings" seafood/2, "Alimasag claws", "Tahong meat" seafood/1, "Atay strips"
+     variety/1 typed produce `food_type_conflict`.
+  6. SF1 add: "Tuna flakes", "Tuna in oil", "Tuna in water", "Corned beef", "Karne norte", "Beef
+     cubes" (asserted known, no shared fridge rule): fridge no type `needs_food_type` ("reads as
+     seafood / whole-cut", "opened can of it is cooked"); counter and freezer recorded with no
+     type; fridge typed pantry `food_type_conflict`; typed cooked no date `needs_bought_date`;
+     typed cooked recorded, 4-day clock; raw-seafood 2 days; typed pantry on the counter recorded.
+     Not affected (fridge, no type, recorded): "Canned tuna", "Sardines", "Shrimp bagoong", "Bagoong
+     hipon", "Drumstick leaves", "Carabao mango", "Sabaw ng baka", "Fish sauce".
+  7. SF1 update: counter "Tuna flakes" -> fridge `needs_food_type`; with pantry
+     `food_type_conflict`; with cooked moved (foodType cooked, shelf 4, 4 days left); pantry type on
+     the counter made.
+  8. SF2 normalisation: "Chicken_thighs", "ChickenThighs", "Chic​ken", "Chic­ken",
+     "Chic⁠ken", full-width "chicken" and "Pork_belly", "pork_Mince" read as raw protein,
+     typed pantry `food_type_conflict`, no type `needs_food_type`, raw-meat recorded with the name
+     stored exactly as given; app-shaped untyped usable the day before its name clock ends and not
+     usable the day after. "Chicken_stock", full-width "CoconutMeat" cleared.
+  9. SF2 mixed script: Cyrillic-C "Chicken", Greek-omicron "Pork belly", "Beef <Cyrillic C>ubes",
+     "Mystery <Greek o>il" — no type, raw-poultry fridge, pantry counter — each `unreadable_name`
+     ("retype the name"); "Курица", "Κοτόπουλο", "Jalapeño peppers", "Crème fraîche" not unreadable;
+     "Crème fraîche" typed dairy recorded.
+  10. SF3: 57 new-word names (asserted unknown) read as their class (e.g. Spareribs whole-cut/3,
+     Drumsticks poultry/2, "Boneless skinless breasts" poultry/2, Bone marrow variety/2, Frog legs
+     seafood/2, "Crab meat" seafood/1, Uni / Roe / Sashimi seafood/2, Tartare / Kikiam fish-or-meat/2,
+     Embutido / Siomai / Lumpia filling ground/2, Hamonado cured-processed/2, the Filipino fish,
+     Pollo, Cerdo, Camarones, "Chicken wings sauce", "Chicken_wings") — typed pantry
+     `food_type_conflict`. Cleared (typed, in the fridge): "Unicorn sprinkles", "Tartar sauce",
+     "Breast milk", "Drumstick leaves", "Malunggay drumsticks", "Winged beans", "Wing beans", "Dried
+     dilis", "Carabao mangoes", "Roebuck tea", "Loxa honey".
+  11. SF4: raw — "Canned-style chicken", "Canned style chicken", "Tinned-style beef", "Jarred
+     chicken", "Chicken (jarred)", "Chicken thighs in a jar", "Jarred liver spread" (variety/1),
+     "Jarred pork", "Canned raw chicken", "Raw canned chicken", "Fresh tuna (canned)", "Uncooked
+     canned pork", "Tuna (canned) fresh"; cleared — "Jarred tuna", "Tuna (jarred)", "Anchovies in a
+     jar", "Jarred anchovies", "Canned corned beef", "Canned chicken", "Chicken (canned)", "Tinned
+     mackerel", "Canned pork and beans", "Canned liver spread".
+  Updated existing tests (intended changes): `mcp-food-type.node.js` Chicken Curry pin (typed
+  cooked: 2-day clock on write and read, D-3 `past_safety_limit` with the cooked note) and "Chicken
+  eggs and liver" variety/2 -> variety/1; `mcp-safety.node.js` parity (`stricterNameClock` without
+  the removed option; "Smoked Sausage" now has a cured-processed/7 bridge clock that is later than
+  the shared estimate on every fixture day, verdict unchanged); `mcp-pantry-items.node.js` "Jarred
+  liver spread" -> "Canned liver spread" in the cleared list.
+mutation check (each guard disabled alone, full bridge suite of 502, source restored; tree clean
+  after):
+  | guard disabled | failing tests |
+  |---|---|
+  | MF-1: stored foodType 'cooked' yields again | 3 |
+  | MF-1: raw / marinated / cut / pack / bones / "for" words no longer block a cooked name | 1 |
+  | MF-1: add-path shelf cap ignores the yield (writes and reads disagree) | 1 |
+  | MF-2: bare meat word removed | 1 |
+  | MF-2: INGREDIENT_DB-derived words removed | 9 |
+  | SF1: known-name foodType requirement removed (add) | 1 |
+  | SF1: known-name foodType requirement removed (update) | 1 |
+  | SF2: normalisation disabled (lowercase + trim only) | 1 |
+  | SF2: mixed-script refusal disabled | 1 |
+  | SF4: raw word no longer blocks the canned clear | 1 |
+  | SF4: jarred clears every class again | 1 |
+  | SF4: "-style" clears again | 1 |
+  | SF5: cooked-type refusal note removed | 3 |
+full local: `npm test` (Playwright local, port 47813) 910 passed, 2 failed (912 total, 2.1m):
+  - `tests/release-hardening.spec.js:292` "review expiry-plan imported handler arguments stay
+    literal" — the known Sunday failure (run day 2026-11-29 is a Sunday).
+  - `tests/tombstone-namespace.spec.js:426` "Firestore payload and load round-trip namespaced
+    tombstones" — the known date failure.
+  No app, `shared/` or `tests/` file changed. Rewritten `feature-evidence` screenshots restored
+  (`git checkout -- feature-evidence`).
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `git diff --check` clean.
+untested: production, live ChatGPT, `npx wrangler deploy --dry-run`, coverage instrumentation.
+
 ## TASK-099 · 2026-11-29 · D-093 foodType + STRICT review 6, finished (on 13ccb91; tests ac15fcb)
 Builder: Claude sub-agent standing in for Codex.
 syntax: `node --check` on `src/operations/nameSafety.js` and `test/mcp-food-type.node.js`: clean.
