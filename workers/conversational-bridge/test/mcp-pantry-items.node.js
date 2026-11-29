@@ -922,3 +922,59 @@ test('MF-A: unsafeRestoreReason shares the rules: no freezing a lot that is not 
   const fresh = Object.assign({}, thigh, { expiryDate: '2026-11-28' });
   assert.equal(pantryItems.unsafeRestoreReason(fresh, Object.assign({}, fresh, { expiryDate: '2026-11-27' }), TODAY), null, 'a stricter restore is safe');
 });
+
+// ── STRICT review 4 ─────────────────────────────────────────────────────────────────────────
+
+const T_MINUS = (days) => new Date(Date.parse(TODAY + 'T00:00:00Z') - days * DAY_MS).toISOString().slice(0, 10);
+
+// Raw protein by name: stated storage and bought date, never the counter, and the fridge only within its limit
+// (or not at all when the shared rules give the name no fridge limit to read it by).
+async function assertRawProteinByName(name, limitDays) {
+  const b = bridge();
+  await refused(b, b.call('add_pantry_item', { name }), 'needs_storage');
+  await refused(b, b.call('add_pantry_item', { name, storage: 'counter', boughtDate: TODAY }), 'unsafe_storage');
+  await refused(b, b.call('add_pantry_item', { name, storage: 'freezer' }), 'needs_bought_date');
+  await refused(b, b.call('add_pantry_item', { name, storage: 'fridge' }), 'needs_bought_date');
+  const late = await b.call('add_pantry_item', { name, storage: 'fridge', boughtDate: T_MINUS(limitDays + 1) });
+  assert.equal(late.result.isError, true, name + ': past its ' + limitDays + '-day limit in the fridge');
+  assert.match(text(late), /^(?:past_safety_limit|unrecognized_food): /, name);
+  const shared = FoodSafety.pantryFridgeSafety({ name, category: 'Protein', storage: 'fridge', purchaseDate: TODAY }, TODAY);
+  if (shared) {
+    const fresh = ok(await b.call('add_pantry_item', { name, storage: 'fridge', boughtDate: TODAY }), name);
+    assert.ok(fresh.item.safety.daysLeft <= limitDays, name + ': fridge limit applied');
+    assert.equal(stored(b, NEW_ID).category, 'Protein', name);
+  } else {
+    // No shared fridge limit can read this name in the fridge (e.g. the shared rules call it a condiment).
+    await refused(b, b.call('add_pantry_item', { name, storage: 'fridge', boughtDate: TODAY }), 'unrecognized_food');
+    const frozen = bridge();
+    ok(await frozen.call('add_pantry_item', { name, storage: 'freezer', boughtDate: TODAY }), name);
+    assert.equal(stored(frozen, NEW_ID).category, 'Protein', name);
+  }
+}
+
+test('R4 MF-1: raw meat named with a sauce or seasoning word is still raw protein', async () => {
+  const cases = [['Chicken wings in BBQ sauce', 2], ['Pork chops with rub', 3], ['Chicken thighs in marinade', 2],
+    ['Beef strips in oyster sauce', 3], ['Salmon fillet with butter', 2], ['Pork belly with seasoning', 3],
+    ['Chicken in black bean sauce', 2], ['Pork chops, rub', 3], ['Chicken & gravy', 2], ['Beef and broth', 3]];
+  for (const [name, days] of cases) await assertRawProteinByName(name, days);
+  // A false friend that IS the food still clears it, alone or joined to another non-meat food.
+  for (const name of ['Goat cheese', 'Steak sauce', 'Oyster mushrooms', 'Hamburger buns', 'Fish balls', 'Tuna mayo', 'Chicken stock',
+    'Beef broth', 'Veggie burger patties', 'Vegan tocino', 'Meatless tapa', 'Eel sauce', 'Quail eggs', 'Fish balls in sauce',
+    'Goat cheese and crackers', 'Canned tuna in oil', 'Black bean sauce', 'Bread and butter pickles']) {
+    const b = bridge();
+    ok(await b.call('add_pantry_item', { name, storage: 'fridge' }), name);
+    assert.notEqual(stored(b, NEW_ID).category, 'Protein', name);
+  }
+});
+
+test('R4 SF: mutton, goose, venison, crayfish, crawfish, carabao and pheasant are raw protein by name; no non-meat regressions', async () => {
+  for (const [name, days] of [['Mutton', 3], ['Goose', 2], ['Venison', 3], ['Crayfish', 2], ['Crawfish', 2], ['Carabao meat', 3],
+    ['Pheasant', 2], ['Goose breast', 2], ['Venison steak', 3]]) {
+    await assertRawProteinByName(name, days);
+  }
+  for (const name of ['Gooseberries', 'Gooseberry jam', 'Mutton curry paste', 'Crayfish sauce']) {
+    const b = bridge();
+    ok(await b.call('add_pantry_item', { name, storage: 'fridge' }), name);
+    assert.notEqual(stored(b, NEW_ID).category, 'Protein', name);
+  }
+});

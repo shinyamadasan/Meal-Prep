@@ -51,14 +51,20 @@ const NAME_ONLY_EXTRA = [
   // Raw cured Filipino breakfast meats (review 3 SF-2): kept in the fridge or freezer, never shelf-stable.
   { safetyClass: 'cured-processed', days: 2, match: /\b(?:tocino|tapa)\b/i },
   { safetyClass: 'variety', days: 2, match: /\bgizzards?\b/i },
-  { safetyClass: 'poultry', days: 2, match: /\bquails?\b/i },
-  { safetyClass: 'whole-cut', days: 3, match: /\b(?:pata|oxtails?|rabbits?)\b/i },
+  { safetyClass: 'poultry', days: 2, match: /\b(?:quails?|geese|goose|pheasants?)\b/i },
+  { safetyClass: 'whole-cut', days: 3, match: /\b(?:pata|oxtails?|rabbits?|mutton|venison|carabao)\b/i },
   { safetyClass: 'seafood', days: 2, match: new RegExp('\\b(?:' + [
     'cod', 'mackerel', 'trout', 'halibut', 'haddock', 'pollock', 'snapper', 'sea[ -]?bass', 'catfish', 'hito', 'tanigue',
     'lapu[ -]?lapu', 'maya[ -]?maya', 'milkfish', 'dalagang[ -]+bukid', 'hasa[ -]?hasa', 'tulingan', 'swordfish', 'mahi[ -]?mahi',
-    'lobsters?', 'octopus', 'cuttlefish', 'eels?', 'herrings?'
+    'lobsters?', 'octopus', 'cuttlefish', 'eels?', 'herrings?', 'crayfish', 'crawfish'
   ].join('|') + ')\\b', 'i') }
 ];
+
+// Where a name joins foods ("Chicken wings in BBQ sauce", "Pork chops with rub", "Salmon, butter"),
+// each part is judged on its own (review 4 MF-1): a false friend only clears the part it names, so
+// "Steak sauce" or "Fish balls" is not meat, but the "BBQ sauce" in "Chicken wings in BBQ sauce"
+// does not clear the chicken.
+const NAME_ONLY_CONNECTORS = /,|&|\b(?:in|with|and)\b/i;
 
 // Words that make a meat or fish word part of a non-meat food ("Goat cheese", "Lamb's lettuce",
 // "Steak sauce", "Oyster mushrooms", "Tuna mayo", "Fish balls", "Artichoke hearts", "Hearts of
@@ -96,17 +102,28 @@ function fridgeRuleFor(record, today) {
 // A name INGREDIENT_DB does not know (by name or alias) gets no Protein category, and the shared
 // fridge limits only apply to category Protein, so "venison steak" or "squid rings" would get the
 // 7-day default instead of their 2-3 day limit. Returns the raw meat, poultry or fish rule the name
-// alone matches, or null.
+// alone matches (the shortest limit over its parts, see NAME_ONLY_CONNECTORS), or null. The shared
+// exclusions ("beans", "eggs", "canned"...) and the false friends clear only the part they are in:
+// "Chicken in black bean sauce" is still raw poultry.
 function unrecognizedSafetyRule(name) {
   const n = String(name || '').trim().toLowerCase();
   if (!n || FoodSafety.stockIngredientEntry(n)) return null;
-  if (FoodSafety.FRIDGE_SAFETY_EXCLUSIONS.test(n) || NAME_ONLY_FALSE_FRIENDS.test(n)) return null;
-  const rule = FoodSafety.FRIDGE_SAFETY_LIMITS.find((candidate) =>
-    NAME_ONLY_CLASSES.includes(candidate.safetyClass) && candidate.match.test(n) && !(candidate.exclude && candidate.exclude.test(n)));
+  let strictest = null;
+  for (const part of n.split(NAME_ONLY_CONNECTORS)) {
+    const rule = namePartSafetyRule(part.trim());
+    if (rule && (!strictest || rule.days < strictest.days)) strictest = rule;
+  }
+  return strictest;
+}
+
+function namePartSafetyRule(part) {
+  if (!part || FoodSafety.FRIDGE_SAFETY_EXCLUSIONS.test(part) || NAME_ONLY_FALSE_FRIENDS.test(part)) return null;
   // Ground meat first: "pork mince" is ground (2 days), not a whole cut (3 days).
-  if (NAME_ONLY_GROUND.match.test(n)) return NAME_ONLY_GROUND;
+  if (NAME_ONLY_GROUND.match.test(part)) return NAME_ONLY_GROUND;
+  const rule = FoodSafety.FRIDGE_SAFETY_LIMITS.find((candidate) =>
+    NAME_ONLY_CLASSES.includes(candidate.safetyClass) && candidate.match.test(part) && !(candidate.exclude && candidate.exclude.test(part)));
   if (rule) return rule;
-  return NAME_ONLY_EXTRA.find((candidate) => candidate.match.test(n)) || null;
+  return NAME_ONLY_EXTRA.find((candidate) => candidate.match.test(part)) || null;
 }
 
 function unrecognizedSafetyFood(name) {
