@@ -22,6 +22,7 @@
 // Pure: no Firestore, no clock (callers pass the household day, the time and a random source).
 import { AmbiguousError, NotFoundError, ValidationError } from '../errors.js';
 import { isCalendarDay, isStoredRecord, listInventoryWithSafety, readableId, requireHouseholdDay, validateBoughtDate } from './inventory.js';
+import { fridgeClock, fridgeRuleFor, stricterNameClock, unrecognizedSafetyFood, unrecognizedSafetyRule } from './nameSafety.js';
 import '../../../../shared/foodSafety.js';
 import '../../../../shared/readyFoodContract.js';
 
@@ -34,49 +35,6 @@ export const STOCK_LEVELS = Object.freeze(['full', 'ok', 'low', 'empty']);
 export const PRINTED_DATE_KINDS = Object.freeze(['use-by', 'best-before']);
 export const MAX_NAME_LENGTH = 200;
 export const MAX_UNIT_LENGTH = 40;
-
-// Fridge safety classes the name alone can show for a name INGREDIENT_DB does not know (see
-// unrecognizedSafetyFood). The shared 'ground' rule is left out on purpose: it matches "minced",
-// which would catch minced garlic and other prepared vegetables. Its meat-only words are matched
-// by NAME_ONLY_GROUND instead.
-const NAME_ONLY_CLASSES = ['raw-sausage', 'variety', 'poultry', 'seafood', 'whole-cut'];
-const NAME_ONLY_GROUND = { safetyClass: 'ground', days: 2, match: /\b(?:giniling|hamburgers?|stew[ -]+meats?|mince|meat[ -]?balls?|(?:burger[ -]+)?patty|patties)\b/i };
-// Meat and fish words the shared regex does not list (review SF3). They only make a name the
-// ingredient list does not know need a stated storage and bought date, keep it off the counter and
-// give it category Protein; with no shared fridge limit such a name is still refused in the fridge.
-// Sardines and anchovies are left out on purpose: they are commonly canned and kept on the counter.
-const NAME_ONLY_EXTRA = [
-  { safetyClass: 'raw-sausage', days: 2, match: /\b(?:bratwursts?|kielbasas?)\b/i },
-  { safetyClass: 'cured-processed', days: 3, match: /\bhams?\b/i },
-  // Raw cured Filipino breakfast meats (review 3 SF-2): kept in the fridge or freezer, never shelf-stable.
-  { safetyClass: 'cured-processed', days: 2, match: /\b(?:tocino|tapa)\b/i },
-  { safetyClass: 'variety', days: 2, match: /\bgizzards?\b/i },
-  { safetyClass: 'poultry', days: 2, match: /\b(?:quails?|geese|goose|pheasants?)\b/i },
-  { safetyClass: 'whole-cut', days: 3, match: /\b(?:pata|oxtails?|rabbits?|mutton|venison|carabao)\b/i },
-  { safetyClass: 'seafood', days: 2, match: new RegExp('\\b(?:' + [
-    'cod', 'mackerel', 'trout', 'halibut', 'haddock', 'pollock', 'snapper', 'sea[ -]?bass', 'catfish', 'hito', 'tanigue',
-    'lapu[ -]?lapu', 'maya[ -]?maya', 'milkfish', 'dalagang[ -]+bukid', 'hasa[ -]?hasa', 'tulingan', 'swordfish', 'mahi[ -]?mahi',
-    'lobsters?', 'octopus', 'cuttlefish', 'eels?', 'herrings?', 'crayfish', 'crawfish'
-  ].join('|') + ')\\b', 'i') }
-];
-
-// Where a name joins foods ("Chicken wings in BBQ sauce", "Pork chops with rub", "Salmon, butter"),
-// each part is judged on its own (review 4 MF-1): a false friend only clears the part it names, so
-// "Steak sauce" or "Fish balls" is not meat, but the "BBQ sauce" in "Chicken wings in BBQ sauce"
-// does not clear the chicken.
-const NAME_ONLY_CONNECTORS = /,|&|\b(?:in|with|and)\b/i;
-
-// Words that make a meat or fish word part of a non-meat food ("Goat cheese", "Lamb's lettuce",
-// "Steak sauce", "Oyster mushrooms", "Tuna mayo", "Fish balls", "Artichoke hearts", "Hearts of
-// palm", "Hamburger buns"). Used ONLY for names INGREDIENT_DB does not know; the shared rules for
-// known names are untouched.
-const NAME_ONLY_FALSE_FRIENDS = new RegExp('\\b(?:' + [
-  'cheeses?', 'mushrooms?', 'sauces?', 'lettuces?', 'palms?', 'mayo', 'mayonnaise', 'balls?', 'artichokes?',
-  'dressings?', 'pastes?', 'broths?', 'stocks?', 'bouillon', 'cubes?', 'seasonings?', 'flavou?r(?:ed|ing)?s?',
-  'chips?', 'crackers?', 'crisps?', 'noodles?', 'ramen', 'oils?', 'ketchup', 'gravy', 'marinades?', 'rubs?',
-  'buns?', 'breads?', 'milk', 'yogh?urts?', 'creams?', 'butter', 'veggie', 'vegan', 'vegetarian', 'plant[ -]?based',
-  'meatless'
-].join('|') + ')\\b', 'i');
 
 function dbEntryByExactName(name) {
   const n = name.toLowerCase().trim();
@@ -91,44 +49,6 @@ function rawShelfLife(entry, category) {
 
 function readyFoodLife(storage) {
   return storage === 'freezer' ? READY_FOOD_CONTRACT.defaultFreezerLife : READY_FOOD_CONTRACT.defaultFridgeLife;
-}
-
-// The shared fridge safety rule for this lot as if it were stored in the fridge (null = the lot has
-// no fridge safety limit: not meat, poultry, seafood, cured or cooked food by the shared rules).
-function fridgeRuleFor(record, today) {
-  return FoodSafety.pantryFridgeSafety(Object.assign({}, record, { storage: 'fridge' }), today);
-}
-
-// A name INGREDIENT_DB does not know (by name or alias) gets no Protein category, and the shared
-// fridge limits only apply to category Protein, so "venison steak" or "squid rings" would get the
-// 7-day default instead of their 2-3 day limit. Returns the raw meat, poultry or fish rule the name
-// alone matches (the shortest limit over its parts, see NAME_ONLY_CONNECTORS), or null. The shared
-// exclusions ("beans", "eggs", "canned"...) and the false friends clear only the part they are in:
-// "Chicken in black bean sauce" is still raw poultry.
-function unrecognizedSafetyRule(name) {
-  const n = String(name || '').trim().toLowerCase();
-  if (!n || FoodSafety.stockIngredientEntry(n)) return null;
-  let strictest = null;
-  for (const part of n.split(NAME_ONLY_CONNECTORS)) {
-    const rule = namePartSafetyRule(part.trim());
-    if (rule && (!strictest || rule.days < strictest.days)) strictest = rule;
-  }
-  return strictest;
-}
-
-function namePartSafetyRule(part) {
-  if (!part || FoodSafety.FRIDGE_SAFETY_EXCLUSIONS.test(part) || NAME_ONLY_FALSE_FRIENDS.test(part)) return null;
-  // Ground meat first: "pork mince" is ground (2 days), not a whole cut (3 days).
-  if (NAME_ONLY_GROUND.match.test(part)) return NAME_ONLY_GROUND;
-  const rule = FoodSafety.FRIDGE_SAFETY_LIMITS.find((candidate) =>
-    NAME_ONLY_CLASSES.includes(candidate.safetyClass) && candidate.match.test(part) && !(candidate.exclude && candidate.exclude.test(part)));
-  if (rule) return rule;
-  return NAME_ONLY_EXTRA.find((candidate) => candidate.match.test(part)) || null;
-}
-
-function unrecognizedSafetyFood(name) {
-  const rule = unrecognizedSafetyRule(name);
-  return rule ? rule.safetyClass : null;
 }
 
 // Category for a new lot. Exact INGREDIENT_DB name first, then an exact alias (the shared
@@ -147,22 +67,6 @@ function categoryFor(name) {
 // ingredient list does not know): storage and bought date must be stated, and never the counter.
 function needsStatedStorage(record, today) {
   return fridgeRuleFor(record, today) != null || unrecognizedSafetyFood(record.name) != null;
-}
-
-// The fridge clock of a lot as if it sat in the fridge: the shared rule and (a name the ingredient
-// list does not know) the rule its name matches, whichever limit is SHORTER (review 4 MF-2: "Pork
-// mince" is 3-day whole cut by the shared rule, 2-day ground by the bridge's). daysLeft null = the
-// bought date is unknown. Every place the bridge reads a fridge limit uses this clock.
-function fridgeClock(record, today) {
-  const shared = fridgeRuleFor(record, today);
-  const rule = unrecognizedSafetyRule(record.name);
-  if (!rule || (shared && shared.limitDays <= rule.days)) return shared;
-  const bought = isCalendarDay(record.purchaseDate) ? FoodSafety.stockCalendarDay(record.purchaseDate) : null;
-  return {
-    daysLeft: bought == null ? null : bought + rule.days - FoodSafety.stockCalendarDay(today),
-    limitDays: rule.days,
-    safetyClass: rule.safetyClass
-  };
 }
 
 // The fridge shelf life of a lot leaving the freezer. A bridge-prepared frozen lot carries the
@@ -200,14 +104,38 @@ function readsSaferThan(current, next, today) {
   return null;
 }
 
-// A fridge lot past the fridgeClock limit that the shared read would still call usable.
+// A fridge lot past the bridge's stricter name clock that the shared rules alone would still call
+// usable. (The bridge read now shows it expired too, review 5 MF-C; this keeps refusing the edit or
+// undo that would leave it there, as before, while a correction the shared rules already read as
+// expired is still made.)
 function pastStricterLimit(record, today) {
-  const clock = fridgeClock(record, today);
-  return !!clock && clock.daysLeft != null && clock.daysLeft < 0 && readBackItem(record, today).safety.usable === true;
+  const clock = stricterNameClock(record, today);
+  if (!clock || clock.daysLeft == null || clock.daysLeft >= 0) return false;
+  try {
+    return FoodSafety.pantryLotAvailable(record, today) === true;
+  } catch {
+    return false;
+  }
 }
 
 function daysFromToday(day, today) {
   return isCalendarDay(day) ? FoodSafety.stockCalendarDay(day) - FoodSafety.stockCalendarDay(today) : null;
+}
+
+// Review 5 MF-B: a printed date on a fridge lot never runs past the bridge's name-only fridge clock
+// where the shared rule is missing or looser (the shared read would otherwise follow the printed
+// date). True when `printedDate` would end later than that clock, or the bought date is unknown.
+function printedPastNameClock(record, printedDate, today) {
+  const clock = stricterNameClock(record, today);
+  if (!clock) return false;
+  const left = daysFromToday(printedDate, today);
+  return clock.daysLeft == null || left == null || left > clock.daysLeft;
+}
+
+function printedPastClockError(name, clock) {
+  return new ValidationError('unsafe_printed_date: "' + name + '" looks like raw meat, poultry or fish (' + clock.safetyClass + ', ' +
+    clock.limitDays + '-day fridge limit), and the printed date would make it read as good for longer than that limit allows ' +
+    'from its bought date, so it is refused. ' + CHECK_IN_APP, { field: 'printedDate', code: 'unsafe_printed_date' });
 }
 
 function unsafeCounterError(name) {
@@ -351,6 +279,10 @@ export function addPantryItem(pantry, deletionsPantry, args, { today, nowMs, ran
       throw new ValidationError('past_safety_limit: "' + name + '" bought on ' + purchaseDate + ' is past its ' + fridge.limitDays +
         '-day fridge safety limit (' + fridge.safetyClass + ') today, so it is not recorded as fridge stock. Tell the user it should ' +
         'not be eaten; if it was frozen in time, record it with storage freezer.', { field: 'boughtDate', code: 'past_safety_limit' });
+    }
+    // Review 5 MF-B: a printed date never runs past the bridge's stricter fridge clock.
+    if (args.printedDate !== undefined && printedPastNameClock(probe, args.printedDate, today)) {
+      throw printedPastClockError(name, stricterNameClock(probe, today));
     }
   }
 
@@ -654,6 +586,13 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   // but is past its 2-day ground-meat limit).
   if (safetyLot && toStorage === 'fridge' && pastStricterLimit(next, today)) {
     throw pastLimitError(name, fridgeClock(next, today), 'recording it in the fridge');
+  }
+
+  // Review 5 MF-B: a NEW printed date (or kind) on a lot that ends up in the fridge never runs past
+  // the bridge's stricter fridge clock where the shared rule is missing or looser.
+  const printedChanged = newPrinted != null && (newPrinted !== oldPrinted || next.printedDateKind !== record.printedDateKind);
+  if (safetyLot && toStorage === 'fridge' && printedChanged && printedPastNameClock(next, newPrinted, today)) {
+    throw printedPastClockError(name, stricterNameClock(next, today));
   }
 
   // Any route: an edit never makes a lot read safer than it is now (the rule undo_request uses).

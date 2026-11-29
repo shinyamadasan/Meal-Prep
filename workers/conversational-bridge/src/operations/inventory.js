@@ -11,6 +11,7 @@
 // record the shared rule cannot read (not an object, or a name/category that is not text) is
 // `invalid`: reads flag it as invalid-record and every write refuses it, never guessing.
 import { InsufficientStockError, NotFoundError, ValidationError } from '../errors.js';
+import { stricterNameClock } from './nameSafety.js';
 import { convertQuantity } from './quantity.js';
 // Shared food-safety rules (TASK-091, D-090): defines globalThis.MealPrepFoodSafety, the same rules
 // the app uses. The get_inventory safety verdict (TASK-092), add_stock's merge gate (TASK-094) and
@@ -130,15 +131,27 @@ export function useSoonLabel(daysLeft) {
 // storage that INGREDIENT_DB cannot place is `unknown`. `usable` is the app's pantryLotAvailable()
 // verdict, except that an `expired` or `unknown` lot is never usable (stricter than the app for a
 // staple past its printed use-by, TASK-091 finding F2). Labels reuse the app's own wording.
-export function pantrySafety(p, today) {
+//
+// Review 5 MF-C: in the fridge the bridge's stricter name-only clock (nameSafety.js, the one the write
+// paths use) also applies where the shared rule is missing or looser ("Pork mince": 2-day ground, not
+// the shared 3-day whole cut). Past it the lot is expired (past-safety-limit) and not usable; with no
+// bought date it is expired (no-bought-date); otherwise daysLeft is the sooner of the two clocks. A
+// lot the shared rules read as a cooked leftover keeps the shared verdict (parity with the app). A
+// stored storage that only differs in case ("Fridge") is read as the fridge for this verdict, so the
+// fridge limits apply. Both can only make the answer stricter; for every lot the shared rules already
+// place, the answer is the shared one.
+export function pantrySafety(record, today) {
   requireHouseholdDay(today);
+  const p = fridgeCased(record);
   let signal;
   let available;
   let fridge;
+  let nameClock = null;
   try {
     signal = FoodSafety.pantryDateSignal(p, today);
     available = FoodSafety.pantryLotAvailable(p, today);
     fridge = FoodSafety.pantryFridgeSafety(p, today);
+    if ((p.storage || FoodSafety.defaultInferStorage(p.name)) === 'fridge') nameClock = stricterNameClock(p, today, { yieldToCooked: true });
   } catch {
     // A record the shared rules cannot read is unknown, never usable; it must not hide the rest.
     return { status: 'unknown', reason: 'unreadable-record', label: 'Record could not be checked - check it in the app before use', daysLeft: null, usable: false };
@@ -150,6 +163,22 @@ export function pantrySafety(p, today) {
   }
   let daysLeft = signal.daysLeft == null ? null : signal.daysLeft;
   let kind = signal.kind;
+  if (nameClock && kind !== 'unknown') {
+    if (nameClock.daysLeft == null || nameClock.daysLeft < 0) {
+      if (kind !== 'expired' || !signal.safety) {
+        signal = Object.assign({}, signal, {
+          safety: nameClock.daysLeft == null ? 'unknown-date' : 'past-limit',
+          limitDays: nameClock.limitDays,
+          safetyClass: nameClock.safetyClass
+        });
+      }
+      kind = 'expired';
+      if (nameClock.daysLeft != null) daysLeft = daysLeft == null ? nameClock.daysLeft : Math.min(daysLeft, nameClock.daysLeft);
+    } else if (daysLeft == null || nameClock.daysLeft < daysLeft) {
+      daysLeft = nameClock.daysLeft;
+      if (kind == null && daysLeft <= FoodSafety.FRESHNESS_WARN_DAYS) kind = 'use-soon';
+    }
+  }
   // Within a fridge safety limit the app shows the shelf-life estimate, which can outlast the
   // limit (raw chicken: 3-day protein estimate, 2-day poultry limit). Chat gets the sooner day, so
   // "days left" never runs past the safety limit; this can only make the answer stricter.
@@ -204,6 +233,15 @@ export function pantrySafety(p, today) {
     label = 'Out of stock';
   }
   return { status, reason, label, daysLeft, usable };
+}
+
+// "Fridge" (any case, surrounding spaces) is the fridge for the safety verdict only; nothing else is
+// normalised ("Freezer" or "Counter" would read looser, so they stay as stored).
+function fridgeCased(p) {
+  if (p && typeof p.storage === 'string' && p.storage !== 'fridge' && p.storage.trim().toLowerCase() === 'fridge') {
+    return Object.assign({}, p, { storage: 'fridge' });
+  }
+  return p;
 }
 
 // get_inventory's item (TASK-092): the existing read item plus the stored date/category fields

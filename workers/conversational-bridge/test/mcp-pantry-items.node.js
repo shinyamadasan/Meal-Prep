@@ -999,7 +999,11 @@ test('R4 MF-2: minced meat keeps the stricter 2-day limit where the shared rule 
     const freeze = await updateRefused(b2, { ingredientId: 'mince-1', storage: 'freezer' }, 'past_safety_limit');
     assert.match(freeze, /2-day fridge safety limit/);
     // Nor kept in the fridge reading usable by another edit (the shared read says "use today").
-    assert.equal((await inventoryItem(b2, 'mince-1')).safety.usable, true, name + ': fixture, the shared read');
+    assert.equal(FoodSafety.pantryLotAvailable(lot, TODAY), true, name + ': fixture, the shared rules alone call it usable');
+    // Review 5 MF-C: the bridge read applies the stricter 2-day clock too.
+    const readNow = (await inventoryItem(b2, 'mince-1')).safety;
+    assert.equal(readNow.usable, false, name + ': the bridge read');
+    assert.equal(readNow.reason, 'past-safety-limit', name);
     await updateRefused(b2, { ingredientId: 'mince-1', printedDate: TODAY }, 'past_safety_limit');
     // A correction the shared read already shows as expired is still made (it reads stricter).
     const earlier = ok(await b2.call('update_pantry_item', { ingredientId: 'mince-1', boughtDate: T_MINUS(4) }), name + ': earlier');
@@ -1107,4 +1111,167 @@ test('R4 SF: a storage-only change places a lot whose only warning is its unknow
     assert.equal(placed.item.safety.usable, true);
   }
   for (const storage of ['counter', 'fridge', 'freezer']) await updateRefused(b4, { ingredientId: 'rel-old', storage }, 'unsafe_edit');
+});
+
+// ── STRICT review 5 ─────────────────────────────────────────────────────────────────────────
+
+// An add_pantry_item refusal with an explicit requestId: zero writes and the requestId unspent; the
+// food-safety refusals also tell chat to have the user check the item in the app.
+async function addRefused(b, args, code) {
+  const requestId = nextId('r5-add-refused');
+  const why = await refused(b, b.raw('add_pantry_item', Object.assign({ requestId, expectedRevision: b.fake.store.fields.version }, args)), code);
+  assert.equal(b.fake.requests.has(requestId), false, code + ': requestId unspent');
+  if (!/^needs_/.test(code)) assert.match(why, /check the item in the app/, code + ': tells chat to have the user check the app');
+  return why;
+}
+
+const R5_BYPASS_FORMS = [
+  ['Chicken wings w/ BBQ sauce', 2], ['Chicken wings + BBQ sauce', 2], ['Chicken wings/BBQ sauce', 2], ['Chicken wings - BBQ sauce', 2],
+  ['Chicken wings; BBQ sauce', 2], ['Chicken wings (BBQ sauce)', 2], ['Chicken wings BBQ sauce', 2], ['BBQ sauce chicken wings', 2],
+  ['Chicken wings on BBQ sauce', 2], ['Chicken wings plus marinade', 2], ['Pork chops w/ rub', 3], ['Salmon fillet w/ butter', 2],
+  ['Pork belly + seasoning', 3], ['Beef strips (oyster sauce)', 3], ['Chicken thighs marinade', 2], ['Chicken n gravy', 2]
+];
+
+test('R5 MF-A: a meat word anywhere in an unknown name is raw protein, whatever joins it to a sauce or seasoning word', async () => {
+  for (const [name, days] of R5_BYPASS_FORMS) {
+    const b = bridge();
+    await addRefused(b, { name, storage: 'counter', boughtDate: TODAY }, 'unsafe_storage');
+    await addRefused(b, { name, storage: 'freezer' }, 'needs_bought_date');
+    await addRefused(b, { name, storage: 'fridge' }, 'needs_bought_date');
+    await addRefused(b, { name }, 'needs_storage');
+    await assertRawProteinByName(name, days);
+  }
+});
+
+test('R5 MF-A: the same names through the storage-only exception (unknown storage -> counter or freezer) stay guarded', async () => {
+  for (const [name, days] of R5_BYPASS_FORMS) {
+    for (const category of ['Protein', '']) {
+      const lot = (id, extra) => Object.assign({ id, name, quantity: 1, unit: 'kg', category, purchaseDate: TODAY, shelfLifeDays: 7 }, extra);
+      const b = bridge(seedWith(lot('u-counter'), lot('u-nodate', { purchaseDate: undefined }), lot('u-old', { purchaseDate: T_MINUS(days + 1) })));
+      await updateRefused(b, { ingredientId: 'u-counter', storage: 'counter' }, 'unsafe_storage');
+      await updateRefused(b, { ingredientId: 'u-nodate', storage: 'counter' }, 'unsafe_storage');
+      await updateRefused(b, { ingredientId: 'u-nodate', storage: 'freezer' }, 'unknown_bought_date');
+      await updateRefused(b, { ingredientId: 'u-old', storage: 'freezer' }, 'past_safety_limit');
+    }
+  }
+});
+
+test('R5 MF-A: false friends right after the meat word, veggie words right before it, fixed forms and canned packs still pass', async () => {
+  for (const name of ['Steak sauce', 'Fish balls', 'Fish sauce', 'Chicken stock', 'Beef broth', 'Goat cheese', 'Oyster mushrooms', 'Oyster sauce',
+    'Tuna mayo', 'Chicken-flavored ramen', 'Chicken flavored noodles', 'Hamburger buns', "Lamb's lettuce", 'Lamb’s lettuce', 'Hearts of palm',
+    'Artichoke hearts', 'Quail eggs', 'Eel sauce', 'Gooseberries', 'Veggie burger patties', 'Vegan chicken nuggets', 'Plant-based ground beef',
+    'Meatless meatballs', 'Vegetarian sausages', 'Shrimp paste', 'Beef bouillon cubes', 'Mutton curry paste', 'Dried Fish (Tuyo)', 'Dried squid',
+    'Canned tuna', 'Tinned mackerel', 'Jarred anchovies', 'Canned mackerel in tomato sauce', 'Canned pork and beans', 'Canned Vienna sausage',
+    'Jarred liver spread']) {
+    const b = bridge();
+    ok(await b.call('add_pantry_item', { name, storage: 'counter' }), name + ' on the counter');
+    // A name INGREDIENT_DB knows ("Canned tuna") keeps its own category.
+    if (!FoodSafety.stockIngredientEntry(name.toLowerCase())) assert.notEqual(stored(b, NEW_ID).category, 'Protein', name);
+  }
+  // ...but only for the meat word they belong to.
+  for (const [name, days] of [['Chicken wings with vegan dip', 2], ['Artichoke hearts with chicken', 2], ['Chicken wings with dried herbs', 2],
+    ['Beef balls', 3], ['Beef steak sauce', 3], ['Pork rib, oyster sauce', 3], ['Fish sauce chicken', 2]]) {
+    await assertRawProteinByName(name, days);
+  }
+});
+
+test('R5 should-fix: accepted friction - preserved meat or fish named without canned/tinned/jarred is refused on the counter', async () => {
+  for (const name of ['Mackerel in tomato sauce', 'Pork and beans', 'Vienna sausage', 'Liver spread']) {
+    const b = bridge();
+    await addRefused(b, { name, storage: 'counter', boughtDate: TODAY }, 'unsafe_storage');
+    // The workaround the README documents: say canned (or tinned, jarred) in the name.
+    ok(await b.call('add_pantry_item', { name: 'Canned ' + name.toLowerCase(), storage: 'counter' }), 'canned ' + name);
+  }
+  // An unrecognised fish in the fridge stays refused by design (no shared fridge limit to read it by).
+  await addRefused(bridge(), { name: 'Cod fillet', storage: 'fridge', boughtDate: TODAY }, 'unrecognized_food');
+});
+
+test('R5 MF-B: a new printed date never runs past the bridge fridge clock where the shared rule is null or looser', async () => {
+  const wings = { id: 'bbq-1', name: 'Chicken wings in BBQ sauce', quantity: 1, unit: 'kg', category: 'Protein', storage: 'fridge',
+    purchaseDate: T_MINUS(1), shelfLifeDays: 7, updatedAt: '2026-11-26T00:00:00.000Z' };
+  assert.equal(FoodSafety.pantryFridgeSafety(wings, TODAY), null, 'fixture: the shared rules give it no fridge limit');
+  const T_PLUS = (days) => T_MINUS(-days);
+  const b = bridge(seedWith(wings));
+  for (const args of [{ printedDate: T_PLUS(30) }, { printedDate: T_PLUS(30), printedDateKind: 'best-before' }, { printedDate: T_PLUS(2) }]) {
+    const why = await updateRefused(b, Object.assign({ ingredientId: 'bbq-1' }, args), 'unsafe_printed_date');
+    assert.match(why, /2-day fridge limit/);
+  }
+  assert.deepEqual(stored(b, 'bbq-1'), wings, 'unchanged');
+  // Within the bridge limit (1 day left) a printed date is still recorded.
+  const within = ok(await b.call('update_pantry_item', { ingredientId: 'bbq-1', printedDate: T_PLUS(1) }), 'within the limit');
+  assert.equal(stored(b, 'bbq-1').expiryDate, T_PLUS(1));
+  assert.ok(within.item.safety.daysLeft <= 1);
+
+  // Looser shared rule (Pork mince: shared 3-day whole cut, bridge 2-day ground), on update and on add.
+  const mince = { id: 'mince-p', name: 'Pork mince', quantity: 1, unit: 'kg', category: 'Protein', storage: 'fridge', purchaseDate: T_MINUS(1), shelfLifeDays: 3 };
+  const b2 = bridge(seedWith(mince));
+  await updateRefused(b2, { ingredientId: 'mince-p', printedDate: T_PLUS(2) }, 'unsafe_printed_date');
+  await updateRefused(b2, { ingredientId: 'mince-p', printedDate: T_PLUS(30), printedDateKind: 'best-before' }, 'unsafe_printed_date');
+  ok(await b2.call('update_pantry_item', { ingredientId: 'mince-p', printedDate: T_PLUS(1) }), 'pork mince within the limit');
+  const b3 = bridge();
+  await addRefused(b3, { name: 'Pork mince', storage: 'fridge', boughtDate: TODAY, printedDate: T_PLUS(30) }, 'unsafe_printed_date');
+  ok(await b3.call('add_pantry_item', { name: 'Pork mince', storage: 'fridge', boughtDate: TODAY, printedDate: T_PLUS(2) }), 'add within the limit');
+  // A shared-rule lot is unchanged: the shared read already caps it.
+  const breast = Object.assign({}, OLD_CHICKEN, { id: 'breast-p', purchaseDate: TODAY });
+  ok(await bridge(seedWith(breast)).call('update_pantry_item', { ingredientId: 'breast-p', printedDate: T_PLUS(30) }), 'shared-rule lot');
+});
+
+test('R5 MF-C: get_inventory applies the stricter name clock to fridge lots (stricter only)', async () => {
+  const T_PLUS = (days) => T_MINUS(-days);
+  for (const name of ['Pork mince', 'Beef mince', 'Lamb mince', 'Beef patties', 'Pork meatballs']) {
+    const lots = [
+      // Bridge-created and app-shaped (3-day Protein default, and no category).
+      { id: 'bridge-' + name, name, quantity: 1, unit: 'kg', category: 'Protein', storage: 'fridge', purchaseDate: T_MINUS(3), shelfLifeDays: 2, updatedAt: CLOCK_ISO },
+      { id: 'app-' + name, name, quantity: 1, unit: 'kg', category: 'Protein', storage: 'fridge', purchaseDate: T_MINUS(3), shelfLifeDays: 3 },
+      { id: 'app-nocat-' + name, name, quantity: 1, unit: 'kg', category: '', storage: 'fridge', purchaseDate: T_MINUS(3), shelfLifeDays: 7 }
+    ];
+    const b = bridge(seedWith(...lots));
+    for (const lot of lots) {
+      const safety = (await inventoryItem(b, lot.id)).safety;
+      assert.equal(safety.status, 'expired', lot.id);
+      assert.equal(safety.reason, 'past-safety-limit', lot.id);
+      assert.equal(safety.usable, false, lot.id);
+      assert.match(safety.label, /ground, 2-day limit/, lot.id);
+      assert.equal(safety.daysLeft, -1, lot.id);
+    }
+    // Within the limit: daysLeft is the sooner of the two clocks.
+    const fresh = Object.assign({}, lots[1], { id: 'fresh', purchaseDate: T_MINUS(1) });
+    const freshRead = (await inventoryItem(bridge(seedWith(fresh)), 'fresh')).safety;
+    assert.equal(freshRead.daysLeft, 1, name);
+    assert.equal(freshRead.usable, true, name);
+    // Outside the fridge the name clock does not apply.
+    const frozen = Object.assign({}, lots[1], { id: 'frozen', storage: 'freezer' });
+    assert.notEqual((await inventoryItem(bridge(seedWith(frozen)), 'frozen')).safety.reason, 'past-safety-limit', name);
+  }
+  // Shared rule null: the name clock still reads it (no bought date -> expired; past -> expired; within -> sooner day).
+  const wings = (id, extra) => Object.assign({ id, name: 'Chicken wings in BBQ sauce', quantity: 1, unit: 'kg', category: 'Protein', storage: 'fridge', shelfLifeDays: 7 }, extra);
+  const b2 = bridge(seedWith(wings('w-nodate'), wings('w-old', { purchaseDate: T_MINUS(3) }), wings('w-new', { purchaseDate: T_MINUS(1) }),
+    wings('w-printed', { purchaseDate: T_MINUS(1), dateMode: 'expiry', expiryDate: T_PLUS(30) })));
+  assert.equal((await inventoryItem(b2, 'w-nodate')).safety.reason, 'no-bought-date');
+  assert.equal((await inventoryItem(b2, 'w-nodate')).safety.usable, false);
+  assert.equal((await inventoryItem(b2, 'w-old')).safety.reason, 'past-safety-limit');
+  assert.equal((await inventoryItem(b2, 'w-new')).safety.daysLeft, 1);
+  assert.equal((await inventoryItem(b2, 'w-printed')).safety.daysLeft, 1, 'a printed date never outruns the name clock on read');
+
+  // Ground pork (the shared 2-day ground rule) is unchanged.
+  const ground = { id: 'ground-1', name: 'Ground pork', quantity: 1, unit: 'kg', category: 'Protein', storage: 'fridge', purchaseDate: T_MINUS(1), shelfLifeDays: 2 };
+  const groundRead = (await inventoryItem(bridge(seedWith(ground)), 'ground-1')).safety;
+  const shared = FoodSafety.pantryFridgeSafety(ground, TODAY);
+  assert.equal(shared.safetyClass, 'ground', 'fixture');
+  assert.equal(groundRead.daysLeft, shared.daysLeft);
+  assert.equal(groundRead.usable, true);
+});
+
+test('R5 should-fix: a stored "Fridge" (any case) is read as the fridge for the safety verdict only', async () => {
+  const lot = { id: 'cap-1', name: 'Chicken Breast', quantity: 1, unit: 'kg', category: 'Protein', staple: false, storage: 'Fridge', purchaseDate: T_MINUS(4), shelfLifeDays: 30 };
+  assert.equal(FoodSafety.pantryLotAvailable(lot, TODAY), true, 'fixture: the shared rules miss the fridge limit for "Fridge"');
+  const b = bridge(seedWith(lot, Object.assign({}, lot, { id: 'cap-2', storage: ' FRIDGE ' })));
+  for (const id of ['cap-1', 'cap-2']) {
+    const item = await inventoryItem(b, id);
+    assert.equal(item.safety.status, 'expired', id);
+    assert.equal(item.safety.reason, 'past-safety-limit', id);
+    assert.equal(item.safety.usable, false, id);
+    assert.equal(item.storage, id === 'cap-1' ? 'Fridge' : ' FRIDGE ', id + ': the stored value is reported as stored');
+  }
+  assert.equal(stored(b, 'cap-1').storage, 'Fridge', 'nothing written');
 });
