@@ -427,6 +427,11 @@ test('S1: same-day thaw -> refreeze cycles each add a day; bought and frozen the
     assert.equal(stored(b, 'c').fridgeDaysUsed, cycle, 'cycle ' + cycle);
   }
   assert.equal(stored(b, 'c').purchaseDate, TODAY);
+  // The app moved a chat-frozen lot out (frozenOn stays, no fridgeSince) and chat refreezes it the
+  // same day: that stint began with a thaw too, so it adds 1.
+  const b2 = bridge(seed(lot('a', 'Pork Chop', { shelfLifeDays: 3, purchaseDate: TODAY, fridgeDaysUsed: 1, frozenOn: TODAY })));
+  ok(await b2.call('update_pantry_item', { ingredientId: 'a', storage: 'freezer' }));
+  assert.equal(stored(b2, 'a').fridgeDaysUsed, 2);
 });
 
 // ── Undo, replay, revision ──────────────────────────────────────────────────────────────────
@@ -607,6 +612,12 @@ test('S3: freezing a lot with conflicting history counts the stricter days', asy
   assert.match(read.label, /bought date is later than its storage history, so the stricter count is used/);
   ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'freezer' }));
   assert.equal(stored(b, 'c').fridgeDaysUsed, 2);
+  // A chat-frozen lot the app moved back to the fridge, whose bought date was later moved past its
+  // frozenOn: the freeze counts every day since the recorded freeze (3), not since the bought date (1).
+  const b2 = bridge(seed(lot('a', 'Pork Chop', { shelfLifeDays: 3, purchaseDate: DAY(-1), fridgeDaysUsed: 0, frozenOn: DAY(-3) })));
+  assert.equal((await safetyOf(b2, 'a')).daysLeft, 0, '3 of 3 days used');
+  ok(await b2.call('update_pantry_item', { ingredientId: 'a', storage: 'freezer' }));
+  assert.equal(stored(b2, 'a').fridgeDaysUsed, 3);
 });
 
 // ── Reads: bridge = shared, combined with the name / type clocks ───────────────────────────

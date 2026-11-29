@@ -2032,3 +2032,62 @@ self-review/qa: Code Health and the applicable AI checks in `QA.md`: app.js, ind
 untested: production Firestore, live ChatGPT, the app's own UI on history records (app unchanged;
   shared verdicts checked in the browser by the parity spec), wrangler dry run, coverage
   instrumentation.
+
+## TASK-103 rework 1 (STRICT review 1) · 2026-11-29
+Builder: Claude sub-agent standing in for Codex. Branch `task-103-thaw-history` (from `3361514` +
+merge of `origin/prop041-p2` docs).
+static: `node --check` on shared/foodSafety.js, pantryItems.js, inventory.js, nameSafety.js, mcp.js,
+  storage-history.node.js, food-safety-parity.node.js, the fixture generator and the parity spec:
+  clean. `git diff --check`: clean. No `app.js` / `index.html` / `style.css` change.
+bridge: `npm run test:bridge` 542 passed, 0 failed (535 before; +MF-1, MF-2, MF-3, S1, S3 shared, S3
+  write, fixture-coverage tests; the property test rewritten).
+property (seed 0x7A5C103, 10,000 sequences, 1-8 steps, gap 0 about 35% else 1..10; every D-093
+  safety type by a known and a typed name; start fridge / chat freezer / app freezer): chat freeze,
+  chat thaw (each method, thawedToday / thawedOn), undo of the latest chat write, app storage flips
+  keeping every history field, user counts below recorded. Checked at every step: bought date fixed;
+  counted days >= actual days (same-day thaw stints closed by chat = 1) minus app-invisible days;
+  never usable past the limit (wherever the bridge has a count), after a raw quick-thaw day, or in
+  the freezer once refrozen raw after a quick thaw; a late thaw undo and a raw quick-thaw undo always
+  refused; a user count never lowers recorded days; bridge read = shared read; exact counts and days
+  left while only chat moved the lot. Reached: 1519 freezes; thaws 2297 fridge / 2213 cold-water /
+  2296 microwave; refusals expired_cannot_freeze 11742, needs_storage_history 5206, past_safety_limit
+  2178 (typed unknown names), cook_before_refreezing 511, refrozen_after_quick_thaw 1179; app moves
+  6734 freeze / 4938 thaw; undo 234 allowed / 1736 refused (1418 late thaws); 654 stale-stint thaws;
+  316 counts below recorded; 463 same-day bumps; 3324 refrozen-quick reads; 34635 expired / 42637
+  usable reads; 3362 unsafe-before-freeze reads; 662 sequences with app-invisible days (README Known
+  gap, for Claude's decision).
+parity: history fixture 482 cases x 3 todays (was 281); regenerating gives no diff; original
+  `food-safety-parity.json` unchanged. Browser `tests/food-safety-parity.spec.js` 5 passed; Node
+  `test/food-safety-parity.node.js` 14 passed.
+mutation (full bridge suite per mutant, file restored after each; failing tests / 542):
+  | mutant | fails |
+  |---|---|
+  | M1 MF-1 late-thaw undo guard off | 2 |
+  | M2a MF-2 user count replaces recorded (`used = given`) | 3 |
+  | M2b MF-2 stale stint min 1 off | 2 |
+  | M2c MF-2 thaw before earlier thaw accepted | 1 |
+  | M2d MF-2 count fit from bought date, not fridgeSince | 1 |
+  | M2e MF-2 stale-stint question off | 1 |
+  | M3a MF-3 thaw refusal off | 2 |
+  | M3b MF-3 shared read off | 5 |
+  | M3c MF-3 bridge read (typed names) off | 2 |
+  | M3d MF-3 raw-class check off (cooked flagged) | 5 |
+  | M3e MF-3 "no later frozenOn" off | 4 |
+  | M4a S1 same-day thaw stint +1 off (history) | 4 |
+  | M4b S1 +1 off (app-thawed fallback) | 2 |
+  | M5 S2 back to `>=` | 10 |
+  | M6a S3 conflict read off | 5 |
+  | M6b S3 frozenOn-before-bought off | 4 |
+  | M6c recorded days in the fallback clock off | 4 |
+  | M6d freeze fallback from bought date only | 1 |
+  M4b and M6d first survived the hand tests (caught only by the property test / not at all); direct
+  tests added, then re-run: 2 and 1.
+app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the known
+  `tombstone-namespace.spec.js:426` and `release-hardening.spec.js:292` (Sunday 2026-11-29).
+  `feature-evidence/` restored with `git checkout`.
+ledger: `npm run test:ledger-contract` 13 passed.
+refusals: every new refusal (refrozen_after_quick_thaw, both needs_storage_history forms, the thaw-day
+  bound, unsafe_restore after the thaw day) checked through MCP: zero commits, store unchanged,
+  requestId / undoRequestId unspent, message says what to ask the user.
+untested: production Firestore, live ChatGPT, the app's own UI on history records (app unchanged),
+  wrangler dry run.
