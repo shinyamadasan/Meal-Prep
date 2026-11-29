@@ -4,6 +4,19 @@
 > After writing: set the task status in TASKS.md to `approved` or back to `codex`.
 
 ---
+## Review TASK-105 (test-only: release-hardening expiry-plan case failed on Sundays) — APPROVED (held) — Claude, 2026-11-29
+branch `task-105-expiry-plan-weekday` @ `e1a4b3f` (from `main`). Claude wrote the fix (trivial test fixture);
+two independent Codex reviews:
+1. REWORK (`fee542f`) — `planDayNotToday()` read the test process's date while the page reads the browser's;
+   a simulated Saturday→Sunday midnight rollover reproduced the missing "Plan it" button.
+2. APPROVE (`e1a4b3f`) — the four "review … imported handler arguments stay literal" tests pin the page clock
+   to Wednesday 2026-08-12 before `loadApp()`; the Sunday fixture and every assertion are unchanged; storage
+   alert still eligible (`willExpire()`, `fridgeLife: 0`). Spec 37/37; scratch matrix 32/32 (seven starting
+   weekdays + a midnight rollover); `git diff --check` clean.
+Gate: `approved` (held) — test-only and reversible, but the owner's standing rule is no merge without
+approval; merge together with TASK-102 so `npm test` is green.
+
+---
 ## Review TASK-099 (PROP-041 P2-1 + P2-2 register and edit pantry items from chat) — APPROVED (held) — Claude, 2026-11-29
 branch `task-099-register-edit` @ `d98a7b0`, merged `--no-ff` into `prop041-p2` (`8f69f36`).
 Ten independent STRICT rounds. Rounds 1-6 FAILED the same way: each time a new free-text raw-meat name got past the

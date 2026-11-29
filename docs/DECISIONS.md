@@ -3809,3 +3809,19 @@ limit and hide days already used. Counting used days keeps the history; a missin
 for, never assumed. Reading the same fields in the shared rules keeps one answer for app and chat.
 Ready food already has a cooked-leftover clock, so routing cooked food there removes the raw-clock
 friction without loosening any raw lot.
+
+**Addendum (2026-11-29, Claude as tech lead, after TASK-103 STRICT review 1).** Three clarifications
+inside the owner rules ("freezing must not erase history"; "unknown or conflicting information fails
+conservatively"):
+- A fridge stint that began with a thaw counts at least 1 day when the lot is refrozen, even if it is
+  refrozen the same day. Otherwise thaw-then-refreeze cycles on one day add nothing and fridge time is
+  unbounded again. A lot bought and frozen the same day still adds 0.
+- `unsafe-before-freeze` applies when `fridgeDaysUsed` is greater than the limit (`>`), matching the main
+  clock, where a lot with exactly `limit` days used is still usable that day with 0 left. ("Reaches" in
+  item 3 above means "goes past".)
+- Conflicting history is read strictly: a recorded `fridgeDaysUsed` is never lowered by a user's
+  count (the user's count for an unrecorded stint is added to it); a lot whose `purchaseDate` is later
+  than its `fridgeSince` or `frozenOn` reads the stricter of the history and purchase-date clocks; an
+  undo that would put a thawed lot back in the freezer after fridge days have passed since the thaw is
+  refused; a raw lot whose last thaw was `cold-water` or `microwave` is never thawed again raw, even if
+  the app refroze it.
