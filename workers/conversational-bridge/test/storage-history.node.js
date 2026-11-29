@@ -626,9 +626,12 @@ test('S3: freezing a lot with conflicting history counts the stricter days', asy
   assert.equal(stored(b, 'c').fridgeDaysUsed, 2);
   // A chat-frozen lot the app moved back to the fridge, whose bought date was later moved past its
   // frozenOn: the freeze counts every day since the recorded freeze (3), not since the bought date (1).
+  // The app changed it since chat's freeze (it moved it out), so the freeze asks first (the stale-history
+  // rule, same as the thaw); a lower answer never lowers that calendar count.
   const b2 = bridge(seed(lot('a', 'Pork Chop', Object.assign({ shelfLifeDays: 3, purchaseDate: DAY(-1), fridgeDaysUsed: 0, frozenOn: DAY(-3) }, APP_TOUCHED))));
   assert.equal((await safetyOf(b2, 'a')).daysLeft, 0, '3 of 3 days used');
-  ok(await b2.call('update_pantry_item', { ingredientId: 'a', storage: 'freezer' }));
+  await updateRefused(b2, { ingredientId: 'a', storage: 'freezer' }, 'needs_storage_history');
+  ok(await b2.call('update_pantry_item', { ingredientId: 'a', storage: 'freezer', fridgeDaysBeforeFreeze: 1 }));
   assert.equal(stored(b2, 'a').fridgeDaysUsed, 3);
 });
 
@@ -978,12 +981,11 @@ const SEQUENCES = 10_000;
 //     fridgeDaysUsed) must be at least this. A read can only see such trips once chat has recorded
 //     them, so reads are held to it only while no app trip has happened since chat last recorded
 //     the count (tripSynced).
-// Known residual (reported, review 2): a chat FREEZE is not asked anything. When the app has moved the
-// lot since chat last recorded it and its last trip ended on the day it went out again (e.g. chat thaw
-// D13, app freeze D15, app thaw D15, chat freeze D15), the record shows one continuous stint and chat
-// counts it by the calendar (fridgeDaysUsedNow): at least the calendar days (asserted), but the trip
-// count's extra same-day day is not visible. Each such freeze is counted (tripsLostAtChatFreeze),
-// asserted to lose at most 1 day, and the trip count continues from what chat recorded.
+// A chat FREEZE over stale history (tech-lead decision after review 2's residual: chat thaw D13, app
+// freeze D15, app thaw D15, chat freeze D15 recorded 1 day fewer than the same moves from chat) asks
+// like the thaw (needs_storage_history) unless the calendar count already covers the largest answer;
+// the user's true count (every calendar day since the stint began that the lot was in the fridge) is
+// added, and the recorded days are never below the trip count (no allowance).
 // Invariants, at every step:
 //   - the bought date changes only by an app edit;
 //   - the days the bridge counts (the read in the fridge; fridgeDaysUsed in the freezer after a chat
@@ -1021,7 +1023,8 @@ test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, lo
   const counts = { sequences: 0, freezes: 0, thaws: {}, refusals: {}, expiredReads: 0, usableReads: 0, unsafeBeforeFreeze: 0,
     appFrozenStart: 0, appMoves: { freeze: 0, thaw: 0 }, undo: { allowed: 0, refused: 0, refusedLateThaw: 0 }, staleThaws: 0,
     belowRecorded: 0, sameDayBumps: 0, refrozenQuick: 0, touchedThaws: 0, touchedTrips: 0, skewedStamps: 0, inexactChecks: 0,
-    sameDayAppTrips: 0, overnightAppTrips: 0, repeatTripDays: 0, tripAboveCalendarThaws: 0, tripsLostAtChatFreeze: 0,
+    sameDayAppTrips: 0, overnightAppTrips: 0, repeatTripDays: 0, tripAboveCalendarThaws: 0,
+    staleFreeze: { asked: 0, derived: 0, expired: 0, tripAboveCalendar: 0 },
     boughtEdits: { history: 0, noHistory: 0, refusedThaws: 0, looserThanFallback: 0 }, counter: { history: 0, noHistory: 0 },
     merge: { overwrites: 0, unasked: 0, looserReads: 0, reads: 0 } };
   let nowMs = CLOCK_MS;
@@ -1318,17 +1321,51 @@ test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, lo
       if (model.storage === 'fridge') {
         // ── Chat freeze ──
         if (rand() < 0.3) continue;
+        const freezeArgs = { ingredientId: record.id, storage: 'freezer' };
+        // Stale history (the app changed the lot since chat recorded it): the freeze may ask for the
+        // fridge days since the chat thaw (fridgeSince) or chat freeze (frozenOn) the record names. The
+        // user's true answer: every calendar day since then the lot was in the fridge at some point,
+        // today included (the trips the app closed, and the open stint).
+        const staleDay = historyMayBeIncomplete(record)
+          ? [record.fridgeSince, record.frozenOn].find((value) => isCalendarDayString(value) && value <= DAY(day)) : undefined;
         let result;
-        try {
-          result = pantryItems.updatePantryItem([record], {}, { ingredientId: record.id, storage: 'freezer' }, opts);
-        } catch (error) {
-          const code = codeOf(error);
-          if (code === 'cook_before_refreezing') assert.ok(raw && model.quick, label + ': ' + error.message);
-          else assert.ok(['expired_cannot_freeze', 'not_usable'].includes(code) && !before.usable, label + ' freeze day ' + day + ': ' + error.message);
-          if (model.exact) assert.equal(code, exactExpired(day) ? 'expired_cannot_freeze' : 'cook_before_refreezing', label + ' freeze (exact)');
-          counts.refusals[code] = (counts.refusals[code] || 0) + 1;
-          continue;
+        let answered = null;
+        for (;;) {
+          try {
+            result = pantryItems.updatePantryItem([record], {}, freezeArgs, opts);
+            break;
+          } catch (error) {
+            const code = codeOf(error);
+            if (code === 'needs_storage_history' && answered == null) {
+              assert.ok(staleDay !== undefined, label + ' freeze day ' + day + ': asked only over stale history: ' + error.message);
+              assert.match(error.message, /, counting today \(a stint that began with a thaw counts at least 1 day, and a day partly in the fridge counts as a whole day, so from 0 to \d+ between /);
+              const from = dayNumberOf(staleDay) - dayNumberOf(DAY(0));
+              const days = new Set([...model.touched].filter((d) => d >= from));
+              for (let d = Math.max(from, model.openStart); d <= day; d += 1) days.add(d);
+              answered = days.size;
+              assert.ok(answered <= day - from + 1, label + ': the true answer fits the range');
+              freezeArgs.fridgeDaysBeforeFreeze = answered;
+              counts.staleFreeze.asked += 1;
+              continue;
+            }
+            if (code === 'cook_before_refreezing') assert.ok(raw && model.quick, label + ': ' + error.message);
+            else if (code === 'expired_cannot_freeze' && answered != null) {
+              // The user's count puts it past the limit: refused, nothing written.
+              const counted = Number(/it has used (\d+) fridge days/.exec(error.message)[1]);
+              const base = Number.isSafeInteger(record.fridgeDaysUsed) ? record.fridgeDaysUsed : 0;
+              assert.ok(counted > spec.limit && counted >= base + Math.max(1, answered), label + ': ' + error.message);
+              counts.staleFreeze.expired += 1;
+            } else assert.ok(['expired_cannot_freeze', 'not_usable'].includes(code) && !before.usable, label + ' freeze day ' + day + ': ' + error.message);
+            if (model.exact && answered == null) assert.equal(code, exactExpired(day) ? 'expired_cannot_freeze' : 'cook_before_refreezing', label + ' freeze (exact)');
+            counts.refusals[code] = (counts.refusals[code] || 0) + 1;
+            result = null;
+            break;
+          }
         }
+        if (!result) continue;
+        if (staleDay !== undefined && answered == null) counts.staleFreeze.derived += 1;
+        // The user's whole-day count is stricter than the exact chat-only model.
+        if (answered != null) model.exact = false;
         assert.ok(before.usable, label + ' freeze day ' + day + ': only a usable lot is frozen');
         assert.ok(!(raw && model.quick), label + ': a quick-thawed raw lot is never refrozen by chat');
         undoable = { kind: 'freeze', before: record, model: structuredClone(model) };
@@ -1339,13 +1376,12 @@ test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, lo
         model.actualTrip += model.openVisibleThaw ? Math.max(len, model.touched.has(model.openStart) ? 0 : 1) : len;
         model.counted += model.openVisibleThaw ? Math.max(1, len) : len;
         record = result.record;
-        if (!model.excluded) assert.ok(record.fridgeDaysUsed >= model.actualCal, label + ' freeze day ' + day + ': recorded ' + record.fridgeDaysUsed + ' < calendar ' + model.actualCal);
-        if (!model.excluded && record.fridgeDaysUsed < model.actualTrip) {
-          // Same-day app trips before this freeze that the record cannot show (reported, see above).
-          counts.tripsLostAtChatFreeze += 1;
-          assert.ok(model.actualTrip - record.fridgeDaysUsed <= 1, label + ' freeze day ' + day + ': at most 1 trip day not visible');
-          assert.equal(model.tripSynced, false, label + ': only after an app move chat has not recorded');
-          model.actualTrip = record.fridgeDaysUsed;
+        // Every fridge day, by the calendar and by the trips (the same moves made from chat), whoever
+        // moved the lot: no allowance (the stale-history freeze asks).
+        if (!model.excluded) {
+          assert.ok(record.fridgeDaysUsed >= model.actualCal, label + ' freeze day ' + day + ': recorded ' + record.fridgeDaysUsed + ' < calendar ' + model.actualCal);
+          assert.ok(record.fridgeDaysUsed >= model.actualTrip, label + ' freeze day ' + day + ': recorded ' + record.fridgeDaysUsed + ' < trips ' + model.actualTrip);
+          if (model.actualTrip > model.actualCal && !model.tripSynced) counts.staleFreeze.tripAboveCalendar += 1;
         }
         model.storage = 'freezer';
         model.freezeDay = day;
@@ -1475,8 +1511,12 @@ test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, lo
   assert.ok(counts.boughtEdits.history > 100 && counts.boughtEdits.noHistory > 50, JSON.stringify(counts));
   assert.ok(counts.counter.history > 100 && counts.counter.noHistory > 20, JSON.stringify(counts));
   assert.ok(counts.merge.overwrites > 100 && counts.merge.unasked > 10, JSON.stringify(counts));
-  // The freeze-path residual stays rare with this seed (1 of 10,000 when written).
-  assert.ok(counts.tripsLostAtChatFreeze <= 5, JSON.stringify(counts));
+  // The chat freeze over stale history: asked, derived without asking (a stint begun today), refused as
+  // expired by the user's count, and freezes where the trips exceed the calendar (the old residual,
+  // now recorded in full). Rare with this seed's long gaps; the short-gap property test below reaches
+  // each of them hundreds of times.
+  assert.ok(counts.staleFreeze.asked >= 20 && counts.staleFreeze.derived >= 50 && counts.staleFreeze.expired >= 10, JSON.stringify(counts));
+  assert.ok(counts.staleFreeze.tripAboveCalendar >= 1, JSON.stringify(counts));
 });
 
 function isCalendarDayString(value) {
@@ -1486,3 +1526,255 @@ function isCalendarDayString(value) {
 function dayNumberOf(value) {
   return FoodSafety.stockCalendarDay(value);
 }
+
+// ── TASK-103 tech-lead decision after review 2: a chat FREEZE over stale history ───────────────
+// Residual reported by review 2: chat thaw D13, app freeze D15, app thaw D15, chat freeze D15 recorded
+// 1 fridge day fewer than the same moves made from chat (the record shows one stint, D13-D15, counted
+// 2 by the calendar; from chat it is 2 + a same-day stint of 1 = 3). Owner rule: unknown or conflicting
+// information fails conservatively; freezing never erases history. The chat freeze now applies the
+// thaw's stale-history rule: asked (needs_storage_history), the same bounded whole-day count, ADDED to
+// the recorded days, the stricter of that and the calendar count kept.
+
+// A Pork Chop (3-day limit) bought and frozen from chat on D0, then: `moves` = [day, who, storage].
+// Chat moves are update_pantry_item (a fridge thaw, thawedToday); app moves are appMove.
+async function freezeRoute(moves, name = 'Pork Chop', shelfLifeDays = 3) {
+  const b = bridge(seed(lot('c', name, { shelfLifeDays, purchaseDate: TODAY })));
+  ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'freezer' }), 'bought and frozen D0');
+  for (const [day, who, storage] of moves) {
+    b.setDay(day);
+    if (who === 'app') appMove(b, 'c', storage);
+    else if (storage === 'fridge') ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }), 'chat thaw D' + day);
+    else ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'freezer' }), 'chat freeze D' + day);
+  }
+  return b;
+}
+
+const FREEZE = { ingredientId: 'c', storage: 'freezer' };
+
+test('stale freeze: the exact example (chat thaw D13, app freeze D15, app thaw D15, chat freeze D15) asks 0..3 and records 3 = all chat', async () => {
+  const route = [[13, 'chat', 'fridge'], [15, 'app', 'freezer'], [15, 'app', 'fridge']];
+  const allChat = await freezeRoute([[13, 'chat', 'fridge'], [15, 'chat', 'freezer'], [15, 'chat', 'fridge'], [15, 'chat', 'freezer']]);
+  assert.equal(stored(allChat, 'c').fridgeDaysUsed, 3, 'all chat: 2 + a same-day stint of 1');
+
+  const b = await freezeRoute(route);
+  const c = stored(b, 'c');
+  assert.deepEqual([c.storage, c.fridgeDaysUsed, c.fridgeSince, 'frozenOn' in c], ['fridge', 0, DAY(13), false], 'fixture: the record shows one stint');
+  assert.notEqual(c.historyAt, c.updatedAt, 'fixture: stale');
+  const asked = await updateRefused(b, FREEZE, 'needs_storage_history');
+  assert.match(asked, /^needs_storage_history: "Pork Chop" was thawed on 2026-12-10 \(recorded from chat, 0 fridge days used before that\), but it has been changed in the app since chat recorded that, so it may have gone back into the freezer and out again in between; every fridge day since that thaw still counts once it is frozen\./);
+  assert.match(asked, /Ask the user how many days it was in the fridge since it was thawed on 2026-12-10, counting today \(a stint that began with a thaw counts at least 1 day, and a day partly in the fridge counts as a whole day, so from 0 to 3 between 2026-12-10 and today 2026-12-12\) and send fridgeDaysBeforeFreeze as a whole number; never guess\./);
+  // Out of range: refused with the range, nothing written.
+  const four = await updateRefused(b, Object.assign({ fridgeDaysBeforeFreeze: 4 }, FREEZE), 'needs_storage_history');
+  assert.match(four, /was thawed on 2026-12-10 and is being frozen on 2026-12-12, so it can have been in the fridge on at most 3 days since then \(from 0 to 3\), not 4\./);
+  // The user's true count (D13, D14, D15 each partly in the fridge): 3, the same as all chat.
+  const frozen = ok(await b.call('update_pantry_item', Object.assign({ fridgeDaysBeforeFreeze: 3 }, FREEZE)));
+  assert.equal(stored(b, 'c').fridgeDaysUsed, stored(allChat, 'c').fridgeDaysUsed);
+  assert.deepEqual(frozen.item.storageHistory, { fridgeDaysUsed: 3, fridgeSince: null, frozenOn: DAY(15), thawMethod: 'fridge' });
+  assert.equal(stored(b, 'c').historyAt, stored(b, 'c').updatedAt, 'answered: current again');
+  assert.equal(stored(b, 'c').purchaseDate, TODAY);
+  // The next chat thaw is the normal one and reads the same as all chat: 3 of 3, use today.
+  b.setDay(20); allChat.setDay(20);
+  const thaw = { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true };
+  const a = ok(await b.call('update_pantry_item', thaw));
+  const z = ok(await allChat.call('update_pantry_item', thaw));
+  assert.deepEqual(a.item.safety, z.item.safety);
+  assert.equal(a.item.safety.daysLeft, 0);
+  // A lower answer never lowers the calendar count (2), and 0 counts the thawed stint at least 1.
+  for (const answer of [0, 1, 2]) {
+    const low = await freezeRoute(route);
+    ok(await low.call('update_pantry_item', Object.assign({ fridgeDaysBeforeFreeze: answer }, FREEZE)), 'answer ' + answer);
+    assert.equal(stored(low, 'c').fridgeDaysUsed, 2, 'answer ' + answer + ': the calendar count stays');
+  }
+});
+
+test('stale freeze: the answer can expire the lot - expired_cannot_freeze, nothing written', async () => {
+  // Chicken Breast (2-day limit), the same route: the calendar count 2 is usable today (0 left); the
+  // user's 3 is past it, so the freeze is refused and it stays in the fridge as it was.
+  const b = await freezeRoute([[13, 'chat', 'fridge'], [15, 'app', 'freezer'], [15, 'app', 'fridge']], 'Chicken Breast', 2);
+  assert.equal((await safetyOf(b, 'c')).daysLeft, 0, 'fixture: usable today by the calendar');
+  const why = await updateRefused(b, Object.assign({ fridgeDaysBeforeFreeze: 3 }, FREEZE), 'expired_cannot_freeze');
+  assert.match(why, /with the 3 fridge days since it was thawed on 2026-12-10 it has used 3 fridge days, past its 2-day fridge safety limit/);
+  ok(await b.call('update_pantry_item', Object.assign({ fridgeDaysBeforeFreeze: 2 }, FREEZE)), 'the calendar count is still within it');
+  assert.equal(stored(b, 'c').fridgeDaysUsed, 2);
+});
+
+test('stale freeze: overnight variants ask and record the same days as all chat', async () => {
+  // Chat thaw D14, app out-and-back on D15, chat freeze D15: 0..2, the user's 2 = all chat (1 + 1).
+  const v1 = await freezeRoute([[14, 'chat', 'fridge'], [15, 'app', 'freezer'], [15, 'app', 'fridge']]);
+  const a1 = await updateRefused(v1, FREEZE, 'needs_storage_history');
+  assert.match(a1, /so from 0 to 2 between 2026-12-11 and today 2026-12-12/);
+  ok(await v1.call('update_pantry_item', Object.assign({ fridgeDaysBeforeFreeze: 2 }, FREEZE)));
+  const c1 = await freezeRoute([[14, 'chat', 'fridge'], [15, 'chat', 'freezer'], [15, 'chat', 'fridge'], [15, 'chat', 'freezer']]);
+  assert.equal(stored(v1, 'c').fridgeDaysUsed, 2);
+  assert.equal(stored(c1, 'c').fridgeDaysUsed, 2);
+  // Chat thaw D15, app freeze D15, app thaw D16, chat freeze D16: the calendar says 1; 0..2; the
+  // user's 2 (D15 and D16) = all chat (1 + 1).
+  const v2 = await freezeRoute([[15, 'chat', 'fridge'], [15, 'app', 'freezer'], [16, 'app', 'fridge']]);
+  const a2 = await updateRefused(v2, FREEZE, 'needs_storage_history');
+  assert.match(a2, /so from 0 to 2 between 2026-12-12 and today 2026-12-13/);
+  ok(await v2.call('update_pantry_item', Object.assign({ fridgeDaysBeforeFreeze: 2 }, FREEZE)));
+  const c2 = await freezeRoute([[15, 'chat', 'fridge'], [15, 'chat', 'freezer'], [16, 'chat', 'fridge'], [16, 'chat', 'freezer']]);
+  assert.equal(stored(v2, 'c').fridgeDaysUsed, 2);
+  assert.equal(stored(c2, 'c').fridgeDaysUsed, 2);
+  // A chat freeze the app moved out (frozenOn, no fridgeSince): chat freeze D0, app out D0, back D0,
+  // out D1, chat freeze D1. The calendar says 1; 0..2 since the freeze; the user's 2 = all chat.
+  const v3 = await freezeRoute([[0, 'app', 'fridge'], [0, 'app', 'freezer'], [1, 'app', 'fridge']]);
+  const a3 = await updateRefused(v3, FREEZE, 'needs_storage_history');
+  assert.match(a3, /"Pork Chop" was frozen on 2026-11-27 \(recorded from chat, 0 fridge days used before that\) and is in the fridge now, moved there in the app, maybe more than once; every fridge day since then still counts once it is frozen again\./);
+  assert.match(a3, /since it was frozen on 2026-11-27, counting today \(.*so from 0 to 2 between 2026-11-27 and today 2026-11-28\)/);
+  ok(await v3.call('update_pantry_item', Object.assign({ fridgeDaysBeforeFreeze: 2 }, FREEZE)));
+  const c3 = await freezeRoute([[0, 'chat', 'fridge'], [0, 'chat', 'freezer'], [1, 'chat', 'fridge'], [1, 'chat', 'freezer']]);
+  assert.equal(stored(v3, 'c').fridgeDaysUsed, 2);
+  assert.equal(stored(c3, 'c').fridgeDaysUsed, 2);
+});
+
+test('stale freeze: same-day variant - the calendar count already covers the largest answer, so no question', async () => {
+  // Chat thaw D15, app out-and-back on D15, chat freeze D15: every move on one day. The largest
+  // answer is 1 (a day counts once, the most fridge time a day can hold), and the calendar count
+  // (a thawed stint counts at least 1) is already 1, so asking could not make it stricter.
+  const b = await freezeRoute([[15, 'chat', 'fridge'], [15, 'app', 'freezer'], [15, 'app', 'fridge']]);
+  assert.notEqual(stored(b, 'c').historyAt, stored(b, 'c').updatedAt, 'fixture: stale');
+  ok(await b.call('update_pantry_item', FREEZE));
+  assert.equal(stored(b, 'c').fridgeDaysUsed, 1);
+  assert.equal(stored(b, 'c').historyAt, stored(b, 'c').updatedAt);
+  // An answer may still be sent: in range (0..1) it changes nothing; 2 is out of range.
+  const b2 = await freezeRoute([[15, 'chat', 'fridge'], [15, 'app', 'freezer'], [15, 'app', 'fridge']]);
+  await updateRefused(b2, Object.assign({ fridgeDaysBeforeFreeze: 2 }, FREEZE), 'needs_storage_history');
+  ok(await b2.call('update_pantry_item', Object.assign({ fridgeDaysBeforeFreeze: 1 }, FREEZE)));
+  assert.equal(stored(b2, 'c').fridgeDaysUsed, 1);
+  // Not asked at all when the history is current (only chat wrote it): the normal freeze.
+  const current = await freezeRoute([[13, 'chat', 'fridge']]);
+  current.setDay(15);
+  ok(await current.call('update_pantry_item', FREEZE));
+  assert.equal(stored(current, 'c').fridgeDaysUsed, 2);
+});
+
+test('stale freeze: fridgeDaysBeforeFreeze with storage "freezer" only answers this question', async () => {
+  // Current history, no history, or not a freeze at all: refused, nothing written.
+  const current = await freezeRoute([[13, 'chat', 'fridge']]);
+  current.setDay(15);
+  const a = await updateRefused(current, Object.assign({ fridgeDaysBeforeFreeze: 2 }, FREEZE), /^fridgeDaysBeforeFreeze goes with a move to the freezer only when chat asked for it/);
+  assert.match(a, /has no changed storage history to ask about/);
+  const plain = bridge(seed(lot('p', 'Pork Chop', { shelfLifeDays: 3, purchaseDate: DAY(-1) })));
+  await updateRefused(plain, { ingredientId: 'p', storage: 'freezer', fridgeDaysBeforeFreeze: 1 }, /^fridgeDaysBeforeFreeze goes with a move to the freezer only when chat asked for it/);
+  const frozen = bridge(seed(lot('f', 'Pork Chop', { storage: 'freezer', shelfLifeDays: 3, fridgeDaysUsed: 0, frozenOn: TODAY })));
+  await updateRefused(frozen, { ingredientId: 'f', storage: 'freezer', fridgeDaysBeforeFreeze: 1 }, /is not being frozen with storage history/);
+  const peas = bridge(seed(lot('q', 'Frozen Peas', { category: 'Produce', shelfLifeDays: 5, purchaseDate: DAY(-1) })));
+  await updateRefused(peas, { ingredientId: 'q', storage: 'freezer', fridgeDaysBeforeFreeze: 1 }, /is not being frozen with storage history/);
+  // With storage "fridge" it is still the thaw's field (unchanged rule).
+  await refusedBeforeFirestore('update_pantry_item', { ingredientId: 'c', storage: 'counter', fridgeDaysBeforeFreeze: 1 }, /fridgeDaysBeforeFreeze goes with storage: "fridge"/);
+});
+
+// Focused seeded property test: short day gaps (0..2) and many app trips, so chat freezes over stale
+// history are common. Every chat freeze and thaw records at least the trip count (the same moves made
+// from chat, a calendar day counted once however many trips touched it) and the calendar count; the
+// user's answers are the true whole-day counts; the bridge read equals the shared read throughout.
+test('property (stale freeze): 4,000 seeded short-gap sequences - a chat freeze never records fewer fridge days than the trips', () => {
+  const rand = mulberry32(0x5F2EE2E);
+  const int = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
+  const pick = (list) => list[Math.floor(rand() * list.length)];
+  const counts = { freezes: 0, thaws: 0, asked: 0, derived: 0, expired: 0, thawAsked: 0, tripAboveCalendar: 0, sameDayAppTrips: 0, appSteps: 0 };
+  let nowMs = CLOCK_MS;
+  for (let s = 0; s < 4000; s += 1) {
+    const spec = PROPERTY_LOTS[s % PROPERTY_LOTS.length];
+    const label = '#' + s + ' ' + spec.name;
+    const args = { name: spec.name, storage: 'freezer', boughtDate: DAY(0), quantity: 1, unit: 'kg' };
+    if (!spec.known) args.foodType = spec.type;
+    let record = pantryItems.addPantryItem([], {}, args, { today: DAY(0), nowMs, random: rand }).record;
+    // Physical state; the trip and calendar counts (as in the main property test); the open stint; the
+    // calendar days the window since the latest chat write touched; trips since that write.
+    const m = { storage: 'freezer', trip: 0, cal: 0, openStart: null, openVisibleThaw: false, touched: new Set(), sinceChat: 0 };
+    const touch = (from, to) => { let n = 0; for (let d = from; d <= to; d += 1) if (!m.touched.has(d)) { m.touched.add(d); n += 1; } return n; };
+    let day = 0;
+    for (let step = int(3, 12); step > 0; step -= 1) {
+      day += pick([0, 0, 0, 1, 1, 2]);
+      nowMs += 1000;
+      const opts = { today: DAY(day), nowMs };
+      const read = pantryItems.readBackItem(record, DAY(day)).safety;
+      if (spec.known || spec.shared) {
+        assert.equal(FoodSafety.pantryDateSignal(record, DAY(day)).kind === 'expired', read.status === 'expired', label + ' day ' + day + ': bridge = shared');
+      }
+      if (rand() < 0.5) {
+        // App step: a move (or, 1 in 5, another edit), stamped like stampUpdated().
+        counts.appSteps += 1;
+        const stamp = new Date(nowMs + 1).toISOString();
+        if (rand() < 0.2) { record = Object.assign({}, record, { quantity: record.quantity + 1, updatedAt: stamp }); continue; }
+        if (m.storage === 'fridge') {
+          const len = day - m.openStart;
+          if (len === 0) counts.sameDayAppTrips += 1;
+          const trip = touch(m.openStart, day);
+          m.trip += trip; m.cal += len; m.sinceChat += trip;
+          m.storage = 'freezer'; m.openStart = null;
+          record = Object.assign({}, record, { storage: 'freezer', updatedAt: stamp });
+        } else {
+          m.storage = 'fridge'; m.openStart = day; m.openVisibleThaw = isCalendarDayString(record.frozenOn);
+          record = Object.assign({}, record, { storage: 'fridge', updatedAt: stamp });
+        }
+        continue;
+      }
+      if (m.storage === 'fridge') {
+        // Chat freeze; asked over stale history, answered with the true whole-day count.
+        const freezeArgs = { ingredientId: record.id, storage: 'freezer' };
+        const staleDay = historyMayBeIncomplete(record)
+          ? [record.fridgeSince, record.frozenOn].find((value) => isCalendarDayString(value) && value <= DAY(day)) : undefined;
+        let result = null;
+        let answered = null;
+        for (;;) {
+          try { result = pantryItems.updatePantryItem([record], {}, freezeArgs, opts); break; } catch (error) {
+            const code = codeOf(error);
+            if (code === 'needs_storage_history' && answered == null) {
+              assert.ok(staleDay !== undefined, label + ': asked only over stale history');
+              const from = dayNumberOf(staleDay) - dayNumberOf(DAY(0));
+              const days = new Set([...m.touched].filter((d) => d >= from));
+              for (let d = Math.max(from, m.openStart); d <= day; d += 1) days.add(d);
+              answered = freezeArgs.fridgeDaysBeforeFreeze = days.size;
+              counts.asked += 1;
+              continue;
+            }
+            assert.ok(['expired_cannot_freeze', 'not_usable', 'cook_before_refreezing'].includes(code), label + ' freeze day ' + day + ': ' + error.message);
+            if (code === 'expired_cannot_freeze' && answered != null) counts.expired += 1;
+            break;
+          }
+        }
+        if (!result) continue;
+        if (staleDay !== undefined && answered == null) counts.derived += 1;
+        const len = day - m.openStart;
+        m.cal += m.openVisibleThaw ? Math.max(1, len) : len;
+        m.trip += m.openVisibleThaw ? Math.max(len, m.touched.has(m.openStart) ? 0 : 1) : len;
+        if (m.trip > m.cal) counts.tripAboveCalendar += 1;
+        record = result.record;
+        const where = label + ' freeze day ' + day + ' ' + JSON.stringify({ m: Object.assign({}, m, { touched: [...m.touched] }), record });
+        assert.ok(record.fridgeDaysUsed >= m.trip, where + ': recorded < trips');
+        assert.ok(record.fridgeDaysUsed >= m.cal, where + ': recorded < calendar');
+        m.storage = 'freezer'; m.openStart = null; m.touched = new Set(); m.sinceChat = 0;
+        counts.freezes += 1;
+      } else {
+        // Chat thaw (fridge method, today); asked when the history is not recorded or stale.
+        const thawArgs = { ingredientId: record.id, storage: 'fridge', thawMethod: 'fridge', thawedToday: true };
+        let result = null;
+        for (let asked = false; ;) {
+          try { result = pantryItems.updatePantryItem([record], {}, thawArgs, opts); break; } catch (error) {
+            const code = codeOf(error);
+            if (code === 'needs_storage_history' && !asked) {
+              asked = true;
+              thawArgs.fridgeDaysBeforeFreeze = m.sinceChat;
+              counts.thawAsked += 1;
+              continue;
+            }
+            assert.ok(code === 'past_safety_limit' && !spec.known && !spec.shared, label + ' thaw day ' + day + ': ' + error.message);
+            break;
+          }
+        }
+        if (!result) continue;
+        record = result.record;
+        assert.ok(record.fridgeDaysUsed >= m.trip && record.fridgeDaysUsed >= m.cal, label + ' thaw day ' + day + ': recorded ' + record.fridgeDaysUsed + ' < ' + m.trip);
+        m.storage = 'fridge'; m.openStart = day; m.openVisibleThaw = true; m.touched = new Set(); m.sinceChat = 0;
+        counts.thaws += 1;
+      }
+    }
+  }
+  console.log('stale-freeze property counts ' + JSON.stringify(counts));
+  assert.ok(counts.freezes > 2000 && counts.thaws > 2000 && counts.appSteps > 5000, JSON.stringify(counts));
+  assert.ok(counts.asked > 500 && counts.derived > 200 && counts.expired > 50 && counts.thawAsked > 500, JSON.stringify(counts));
+  assert.ok(counts.tripAboveCalendar > 100 && counts.sameDayAppTrips > 500, JSON.stringify(counts));
+});

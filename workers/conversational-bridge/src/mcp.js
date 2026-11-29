@@ -267,7 +267,8 @@ function addStockInputSchema() {
 // operation repeats every rule (operations/pantryItems.js) before and after the read.
 const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-// D-094 (TASK-103): the whole fridge days a lot used before it was frozen, from the user.
+// D-094 (TASK-103): the whole fridge days a lot used before it was frozen, from the user (with a thaw,
+// or answering a freeze's needs_storage_history over stale history).
 function fridgeDaysBeforeFreezeSchema() {
   return z.number().int().min(0).max(pantryItems.MAX_FRIDGE_DAYS_BEFORE_FREEZE).optional();
 }
@@ -796,7 +797,9 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         'needs fridgeDaysBeforeFreeze, the whole days it was in the fridge before it was frozen (0 = frozen the day it was ' +
         'bought); a lot thawed from chat and refrozen in the app needs the fridge days after that thaw instead (the message ' +
         'says which): on needs_storage_history ask the user exactly that, never guess. A user count never lowers recorded ' +
-        'days. Never send boughtDate with a thaw ' +
+        'days. A freeze (fridge -> freezer) of a lot the app has changed since chat recorded its history may be refused ' +
+        'needs_storage_history too: ask the user how many days it was in the fridge since the thaw or freeze the message ' +
+        'names, counting today, and send the freeze again with fridgeDaysBeforeFreeze. Never send boughtDate with a thaw ' +
         '(bought_date_not_thaw). Freezing and thawing on the same day is allowed. A frozen prepared ingredient (any lot whose ' +
         'freezer shelf life is longer than its fridge life) also needs the thaw day, and its shelf life is capped at the ' +
         'fridge life from the thaw day. Tell the user the days left and the reason from the result\'s safety label. ' +

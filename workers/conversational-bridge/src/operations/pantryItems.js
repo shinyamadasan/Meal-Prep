@@ -561,7 +561,7 @@ export function validateUpdatePantryItemArgs(args, today) {
   }
   requireOneOf(args.thawMethod, THAW_METHODS, 'thawMethod');
   requireFridgeDaysBeforeFreeze(args.fridgeDaysBeforeFreeze);
-  const thawKeys = ['thawedToday', 'thawedOn', 'thawMethod', 'fridgeDaysBeforeFreeze'].filter((key) => args[key] !== undefined);
+  const thawKeys = thawKeysOf(args);
   if (thawKeys.length && args.storage !== 'fridge') {
     throw new ValidationError(thawKeys[0] + ' goes with storage: "fridge" (moving an item out of the freezer).', { field: thawKeys[0] });
   }
@@ -572,6 +572,14 @@ export function validateUpdatePantryItemArgs(args, today) {
     throw new ValidationError('Nothing to change: send at least one of storage, boughtDate, printedDate, printedDateKind, thawedToday, ' +
       'thawedOn, thawMethod or foodType.', { field: 'ingredientId' });
   }
+}
+
+// The thaw fields sent. fridgeDaysBeforeFreeze is one of them, except with storage: "freezer", where
+// it answers a freeze's needs_storage_history (D-094, TASK-103: stale history at a chat freeze).
+function thawKeysOf(args) {
+  const keys = ['thawedToday', 'thawedOn', 'thawMethod'];
+  if (args.storage !== 'freezer') keys.push('fridgeDaysBeforeFreeze');
+  return keys.filter((key) => args[key] !== undefined);
 }
 
 function boughtDateNotThawError(name) {
@@ -645,6 +653,72 @@ function fridgeDaysUsedNow(record, today) {
   const stint = dayNumber(today) - start;
   const thawed = isCalendarDay(record.fridgeSince) || isCalendarDay(record.frozenOn);
   return (hasFridgeDaysUsed(record) ? record.fridgeDaysUsed : 0) + (thawed ? Math.max(1, stint) : stint);
+}
+
+// D-094 (TASK-103, tech-lead decision after round 3; owner rule: unknown or conflicting information
+// fails conservatively, freezing never erases history): a chat freeze over storage history the app
+// may have changed since chat wrote it (historyMayBeIncomplete) - the same rule as the thaw. The app
+// may have frozen and thawed the lot in between, which leaves the record looking like one fridge
+// stint; each such trip can hold a fridge day the calendar count cannot see (chat thaw D13, app
+// freeze D15, app thaw D15, chat freeze D15: the calendar says 2 days, the same moves from chat 3).
+// The stint is the one since the chat thaw (fridgeSince) or the chat freeze (frozenOn) the record
+// shows; null when the history is current, absent, or names no such day up to today.
+function staleFreezeStint(record, today) {
+  if (!historyMayBeIncomplete(record)) return null;
+  for (const [day, what] of [[record.fridgeSince, 'thawed'], [record.frozenOn, 'frozen']]) {
+    if (isCalendarDay(day) && day <= today) return { day, what };
+  }
+  return null;
+}
+
+// The fridge days a chat freeze records: `used` (the calendar count, fridgeDaysUsedNow) unless the
+// history is stale. Then the user's count of the fridge days since the stint began - every day partly
+// in the fridge counted whole, from 0 to (today - that day + 1), a stint that began with a thaw at
+// least 1 - is ADDED to the recorded days, and the stricter of that and the calendar count is kept.
+// It is asked for (needs_storage_history) unless the calendar count already covers the largest
+// answer the user could give (a stint begun today), so asking could not make it stricter. A count
+// that puts the lot past its fridge limit is expired_cannot_freeze. fridgeDaysBeforeFreeze sent with
+// any other freeze is refused (it answers only this question).
+function staleFreezeDays(record, next, name, used, given, today) {
+  const stint = staleFreezeStint(record, today);
+  if (!stint) {
+    if (given !== undefined) {
+      throw new ValidationError('fridgeDaysBeforeFreeze goes with a move to the freezer only when chat asked for it ' +
+        '(needs_storage_history); "' + name + '" has no changed storage history to ask about, so send the move without it.',
+      { field: 'fridgeDaysBeforeFreeze' });
+    }
+    return used;
+  }
+  const base = hasFridgeDaysUsed(record) ? record.fridgeDaysUsed : 0;
+  const maxGiven = dayNumber(today) - dayNumber(stint.day) + 1;
+  const range = 'a stint that began with a thaw counts at least 1 day, and a day partly in the fridge counts as a whole day, ' +
+    'so from 0 to ' + maxGiven + ' between ' + stint.day + ' and today ' + today;
+  const ask = 'since it was ' + stint.what + ' on ' + stint.day + ', counting today (' + range + ')';
+  if (given === undefined) {
+    if (used >= base + maxGiven) return used;
+    const recorded = '(recorded from chat, ' + base + ' fridge day' + (base === 1 ? '' : 's') + ' used before that)';
+    throw needsStorageHistoryError(name, stint.what === 'thawed'
+      ? 'was thawed on ' + stint.day + ' ' + recorded + ', but it has been changed in the app since chat recorded that, so it ' +
+        'may have gone back into the freezer and out again in between; every fridge day since that thaw still counts once it ' +
+        'is frozen.'
+      : 'was frozen on ' + stint.day + ' ' + recorded + ' and is in the fridge now, moved there in the app, maybe more than ' +
+        'once; every fridge day since then still counts once it is frozen again.', ask);
+  }
+  if (given > maxGiven) {
+    throw needsStorageHistoryError(name, 'was ' + stint.what + ' on ' + stint.day + ' and is being frozen on ' + today + ', so it ' +
+      'can have been in the fridge on at most ' + maxGiven + ' day' + (maxGiven === 1 ? '' : 's') + ' since then (from 0 to ' +
+      maxGiven + '), not ' + given + '.', ask);
+  }
+  // The calendar count already counts a stint that began with a thaw at least 1 day (S1), so an
+  // answer of 0 ("the same day") is never below it.
+  const counted = Math.max(used, base + given);
+  const clock = fridgeClock(Object.assign({}, next, { storage: 'fridge' }), today);
+  if (clock && counted > clock.limitDays) {
+    throw expiredCannotFreezeError(name, 'with the ' + given + ' fridge day' + (given === 1 ? '' : 's') + ' since it was ' + stint.what +
+      ' on ' + stint.day + ' it has used ' + counted + ' fridge days, past its ' + clock.limitDays + '-day fridge safety limit (' +
+      clock.safetyClass + ')', cookedTypeNote(next, clock));
+  }
+  return counted;
 }
 
 // update_pantry_item: correct storage and dates of one existing lot. Never changes name, amount,
@@ -727,12 +801,12 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   const leavesFreezerForFridge = wasFrozen && toStorage === 'fridge';
   // D-094: the day it moved from the freezer to the fridge (undefined = not given).
   const thawDay = args.thawedToday === true ? today : args.thawedOn;
-  const thawKeys = ['thawedToday', 'thawedOn', 'thawMethod', 'fridgeDaysBeforeFreeze'].filter((key) => args[key] !== undefined);
+  const thawKeys = thawKeysOf(args);
   // Review 4 SF (point 4): a storage-only change on a lot whose storage is not recorded places it.
   // Every destination keeps its own guard (below); only the "unknown" warning itself may go.
   // A foodType sent with it still counts as storage only: the type is then known (D-093).
   const storageOnly = args.storage !== undefined && !thawKeys.length &&
-    ['boughtDate', 'printedDate', 'printedDateKind'].every((key) => args[key] === undefined);
+    ['boughtDate', 'printedDate', 'printedDateKind', 'fridgeDaysBeforeFreeze'].every((key) => args[key] === undefined);
   const placingStorage = storageOnly && fromStorage == null;
 
   if (thawKeys.length && !wasFrozen) {
@@ -757,6 +831,11 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   // expired food safe again (expired_cannot_freeze, D-094), and an unknown bought date cannot show it
   // is within its limit (unknown_bought_date).
   const freezing = safetyLot && toStorage === 'freezer' && fromStorage !== 'freezer';
+  if (args.fridgeDaysBeforeFreeze !== undefined && toStorage === 'freezer' && !freezing) {
+    throw new ValidationError('fridgeDaysBeforeFreeze goes with a move to the freezer only when chat asked for it ' +
+      '(needs_storage_history); "' + name + '" is not being frozen with storage history, so send the change without it.',
+    { field: 'fridgeDaysBeforeFreeze' });
+  }
   if (freezing) {
     for (const lot of [record, next]) {
       const clock = fridgeClock(lot, today);
@@ -836,8 +915,9 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   // D-094 item 4: freezing adds the current fridge stint to the fridge days used and starts the
   // freezer stint today; the bought date stays.
   if (freezing) {
-    const used = fridgeDaysUsedNow(next, today);
+    let used = fridgeDaysUsedNow(next, today);
     if (!Number.isSafeInteger(used) || used < 0) throw pastLimitError(name, { daysLeft: null }, 'moving it to the freezer');
+    used = staleFreezeDays(record, next, name, used, args.fridgeDaysBeforeFreeze, today);
     next.fridgeDaysUsed = used;
     next.frozenOn = today;
     delete next.fridgeSince;
