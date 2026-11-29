@@ -279,6 +279,10 @@ test('SF1: update_pantry_item refuses a foodType longer than the stored type or 
     assert.match(why, /recorded as foodType "raw-poultry"/);
   }
   ok(await b.call('update_pantry_item', { ingredientId: 'thighs', foodType: 'raw-seafood' }), 'same limit');
+  // Stored raw-poultry on a ground-meat name: raw-meat fits the name's class (3) but is looser than the stored type (2).
+  const b1 = bridge(seed(appLot('mince', 'Pork mince', 'Protein', { foodType: 'raw-poultry', shelfLifeDays: 2 })));
+  const why1 = await updateRefused(b1, { ingredientId: 'mince', foodType: 'raw-meat' }, 'food_type_conflict', 'raw-poultry Pork mince -> raw-meat');
+  assert.match(why1, /recorded as foodType "raw-poultry"/);
   // Untyped: bounded by the type the name's raw class belongs to.
   const b2 = bridge(seed(appLot('curry', 'Chicken Curry', ''), appLot('mince', 'Pork mince', 'Protein')));
   for (const foodType of ['cooked', 'raw-meat']) {
