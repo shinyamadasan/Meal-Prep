@@ -2864,3 +2864,40 @@ Builder: Claude sub-agent standing in for Codex. Base `ec0018d`; commits `9c691e
 - **README.** Thaw section: the whole-day range for every count; S-2 counter read; fixture count 523;
   the freeze-path residual; the S-1 exception.
 → TASK-103 stays `status: review`
+
+## TASK-103 round 4 — chat freeze over stale history asks like the thaw (branch: task-103-thaw-history)
+Builder: Claude sub-agent standing in for Codex. Base `374c91f`; code commit `5a1da8f`, then this docs
+commit. Tech-lead decision on the review 2 residual (chat thaw D13, app freeze D15, app thaw D15,
+chat freeze D15 recorded 1 fridge day fewer than the same moves made from chat). Owner rule: unknown
+or conflicting information fails conservatively; freezing must not erase history.
+- **`pantryItems.js` (`staleFreezeStint`, `staleFreezeDays`, called from `updatePantryItem`'s freeze).**
+  A chat freeze of a safety lot whose history `historyMayBeIncomplete()` (`historyAt` != `updatedAt`,
+  or missing) uses the thaw's stale-history rule. The stint is the one since the recorded chat thaw
+  (`fridgeSince`) or, failing that, chat freeze (`frozenOn`), not after today. Refused
+  `needs_storage_history` asking the fridge days since that day, counting today (0 .. today - that day
+  + 1; a day partly in the fridge counts whole; a thawed stint at least 1), same wording style as the
+  thaw. The answer (`fridgeDaysBeforeFreeze` with `storage: 'freezer'`) is ADDED to the recorded
+  `fridgeDaysUsed`; the stricter of that and the calendar count (`fridgeDaysUsedNow`) is written, so a
+  lower answer never lowers it. Out of range: `needs_storage_history` stating the range. Derived
+  without asking when the calendar count already covers the largest possible answer (a stint begun
+  today: same-day everything is 1 either way). An answer that puts the lot past its fridge limit is
+  `expired_cannot_freeze` (nothing written). `fridgeDaysBeforeFreeze` with `storage: 'freezer'` is
+  refused on every other change (current or no history, already frozen, non-safety lot). Validation:
+  `thawKeysOf()` - `fridgeDaysBeforeFreeze` is a thaw key except with `storage: 'freezer'`. No
+  `shared/`, app or read-path change.
+- **`mcp.js`.** `update_pantry_item` description: a freeze may be refused `needs_storage_history` too;
+  ask and resend with `fridgeDaysBeforeFreeze`.
+- **Tests (`storage-history.node.js`).** Main property test: the chat-freeze "at most 1 trip day not
+  visible" allowance is gone (`fridgeDaysUsed >= trips` and `>= calendar` at every chat freeze);
+  stale freezes answered with the true whole-day count; counts `staleFreeze.*`. New short-gap property
+  test (seed 0x5F2EE2E, 4,000 sequences, gaps 0..2, half the steps app moves) asserting the same at
+  every chat freeze and thaw. Hand tests: the exact example (asks 0..3; 3 = all chat; 4 refused with
+  the range; answers 0/1/2 keep the calendar 2; next thaw reads the same as all chat), the answer
+  expiring a 2-day lot, three overnight variants (each = all chat), the same-day variant (not asked,
+  1), and the field refused outside this question. S3 updated: its app-touched freeze now asks.
+- **README.** Freeze: the stale-history rule; `historyAt` section: residual replaced; thaw-fields note.
+- **Known limit (by design, stated in README).** Several app round trips on one day count that day once
+  (the most fridge time a day can hold; the trip count the property tests use), while the same cycles
+  made from chat add 1 each (S1). Same-day variant: chat thaw D15, app freeze D15, app thaw D15, chat
+  freeze D15 records 1; all chat records 2. Chat cannot see how many trips the app made.
+→ TASK-103 stays `status: review`

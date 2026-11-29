@@ -2170,3 +2170,50 @@ app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the 
 ledger: `npm run test:ledger-contract` 13 passed.
 untested: production Firestore, live ChatGPT, the real app's `mergeCloudConflict()` (simulated only),
   the app UI on a counter lot with history (app shows its existing safety label), wrangler dry run.
+
+## TASK-103 round 4 (stale-history chat freeze) · 2026-11-29
+Builder: Claude sub-agent standing in for Codex. Branch `task-103-thaw-history`, base `374c91f`, code
+commit `5a1da8f`.
+static: `node --check` on `src/operations/pantryItems.js`, `src/mcp.js`, `test/storage-history.node.js`:
+  clean. `git diff --check`: clean. No `app.js` / `index.html` / `style.css` / `shared/` change.
+bridge: `npm run test:bridge` 557 passed, 0 failed (551 before; +5 hand tests, +1 short-gap property
+  test; S3 updated: its app-touched freeze now asks, answer 1 keeps the calendar 3).
+hand tests (Pork Chop, 3-day limit, bought and chat-frozen D0): exact example chat thaw D13, app freeze
+  D15, app thaw D15, chat freeze D15 -> asked "from 0 to 3 between 2026-12-10 and today 2026-12-12";
+  4 refused with the range; 3 recorded = all-chat 3; next thaw reads identical to all chat (0 left);
+  answers 0/1/2 keep the calendar 2. Chicken Breast same route: 3 -> expired_cannot_freeze, nothing
+  written; 2 accepted. Overnight: thaw D14 + app trip D15 -> 0..2, 2 = all chat 2; thaw D15 + app
+  freeze D15 / thaw D16 -> 0..2, 2 = all chat 2; chat freeze D0 + app trips D0/D1 (frozenOn stint) ->
+  0..2, 2 = all chat 2. Same-day (everything D15): not asked, records 1 (all chat 2: by-design limit,
+  see CHANGELOG). Unasked `fridgeDaysBeforeFreeze` with `storage: 'freezer'` refused (current history,
+  no history, already frozen, non-safety lot).
+property (seed 0x7A5C103, 10,000 sequences): allowance tightened to 0 - every chat freeze records
+  >= trips and >= calendar. staleFreeze asked 30, derived 72, expired by the answer 16, trips >
+  calendar 2 (the old residual, now recorded in full). Other counts as before: 1478 freezes, thaws
+  fridge 2297 / cold-water 2187 / microwave 2183, needs_storage_history 5360, expired_cannot_freeze
+  11663, touched thaws 606, stale thaws 506, same-day app trips 418, merge overwrites 226.
+property (short gaps, seed 0x5F2EE2E, 4,000 sequences): 3756 chat freezes, 6176 chat thaws, 15001 app
+  steps (2500 same-day app trips); freeze asked 1273, derived 558, expired by the answer 254; thaw
+  asked 3635; 890 freezes where trips > calendar; every freeze and thaw recorded >= trips and >=
+  calendar; bridge = shared on every read of a shared-placed name.
+mutation (`storage-history.node.js` per mutant, file restored and compared after the run):
+  | mutant | failing tests |
+  |---|---|
+  | M1 freeze never treats history as stale | 7 (both property tests: "recorded 3 < trips 4"; S3; 4 hand) |
+  | M2 never ask (always derive) | 5 (both property tests; S3; exact; overnight) |
+  | M3 answer replaces the calendar count | 2 (exact "answer 0: the calendar count stays"; S3) |
+  | M4 no range check | 2 (exact; same-day) |
+  | M5 no expiry check after the answer | 3 (expiry hand test; both property coverage) |
+  | M6 always ask (no derivation) | 4 (S1; same-day; both property coverage) |
+  | M7 accept unasked field (no stint) | 1 (field test) |
+  | M8 accept field on a non-freeze | 1 (field test) |
+  | M9 answer not added to recorded days | 2 (both property tests: "recorded 3 < trips 4") |
+  (`max(1, given)` dropped as dead code: the calendar count of a thawed stint is already >= 1.)
+parity: Node `test/food-safety-parity.node.js` 15 passed; browser `tests/food-safety-parity.spec.js`
+  5 passed (also in `npm test`).
+app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the known
+  `release-hardening.spec.js:292` and `tombstone-namespace.spec.js:426`. `feature-evidence/` checked
+  and restored with `git checkout` (no change left).
+ledger: `npm run test:ledger-contract` 13 passed.
+untested: production Firestore, live ChatGPT, the real app round trip (simulated by stamping
+  `updatedAt` as `stampUpdated()` does), wrangler dry run.
