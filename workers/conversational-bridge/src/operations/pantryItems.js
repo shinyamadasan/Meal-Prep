@@ -149,13 +149,14 @@ function needsStatedStorage(record, today) {
   return fridgeRuleFor(record, today) != null || unrecognizedSafetyFood(record.name) != null;
 }
 
-// The fridge clock of a lot as if it sat in the fridge: the shared rule, else (a name the ingredient
-// list does not know) the rule its name matches. daysLeft null = the bought date is unknown.
+// The fridge clock of a lot as if it sat in the fridge: the shared rule and (a name the ingredient
+// list does not know) the rule its name matches, whichever limit is SHORTER (review 4 MF-2: "Pork
+// mince" is 3-day whole cut by the shared rule, 2-day ground by the bridge's). daysLeft null = the
+// bought date is unknown. Every place the bridge reads a fridge limit uses this clock.
 function fridgeClock(record, today) {
   const shared = fridgeRuleFor(record, today);
-  if (shared) return shared;
   const rule = unrecognizedSafetyRule(record.name);
-  if (!rule) return null;
+  if (!rule || (shared && shared.limitDays <= rule.days)) return shared;
   const bought = isCalendarDay(record.purchaseDate) ? FoodSafety.stockCalendarDay(record.purchaseDate) : null;
   return {
     daysLeft: bought == null ? null : bought + rule.days - FoodSafety.stockCalendarDay(today),
@@ -171,7 +172,10 @@ function fridgeClock(record, today) {
 // is 90 for another reason only gets a shorter life, the safe direction. Any other lot gets the app's
 // ingredientShelfLife() (exact-name DB value, else the category default).
 function fridgeLifeFor(record) {
-  const raw = rawShelfLife(dbEntryByExactName(String(record.name || '')), record.category);
+  let raw = rawShelfLife(dbEntryByExactName(String(record.name || '')), record.category);
+  // Never longer than the name-only fridge limit (review 4 MF-2), as on the add path.
+  const nameOnly = unrecognizedSafetyRule(record.name);
+  if (nameOnly && Number.isFinite(raw)) raw = Math.min(raw, nameOnly.days);
   if (record.shelfLifeDays === READY_FOOD_CONTRACT.defaultFreezerLife) {
     return Math.min(READY_FOOD_CONTRACT.defaultFridgeLife, raw);
   }
@@ -194,6 +198,12 @@ function readsSaferThan(current, next, today) {
     return now;
   }
   return null;
+}
+
+// A fridge lot past the fridgeClock limit that the shared read would still call usable.
+function pastStricterLimit(record, today) {
+  const clock = fridgeClock(record, today);
+  return !!clock && clock.daysLeft != null && clock.daysLeft < 0 && readBackItem(record, today).safety.usable === true;
 }
 
 function daysFromToday(day, today) {
@@ -336,7 +346,7 @@ export function addPantryItem(pantry, deletionsPantry, args, { today, nowMs, ran
   if (storage === 'fridge') {
     const unknownFood = unrecognizedSafetyFood(name);
     if (unknownFood && fridgeRuleFor(probe, today) == null) throw unrecognizedFoodError(name, unknownFood);
-    const fridge = fridgeRuleFor(probe, today);
+    const fridge = fridgeClock(probe, today);
     if (fridge && fridge.daysLeft != null && fridge.daysLeft < 0) {
       throw new ValidationError('past_safety_limit: "' + name + '" bought on ' + purchaseDate + ' is past its ' + fridge.limitDays +
         '-day fridge safety limit (' + fridge.safetyClass + ') today, so it is not recorded as fridge stock. Tell the user it should ' +
@@ -508,6 +518,11 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   const safetyLot = needsStatedStorage(record, today);
   const leavesFreezerForFridge = wasFrozen && toStorage === 'fridge';
   const thawDateGiven = args.thawedToday === true || args.boughtDate !== undefined;
+  // Review 4 SF (point 4): a storage-only change on a lot whose storage is not recorded places it.
+  // Every destination keeps its own guard (below); only the "unknown" warning itself may go.
+  const storageOnly = args.storage !== undefined &&
+    ['boughtDate', 'printedDate', 'printedDateKind', 'thawedToday'].every((key) => args[key] === undefined);
+  const placingStorage = storageOnly && fromStorage == null;
 
   if (args.thawedToday === true && !wasFrozen) {
     throw new ValidationError('thawedToday is only for an item that was in the freezer; "' + name + '" is not recorded in the freezer.', { field: 'thawedToday' });
@@ -530,8 +545,10 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
       if (clock && (clock.daysLeft == null || clock.daysLeft < 0)) throw pastLimitError(name, clock, 'moving it to the freezer');
     }
     // Not usable for any other reason (a passed use-by, an unknown storage): freezing it would hide
-    // that, because the freezer read has no fridge limit (review 3 MF-A).
-    const nowSafety = readBackItem(record, today).safety;
+    // that, because the freezer read has no fridge limit (review 3 MF-A). A lot with no recorded
+    // storage being placed (storage only, review 4 SF) is judged as if it were in the fridge, the
+    // strictest place it could have been.
+    const nowSafety = readBackItem(placingStorage ? Object.assign({}, record, { storage: 'fridge' }) : record, today).safety;
     if (nowSafety.usable !== true) {
       throw new ValidationError('not_usable: "' + name + '" is not safe to use as it is now (' + nowSafety.label + '), so moving it ' +
         'to the freezer is refused: freezing does not make it safe again. ' + CHECK_IN_APP, { field: 'storage', code: 'not_usable' });
@@ -580,6 +597,14 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   }
   if (leavesFreezerForFridge && longLife) next.shelfLifeDays = fridgeLife;
 
+  // Nor is a frozen safety lot's printed date cleared from chat (review 4 SF): clear-then-thaw would
+  // otherwise get around the refusal above.
+  if (wasFrozen && safetyLot && args.printedDate === null && printedDateOf(record) != null) {
+    throw new ValidationError('frozen_printed_date: "' + name + '" looks like raw meat, poultry or fish, or a food the bridge cannot ' +
+      'classify, and has a printed date (' + printedDateOf(record) + ') recorded while it is in the freezer. Clearing it from chat ' +
+      'is refused, so the date cannot be dropped before a thaw. ' + CHECK_IN_APP, { field: 'printedDate', code: 'frozen_printed_date' });
+  }
+
   if (args.printedDate === null) {
     delete next.expiryDate;
     delete next.dateMode;
@@ -620,12 +645,23 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
     }
   }
 
+  // In the fridge the stricter fridge limit counts even where the shared read cannot show it
+  // (review 4 MF-2: "Pork mince" thawed or bought 3 days ago reads usable by the shared 3-day rule
+  // but is past its 2-day ground-meat limit).
+  if (safetyLot && toStorage === 'fridge' && pastStricterLimit(next, today)) {
+    throw pastLimitError(name, fridgeClock(next, today), 'recording it in the fridge');
+  }
+
   // Any route: an edit never makes a lot read safer than it is now (the rule undo_request uses).
   // The one exception is the thaw restart: a frozen lot past only its quality estimate (frozen food
   // stays safe; USDA) starts a fresh fridge clock on the thaw day.
   const nowWarning = readsSaferThan(record, next, today);
   const thawRestart = thawing && thawDateGiven && nowWarning && nowWarning.status === 'check' && nowWarning.reason === 'estimate-passed';
-  if (nowWarning && !thawRestart) {
+  // Placing a lot whose only warning is its unknown storage: allowed only when the read in the new
+  // place carries no warning of its own (a lot also past its estimate or use-by stays refused).
+  const placed = placingStorage && nowWarning && nowWarning.reason === 'unknown-storage' &&
+    !WARNING_STATUSES.includes(readBackItem(next, today).safety.status);
+  if (nowWarning && !thawRestart && !placed) {
     throw new ValidationError('unsafe_edit: "' + name + '" is not safe to use as it is now (' + nowWarning.label + '), and this ' +
       'change would make it read as usable. ' + CHECK_IN_APP, { field: 'ingredientId', code: 'unsafe_edit' });
   }
@@ -686,6 +722,12 @@ export function unsafeRestoreReason(current, restored, today) {
   const unknownFood = unrecognizedSafetyFood(name);
   if (to === 'fridge' && from !== 'fridge' && unknownFood && fridgeRuleFor(restored, today) == null) {
     return '"' + name + '" looks like ' + unknownFood + ' food with no shared fridge safety limit, and the undo would move it into the fridge.';
+  }
+  // The stricter fridge limit the shared read cannot show (review 4 MF-2).
+  if (safetyLot && to === 'fridge' && pastStricterLimit(restored, today)) {
+    const clock = fridgeClock(restored, today);
+    return '"' + name + '" is past its ' + clock.limitDays + '-day fridge safety limit (' + clock.safetyClass + '), and the undo ' +
+      'would leave it in the fridge reading as usable.';
   }
   // Any other route: a lot that is not usable now never becomes usable by an undo, and a lot with a
   // warning now (expired, unknown, past its estimate) never loses it (a frozen prepared lot thawed a

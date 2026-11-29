@@ -842,13 +842,13 @@ test('MF-A: a printed date on in-date raw protein can move earlier, or later wit
   ok(await b.call('update_pantry_item', { ingredientId: 'fresh-breast-1', printedDate: null }), 'cleared: the fridge limit governs');
   assert.equal((await inventoryItem(b, 'fresh-breast-1')).safety.daysLeft, 2);
 
-  // In the freezer the read has no fridge limit, so a printed date on old raw protein never moves later; clearing
-  // it is made because the bought-date clock then reads stricter (past its estimate).
+  // In the freezer the read has no fridge limit, so a printed date on old raw protein never moves later; nor is it
+  // cleared (review 4 SF: clear-then-thaw would get around frozen_printed_date).
   const frozen = Object.assign({}, FROZEN_CHICKEN, { id: 'frozen-printed-1', dateMode: 'expiry', expiryDate: '2027-01-01' });
   const b2 = bridge(seedWith(frozen));
   await updateRefused(b2, { ingredientId: 'frozen-printed-1', printedDate: '2027-02-01' }, 'unsafe_printed_date');
-  const cleared = ok(await b2.call('update_pantry_item', { ingredientId: 'frozen-printed-1', printedDate: null }), 'frozen clear');
-  assert.equal(cleared.item.safety.status, 'check');
+  await updateRefused(b2, { ingredientId: 'frozen-printed-1', printedDate: null }, 'frozen_printed_date');
+  assert.equal(stored(b2, 'frozen-printed-1').expiryDate, '2027-01-01');
 });
 
 test('MF-A: an edit that would make a lot that is not usable, or carries a warning, read usable or clean is refused (shared with undo)', async () => {
@@ -860,12 +860,14 @@ test('MF-A: an edit that would make a lot that is not usable, or carries a warni
   await updateRefused(b, { ingredientId: 'old-sauce-1', printedDate: null }, 'unsafe_edit');
   // An in-date lot still takes the same change.
   ok(await b.call('update_pantry_item', { ingredientId: 'sauce-1', printedDate: '2027-07-01' }), 'in-date sauce');
-  // A lot whose storage is not recorded (unknown, not usable) is not given a storage from chat: that would read it clean.
-  const mystery = { id: 'mystery-1', name: 'Mystery Relish', quantity: 1, unit: '', category: '', purchaseDate: '2026-11-20', shelfLifeDays: 7, updatedAt: '2026-11-20T00:00:00.000Z' };
+  // A lot whose storage is not recorded (unknown, not usable) is not given a storage together with a date from chat,
+  // nor placed where it would read past its estimate (review 4 SF narrows the storage-only case, see below).
+  const mystery = { id: 'mystery-1', name: 'Mystery Relish', quantity: 1, unit: '', category: '', purchaseDate: '2026-11-07', shelfLifeDays: 7, updatedAt: '2026-11-07T00:00:00.000Z' };
   const b3 = bridge(seedWith(mystery));
   assert.equal((await inventoryItem(b3, 'mystery-1')).safety.status, 'unknown', 'fixture: storage not recorded');
   await updateRefused(b3, { ingredientId: 'mystery-1', storage: 'counter' }, 'unsafe_edit');
   await updateRefused(b3, { ingredientId: 'mystery-1', storage: 'fridge' }, 'unsafe_edit');
+  await updateRefused(b3, { ingredientId: 'mystery-1', storage: 'fridge', printedDate: '2027-01-01' }, 'unsafe_edit');
   assert.equal(Object.hasOwn(stored(b3, 'mystery-1'), 'storage'), false, 'storage still unset');
   // A frozen lot past only its quality estimate still thaws onto a fresh fridge clock.
   const thawed = ok(await b.call('update_pantry_item', { ingredientId: 'chicken-1', storage: 'fridge', thawedToday: true }), 'thaw');
@@ -977,4 +979,132 @@ test('R4 SF: mutton, goose, venison, crayfish, crawfish, carabao and pheasant ar
     ok(await b.call('add_pantry_item', { name, storage: 'fridge' }), name);
     assert.notEqual(stored(b, NEW_ID).category, 'Protein', name);
   }
+});
+
+test('R4 MF-2: minced meat keeps the stricter 2-day limit where the shared rule says 3 (add, freeze, thaw, undo)', async () => {
+  for (const name of ['Pork mince', 'Beef patties', 'Lamb mince']) {
+    assert.equal(FoodSafety.pantryFridgeSafety({ name, category: 'Protein', storage: 'fridge', purchaseDate: TODAY }, TODAY).limitDays, 3,
+      name + ': fixture, the shared rule says 3 days');
+    const b = bridge();
+    const why = await refused(b, b.call('add_pantry_item', { name, storage: 'fridge', boughtDate: T_MINUS(3) }), 'past_safety_limit');
+    assert.match(why, /2-day fridge safety limit \(ground\)/, name);
+    const last = ok(await b.call('add_pantry_item', { name, storage: 'fridge', boughtDate: T_MINUS(2) }), name + ': last day');
+    assert.equal(last.item.safety.daysLeft, 0, name);
+    assert.equal(stored(b, NEW_ID).shelfLifeDays, 2, name);
+
+    // An app-recorded fridge lot bought 3 days ago (the app's 3-day Protein default) is not frozen: a later thaw
+    // would give it a fresh, usable fridge clock.
+    const lot = { id: 'mince-1', name, quantity: 1, unit: 'kg', category: 'Protein', storage: 'fridge', purchaseDate: T_MINUS(3), shelfLifeDays: 3 };
+    const b2 = bridge(seedWith(lot));
+    const freeze = await updateRefused(b2, { ingredientId: 'mince-1', storage: 'freezer' }, 'past_safety_limit');
+    assert.match(freeze, /2-day fridge safety limit/);
+    // Nor kept in the fridge reading usable by another edit (the shared read says "use today").
+    assert.equal((await inventoryItem(b2, 'mince-1')).safety.usable, true, name + ': fixture, the shared read');
+    await updateRefused(b2, { ingredientId: 'mince-1', printedDate: TODAY }, 'past_safety_limit');
+    // A correction the shared read already shows as expired is still made (it reads stricter).
+    const earlier = ok(await b2.call('update_pantry_item', { ingredientId: 'mince-1', boughtDate: T_MINUS(4) }), name + ': earlier');
+    assert.equal(earlier.item.safety.usable, false);
+    assert.equal(stored(b2, 'mince-1').storage, 'fridge');
+
+    // A frozen lot thawed 3 days ago is past the 2-day limit: refused. Thawed today: a fresh clock capped at 2 days.
+    const frozen = Object.assign({}, lot, { id: 'mince-2', storage: 'freezer', purchaseDate: '2026-10-01' });
+    const b3 = bridge(seedWith(frozen));
+    await updateRefused(b3, { ingredientId: 'mince-2', storage: 'fridge', boughtDate: T_MINUS(3) }, 'past_safety_limit');
+    const thawed = ok(await b3.call('update_pantry_item', { ingredientId: 'mince-2', storage: 'fridge', thawedToday: true }), name + ': thaw');
+    assert.equal(stored(b3, 'mince-2').shelfLifeDays, 2, name + ': thaw cap is the 2-day limit');
+    assert.ok(thawed.item.safety.daysLeft <= 2, name);
+    b3.deps.now = () => CLOCK_MS + 3 * DAY_MS;
+    assert.notEqual((await inventoryItem(b3, 'mince-2')).safety.status, 'ok', name + ': 3 days after the thaw it carries a warning');
+
+    // Freeze on its last fridge day, then undo the next day: refused (the restored fridge lot is past 2 days).
+    const fresh = Object.assign({}, lot, { id: 'mince-3', purchaseDate: T_MINUS(3) });
+    const b4 = bridge(seedWith(fresh));
+    b4.deps.now = () => CLOCK_MS - DAY_MS;
+    const r1 = nextId('r4-freeze');
+    ok(await b4.raw('update_pantry_item', { requestId: r1, expectedRevision: 5, ingredientId: 'mince-3', storage: 'freezer' }), name + ': freeze in time');
+    b4.deps.now = () => CLOCK_MS;
+    const undo = await undoRefused(b4, r1, nextId('r4-undo-frz'), 6);
+    assert.match(undo, /2-day fridge safety limit/);
+  }
+});
+
+test('R4 MF-3: a lot that is not usable never becomes usable, even when it keeps a warning (readsSaferThan usable clause)', async () => {
+  // Use-by passed yesterday (expired, not usable); without the printed date it would read past its estimate (check, usable).
+  const yogurt = { id: 'yogurt-1', name: 'Yogurt', quantity: 1, unit: 'cup', category: 'Dairy', staple: false, storage: 'fridge',
+    purchaseDate: T_MINUS(20), shelfLifeDays: 14, dateMode: 'expiry', expiryDate: T_MINUS(1), updatedAt: '2026-11-07T00:00:00.000Z' };
+  const b = bridge(seedWith(yogurt));
+  const read = (await inventoryItem(b, 'yogurt-1')).safety;
+  assert.equal(read.status, 'expired', 'fixture: use-by passed');
+  assert.equal(read.usable, false);
+  assert.equal(pantryItems.readBackItem(Object.assign({}, yogurt, { dateMode: undefined, expiryDate: undefined }), TODAY).safety.usable, true,
+    'fixture: the cleared lot would read usable (past its estimate)');
+  await updateRefused(b, { ingredientId: 'yogurt-1', printedDate: null }, 'unsafe_edit');
+  await updateRefused(b, { ingredientId: 'yogurt-1', printedDateKind: 'best-before' }, 'unsafe_edit');
+  assert.deepEqual(stored(b, 'yogurt-1'), yogurt);
+
+  // Undo: a frozen chicken past its quality estimate (check, usable) given a passed use-by (expired) is not undone.
+  const b2 = bridge();
+  assert.equal((await inventoryItem(b2, 'chicken-1')).safety.usable, true, 'fixture: frozen, past only its estimate');
+  const r1 = nextId('r4-mf3');
+  const dated = ok(await b2.raw('update_pantry_item', { requestId: r1, expectedRevision: 5, ingredientId: 'chicken-1', printedDate: T_MINUS(1) }));
+  assert.equal(dated.item.safety.usable, false);
+  const why = await undoRefused(b2, r1, nextId('r4-mf3-undo'), 6);
+  assert.match(why, /would make it read as usable/);
+  assert.equal(stored(b2, 'chicken-1').expiryDate, T_MINUS(1));
+});
+
+test('R4 SF: a frozen safety lot\'s printed date is not cleared, so clear-then-thaw cannot get around frozen_printed_date', async () => {
+  const frozen = Object.assign({}, FROZEN_CHICKEN, { id: 'frozen-dated-1', purchaseDate: T_MINUS(1), dateMode: 'expiry', expiryDate: '2027-01-01' });
+  const b = bridge(seedWith(frozen));
+  await updateRefused(b, { ingredientId: 'frozen-dated-1', printedDate: null }, 'frozen_printed_date');
+  await updateRefused(b, { ingredientId: 'frozen-dated-1', storage: 'fridge', thawedToday: true }, 'frozen_printed_date');
+  assert.deepEqual(stored(b, 'frozen-dated-1'), frozen);
+  // A non-safety frozen prepared lot may still clear its printed date (MF-B); its 90-day signature keeps the thaw rule.
+  ok(await b.call('add_pantry_item', { name: 'Minced garlic', storage: 'freezer', prepared: true, printedDate: '2027-03-01' }));
+  ok(await b.call('update_pantry_item', { ingredientId: NEW_ID, printedDate: null }), 'prepared clear');
+});
+
+test('R4 SF: a storage-only change places a lot whose only warning is its unknown storage; every destination stays guarded', async () => {
+  // Raw protein with no recorded storage (the shared rules give "Chicken wings" none).
+  const wings = (id, extra) => Object.assign({ id, name: 'Chicken wings', quantity: 1, unit: 'kg', category: 'Protein', purchaseDate: TODAY, shelfLifeDays: 2 }, extra);
+  const b = bridge(seedWith(wings('w-fridge'), wings('w-freezer'), wings('w-counter'), wings('w-old', { purchaseDate: T_MINUS(5) }),
+    wings('w-nodate', { purchaseDate: undefined }), wings('w-useby', { dateMode: 'expiry', expiryDate: T_MINUS(1) })));
+  assert.equal((await inventoryItem(b, 'w-fridge')).safety.reason, 'unknown-storage', 'fixture');
+  await updateRefused(b, { ingredientId: 'w-counter', storage: 'counter' }, 'unsafe_storage');
+  const fridge = ok(await b.call('update_pantry_item', { ingredientId: 'w-fridge', storage: 'fridge' }), 'fridge');
+  assert.equal(fridge.item.safety.usable, true);
+  assert.ok(fridge.item.safety.daysLeft <= 2, 'the fridge clock applies');
+  const freezer = ok(await b.call('update_pantry_item', { ingredientId: 'w-freezer', storage: 'freezer' }), 'freezer');
+  assert.equal(freezer.item.storage, 'freezer');
+  await updateRefused(b, { ingredientId: 'w-old', storage: 'freezer' }, 'past_safety_limit');
+  await updateRefused(b, { ingredientId: 'w-nodate', storage: 'freezer' }, 'unknown_bought_date');
+  await updateRefused(b, { ingredientId: 'w-nodate', storage: 'counter' }, 'unsafe_storage');
+  await updateRefused(b, { ingredientId: 'w-useby', storage: 'freezer' }, 'not_usable');
+  // Into the fridge the full fridge clock reads it: past its limit or with no bought date it is recorded, but expired.
+  const old = ok(await b.call('update_pantry_item', { ingredientId: 'w-old', storage: 'fridge' }), 'old into fridge');
+  assert.equal(old.item.safety.reason, 'past-safety-limit');
+  assert.equal(old.item.safety.usable, false);
+  const nodate = ok(await b.call('update_pantry_item', { ingredientId: 'w-nodate', storage: 'fridge' }), 'no date into fridge');
+  assert.equal(nodate.item.safety.reason, 'no-bought-date');
+  assert.equal(nodate.item.safety.usable, false);
+  // Storage with a date in the same call is not storage-only: still refused.
+  const b1 = bridge(seedWith(wings('w-dated')));
+  await updateRefused(b1, { ingredientId: 'w-dated', storage: 'fridge', printedDate: TODAY }, 'unsafe_edit');
+  // A name with no shared fridge limit is still not placed in the fridge.
+  const b2 = bridge(seedWith(wings('cod-1', { name: 'Cod fillet' })));
+  await updateRefused(b2, { ingredientId: 'cod-1', storage: 'fridge' }, 'unrecognized_food');
+  // Minced meat placed in the fridge on day 3 is past its 2-day limit.
+  const b3 = bridge(seedWith(wings('mince-u', { name: 'Pork mince', purchaseDate: T_MINUS(3), shelfLifeDays: 3 })));
+  await updateRefused(b3, { ingredientId: 'mince-u', storage: 'fridge' }, 'past_safety_limit');
+
+  // Not a safety lot: placed on the counter, in the fridge or in the freezer when that read is clean; a lot also past its
+  // estimate stays refused (its other warning would be hidden).
+  const relish = (id, bought) => ({ id, name: 'Mystery Relish', quantity: 1, unit: '', category: '', purchaseDate: bought, shelfLifeDays: 7 });
+  const b4 = bridge(seedWith(relish('rel-c', T_MINUS(2)), relish('rel-f', T_MINUS(2)), relish('rel-z', T_MINUS(2)), relish('rel-old', T_MINUS(20))));
+  for (const [id, storage] of [['rel-c', 'counter'], ['rel-f', 'fridge'], ['rel-z', 'freezer']]) {
+    const placed = ok(await b4.call('update_pantry_item', { ingredientId: id, storage }), storage);
+    assert.equal(placed.item.storage, storage);
+    assert.equal(placed.item.safety.usable, true);
+  }
+  for (const storage of ['counter', 'fridge', 'freezer']) await updateRefused(b4, { ingredientId: 'rel-old', storage }, 'unsafe_edit');
 });
