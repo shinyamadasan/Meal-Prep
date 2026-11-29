@@ -106,6 +106,11 @@ needed to unblock. Resolve, then re-add to the top of the Task Queue.
 Bugs, gaps, and dead code. Fixing one = delete it here (note it in the git commit).
 
 ### Bugs / broken
+- **App save-merge can overwrite a newer chat change to a pantry item (found in TASK-103 strict review 2,
+  2026-11-29)** — `mergeCloudConflict()` keeps the app's own copy of every pantry record when it saves after
+  another writer changed the cloud, even when the cloud copy is newer. A device holding an older copy can
+  undo a later chat write (any chat write; for TASK-103, a chat thaw can be replaced by the older freezer
+  record). Pre-existing; fixing it changes the app's sync write path (red zone, blocked by the D-090 freeze).
 - **`release-hardening.spec.js` "review expiry-plan imported handler arguments stay literal" fails on Sundays
   (found in TASK-099 round 7 gates, 2026-11-29)** — the fixture plans its recipe for Sunday dinner; on a Sunday
   that slot is today, so the expiry-plan button the test clicks is not rendered. Test-date bug only, same
