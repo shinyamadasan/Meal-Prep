@@ -619,7 +619,8 @@ poultry or fish, or a food the bridge cannot classify".
   and fish and shellfish such as cod, mackerel, trout, halibut, haddock, pollock, snapper, sea bass,
   catfish / hito, tanigue, lapu-lapu, maya-maya, milkfish, dalagang bukid, tulingan, swordfish,
   lobster, octopus, eel, herring; and (review 3 SF-2) tocino, tapa, pata, gizzard(s), oxtail,
-  rabbit, quail. Sardines and anchovies are left out on purpose: they are commonly canned and kept
+  rabbit, quail; and (review 4) mutton, venison, carabao (whole cut, 3 days), goose, pheasant
+  (poultry, 2 days), crayfish, crawfish (seafood, 2 days). Sardines and anchovies are left out on purpose: they are commonly canned and kept
   on the counter, so a name-only match would refuse a shelf-stable tin there. A match needs a stated storage and bought date, is never on the counter and is
   stored as `Protein`. With Protein the shared limits place most of them ("Chicken wings", "Steak",
   "Turkey", "Sausages", "Lamb chops", "Chicken liver", "Rib eye", "Spare ribs", "Scallops", "Fish
@@ -631,15 +632,36 @@ poultry or fish, or a food the bridge cannot classify".
   balls, artichoke, dressing, paste, broth, stock, seasoning, chips, noodles, oil, buns, bread,
   milk, cream, veggie, vegan, vegetarian, plant-based, meatless and similar ("Goat cheese", "Lamb's
   lettuce", "Steak sauce", "Oyster mushrooms", "Tuna mayo", "Fish balls", "Hamburger buns",
-  "Chicken stock", "Beef broth", "Veggie burger patties" are accepted).
+  "Chicken stock", "Beef broth", "Veggie burger patties" are accepted). **A false friend only clears
+  the food it names (review 4 MF-1).** A name joining foods with `in`, `with`, `and`, `&` or a comma
+  is judged part by part, and the strictest part wins: "Steak sauce", "Fish balls in sauce", "Goat
+  cheese and crackers", "Canned tuna in oil" stay non-meat, but "Chicken wings in BBQ sauce", "Pork
+  chops with rub", "Chicken thighs in marinade", "Beef strips in oyster sauce", "Salmon fillet with
+  butter", "Pork belly with seasoning" and "Chicken in black bean sauce" are raw protein (the shared
+  exclusions such as "beans" also clear only their own part; `shared/` is unchanged). Several of
+  these ("... BBQ sauce", "... oyster sauce", "... seasoning", "... black bean sauce") are condiments
+  to the shared `stockFoodClass`, so the shared rules give them no fridge limit: they are refused in
+  the fridge (`unrecognized_food`) and can be recorded in the freezer. A part matching nothing is
+  ignored, so "Mushrooms with chicken" is also raw poultry (the stricter direction).
+- **The stricter fridge limit wins (review 4 MF-2).** Where the shared rule and the bridge's
+  name-only rule both place a name, the bridge uses the SHORTER limit (`fridgeClock`): "Pork mince",
+  "Lamb mince" and "Beef patties" are 3-day whole cuts to the shared rule ("pork", "lamb", "beef")
+  but 2-day ground meat to the bridge. This clock is used for the add past-limit check, the freeze
+  guard, the printed-date guard, the thaw cap (`fridgeLifeFor`: a thawed lot's `shelfLifeDays` is
+  never longer than its name-only limit) and a fridge check on `update_pantry_item` and undo: a lot
+  in the fridge past the stricter limit that the shared `get_inventory` read would still call usable
+  is refused (`past_safety_limit` / `unsafe_restore`). `get_inventory` itself still reads only the
+  shared rules (TASK-092), so an app-recorded "Pork mince" on day 3 there reads "Use today"; the
+  bridge just refuses to change it.
 - **Prepared ingredients (`prepared: true`).** `storage` fridge or freezer is required. In the
   freezer, `shelfLifeDays` = `READY_FOOD_CONTRACT.defaultFreezerLife` (not capped at the raw fridge
   life; freezing is what makes it last), with or without a printed date (review 3 MF-B). While a
   printed date is set it governs the read (`dateMode: 'expiry'`); the stored 90 stays the prepared
   signature, so clearing the printed date and then moving the lot to the fridge still needs the
   thaw day and is capped at `min(defaultFridgeLife, raw life)`. (The alternative, refusing to clear
-  a frozen lot's printed date, was not chosen: storing 90 is safe in both directions, because the
-  freezer read of a prepared lot without a printed date is the same 90 days the add path gives it.)
+  a frozen lot's printed date, was not chosen for these lots: storing 90 is safe in both directions,
+  because the freezer read of a prepared lot without a printed date is the same 90 days the add path
+  gives it. A frozen SAFETY lot's printed date is never cleared: see `frozen_printed_date`.)
   In the fridge, `shelfLifeDays` = `min(READY_FOOD_CONTRACT.defaultFridgeLife, the raw shelf life
   above)`. Not stored on the record. Raw lots are NOT deducted (D2, TASK-100).
 - **Duplicate guard.** An active (not tombstoned) lot with the same name (case-insensitive,
@@ -684,9 +706,14 @@ poultry or fish, or a food the bridge cannot classify".
   - `frozen_printed_date`: a lot with a printed date (`dateMode: 'expiry'`) leaving the freezer for
     the fridge first needs the thaw day (`needs_thaw_date`), then is refused: the printed date no
     longer says how long it keeps once thawed, and the bridge never invents or silently clears it.
+    A frozen safety lot's printed date is not cleared from chat either (review 4), so clearing it
+    first and thawing second cannot get around this refusal. (A frozen prepared lot that is not a
+    safety lot may clear it; its 90-day signature keeps the thaw rule.)
   - `not_usable` (review 3 MF-A): a safety lot is not moved into the freezer while its current
     verdict is not usable for ANY reason (a passed use-by, an unknown storage), not only when its
-    bought-date clock has run out: the freezer read has no fridge limit and would hide it.
+    bought-date clock has run out: the freezer read has no fridge limit and would hide it. A lot
+    with no recorded storage being placed by a storage-only change (below) is judged as if it were
+    in the fridge, the strictest place it could have been.
   - `unsafe_printed_date` (review 3 MF-A): a safety lot's printed date is never loosened — cleared,
     moved later, or turned from a use-by into a best-before — once it has passed, nor so that the
     lot's governing date ends after its fridge limit counted from the bought date. Moving it
@@ -697,9 +724,19 @@ poultry or fish, or a food the bridge cannot classify".
     clean read. This is the same helper (`readsSaferThan`) undo uses for `unsafe_restore`. So a lot
     whose storage is not recorded (`unknown`), or a lot past its estimate or best-before (`check`),
     is not given a storage or a printed date from chat that would read it clean; the user sets it in
-    the app. The one
-    exception is the thaw restart: a frozen lot past only its quality estimate (`estimate-passed`;
-    frozen food stays safe) leaving the freezer with the thaw day starts a fresh fridge clock.
+    the app. Two exceptions. The thaw restart: a frozen lot past only its quality estimate
+    (`estimate-passed`; frozen food stays safe) leaving the freezer with the thaw day starts a fresh
+    fridge clock. And (review 4, narrow) placing a lot whose ONLY warning is its unknown storage: a
+    call that sends `storage` and no date field (`boughtDate`, `printedDate`, `printedDateKind`,
+    `thawedToday`) may set it when the read in the new place carries no warning of its own (not
+    expired, unknown, or past its estimate or best-before). Every destination keeps its guard: the
+    counter refuses a safety lot (`unsafe_storage`); the fridge applies the full fridge clock (a raw
+    lot with no bought date or past its limit is recorded but reads expired, an unplaceable meat name
+    is `unrecognized_food`, the stricter name-only limit is `past_safety_limit`); the freezer refuses
+    a safety lot with no bought date, past its limit, or not usable as if in the fridge
+    (`unknown_bought_date` / `past_safety_limit` / `not_usable`). A storage sent with any date field,
+    and a later or cleared printed date on a lot already past its estimate or best-before, are still
+    refused.
 - **Results** state back `item` = the `get_inventory` item for the stored record (same `safety`
   computation) plus `shelfLifeDays`, and `storageSource`; `add_pantry_item` adds `prepared`,
   `update_pantry_item` adds `unchanged` and `thawed`.
@@ -712,7 +749,8 @@ poultry or fish, or a food the bridge cannot classify".
   the household day fixed once per call: a safety lot past its fridge limit or with no known bought
   date going back into the freezer (a week-old thaw), a safety lot's bought date moving later, a
   safety lot going back onto the counter, a meat or fish name with no shared limit going back into
-  the fridge, a safety lot that is not usable for any reason going back into the freezer, or a lot
+  the fridge, a safety lot left in the fridge past the stricter name-only limit while the shared
+  read calls it usable (review 4), a safety lot that is not usable for any reason going back into the freezer, or a lot
   that is not usable, or carries a warning (expired, unknown, past its estimate), coming back
   usable or clean (the `readsSaferThan` rule `update_pantry_item` also applies). Chat tells the user to check the item in the app. A
   same-day undo of a mistaken thaw still works. Undo of `add_pantry_item` (a removal) is unchanged.

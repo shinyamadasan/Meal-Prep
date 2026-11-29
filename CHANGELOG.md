@@ -5,6 +5,57 @@
 
 ---
 
+## TASK-099 — STRICT review 4 fixes (branch: task-099-register-edit; on 4a17b64)
+Builder: Claude sub-agent standing in for Codex. Bridge only: no `app.js`, `shared/`, ledger,
+`index.html` or stored-shape change. Every new refusal throws before the `requestWriteTool()`
+commit (zero writes, no request record, `requestId` unspent) and tells chat to ask the user to
+check the item in the app. WIP `67e3cc7` (MF-1), `7647761` (MF-2, MF-3, should-fixes).
+- **MF-1 (raw meat named with a sauce or seasoning word).** `unrecognizedSafetyRule()` splits a
+  name the ingredient list does not know on `in`, `with`, `and`, `&` and commas
+  (`NAME_ONLY_CONNECTORS`) and judges each part with `namePartSafetyRule()` (the old whole-name
+  logic); the strictest part wins. A false friend or a shared exclusion ("beans") now clears only
+  its own part, so "Chicken wings in BBQ sauce", "Pork chops with rub", "Chicken thighs in
+  marinade", "Beef strips in oyster sauce", "Salmon fillet with butter", "Pork belly with
+  seasoning" and "Chicken in black bean sauce" are raw protein (Protein, stated storage and bought
+  date, never the counter), while "Steak sauce", "Fish balls in sauce", "Goat cheese and crackers",
+  "Canned tuna in oil" stay non-meat. Four of the seven are condiments to the shared
+  `stockFoodClass`, so the shared rules give them no fridge limit; like any such name they are
+  refused in the fridge (`unrecognized_food`) and recorded in the freezer, rather than accepted
+  in the fridge where the read could never show them past their limit. `shared/` unchanged.
+- **MF-2 (stricter fridge limit).** `fridgeClock()` returns the shorter of the shared rule and the
+  name-only rule (before: shared first). Used by the add past-limit check (was the shared rule
+  only), the freeze guard, the printed-date guard, and a new check on `update_pantry_item` and
+  undo (`pastStricterLimit()`): a fridge lot past the stricter limit that the shared read would
+  still call usable is refused (`past_safety_limit` / `unsafe_restore`); a correction the shared
+  read already shows as expired is still made. `fridgeLifeFor()` (thaw cap) is capped at the
+  name-only limit too. "Pork mince", "Lamb mince", "Beef patties": 2 days, not the shared 3.
+  `get_inventory` still reads only the shared rules (TASK-092; documented).
+- **MF-3.** Tests for the `readsSaferThan` usable clause (edit and undo); see TEST_REPORT.
+- **SF (meat words).** `NAME_ONLY_EXTRA`: mutton, venison, carabao (whole-cut, 3), goose/geese,
+  pheasant (poultry, 2), crayfish, crawfish (seafood, 2).
+- **SF (frozen printed date).** A frozen safety lot's printed date is not cleared
+  (`frozen_printed_date`), so clear-then-thaw cannot get around the freezer -> fridge refusal. A
+  frozen prepared non-safety lot may still clear it (MF-B unchanged). The review 3 test that
+  expected the frozen chicken clear to be made now expects the refusal.
+- **SF (point 4, narrow).** A storage-only change (`storage` and no `boughtDate`, `printedDate`,
+  `printedDateKind`, `thawedToday`) on a lot whose only warning is `unknown-storage` is made when
+  the read in the new place carries no warning (not expired / unknown / check). Every destination
+  keeps its guard: counter `unsafe_storage` for safety lots; fridge applies the full fridge clock
+  (`unrecognized_food`, the stricter-limit check; a raw lot with no bought date or past its limit
+  is recorded but reads expired); freezer `unknown_bought_date` / `past_safety_limit` and
+  `not_usable` judged as if in the fridge. Storage with any date field, and later or cleared
+  printed dates on lots past their estimate or best-before, stay refused. The review 3
+  unknown-storage test now uses a relish past its estimate (still refused) and adds a
+  storage-plus-date refusal.
+- `src/mcp.js` `update_pantry_item` description: the frozen printed-date clear and the
+  storage-only placement. README TASK-099 section updated for all of the above.
+- Files: `src/operations/pantryItems.js`, `src/mcp.js`, `test/mcp-pantry-items.node.js`,
+  `README.md`.
+blockers: none
+deviations: the MF-1 names with no shared fridge limit are refused in the fridge rather than
+  accepted with a bridge-only limit (the read could not enforce it); flagged for the reviewer.
+→ status stays `review` in TASKS.md
+
 ## TASK-099 — STRICT review 3 fixes (branch: task-099-register-edit; on a45aded)
 Builder: Claude sub-agents standing in for Codex. A first builder wrote `f9a1a7a` (WIP) and the
 remainder saved as `66fd92d` before its usage limit; a second builder reviewed that diff
