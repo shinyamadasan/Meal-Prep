@@ -42,7 +42,7 @@ Other observations:
 - Cooking Hacks is 4.4 screens of static tips (`12-tab-hacks.png`).
 - The recipe details modal is 4 screens, and the edit form is 4.3 screens with 56 fields (`m-recipe-details.png`, `m-recipe-edit.png`).
 - The Batch Picker has 121 buttons and the Ingredient Browser has 213 (`m-batch-picker.png`, `m-ingredient-browser.png`).
-- Positives worth keeping: "Ready to eat" already sits high on Home (first **Use 1** at 0.59 screens), "No plan? Fill the gaps" works, and there is no horizontal page scroll at 360px on any tab.
+- Positives worth keeping: "Ready to eat" already sits high on Home (first **Used 1** at 0.59 screens), "No plan? Fill the gaps" works, and there is no horizontal page scroll at 360px on any tab.
 
 ## 2. Everyday jobs: current app vs prototype
 
@@ -56,7 +56,7 @@ semantic re-check) pass at 390×844 and 360×780, in light and dark. Each run ha
 
 | Job | Current app (before) | Prototype (after) |
 |---|---|---|
-| What can I eat now | Home → **Use 1** (1 tap; first button 0.59 screens down, under the meal-prep flow card and banner) | Home → **Eat 1** (**1 tap**; first card, about 0.25 screens) |
+| What can I eat now | Home → **Used 1** (1 tap; first button 0.59 screens down, under the meal-prep flow card and banner) | Home → **Eat 1** (**1 tap**; first card, about 0.25 screens) |
 | Cook something quick | More → Recipes → scroll about 1 screen → Lowest effort → scroll 1.2-screen cards → no cook action. Logging it needs Plan → + Add meals → pick → close → Prep → Prepped → Fridge → confirm (**about 10 taps, 3+ screens**) | Cook (opens on Quick cook, can-make-now first) → recipe → **I cooked this** → Save (**4 taps, no scroll**). The sheet shows what it will take out of the kitchen, `markRecipeCooked()`-style: "Canned tuna: use 1 can · 1 can left". Staples are never deducted, and an untracked amount is never removed unless you tick it (§9) |
 | Plan a meal-prep batch | Plan → + Add meals → pick → close (4), then Prep tab → **Prepped → Fridge** per batch (+2 each, 3 tabs total) | Home's **Meal prep** card → + Add → pick → Done (**4**; 5 if you start from the Cook tab). The picker lists every recipe, with optional search, a **Low effort only** chip and **View** on each row (D-078). Then Start prep day → **Done: N portions to Kitchen** → **Prepped — add to Kitchen** (+3). Done asks once, like the app's `completePlannedBatch()` confirm, and shows the same take-out list as *I cooked this* ("Mung beans: use 250 g · 250 g left"); confirming deducts the ingredients and adds the portions to Ready food, with Undo. All on one screen, with a 1-2-3-4 progress strip, a live "N of M steps done" count and a "N to buy → Open Shop" link |
 | I just shopped | Shop → scroll past struck-through in-stock rows → tick each (1 + n). Unlisted purchases: Fridge → scroll 1.9 screens → Bulk add → type → Add (4) | Shop → tick each (**1 + n**; only items to buy are shown, with amounts and Price book costs). Unlisted: **Bought something else?**, which sits right under the add box at the top of Shop → type → Add to Kitchen (**3**). A tick can be undone from the toast, or later from the collapsed **Bought today** section, which reverses exactly what the tick did (D-057 receipt) |
@@ -422,17 +422,21 @@ belongs in its own reviewed app task (for example, treating a compound hyphenate
   needs the deferred D-086 High-risk write-path task and an owner decision on whether kept-expired food
   is deducted. Do **not** port `findPantryMatch()` into the prototype: it would bring back the earlier
   finding that *I cooked this* offered to deduct expired Pechay.
-- *Sample data has no bought dates*, so the D-089 fridge safety limits (raw meat, poultry and seafood
-  2–3 days from purchase) are not modelled. Chicken thigh is shown at 1d left as if inside its limit; in
-  the app, a fridge Chicken thigh with **no bought date** is safety-Expired (unknown date), and
-  safety-expired lots are never bulk-removed.
+- *Sample data has no bought dates*, so the D-089 fridge safety **clock** (raw meat, poultry and seafood
+  2–3 days from purchase) is not computed. Chicken thigh is shown at 1d left as if inside its limit; in
+  the app, a fridge Chicken thigh with **no bought date** is safety-Expired (unknown date). The
+  safety-expired **outcome** is modelled by injection: a lot carrying `safety` is Expired, offers Keep /
+  Remove one by one, never counts as stock and is never bulk-removed (R1, job 25).
+- *Ready food in the Remove expired list* reads "<name> — fridge window ended <date>"; the app's
+  `confirmExpiredRemoval()` prints "cooked <cookedDate>" (from `attentionEntry()`). Wording only; the
+  records listed and removed are the same.
 
 **Open items from re-check 2 (2026-11-28): fixed.** Each now copies `origin/main` and has its own
 self-test job (§8, jobs 25–29; jobs 15 and 23 were also tightened).
 
 | # | Finding | Fix in the prototype | App code it now copies |
 |---|---|---|---|
-| R1 | Kitchen ⋯ **Remove expired** removed in one tap, and would have included safety-expired lots | The menu row counts only bulk-removable records. Tapping it opens **Remove expired food?**, which lists each record and its date ("Pechay — use-by …"), says "Estimated dates and best-before items are not included", and removes nothing until **Remove N**. Safety-expired lots (`safety`, D-089) are left out, the menu and the sheet say how many and that they are removed one by one, and their own sheet says "Remove expired never includes it". On confirm the list is re-checked; if it changed while the sheet was open, nothing is removed ("The expired list changed. Review it again…"). Undo still restores everything (jobs 15, 25). The sample data has no safety lot; job 25 marks Chicken thigh `safety` to run the path | `removeAllExpired()` (`collectAttentionItems().expired.filter(e => !e.safety)`), `confirmExpiredRemoval()` (record list, `stillBulkExpired()` re-check, "Remove N"), `deleteSelectedPantryItems()` (refuses safety lots) |
+| R1 | Kitchen ⋯ **Remove expired** removed in one tap, and would have included safety-expired lots | The menu row counts only bulk-removable records. Tapping it opens **Remove expired food?**, which lists each record and its date ("Pechay — use-by …"; ready food differs in wording, see the bullets above), says "Estimated dates and best-before items are not included", and removes nothing until **Remove N**. Safety-expired lots (`safety`, D-089) are left out, the menu and the sheet say how many and that they are removed one by one, and their own sheet says "Remove expired never includes it". On confirm the list is re-checked; if it changed while the sheet was open, nothing is removed ("The expired list changed. Review it again…"). Undo still restores everything (jobs 15, 25). The sample data has no safety lot; job 25 marks Chicken thigh `safety` to run the path | `removeAllExpired()` (`collectAttentionItems().expired.filter(e => !e.safety)`), `confirmExpiredRemoval()` (record list, `stillBulkExpired()` re-check, "Remove N"), `deleteSelectedPantryItems()` (refuses safety lots) |
 | R2 | A use-soon **ready food** row offered **Cook** in a recipe that never uses the leftover | Ready-food use-soon rows show "Ready food · N portions · Fridge" and **Eat 1** (job 26). Ingredient use-soon rows keep **Cook** | `useCookedPortion()` (the Ready list's eat action) and `buildReadyEatPick()`; Cook Now reads pantry lots only, never cooked meals |
 | R3 | The expired Pechay sheet said "never suggested for a recipe" but offered **Cook with it** | **Cook with it** is shown only when the lot counts as stock (`lotAvailable()`), so expired and safety-expired lots never offer it; Tofu still does (jobs 25, 27) | `pantryLotAvailable()` (expired is not stock), which gates every Cook Now suggestion |
 | R4 | *Made it* defaults differed from the app | Replace defaults to the batch's `portionsInitial` (stored as `init`; Soy-Calamansi has 4 left of 6, and the sheet defaults to 6), a new batch defaults to **6**, and a sauce's place is **Fridge or Freezer** only (freezer-friendly → Freezer, else Fridge). Saving writes `init` = the new amount. Prep-aheads (no app record type) use the same 6 / `init` defaults and keep Pantry as a place (job 28) | `openPrepareFlavorDialog()` (`existing ? existing.portionsInitial : 6`, Fridge/Freezer radios, `preparationStyle === 'freezer-friendly'`), `savePreparedFlavor()` (`portionsInitial: portions`) |
