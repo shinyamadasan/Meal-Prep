@@ -5,6 +5,77 @@
 
 ---
 
+## TASK-099 — D-093 foodType + STRICT review 6 fixes, finished (branch: task-099-register-edit; on 13ccb91)
+Builder: Claude sub-agent standing in for Codex. Bridge only (`workers/conversational-bridge`) plus
+this file and TEST_REPORT.md: no `app.js`, `shared/`, ledger or `index.html` change; no deploy.
+Commits: `13ccb91` (previous builder's WIP: D-093 `foodType` on `add_pantry_item` /
+`update_pantry_item`, review-6 MF-1..MF-4 name fixes and should-fixes, existing tests adapted),
+`ac15fcb` (new tests + one implementation fix), `4ab46b9` (README), and this entry.
+- **D-093 (13ccb91).** `foodType` enum (`raw-meat`, `raw-poultry`, `raw-seafood`, `cured-meat`,
+  `cooked`, `produce`, `dairy`, `eggs`, `bread-grain`, `pantry`, `condiment`) on both tools.
+  Required on add when the name is not an exact or alias `INGREDIENT_DB` entry (`needs_food_type`).
+  Stored as `foodType`; for an unknown name it sets `category` and `shelfLifeDays`; safety types
+  (2/2/3/3/4 days) are safety lots (stated storage and bought date, never the counter, fridge limit).
+  `food_type_conflict`: a non-safety type on a name that reads as meat or fish, or a type looser
+  than a known name's shared class. Reads (`stricterNameClock`) take the strictest of shared, name
+  and stored-type clocks. `update_pantry_item` only sets the same or a stricter type
+  (`readFridgeLimit`); `unsafeRestoreReason` refuses an undo to a looser type; the storage-only
+  exception needs a known name or a stored / sent `foodType`. The `add_pantry_item` tool
+  description says to send the type only when the user's words make it plain, otherwise ask, never
+  guess (checked, unchanged this round).
+- **Review 6 (13ccb91).** MF-1: dish words (adobo, curry, stew, soup) no longer make the read yield
+  to the shared cooked-leftover rule; only "cooked" / "leftover(s)" in the name or `foodType:
+  'cooked'` do. MF-2: canned / tinned / jarred clears only the meat word next to it. MF-3: a veggie
+  word clears only right before the meat word (ground / minced / burger / style between). MF-4:
+  new words cream dory, dory, pangasius, basa, pompano, grouper, talaba, kani, hen, cornish hen,
+  pato, kambing, luncheon meat, deli meat, bologna, fillet / filet. Should-fixes: butter, oil,
+  cream, milk, eggs, mushroom clear only at the end of the name (oyster mushrooms anywhere);
+  "dried" clears only fish / seafood words.
+- **Implementation change this round (`nameSafety.js`, `clearedByPreserved`).** "(canned)" / "in
+  can" AFTER the meat word now allows up to two plain words between, like the canned-BEFORE rule,
+  so "Chicken thighs (canned)" clears as review 6 MF-2 specifies (13ccb91 cleared only "Tuna
+  (canned)" with the marker directly after the word). A joining or sauce word between still blocks
+  it ("Chicken and corn (canned)", "Chicken with rice (canned)", "Chicken thighs in BBQ sauce
+  (canned)" stay raw poultry); "Raw chicken (jarred sauce)" and "Canned corn and chicken thighs"
+  are unchanged (raw poultry). Shared helper `plainWords()` for both sides.
+- **Tests.** New `test/mcp-food-type.node.js` (16 tests, see TEST_REPORT). Every refusal asserts
+  the code, zero commits, an unchanged store and request map, and the requestId unspent.
+- **Docs.** README TASK-099 section: `foodType` bullet (enum, when required, stored fields,
+  conflicts, reads, app preservation), name rules (MF-2/MF-3/MF-4, vague friends, dried), friction,
+  the cooked-leftover yield and the Chicken Curry change, update / storage-only / undo rules,
+  results (`foodType`), Known gaps.
+- **Behaviour changes (intended, D-093 / review 6):**
+  - Every name the ingredient list does not know now needs `foodType` (`needs_food_type`).
+  - A known name with a looser type is refused (`food_type_conflict`), e.g. "Chicken Breast" as
+    `cooked`, `raw-meat` or `produce`.
+  - An unknown meat or fish name with a safety type is now accepted in the fridge ("Cod fillet" as
+    `raw-seafood`: 2 days; before D-093 it was `unrecognized_food`).
+  - An unknown name typed `pantry` or `condiment` is stored with `staple: false` (category Pantry
+    would read as a staple in the app).
+  - "Beef jerky" / "Bacon bits" (and other shelf-stable meat named without canned / tinned /
+    jarred) typed `pantry` is `food_type_conflict`; typed `cured-meat` it is refused on the counter
+    — accepted friction, workaround documented.
+  - **Chicken Curry parity change:** an untyped "Chicken Curry" (parity fixture
+    `chicken-curry-past-cooked-limit`, bought @-5) now reads on the raw poultry clock: still
+    expired / not usable, `daysLeft` -1 -> -3. Intended (MF-1); `test/mcp-safety.node.js` asserts
+    it is the only fixture case the bridge clock changes.
+- **Finding — app keeps `foodType` (no app change).** The app's pantry edits change the record in
+  place (`applyPantryStorage()`, `updatePantryDate()`), `buildFirestorePayload()` saves the whole
+  `pantry` array, and the sync merges (`unionById()` in `mergeCloudConflict()`, `unionByIdLWW()`)
+  keep or replace whole records, never pick fields, so an unknown field such as `foodType`
+  survives app edits and sync. (A concurrent edit that loses by last-write-wins loses its
+  `foodType` change the same way it loses any other field; the bridge then falls back to the shared
+  and name rules.) No app change.
+- **Finding — write path does not yield for a typed-cooked meat name (recorded, not changed).**
+  `add_pantry_item({ name: 'Chicken Curry', foodType: 'cooked', storage: 'fridge' })` stores
+  `shelfLifeDays: 2` (the poultry name word caps it; the write paths never yield) and refuses a bought
+  date 3 days back (`past_safety_limit`), while the read applies the 4-day cooked rule: the lot shows
+  "use soon" to D+2, "estimated window passed" (check, usable) on D+3-D+4, expired on D+5. Stricter
+  than the app-shaped lot only, never looser. Whether the write path should yield to a declared
+  `cooked` type (D-093 "declared type drives") is a Claude/owner call; pinned in the test as found.
+blockers: none for review.
+→ status stays `review` in TASKS.md (not changed by this builder)
+
 ## TASK-099 — STRICT review 5 fixes (branch: task-099-register-edit; on da48ed2)
 Builder: Claude sub-agent standing in for Codex. Bridge only: no `app.js`, `shared/`, ledger,
 `index.html` or stored-shape change; no deploy. Every new refusal throws before the

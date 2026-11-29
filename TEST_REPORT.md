@@ -5,6 +5,110 @@
 
 ---
 
+## TASK-099 · 2026-11-29 · D-093 foodType + STRICT review 6, finished (on 13ccb91; tests ac15fcb)
+Builder: Claude sub-agent standing in for Codex.
+syntax: `node --check` on `src/operations/nameSafety.js` and `test/mcp-food-type.node.js`: clean.
+bridge: `npm run test:bridge` 491 passed, 0 failed (475 at 13ccb91; +16 in the new
+  `test/mcp-food-type.node.js`). `D` = household day 2026-11-27; every refusal below asserts the
+  code, zero commits, unchanged store and request map, and the requestId unspent.
+  1. 11 foodTypes on the unknown "Mystery item": stored `foodType`, `category` (type table),
+     `shelfLifeDays` (category default, capped at 2/2/3/3/4 in the fridge for the safety types),
+     `staple: false` only for pantry/condiment, stated back.
+  2. Safety types: no storage `needs_storage`, counter `unsafe_storage`, fridge/freezer with no
+     date `needs_bought_date`, fridge past the limit `past_safety_limit`, freezer D-30 recorded.
+     Non-safety types: no storage `needs_storage`; counter, fridge, freezer recorded usable.
+  3. No foodType on an unknown name (4 argument shapes) `needs_food_type` ("Ask the user", "never
+     guess"); known exact ("Soy Sauce") and alias ("Canned tuna") names need none; `foodType:
+     'other'` refused.
+  4. `food_type_conflict` both ways: "Chicken wings", "Pork mince", "Cream dory", "Luncheon meat" x
+     6 non-safety types refused, x 5 safety types recorded; "Chicken Breast" as cooked / raw-meat /
+     cured-meat / 6 non-safety types refused, as raw-poultry / raw-seafood recorded (2 days).
+  5. Behaviour: "Cod fillet", "Cream dory" (raw-seafood), "Kambing" (raw-meat), "Cornish hen"
+     (raw-poultry) recorded in the fridge with 2/2/3/2 days; "Beef jerky", "Bacon bits" typed
+     pantry `food_type_conflict`, typed cured-meat on the counter `unsafe_storage`.
+  6. Stored-foodType read clock: "Mystery item", category '', shelf 30, fridge, bought D, each
+     safety type: usable with limit-d days left D..D+limit, expired / past-safety-limit / not
+     usable on D+limit+1. A stored condiment type adds no clock (D+10: 20 days left).
+  7. Dish-word raw cuts ("Chicken adobo cut", "Chicken for curry", "Chicken for stew", "Chicken soup
+     cut", "Raw chicken for adobo", "Pork mince for curry", "Pork adobo cut"; shared rule asserted
+     cooked-leftover 4 days): bridge-created (typed raw-poultry / raw-meat) and app-shaped (category
+     'Protein' shelf 3, and '' shelf 7, no foodType), fridge, bought D: usable to D+2 (D+3 for pork
+     adobo cut) with the raw days left, expired / past-safety-limit / not usable on D+3 (D+4).
+  8. "Cooked chicken adobo", "Leftover pork stew" (Protein and ''): usable D+3, expired D+5 (4-day
+     cooked rule). "Chicken Curry" untyped: not usable D+3 (daysLeft -1); typed cooked: usable.
+     Chat-registered "Chicken Curry" typed cooked: `shelfLifeDays` 2, check on D+3, expired D+5
+     (see finding).
+  9. update foodType: raw-meat -> cooked / 6 non-safety `food_type_conflict`; -> raw-meat
+     `unchanged: true`; -> cured-meat made; -> raw-poultry made (shelf <= 2, 2 days left); then ->
+     raw-meat / cured-meat / cooked / pantry refused. Untyped no-limit lot -> raw-meat made (shelf
+     3), -> condiment refused. "Chicken Breast" -> cooked / raw-meat / produce refused, ->
+     raw-poultry made. Untyped "Pork mince" -> pantry refused, -> raw-meat made (still 2 days).
+  10. Storage-only exception: untyped unknown name to counter/fridge/freezer `unsafe_edit`; stored
+     condiment type placed; known "Eggs" placed; type sent in the same call placed (stored);
+     stored raw-poultry to counter `unsafe_storage`, to fridge placed (2 days).
+  11. undo: cooked -> raw-poultry undone `unsafe_restore` ("fridge limit"); untyped -> raw-meat
+     undone `unsafe_restore`; both leave the lot, undoRequestId unspent, original not marked
+     undone. raw-meat -> cured-meat (equal) undone and restored.
+  12. MF-2: cleared — "Canned tuna" (alias, counter, no type), "Canned tuna flakes", "Tinned
+     mackerel", "Jarred anchovies", "Chicken thighs (canned)", "Tuna chunks (tinned)", "Chicken
+     thighs in a can", "Canned corned beef", "Canned pork and beans" (typed pantry on the counter);
+     raw — "Canned corn and chicken thighs", "Raw chicken (jarred sauce)", "Chicken and corn
+     (canned)", "Chicken with rice (canned)", "Chicken thighs in BBQ sauce (canned)" poultry/2,
+     "Canned beans with pork belly" whole-cut/3 (pantry `food_type_conflict`).
+  13. MF-3: "Vegetarian-fed chicken thighs" poultry/2 (no type `needs_food_type`, pantry conflict),
+     "Vegan-fed pork belly" whole-cut/3; cleared — "Veggie burger", "Veggie burger patties", "Vegan
+     chicken nuggets", "Plant-based ground beef", "Meatless meatballs".
+  14. MF-4 (each asserted unknown to INGREDIENT_DB): Cream dory, Dory, Pangasius, Basa, Pompano,
+     Grouper, Talaba, Kani seafood/2; Hen, Cornish hen, Pato poultry/2; Kambing whole-cut/3;
+     Luncheon meat, Deli meat, Bologna cured-processed/3; Fillet, Filet, Pork fillets
+     fish-or-meat/2 — each pantry conflict, no type `needs_food_type`, raw-meat counter
+     `unsafe_storage`, raw-meat fridge recorded with min(name, 3) days. "Canned luncheon meat"
+     clears.
+  15. Vague friends: cleared at the end — "Fish oil", "Chicken eggs", "Quail eggs", "Chicken
+     butter", "Chicken cream", "Beef milk", "Chicken mushroom", "Oyster mushrooms and garlic"; raw
+     — "Chicken butter masala", "Fish oil marinated tilapia", "Chicken eggs and liver" (variety/2),
+     "Chicken cream stew", "Pork milk braise", "Chicken mushroom rice", "Beef oil drizzle".
+  16. Dried: cleared — "Dried squid", "Dried fish", "Dried shrimp", "Dehydrated squid"; raw —
+     "Dried pork", "Dried chicken", "Dried beef strips", "Dehydrated chicken breast".
+mutation check (each guard disabled alone, full bridge suite of 491, reverted; tree clean after):
+  | guard disabled | failing tests |
+  |---|---|
+  | `needs_food_type` | 14 |
+  | `food_type_conflict`, unknown name + non-safety type | 18 |
+  | `food_type_conflict`, known name + looser type | 3 |
+  | safety-type counter / storage / date refusal (`noFridgeLimit` ignores `foodType`) | 14 |
+  | stored-foodType read clock (read path ignores `foodType`) | 3 |
+  | `yieldToCooked` restriction (dish words yield again) | 5 |
+  | update looser-type refusal | 1 |
+  | storage-only exception tightening (known name / foodType) | 2 |
+  | undo looser-type refusal | 1 |
+  | MF-2: a preserved word anywhere clears | 1 |
+  | MF-2: no plain-word check between | 1 |
+  | MF-2: "(canned)" only directly after (13ccb91 behaviour) | 1 |
+  | MF-3: veggie word anywhere before | 1 |
+  | MF-4 fish words (dory ... kani) | 2 |
+  | MF-4 hen / pato | 1 |
+  | MF-4 kambing | 1 |
+  | MF-4 luncheon / deli meat / bologna | 1 |
+  | MF-4 fillet / filet | 1 |
+  | should-fix: vague friends clear anywhere | 1 |
+  | should-fix: dried clears any meat | 1 |
+full local: `npm test` (Playwright local, port 47813) 910 passed, 2 failed (912 total, 2.1m):
+  - `tests/tombstone-namespace.spec.js:426` "Firestore payload and load round-trip namespaced
+    tombstones" — the known date failure (received ["5"] for recipes).
+  - `tests/release-hardening.spec.js:292` "review expiry-plan imported handler arguments stay
+    literal" — date-dependent, not this change: the test plans the recipe for `Sunday` dinner and
+    the run day (2026-11-29) is a Sunday, and with today's dinner planned the dashboard does not render the
+    expiry-plan button (`querySelector(...)` null). Fails alone too; with the plan moved to
+    Monday (temporary local edit, reverted) it passes. No app, `shared/` or `tests/` file changed on
+    this branch this round.
+  Rewritten `feature-evidence/task-079` screenshots restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `git diff --check` clean.
+findings: the typed-cooked "Chicken Curry" write path (CHANGELOG); the app keeps `foodType` through
+  edits and sync (CHANGELOG).
+untested: production, live ChatGPT, `npx wrangler deploy --dry-run`, coverage instrumentation.
+
 ## TASK-099 · 2026-11-28 · STRICT review 5 (MF-A..MF-C, should-fixes)
 Builder: Claude sub-agent standing in for Codex.
 syntax: `node --check` on `nameSafety.js`, `pantryItems.js`, `inventory.js`, `mcp.js`,
