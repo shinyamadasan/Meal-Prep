@@ -34,19 +34,22 @@
       "PASS 30 Prepared-raw pantry lots count as stock and show in attention",
       "PASS 31 Cooked prep-aheads land in Ready food with portions, a date and Eat 1",
       "PASS 32 Marinating raw chicken preserves its bought date and fridge clock",
-      "PASS 33 Made it Undo restores only its own writes in every path"
+      "PASS 33 Made it Undo restores only its own writes in every path",
+      "PASS 34 Cooked prep-aheads use cooked dates and Ready storage limits",
+      "PASS 35 Prepared-raw lots inherit stock clocks and deduct their sources with Undo",
+      "PASS 36 Eating the last cooked rice refreshes the planned Shop list"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2498,
+    "textSamples": 2850,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat 1\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1471,
+    "uiSamples": 1687,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -56,7 +59,7 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 76,
+        "samples": 90,
         "min": {
           "kind": "badge",
           "el": "#kitchen-badge \"7\"",
@@ -65,7 +68,7 @@
         }
       },
       "focus": {
-        "samples": 1294,
+        "samples": 1478,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -74,7 +77,7 @@
         }
       },
       "selected": {
-        "samples": 36,
+        "samples": 40,
         "min": {
           "kind": "selected",
           "el": "button \"Quick cook\"",
@@ -83,7 +86,7 @@
         }
       },
       "border": {
-        "samples": 54,
+        "samples": 64,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -92,7 +95,7 @@
         }
       },
       "checkbox": {
-        "samples": 11,
+        "samples": 15,
         "min": {
           "kind": "checkbox",
           "el": "span.check \"\"",
@@ -101,7 +104,7 @@
         }
       }
     },
-    "tapSamples": 1294,
+    "tapSamples": 1478,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -145,19 +148,22 @@
       "PASS 30 Prepared-raw pantry lots count as stock and show in attention",
       "PASS 31 Cooked prep-aheads land in Ready food with portions, a date and Eat 1",
       "PASS 32 Marinating raw chicken preserves its bought date and fridge clock",
-      "PASS 33 Made it Undo restores only its own writes in every path"
+      "PASS 33 Made it Undo restores only its own writes in every path",
+      "PASS 34 Cooked prep-aheads use cooked dates and Ready storage limits",
+      "PASS 35 Prepared-raw lots inherit stock clocks and deduct their sources with Undo",
+      "PASS 36 Eating the last cooked rice refreshes the planned Shop list"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2498,
+    "textSamples": 2850,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
       "ratio": 4.8,
       "at": "home"
     },
-    "uiSamples": 1471,
+    "uiSamples": 1687,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -167,7 +173,7 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 76,
+        "samples": 90,
         "min": {
           "kind": "badge",
           "el": "#kitchen-badge \"7\"",
@@ -176,7 +182,7 @@
         }
       },
       "focus": {
-        "samples": 1294,
+        "samples": 1478,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -185,7 +191,7 @@
         }
       },
       "selected": {
-        "samples": 36,
+        "samples": 40,
         "min": {
           "kind": "selected",
           "el": "button \"All 9\"",
@@ -194,7 +200,7 @@
         }
       },
       "border": {
-        "samples": 54,
+        "samples": 64,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -203,7 +209,7 @@
         }
       },
       "checkbox": {
-        "samples": 11,
+        "samples": 15,
         "min": {
           "kind": "checkbox",
           "el": "span.check \"\"",
@@ -212,7 +218,7 @@
         }
       }
     },
-    "tapSamples": 1294,
+    "tapSamples": 1478,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -256,19 +262,22 @@
       "PASS 30 Prepared-raw pantry lots count as stock and show in attention",
       "PASS 31 Cooked prep-aheads land in Ready food with portions, a date and Eat 1",
       "PASS 32 Marinating raw chicken preserves its bought date and fridge clock",
-      "PASS 33 Made it Undo restores only its own writes in every path"
+      "PASS 33 Made it Undo restores only its own writes in every path",
+      "PASS 34 Cooked prep-aheads use cooked dates and Ready storage limits",
+      "PASS 35 Prepared-raw lots inherit stock clocks and deduct their sources with Undo",
+      "PASS 36 Eating the last cooked rice refreshes the planned Shop list"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2453,
+    "textSamples": 2799,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat 1\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1445,
+    "uiSamples": 1659,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -278,7 +287,7 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 76,
+        "samples": 90,
         "min": {
           "kind": "badge",
           "el": "#kitchen-badge \"7\"",
@@ -287,7 +296,7 @@
         }
       },
       "focus": {
-        "samples": 1270,
+        "samples": 1452,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -296,7 +305,7 @@
         }
       },
       "selected": {
-        "samples": 35,
+        "samples": 39,
         "min": {
           "kind": "selected",
           "el": "button \"Quick cook\"",
@@ -305,7 +314,7 @@
         }
       },
       "border": {
-        "samples": 53,
+        "samples": 63,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -314,7 +323,7 @@
         }
       },
       "checkbox": {
-        "samples": 11,
+        "samples": 15,
         "min": {
           "kind": "checkbox",
           "el": "span.check \"\"",
@@ -323,7 +332,7 @@
         }
       }
     },
-    "tapSamples": 1270,
+    "tapSamples": 1452,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -367,19 +376,22 @@
       "PASS 30 Prepared-raw pantry lots count as stock and show in attention",
       "PASS 31 Cooked prep-aheads land in Ready food with portions, a date and Eat 1",
       "PASS 32 Marinating raw chicken preserves its bought date and fridge clock",
-      "PASS 33 Made it Undo restores only its own writes in every path"
+      "PASS 33 Made it Undo restores only its own writes in every path",
+      "PASS 34 Cooked prep-aheads use cooked dates and Ready storage limits",
+      "PASS 35 Prepared-raw lots inherit stock clocks and deduct their sources with Undo",
+      "PASS 36 Eating the last cooked rice refreshes the planned Shop list"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2453,
+    "textSamples": 2799,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
       "ratio": 4.8,
       "at": "home"
     },
-    "uiSamples": 1445,
+    "uiSamples": 1659,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -389,7 +401,7 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 76,
+        "samples": 90,
         "min": {
           "kind": "badge",
           "el": "#kitchen-badge \"7\"",
@@ -398,7 +410,7 @@
         }
       },
       "focus": {
-        "samples": 1270,
+        "samples": 1452,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -407,7 +419,7 @@
         }
       },
       "selected": {
-        "samples": 35,
+        "samples": 39,
         "min": {
           "kind": "selected",
           "el": "button \"All 9\"",
@@ -416,7 +428,7 @@
         }
       },
       "border": {
-        "samples": 53,
+        "samples": 63,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -425,7 +437,7 @@
         }
       },
       "checkbox": {
-        "samples": 11,
+        "samples": 15,
         "min": {
           "kind": "checkbox",
           "el": "span.check \"\"",
@@ -434,7 +446,7 @@
         }
       }
     },
-    "tapSamples": 1270,
+    "tapSamples": 1452,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",

@@ -241,10 +241,10 @@ inspected Kitchen › Ready and the marinated chicken sheet at 390px.
 
 | Config | Jobs | Console errors | Network requests | Horizontal scroll |
 |---|---|---|---|---|
-| 390×844 light | 33/33 pass | 0 | 0 | none |
-| 390×844 dark | 33/33 pass | 0 | 0 | none |
-| 360×780 light | 33/33 pass | 0 | 0 | none |
-| 360×780 dark | 33/33 pass | 0 | 0 | none |
+| 390×844 light | 36/36 pass | 0 | 0 | none |
+| 390×844 dark | 36/36 pass | 0 | 0 | none |
+| 360×780 light | 36/36 pass | 0 | 0 | none |
+| 360×780 dark | 36/36 pass | 0 | 0 | none |
 
 The jobs are the 8 everyday jobs in §2, plus: (9) Flavor authoring (empty-name error, add, edit,
 delete, Undo, Freezer-friendly filter, starter prompt that never re-offers a deleted starter and
@@ -288,6 +288,15 @@ typed date is later. The item sheet shows where the clock started. (33) Undo res
 and replacement sauces and cooked batches, a prepared-raw protein transfer and both classifications
 of a custom item. An existing classified item skips the classification prompt.
 
+Preparation-state re-check (§10, jobs 34–36): (34) Boiled eggs with a fridge use-by ten days out
+show 4d left. Blank freezer use-by shows 90d left, an earlier cooked date reduces days left, and
+use-by today shows Today. (35) Chopped onions with blank use-by inherit the selected Onion lot's
+bought date and 1d left and deduct the amount used. Two lots keep the oldest bought date and earliest
+deadline. Undo restores the source amounts and removes the prepared lot. Expired sources cannot be
+selected, and the explicit external-stock choice records today's bought date. (36) With raw Rice Out,
+eating the last Cooked rice portion adds Cooked rice to Shop for planned Garlic Fried Rice, even
+when Rice is already on the list. Undo restores the portion and clears the Cooked rice row.
+
 Jobs 2, 3, 4, 6, 10 and 11 also gained checks for the second-review fixes: the cook sheet's deductions
 (tuna 2 → 1 can, cooked rice 3 → 2 cups, untracked Cucumber unticked and still in Kitchen afterwards,
 Soy sauce listed as a staple that is not deducted); picker search, Low effort and View; the live prep-day
@@ -301,10 +310,10 @@ held to 4.5:1, with no large-text allowance):
 
 | Config | Text samples | Lowest text ratio | Text < 4.5 |
 |---|---|---|---|
-| 390×844 light | 2,498 | 4.65 (primary button text) | 0 |
-| 390×844 dark | 2,498 | 4.80 (recipe initial tile) | 0 |
-| 360×780 light | 2,453 | 4.65 | 0 |
-| 360×780 dark | 2,453 | 4.80 | 0 |
+| 390×844 light | 2,850 | 4.65 (primary button text) | 0 |
+| 390×844 dark | 2,850 | 4.80 (recipe initial tile) | 0 |
+| 360×780 light | 2,799 | 4.65 | 0 |
+| 360×780 dark | 2,799 | 4.80 | 0 |
 
 **Non-text UI contrast** (WCAG 1.4.11, held to 3:1). The self-test now measures five kinds of element.
 The **focus ring** is the `--focus` outline that sits 2px outside every visible button, input, select,
@@ -316,13 +325,13 @@ and **badge** are as before.
 
 | Kind | Samples (390 light) | Lowest, light | Lowest, dark | Before this round (light / dark) |
 |---|---|---|---|---|
-| Focus ring | 1,294 | 6.88 | 5.07 | 1.48 / 2.01 (45% alpha green) |
-| Selected chip fill | 36 | 6.89 | 6.31 | 2.56 / 6.31 |
-| Control border | 54 | 3.88 (search box) | 3.76 (search box) | 1.36 / 1.94 (20% / 22% alpha) |
-| Checkbox | 11 | 6.67 | 6.92 | unchanged |
-| Nav badge | 76 | 6.61 | 5.30 | unchanged |
+| Focus ring | 1,478 | 6.88 | 5.07 | 1.48 / 2.01 (45% alpha green) |
+| Selected chip fill | 40 | 6.89 | 6.31 | 2.56 / 6.31 |
+| Control border | 64 | 3.88 (search box) | 3.76 (search box) | 1.36 / 1.94 (20% / 22% alpha) |
+| Checkbox | 15 | 6.67 | 6.92 | unchanged |
+| Nav badge | 90 | 6.61 | 5.30 | unchanged |
 
-0 UI samples are below 3:1 in any of the four configs (1,471 / 1,471 / 1,445 / 1,445 samples). The
+0 UI samples are below 3:1 in any of the four configs (1,687 / 1,687 / 1,659 / 1,659 samples). The
 360px runs give the same lowest values.
 
 Token changes behind this (prototype only; production `style.css` is untouched):
@@ -350,10 +359,10 @@ checkbox label):
 
 | Config | Targets measured | Smallest | Below 44 px |
 |---|---|---|---|
-| 390×844 light | 1,294 | 44×44 (icon buttons) | 0 |
-| 390×844 dark | 1,294 | 44×44 | 0 |
-| 360×780 light | 1,270 | 44×44 | 0 |
-| 360×780 dark | 1,270 | 44×44 | 0 |
+| 390×844 light | 1,478 | 44×44 (icon buttons) | 0 |
+| 390×844 dark | 1,478 | 44×44 | 0 |
+| 360×780 light | 1,452 | 44×44 | 0 |
+| 360×780 dark | 1,452 | 44×44 | 0 |
 
 `.btn.sm`, mode, method and flavor-filter chips, the stock-level chip (`.lvl`, min 60×44), steppers,
 hearts and ✕ buttons, the Shop checkbox (a 44×44 `.check-btn` around the 26px box) and toast Undo
@@ -436,11 +445,11 @@ belongs in its own reviewed app task (for example, treating a compound hyphenate
   needs the deferred D-086 High-risk write-path task and an owner decision on whether kept-expired food
   is deducted. Do **not** port `findPantryMatch()` into the prototype: it would bring back the earlier
   finding that *I cooked this* offered to deduct expired Pechay.
-- *Protein clock*: the sample chicken thigh was bought yesterday. Marinating it copies its bought
-  date and preserves the earlier governing limit, even if the user enters a later use-by. The
-  prototype's input picker uses tracked fridge lots of an explicitly classified raw protein. Other
-  sample lots still carry simulated dates. Job 25 injects the safety-expired outcome, and TASK-103
-  will supply the shared thaw and storage-history rule.
+- *Raw clocks*: the sample chicken thigh was bought yesterday. Marinating it carries over its bought
+  date and earlier governing limit. The same source picker and inheritance apply to produce. Raw lots
+  use the prototype's simulated dates. Staple levels have no measured amount or bought date to
+  transfer. Job 25 injects the safety-expired outcome, and TASK-103 supplies the shared thaw and
+  storage-history rule.
 - *Ready food in the Remove expired list* reads "<name> — fridge window ended <date>"; the app's
   `confirmExpiredRemoval()` prints "cooked <cookedDate>" (from `attentionEntry()`). Wording only; the
   records listed and removed are the same.
@@ -455,3 +464,12 @@ self-test job (§8, jobs 25–29; jobs 15 and 23 were also tightened).
 | R3 | The expired Pechay sheet said "never suggested for a recipe" but offered **Cook with it** | **Cook with it** is shown only when the lot counts as stock (`lotAvailable()`), so expired and safety-expired lots never offer it; Tofu still does (jobs 25, 27) | `pantryLotAvailable()` (expired is not stock), which gates every Cook Now suggestion |
 | R4 | *Made it* defaults differed from the app | Sauce replacement defaults to the batch's `portionsInitial` (stored as `init`; Soy-Calamansi has 4 left of 6, and the sheet defaults to 6). A new sauce batch defaults to **6**. Sauces and cooked prep-aheads offer **Fridge or Freezer**. Prepared-raw produce may also go in Pantry (job 28). | `openPrepareFlavorDialog()`, `savePreparedFlavor()` (sauces, D-074) |
 | R5 | Nits | (a) Sauce and cooked prep-ahead rows say **Replace batch** when a batch exists. Prepared-raw food gets a new pantry lot each time. (b) Returning to Kitchen clears its attention filter. Home › Review still opens it. (c) A use-soon ingredient's Cook label says "Cook Overnight Oats with Banana" (job 29). | (a) `openPrepareFlavorDialog()` (sauces); (b) Fridge has no persistent attention filter; (c) — |
+
+**Preparation-state re-check of `7c6a1d3` (D-094 item 6).** Jobs 34–36 each failed on that head in all
+four configurations before the fixes.
+
+| Job | Finding | Fix in the prototype |
+|---|---|---|
+| 34 | A typed use-by could give fridge Ready food ten days, and the freezer default was 60 | **Cooked on** defaults to today and accepts earlier dates. `readyDaysLeft()` follows the app's `cookedDateSignal()` and `cookedShelfLife()`, with the 3-day fridge and 90-day freezer defaults from `shared/readyFoodContract.js`. A typed use-by can shorten the window within the 4-day fridge cap or the 90-day freezer window. |
+| 35 | A prepared-raw lot with blank use-by skipped the source picker and its clock | Pick the raw lot or lots used. A batch carries the oldest bought date, the earliest limit and the strictest applicable safety class. An earlier typed use-by still applies. Saving deducts each source and rechecks that it's available. Undo restores those sources and removes the prepared lot. **Not from kitchen stock** states that it creates a new lot bought today. |
+| 36 | Eating the last Cooked rice portion left Shop stale | **Eat 1** uses the existing `syncPlanShop()` refresh after deducting the portion. Shop keeps the two rice rows distinct when both are needed. Undo restores stock and refreshes Shop through the same function. |
