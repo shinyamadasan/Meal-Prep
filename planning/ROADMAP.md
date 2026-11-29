@@ -106,6 +106,11 @@ needed to unblock. Resolve, then re-add to the top of the Task Queue.
 Bugs, gaps, and dead code. Fixing one = delete it here (note it in the git commit).
 
 ### Bugs / broken
+- **App gives free-typed raw meat with no category no fridge limit (found in prototype re-review 6,
+  2026-11-29)** — `pantryFridgeSafety()` applies the poultry, seafood and whole-cut rules only when the lot's
+  category is `protein`. A name the ingredient list does not know (e.g. "Chicken wings") added in the app with
+  no category gets no fridge safety limit and reads only a quality estimate. Chat requires a declared food type
+  for such names (D-093), so the gap is app-only. Fixing it changes app safety behaviour (red zone, D-090 freeze).
 - **App save-merge can overwrite a newer chat change to a pantry item (found in TASK-103 strict review 2,
   2026-11-29)** — `mergeCloudConflict()` keeps the app's own copy of every pantry record when it saves after
   another writer changed the cloud, even when the cloud copy is newer. A device holding an older copy can
