@@ -5,6 +5,73 @@
 
 ---
 
+## TASK-099 — STRICT review 8 rework: MF-A, MF-B, should-fixes 1-4 (branch: task-099-register-edit; on a560a46)
+Builder: Claude sub-agent standing in for Codex. Bridge only (`workers/conversational-bridge`) plus
+this file and TEST_REPORT.md: no `app.js`, `shared/`, ledger or `index.html` change; no deploy.
+Word lists NOT extended beyond what review 8 listed (the tech lead stopped the word-list chase;
+D-093 trusts the declared type). Commits: `de54bce` (implementation + pinned tests updated),
+`631079a` + `306b73a` (new `test/mcp-review8.node.js`), `28b5a92` (README), then this entry.
+- **MF-A (regression from review 7's single normalised spelling).** `nameSafety.js`
+  `nameMatchVariants(name)`: the name words are read over (1) the name as typed, (2) `\p{Cf}` and
+  `\p{M}` replaced by a space, (3) `\p{Cf}` deleted then NFKC, (4) NFKD with `\p{M}` stripped then
+  NFKC — each with `_` as a space and with and without the camelCase split — and `nameWordRule`
+  keeps the STRICTEST reading (shortest limit). Every path that reads a name goes through
+  `nameWordRule` (`unrecognizedSafetyRule`, `knownNameMeatWords`, `foodTypeConflict`,
+  `stricterNameClock` -> `pantrySafety` read, add, update, undo), so all agree.
+  `normalizeNameForMatch` stays (spelling 3, split) for its existing callers/tests. Now read:
+  "Chicken<ZWSP>thighs", "Pork<ZWSP>mince" (ground/2), "Ground<ZWSP>pork" (ground/2),
+  "Beef<WJ>steak", "Chicken<BOM>breast", "Chicken<ZWNJ>wings", "Chicken<ZWJ>wings",
+  "Shrimp<SHY>cocktail", "Chickeń" (precomposed and n + combining acute), "Chícken", "Póllo",
+  "Camarón". To make the required "Camarón" test read, "camarones" became "camaron(?:es)?" (the
+  one word-list touch, implied by the listed test).
+- **MF-B (tech-lead design decision).** The name-based cooked yield is removed: `namedCooked`,
+  `COOKED_WORDS`, `RAW_STATE_WORDS` deleted; `governingNameRule(record)` is now just the name-word
+  rule (no `today`, no shared-rule check). Nothing remains that can lengthen a raw clock: a name
+  that reads as raw poultry / fish / meat / ground / cured (any spelling) is always on that raw
+  clock for writes and reads, whatever cooked / leftover words it has and whatever its `foodType`.
+  The 4-day cooked clock applies only to names with no raw-protein word ("Leftover adobo",
+  "Cooked rice"). `cookedTypeNote` (the cooked refusal note) now says cooked dishes containing meat
+  or fish are held to the raw clock in the pantry and to use `record_ready_food` for ready-to-eat
+  cooked food (the "or name it as cooked" advice is gone). `src/mcp.js` `add_pantry_item`
+  description says the same, drops the "unless the name itself says cooked or leftover" exception,
+  and says the declared type governs a name the bridge does not recognise (ask when unsure).
+- **Pinned tests changed (intended behaviour change).** "Cooked chicken curry", "Cooked chicken
+  adobo", "Leftovers chicken soup" are now 2-day poultry and "Leftover pork stew" a 3-day whole cut
+  (typed cooked: stored `shelfLifeDays` 2/3, clock 2/3, refused one day past it; app-shaped
+  untyped: the same clock) — `mcp-review7.node.js` (test renamed "MF-B: ...") and
+  `mcp-food-type.node.js` ("MF-B read: ..."). Chat is stricter than the app here (D-091): the app
+  still applies the shared 4-day cooked-leftover rule.
+- **Should-fix 1.** `update_pantry_item` refuses (`food_type_conflict`, zero writes) a new
+  `foodType` whose own fridge limit is longer than the stored type's, or than the type the name's
+  raw class belongs to (`nameClassTypeDays`: poultry / seafood / fish-or-meat 2; ground, whole cut,
+  variety, raw sausage, cured 3). The existing `readFridgeLimit` check stays. Interpretation:
+  "longer than the name's raw class" is read as the class's *type* limit, not its clock days, so
+  untyped "Pork mince" (ground, 2-day clock) may still be typed `raw-meat` (its natural type; the
+  2-day name clock still applies) — refusing it would leave a ground-meat name no usable meat type.
+  Pinned test changed: untyped "Chicken Curry" -> `cooked` is now refused (review 7 allowed it).
+- **Should-fix 2.** `FIXED_NON_MEAT` "sabaw ng <word>" -> only `manok|baka|baboy|buto|gulay`.
+  "Sabaw ng isda" / "Sabaw ng hipon" read seafood/2 again (typed produce / condiment refused).
+- **Should-fix 3.** Cleared: "Buko meat", "Beyond meat" (meat `clearBefore`), "Meat pie crust"
+  (meat `clearAfter`), "Siomai wrapper(s)" (`NAME_ONLY_GROUND.clearAfter` wrappers), "Drumsticks
+  (moringa)" / "(malunggay)" and "Kidney beans" (`FIXED_NON_MEAT`; the rest of the name is still
+  read, "Kidney beans with pork" is pork). Left as is, documented: "Jarred liver spread", "Liver
+  spread", "Pork and beans", "Crab sticks".
+- **Should-fix 4 (README).** New "Residual risk accepted under D-093" known-gap entry (other
+  scripts / languages, joined compound words like "Chickenthighs", misspellings, long-tail regional
+  names; for unknown names the declared `foodType` governs and chat must ask when unsure), a
+  "Review 8 name rules" bullet, and the cooked-yield paragraph rewritten (no yield).
+- **Behaviour changes (all stricter):**
+  - Cooked- / leftover-named lots that name raw poultry, fish or meat are on the raw clock (2 or 3
+    days, or 1 for liver / crab words) instead of 4 — chat- or app-created, typed `cooked` or not.
+  - Names with invisible characters or accents now read as raw protein (above).
+  - A format character or combining mark between a meat word and its false friend can keep the
+    meat reading ("Chicken<ZWSP>stock" reads as poultry via the as-typed spelling).
+  - `update_pantry_item` type changes bounded by the stored type and the name's class type.
+  - "Sabaw ng isda" / "Sabaw ng hipon" read as fish again. Only SF3 clears loosen, for the listed
+    non-meat names.
+blockers: none for review.
+→ status stays `review` in TASKS.md (not changed by this builder)
+
 ## TASK-099 — STRICT review 7 rework: MF-1, MF-2, should-fixes 1-5 (branch: task-099-register-edit; on 798e88e)
 Builder: Claude sub-agent standing in for Codex. Bridge only (`workers/conversational-bridge`) plus
 this file and TEST_REPORT.md: no `app.js`, `shared/`, ledger or `index.html` change; no deploy.

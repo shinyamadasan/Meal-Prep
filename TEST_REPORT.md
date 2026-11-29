@@ -5,6 +5,84 @@
 
 ---
 
+## TASK-099 · 2026-11-29 · STRICT review 8 rework (MF-A, MF-B, should-fixes 1-4; code de54bce, tests 631079a + 306b73a, README 28b5a92)
+Builder: Claude sub-agent standing in for Codex.
+syntax: `node --check` on `src/operations/nameSafety.js`, `pantryItems.js`, `src/mcp.js`,
+  `test/mcp-review8.node.js`, `test/mcp-review7.node.js`, `test/mcp-food-type.node.js`: clean.
+bridge: `npm run test:bridge` 512 passed, 0 failed (502 before; +10 in the new
+  `test/mcp-review8.node.js`; 3 existing tests changed for the intended MF-B / SF1 behaviour).
+  `D` = household day 2026-11-27. Every refusal asserts the code, zero commits, an unchanged store
+  and request map, and the requestId unspent.
+  1. MF-A readings: 14 spellings (ZWSP, WJ, BOM, ZWNJ, ZWJ, SHY joins; precomposed and combining
+     "Chickeń"; "Chícken", "Póllo", "Camarón" x2; all asserted unknown) read as their class
+     (poultry/2, ground/2 for Pork- and Ground-<ZWSP>, whole-cut/3 Beef<WJ>steak, seafood/2).
+     One case per spelling: "Chicken<U+0301> stock" (as typed only), "Ground<ZWSP>pork" (Cf as
+     space), "Chic<ZWSP>ken" (Cf deleted), "Chícken" (accents stripped), "ChickenThighs" (split),
+     "BeeF strips" (unsplit). "Chicken stock", "Chicken_stock", "Coconut meat", "Fish sauce" clear.
+  2. MF-A write: each spelling typed produce (fridge and counter) `food_type_conflict`; typed
+     cooked recorded with the name stored as given, `shelfLifeDays` = the raw limit, usable D..D+n,
+     expired / past-safety-limit D+n+1; bought D-(n+1) `past_safety_limit`.
+  3. MF-A read: app-shaped untyped (category Vegetable, shelfLifeDays 30; asserted no shared fridge
+     rule) fridge lot: the raw clock, expired at D+n+1.
+  4. MF-A update: freezer lot typed produce -> fridge with `thawedToday` refused
+     (`unrecognized_food`) for every spelling.
+  5. MF-B: "Not cooked chicken", "Chicken to be cooked", "Never cooked chicken", "Chicken, not yet
+     cooked", "Leftover salmon sashimi", "Leftover tuna poke", "Leftover kinilaw na tanigue",
+     "Leftover ceviche", "Leftover beef tartare" (shared rule asserted cooked-leftover): typed cooked
+     stored with 2 days, 2-day clock, bought D-3 `past_safety_limit` with the new note ("cooked
+     dishes containing meat or fish are held to the raw", "use record_ready_food"); app-shaped
+     ('' shelf 4 and Protein shelf 3, untyped and typed cooked): 2-day clock.
+  6. MF-B: "Leftover adobo", "Cooked rice" typed cooked: `shelfLifeDays` 4, 4-day clock.
+  7. MF-B: `tools/list` `add_pantry_item` description has the raw-clock / record_ready_food wording
+     and no longer the "unless the name itself says cooked" exception.
+  8. SF1: stored raw-poultry "Chicken thighs" -> cooked / raw-meat / cured-meat refused ("recorded
+     as foodType raw-poultry"), -> raw-seafood made; stored raw-poultry "Pork mince" -> raw-meat
+     refused; untyped "Chicken Curry" -> cooked / raw-meat refused ("reads as poultry food"), ->
+     raw-poultry made; untyped "Pork mince" -> cooked refused, -> raw-meat made (still 2 days left).
+  9. SF2: "Sabaw ng isda", "Sabaw ng hipon" seafood/2, typed produce / condiment refused; "Sabaw ng
+     baboy", "Sabaw ng buto", "Sabaw ng gulay" clear, typed condiment recorded.
+  10. SF3: "Buko meat", "Beyond meat", "Meat pie crust", "Siomai wrapper(s)", "Drumsticks
+     (moringa)", "Drumsticks (malunggay)", "Moringa drumsticks", "Kidney beans", "Red kidney beans"
+     clear and recorded with a non-safety type; still read: "Kidney" / "Pork kidney" variety/2,
+     "Kidney beans with pork" whole-cut/3, "Siomai" ground/2, "Beyond meat and chicken" poultry/2,
+     "Buko meat with shrimp" seafood/2, "Drumsticks" poultry/2, "Jarred liver spread" / "Liver
+     spread" variety/1, "Pork and beans" whole-cut/3, "Crab sticks" seafood/1.
+  Updated existing tests (intended): `mcp-review7.node.js` "MF-B: names that say cooked / leftover
+  and name meat run on the raw clock" (was the 4-day cooked pin), and its update test (untyped
+  "Chicken Curry" -> cooked now `food_type_conflict`); `mcp-food-type.node.js` "MF-B read: Cooked
+  chicken adobo / Leftover pork stew run on the raw clock (2 / 3 days)".
+mutation check (each guard disabled alone, full bridge suite of 512, source restored; tree clean
+  after):
+  | guard disabled | failing tests |
+  |---|---|
+  | MF-A spelling 1 (as typed) removed | 1 |
+  | MF-A spelling 2 (Cf / marks as a space) removed | 3 |
+  | MF-A spelling 3 (Cf deleted, NFKC) removed | 2 |
+  | MF-A spelling 4 (accents stripped, NFKC) removed | 4 |
+  | MF-A camelCase-split copy removed | 2 |
+  | MF-A unsplit copy removed | 1 |
+  | MF-B review 7 cooked-name yield restored | 3 |
+  | SF1 whole guard off | 2 |
+  | SF1 stored-type bound only off | 1 |
+  | SF1 name-class bound only off | 2 |
+  | SF2 "sabaw ng" any word again | 1 |
+  | SF3 buko / beyond clear off | 1 |
+  | SF3 meat pie crust clear off | 1 |
+  | SF3 siomai wrapper clear off | 1 |
+  | SF3 drumsticks (moringa) clear off | 1 |
+  | SF3 kidney beans clear off | 1 |
+  | "camaron" word off | 4 |
+full local: `npm test` (Playwright local, port 47813, free before the run) 910 passed, 2 failed
+  (2.3m):
+  - `tests/release-hardening.spec.js:292` "review expiry-plan imported handler arguments stay
+    literal" — the known Sunday failure (run day 2026-11-29 is a Sunday).
+  - `tests/tombstone-namespace.spec.js:426` "Firestore payload and load round-trip namespaced
+    tombstones" — the known failure.
+  No app, `shared/` or `tests/` file changed. `git checkout -- feature-evidence` run; tree clean.
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `git diff --check` clean.
+untested: production, live ChatGPT, `npx wrangler deploy --dry-run`, coverage instrumentation.
+
 ## TASK-099 · 2026-11-29 · STRICT review 7 rework (MF-1, MF-2, should-fixes 1-5; code 0dd4dbd, tests 82ea452)
 Builder: Claude sub-agent standing in for Codex.
 syntax: `node --check` on `src/operations/nameSafety.js`, `pantryItems.js`, `inventory.js`,
