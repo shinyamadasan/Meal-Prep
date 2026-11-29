@@ -1256,3 +1256,9 @@ untested: A second full local run, production, real mobile devices, and coverage
   "review … stay literal" surfaces = 28 passed. Control: same scratch with the old fixed Sunday plan, clock on
   Sunday 2026-11-29 → expiry-plan failed (the original failure reproduced).
 - `git diff --check`: clean.
+
+## TASK-105 rework — Claude, 2026-11-29
+
+- `npx playwright test tests/release-hardening.spec.js --project=local`: 37 passed (on a Sunday). With the
+  page clock pinned for the whole test, the real weekday and midnight no longer reach the fixture or the
+  rendering; `git diff --check` clean.

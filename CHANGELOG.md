@@ -1532,3 +1532,11 @@ deviations: The single full local run passed 903/905. After fixing its two failu
   expiry block hides its "plan for today" button, so the fixed Sunday plan failed every Sunday. No assertion
   changed; no app change.
 - `planning/ROADMAP.md`: Known Issue removed (fixed here).
+
+## TASK-105 rework (independent review: REWORK) — Claude, 2026-11-29
+
+- Review found `planDayNotToday()` read the test process's date while the page reads the browser's, so a
+  midnight rollover between them could still plan "today". Replaced it: the four "review … stay literal"
+  tests pin the page clock (`page.clock.setFixedTime('2026-08-12T10:00:00')`, a Wednesday) before
+  `loadApp()`, and the fixture keeps its original Sunday plan. The weekday no longer depends on the real
+  date. No assertion changed.
