@@ -558,8 +558,10 @@ test('MF-2: a chat-thawed lot refrozen in the app keeps its recorded days; the u
   assert.match(why, /was thawed on 2026-11-22/);
   assert.match(why, /went back into the freezer in the app/);
   assert.match(why, /Ask the user how many days it was in the fridge after it was thawed on 2026-11-22 before it went back into the freezer/);
-  // The count cannot run past the thaw, nor the thaw be before the earlier thaw.
-  await updateRefused(b, { ingredientId: 'r', storage: 'fridge', thawMethod: 'fridge', thawedToday: true, fridgeDaysBeforeFreeze: 6 }, 'needs_storage_history');
+  assert.match(why, /from 0 to 6\)/);
+  // The count cannot run past the thaw (both days counted whole: 0..6), nor the thaw be before the earlier thaw.
+  const past = await updateRefused(b, { ingredientId: 'r', storage: 'fridge', thawMethod: 'fridge', thawedToday: true, fridgeDaysBeforeFreeze: 7 }, 'needs_storage_history');
+  assert.match(past, /was last thawed on 2026-11-22 and is being thawed again on 2026-11-27, so it can have been in the fridge on at most 6 days after that \(from 0 to 6\), not 7\./);
   await updateRefused(b, { ingredientId: 'r', storage: 'fridge', thawMethod: 'fridge', thawedOn: DAY(-6), fridgeDaysBeforeFreeze: 0 }, /^The thaw day 2026-11-21 is before the day it was last thawed \(2026-11-22\)/);
   // The user says 0: the recorded day stays and the thawed stint counts at least 1 (S1): 2 used, 0 left.
   const zero = ok(await b.call('update_pantry_item', { ingredientId: 'r', storage: 'fridge', thawMethod: 'fridge', thawedToday: true, fridgeDaysBeforeFreeze: 0 }));
@@ -716,16 +718,100 @@ test('round 3: the app took a chat-frozen lot out and put it back: the next chat
   assert.match(why, /was frozen on 2026-11-27 \(recorded from chat, 0 fridge days used before that\)/);
   assert.match(why, /changed in the app since chat recorded that/);
   assert.match(why, /Ask the user how many days it was in the fridge since it was frozen on 2026-11-27 - whether it left the freezer since then/);
-  assert.match(why, /0 if it never left the freezer/);
-  // The count must fit between the freeze and the thaw day.
-  const fit = await updateRefused(b, { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedOn: DAY(3), fridgeDaysBeforeFreeze: 4 }, 'needs_storage_history');
-  assert.match(fit, /was frozen on 2026-11-27, so it cannot have spent 4 days in the fridge since then and been thawed on 2026-11-30/);
+  assert.match(why, /0 if it never left the freezer; a day partly in the fridge counts as a whole day, so from 0 to 11 between 2026-11-27 and the thaw day 2026-12-07/);
+  // The count must fit between the freeze and the thaw day, both counted whole (review 2 MF-A): frozen
+  // D+0, thawed D+3 -> 0..4.
+  const fit = await updateRefused(b, { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedOn: DAY(3), fridgeDaysBeforeFreeze: 5 }, 'needs_storage_history');
+  assert.match(fit, /was frozen on 2026-11-27 and is being thawed on 2026-11-30, so it can have been in the fridge on at most 4 days since then \(from 0 to 4\), not 5\./);
+  assert.match(fit, /since it was frozen on 2026-11-27 \(0 if it never left the freezer; a day partly in the fridge counts as a whole day, from 0 to 4\)/);
   // The user says 2: ADDED to the recorded 0 -> 2 of 3 used; the thawed lot has 1 day left.
   const thawed = ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true, fridgeDaysBeforeFreeze: 2 }));
   assert.equal(stored(b, 'c').fridgeDaysUsed, 2);
   assert.equal(thawed.item.safety.daysLeft, 1);
   assert.equal(stored(b, 'c').purchaseDate, TODAY);
   assert.equal(stored(b, 'c').historyAt, stored(b, 'c').updatedAt, 'answered: current again');
+});
+
+// Review 2 MF-A: one physical sequence - chicken bought D-1, chat freezes it D0, it is out of the
+// freezer and back in on D0, chat thaws it D0 - recorded three ways (all chat; chat thaw + app refreeze;
+// app out and back) ends with the same fridgeDaysUsed and the same read on D+1.
+async function sameDayTrip(route, answer) {
+  const b = bridge(seed(lot('c', 'Chicken Breast', { purchaseDate: DAY(-1) })));
+  ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'freezer' }));
+  assert.equal(stored(b, 'c').fridgeDaysUsed, 1, route + ': 1 day used before the freeze');
+  const thaw = { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true };
+  if (route === 'chat') {
+    ok(await b.call('update_pantry_item', thaw));
+    ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'freezer' }));
+    ok(await b.call('update_pantry_item', thaw));
+  } else if (route === 'staleSince') {
+    ok(await b.call('update_pantry_item', thaw));
+    appMove(b, 'c', 'freezer');
+    assert.equal('frozenOn' in stored(b, 'c'), false, 'fixture: the app refreeze records no freeze');
+    await updateRefused(b, thaw, 'needs_storage_history', route);
+    ok(await b.call('update_pantry_item', Object.assign({ fridgeDaysBeforeFreeze: answer }, thaw)));
+  } else {
+    appMove(b, 'c', 'fridge');
+    appMove(b, 'c', 'freezer');
+    await updateRefused(b, thaw, 'needs_storage_history', route);
+    ok(await b.call('update_pantry_item', Object.assign({ fridgeDaysBeforeFreeze: answer }, thaw)));
+  }
+  const today = stored(b, 'c');
+  b.setDay(1);
+  const read = await safetyOf(b, 'c');
+  const shared = FoodSafety.pantryDateSignal(stored(b, 'c'), DAY(1));
+  return { used: today.fridgeDaysUsed, fridgeSince: today.fridgeSince, read, sharedExpired: shared.kind === 'expired' };
+}
+
+test('review 2 MF-A: a same-day trip out of a chat freeze reads the same by every route - fridgeDaysUsed 2, expired on D+1', async () => {
+  const chat = await sameDayTrip('chat');
+  assert.deepEqual([chat.used, chat.fridgeSince, chat.read.status, chat.read.usable, chat.sharedExpired], [2, TODAY, 'expired', false, true], 'all chat');
+  // The stale route: the user's 0 ("the same day") still counts the thawed stint as 1; 1 is the same.
+  for (const answer of [0, 1]) {
+    const stale = await sameDayTrip('staleSince', answer);
+    assert.deepEqual([stale.used, stale.read.status, stale.read.usable, stale.sharedExpired], [2, 'expired', false, true], 'staleSince ' + answer);
+  }
+  // The app trip: the user's 1 (a day partly in the fridge counts whole) is now accepted and added.
+  const touched = await sameDayTrip('touchedFreeze', 1);
+  assert.deepEqual([touched.used, touched.fridgeSince, touched.read.status, touched.read.usable, touched.sharedExpired], [2, TODAY, 'expired', false, true], 'touchedFreeze');
+  assert.deepEqual(touched.read, chat.read, 'the same read as the all-chat route');
+});
+
+test('review 2 MF-A: the touched-freeze range is 0 .. (thaw day - frozenOn + 1); 0 means it never left; the overnight trip is 2', async () => {
+  const frozen = lot('c', 'Chicken Breast', { storage: 'freezer', purchaseDate: DAY(-1), fridgeDaysUsed: 1, frozenOn: TODAY });
+  // Same day: 1 is the most, 2 is refused with a message naming the range.
+  const b = bridge(seed(frozen));
+  appMove(b, 'c', 'freezer');
+  const thaw = { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true };
+  const two = await updateRefused(b, Object.assign({ fridgeDaysBeforeFreeze: 2 }, thaw), 'needs_storage_history', 'same day, 2');
+  assert.match(two, /can have been in the fridge on at most 1 day since then \(from 0 to 1\), not 2\./);
+  const asked = await updateRefused(b, thaw, 'needs_storage_history', 'asked');
+  assert.match(asked, /so from 0 to 1 between 2026-11-27 and the thaw day 2026-11-27/);
+  ok(await b.call('update_pantry_item', Object.assign({ fridgeDaysBeforeFreeze: 1 }, thaw)));
+  assert.equal(stored(b, 'c').fridgeDaysUsed, 2, 'same-day trip counted 1');
+  // 0: never left the freezer; the recorded day stays and nothing is added.
+  const b0 = bridge(seed(frozen));
+  appMove(b0, 'c');
+  ok(await b0.call('update_pantry_item', Object.assign({ fridgeDaysBeforeFreeze: 0 }, thaw)));
+  assert.equal(stored(b0, 'c').fridgeDaysUsed, 1, 'never left');
+  // Out D0, back D+1, thawed D+1: the overnight answer 2 is in range (0..2) and added -> 3 > 2: unsafe.
+  const b2 = bridge(seed(frozen));
+  appMove(b2, 'c', 'fridge');
+  b2.setDay(1); appMove(b2, 'c', 'freezer');
+  await updateRefused(b2, Object.assign({ fridgeDaysBeforeFreeze: 3 }, thaw), 'needs_storage_history', 'overnight, 3');
+  const overnight = ok(await b2.call('update_pantry_item', Object.assign({ fridgeDaysBeforeFreeze: 2 }, thaw)));
+  assert.equal(stored(b2, 'c').fridgeDaysUsed, 3);
+  assert.equal(overnight.item.safety.usable, false);
+  assert.equal(overnight.item.safety.reason, 'unsafe-before-freeze');
+  // The same overnight trip recorded all from chat (thaw D0, freeze D+1, thaw D+1) is no looser.
+  const bc = bridge(seed(lot('c', 'Chicken Breast', { purchaseDate: DAY(-1) })));
+  ok(await bc.call('update_pantry_item', { ingredientId: 'c', storage: 'freezer' }));
+  ok(await bc.call('update_pantry_item', thaw));
+  bc.setDay(1);
+  ok(await bc.call('update_pantry_item', { ingredientId: 'c', storage: 'freezer' }));
+  const chatThaw = ok(await bc.call('update_pantry_item', thaw));
+  assert.ok(stored(bc, 'c').fridgeDaysUsed <= stored(b2, 'c').fridgeDaysUsed, 'the app route is never looser than all-chat');
+  assert.equal(chatThaw.item.safety.daysLeft, 0, 'all-chat: 2 used, usable today only');
 });
 
 test('round 3: added, never replaced - the user count goes on top of the recorded days and can expire the lot', async () => {

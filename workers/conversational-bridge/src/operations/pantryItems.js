@@ -871,7 +871,8 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
         'chat recorded that, so it may have left the freezer and gone back in; fridge days spent out of the freezer still count ' +
         'after it thaws.',
       'since it was frozen on ' + touchedFreeze + ' - whether it left the freezer since then, and if so for how many days (0 if ' +
-        'it never left the freezer; a day partly in the fridge counts as a whole day) -');
+        'it never left the freezer; a day partly in the fridge counts as a whole day, so from 0 to ' +
+        (dayNumber(thawDay) - dayNumber(touchedFreeze) + 1) + ' between ' + touchedFreeze + ' and the thaw day ' + thawDay + ') -');
     }
     if (!recordedFreeze && given === undefined) {
       if (staleSince) {
@@ -879,7 +880,8 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
           ' fridge day' + (record.fridgeDaysUsed === 1 ? '' : 's') + ' used before that) and then went back into the freezer in ' +
           'the app, so the fridge days after that thaw are not known; they still count after it thaws again.',
         'after it was thawed on ' + staleSince + ' before it went back into the freezer (0 if the same day; a thawed stint ' +
-          'counts at least 1 day)');
+          'counts at least 1 day, and a day partly in the fridge counts as a whole day, so from 0 to ' +
+          (dayNumber(thawDay) - dayNumber(staleSince) + 1) + ')');
       }
       throw needsStorageHistoryError(name, 'has no recorded freezing history (it was frozen in the app, or before chat recorded ' +
         'freezing), so the fridge days it used before it was frozen are not known, and they still count after it thaws.');
@@ -893,19 +895,29 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
     else if (recordedFreeze) used = Math.max(record.fridgeDaysUsed, given !== undefined ? given : 0);
     else if (staleSince) used = record.fridgeDaysUsed + Math.max(1, given);
     else used = (hasFridgeDaysUsed(record) ? record.fridgeDaysUsed : 0) + given;
-    // The user's count must fit between the start of the stint it describes and the thaw.
+    // The user's count must fit between the start of the stint it describes and the thaw. Fridge days
+    // since a recorded freeze or a recorded thaw are counted as the question asks: every day partly in
+    // the fridge counts as a whole day, so the first day and the thaw day both can (review 2 MF-A: a
+    // trip out and back on the freeze day, thawed that day, is 1; out one day and back the next is 2).
+    // The answer is added (a stale stint at least 1), so a larger one only reads stricter.
     const stintFrom = touchedFreeze || staleSince || record.purchaseDate;
-    if (given !== undefined && isCalendarDay(stintFrom) && dayNumber(stintFrom) + given > dayNumber(thawDay)) {
-      let what = 'was bought on ' + stintFrom + ', so it cannot have used ' + given + ' fridge days before it was frozen';
+    const maxGiven = isCalendarDay(stintFrom) ? dayNumber(thawDay) - dayNumber(stintFrom) + (touchedFreeze || staleSince ? 1 : 0) : null;
+    if (given !== undefined && maxGiven != null && given > maxGiven) {
+      let what = 'was bought on ' + stintFrom + ', so it cannot have used ' + given + ' fridge days before it was frozen and been ' +
+        'thawed on ' + thawDay + '.';
       let ask;
       if (touchedFreeze) {
-        what = 'was frozen on ' + stintFrom + ', so it cannot have spent ' + given + ' days in the fridge since then';
-        ask = 'since it was frozen on ' + stintFrom + ' (0 if it never left the freezer)';
+        what = 'was frozen on ' + stintFrom + ' and is being thawed on ' + thawDay + ', so it can have been in the fridge on at most ' +
+          maxGiven + ' day' + (maxGiven === 1 ? '' : 's') + ' since then (from 0 to ' + maxGiven + '), not ' + given + '.';
+        ask = 'since it was frozen on ' + stintFrom + ' (0 if it never left the freezer; a day partly in the fridge counts as a ' +
+          'whole day, from 0 to ' + maxGiven + ')';
       } else if (staleSince) {
-        what = 'was last thawed on ' + stintFrom + ', so it cannot have used ' + given + ' fridge days after that';
-        ask = 'after it was thawed on ' + staleSince + ' before it went back into the freezer';
+        what = 'was last thawed on ' + stintFrom + ' and is being thawed again on ' + thawDay + ', so it can have been in the fridge ' +
+          'on at most ' + maxGiven + ' day' + (maxGiven === 1 ? '' : 's') + ' after that (from 0 to ' + maxGiven + '), not ' + given + '.';
+        ask = 'after it was thawed on ' + staleSince + ' before it went back into the freezer (0 if the same day; a day partly ' +
+          'in the fridge counts as a whole day, from 0 to ' + maxGiven + ')';
       }
-      throw needsStorageHistoryError(name, what + ' and been thawed on ' + thawDay + '.', ask);
+      throw needsStorageHistoryError(name, what, ask);
     }
     next.fridgeDaysUsed = used;
     next.fridgeSince = thawDay;
