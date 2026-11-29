@@ -886,6 +886,43 @@ test('round 3: undo is unaffected - an undone freeze or thaw leaves the marker i
   await updateRefused(b2, { ingredientId: 'd', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }, 'needs_storage_history', 'after the undo');
 });
 
+// ── TASK-103 review 2 (S-2): a lot with storage history the app put on the counter ──────────
+
+test('review 2 S-2: a safety lot with storage history on the counter reads not usable (unsafe-storage); without history as before', async () => {
+  const thawed = { fridgeDaysUsed: 0, fridgeSince: TODAY, thawMethod: 'fridge' };
+  const b = bridge(seed(
+    lot('k', 'Chicken Breast', Object.assign({ storage: 'counter' }, thawed)),
+    lot('t', 'Item Q1', Object.assign({ storage: 'counter', foodType: 'raw-poultry' }, thawed)),
+    lot('m', 'Pork Chop', { storage: 'counter', shelfLifeDays: 3, thawMethod: 'cold-water', fridgeSince: TODAY }),
+    lot('f', 'Tilapia', { storage: 'counter', fridgeDaysUsed: 1, frozenOn: DAY(-1), purchaseDate: DAY(-2) }),
+    lot('c', 'Leftover Adobo', Object.assign({ storage: 'counter', category: '', shelfLifeDays: 4 }, thawed)),
+    lot('n', 'Chicken Breast', { storage: 'counter' }),
+    lot('e', 'Eggs', Object.assign({ storage: 'counter', shelfLifeDays: 35, purchaseDate: DAY(-1) }, thawed))));
+  for (const id of ['k', 't', 'm', 'f', 'c']) {
+    const safety = await safetyOf(b, id);
+    assert.equal(safety.status, 'expired', id);
+    assert.equal(safety.reason, 'unsafe-storage', id);
+    assert.equal(safety.usable, false, id);
+    assert.ok(safety.daysLeft == null || safety.daysLeft <= -1, id + ': ' + safety.daysLeft);
+    assert.match(safety.label, /^Kept on the counter after storage history was recorded/, id);
+    // The shared read agrees for every name it places (Item Q1 only the bridge's type clock places).
+    if (id !== 't') {
+      const record = stored(b, id);
+      assert.equal(FoodSafety.pantryDateSignal(record, TODAY).safety, 'unsafe-storage', id + ' shared');
+      assert.equal(FoodSafety.pantryLotAvailable(record, TODAY), false, id + ' shared availability');
+    }
+  }
+  // No history: the counter read is unchanged (chat never records history on such a lot; the app's
+  // own counter verdict stands). A food with no fridge limit: history changes nothing.
+  const plain = await safetyOf(b, 'n');
+  assert.equal(plain.usable, true);
+  assert.equal(FoodSafety.pantryDateSignal(stored(b, 'n'), TODAY).safety, undefined);
+  assert.equal((await safetyOf(b, 'e')).usable, true);
+  // Chat never makes the move (unsafe_storage), and never reads the counter lot as freezable.
+  const b2 = bridge(seed(lot('k', 'Chicken Breast', Object.assign({ storage: 'fridge' }, thawed))));
+  await updateRefused(b2, { ingredientId: 'k', storage: 'counter' }, 'unsafe_storage');
+});
+
 // ── Class-level property test (seeded) ─────────────────────────────────────────────────────
 
 function mulberry32(seedValue) {

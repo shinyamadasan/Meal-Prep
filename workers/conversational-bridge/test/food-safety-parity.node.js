@@ -125,6 +125,24 @@ test('TASK-103 review 1: the history fixture covers conflicting history, app-mov
   assert.equal(at('poultry-app-thawed-bought0-frozen0-used2').fridge.daysLeft, 0);
 });
 
+test('TASK-103 review 2 (S-2): a lot with storage history on the counter is not usable; unreadable history and no fridge limit as before', () => {
+  const at = (id) => historyFixture.cases.find((c) => c.id === id).expected['2026-11-26'];
+  for (const key of ['poultry', 'seafood', 'whole-cut', 'cured', 'cooked']) {
+    for (const variant of ['thawed-today', 'thawed-fresh-long-ago-bought', 'frozen-from-chat', 'used-only', 'method-only']) {
+      const verdict = at(key + '-counter-' + variant);
+      assert.equal(verdict.signal.kind, 'expired', key + variant);
+      assert.equal(verdict.signal.safety, 'unsafe-storage', key + variant);
+      assert.equal(verdict.available, false, key + variant);
+    }
+    assert.equal(at(key + '-counter-unsafe-before-freeze').signal.safety, 'unsafe-before-freeze', key);
+    for (const control of ['invalid-used-control', 'invalid-method-control']) {
+      assert.equal(at(key + '-counter-' + control).signal.safety, undefined, key + control);
+      assert.equal(at(key + '-counter-' + control).available, true, key + control);
+    }
+  }
+  assert.equal(at('eggs-counter-history').available, true);
+});
+
 test('TASK-103: records without history fields are covered by the unchanged original fixture', () => {
   assert.ok(fixture.cases.every((c) => !c.record || HISTORY_FIELDS.every((f) => !(f in c.record))));
 });

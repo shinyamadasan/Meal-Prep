@@ -154,6 +154,12 @@ function pantryRefrozenAfterQuickThaw(p) {
   return !(frozenDay != null && frozenDay > sinceDay);
 }
 
+// A record carrying storage history a chat move wrote: a whole-number fridgeDaysUsed, or a known
+// thawMethod. Only such a record reaches the counter rule below (TASK-103 review 2, S-2).
+function pantryHasStorageHistory(p) {
+  return historyUsedDays(p) != null || (p != null && THAW_METHODS.indexOf(p.thawMethod) !== -1);
+}
+
 // The fridge clock of one lot against a fridge limit (days). Complete history: days used =
 // fridgeDaysUsed + days since fridgeSince; a cold-water or microwave thaw is usable on fridgeSince
 // only. Otherwise the purchase-date clock (D-089). A lot whose fridgeDaysUsed is already past the
@@ -270,9 +276,20 @@ function pantryDateSignal(p, today, inferStorage) {
         daysLeft: asFridge.daysLeft == null ? null : Math.min(asFridge.daysLeft, -1) });
     }
   }
-  if (fridge && (fridge.daysLeft == null || fridge.daysLeft < 0 || fridge.unsafeBeforeFreeze || fridge.refrozenAfterQuickThaw)) {
+  // TASK-103 review 2 (S-2): a fridge-safety lot carrying storage history (fridgeDaysUsed, or a thaw
+  // method) that the app put on the counter is not usable: raw meat, poultry, fish and cooked food are
+  // never kept there (chat refuses the move, unsafe_storage). Records without history read as before.
+  if (!fridge && storage === 'counter' && pantryHasStorageHistory(p)) {
+    var onCounter = pantryFridgeSafety(Object.assign({}, p, { storage: 'fridge' }), today, infer);
+    if (onCounter) {
+      fridge = Object.assign({}, onCounter, { unsafeStorage: true,
+        daysLeft: onCounter.daysLeft == null ? null : Math.min(onCounter.daysLeft, -1) });
+    }
+  }
+  if (fridge && (fridge.daysLeft == null || fridge.daysLeft < 0 || fridge.unsafeBeforeFreeze || fridge.refrozenAfterQuickThaw || fridge.unsafeStorage)) {
     var safety = fridge.unsafeBeforeFreeze ? 'unsafe-before-freeze'
-      : (fridge.refrozenAfterQuickThaw ? 'refrozen-after-quick-thaw' : (fridge.daysLeft == null ? 'unknown-date' : 'past-limit'));
+      : (fridge.refrozenAfterQuickThaw ? 'refrozen-after-quick-thaw'
+        : (fridge.unsafeStorage ? 'unsafe-storage' : (fridge.daysLeft == null ? 'unknown-date' : 'past-limit')));
     if (printed && daysLeft < 0) daysLeft = Math.min(daysLeft, fridge.daysLeft ?? Infinity);
     else daysLeft = fridge.daysLeft;
     return { kind: 'expired', daysLeft, printed, bestBefore, safety,
@@ -625,6 +642,7 @@ root.MealPrepFoodSafety = Object.freeze({
   pantryFridgeHistory: pantryFridgeHistory,
   pantryFridgeClock: pantryFridgeClock,
   pantryRefrozenAfterQuickThaw: pantryRefrozenAfterQuickThaw,
+  pantryHasStorageHistory: pantryHasStorageHistory,
   pantryFridgeSafety: pantryFridgeSafety,
   pantryDateSignal: pantryDateSignal,
   pantryLotAvailable: pantryLotAvailable,

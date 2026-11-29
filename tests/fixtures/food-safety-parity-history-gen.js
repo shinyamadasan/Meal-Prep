@@ -110,7 +110,26 @@ for (const lot of LOTS) {
   }
   // Thawed again in the app (back in the fridge, old fridgeSince): the quick thaw ended long ago.
   add(lot.key + '-refrozen-cold-water-app-thawed', Object.assign({}, base, { storage: 'fridge', thawMethod: 'cold-water', fridgeDaysUsed: 0, fridgeSince: '@-3' }), 'app thawed it again');
+
+  // TASK-103 review 2 (S-2): a lot with storage history the app put on the counter is not usable
+  // (unsafe-storage); with history the shared rules cannot read, as before (records with no history
+  // fields at all are the original fixture's: unchanged).
+  for (const [key, fields] of Object.entries({
+    'thawed-today': { fridgeDaysUsed: 0, fridgeSince: '@0', thawMethod: 'fridge', purchaseDate: '@0' },
+    'thawed-fresh-long-ago-bought': { fridgeDaysUsed: 0, fridgeSince: '@0', thawMethod: 'fridge' },
+    'frozen-from-chat': { fridgeDaysUsed: 1, frozenOn: '@-2', purchaseDate: '@-3' },
+    'used-only': { fridgeDaysUsed: 0, purchaseDate: '@0' },
+    'method-only': { thawMethod: 'cold-water', fridgeSince: '@-1', purchaseDate: '@-1' },
+    'unsafe-before-freeze': { fridgeDaysUsed: lot.limit + 1, frozenOn: '@-2', purchaseDate: '@-9' },
+    'invalid-used-control': { fridgeDaysUsed: '1', purchaseDate: '@0' },
+    'invalid-method-control': { thawMethod: 'sun', fridgeSince: '@0', purchaseDate: '@0' }
+  })) {
+    add(lot.key + '-counter-' + key, Object.assign({}, base, { storage: 'counter' }, fields),
+      key.endsWith('-control') ? 'on the counter, no readable history: as before' : 'on the counter with storage history: unsafe storage');
+  }
 }
+// Not a fridge safety lot: storage history on the counter changes nothing.
+add('eggs-counter-history', { name: 'Eggs', category: 'Protein', storage: 'counter', quantity: 6, unit: 'pieces', shelfLifeDays: 35, purchaseDate: '@-1', fridgeDaysUsed: 0, fridgeSince: '@0', thawMethod: 'fridge' }, 'no fridge limit, counter');
 // Not a fridge safety lot: a quick-thaw history in the freezer changes nothing.
 add('eggs-refrozen-quick', { name: 'Eggs', category: 'Protein', storage: 'freezer', quantity: 6, unit: 'pieces', shelfLifeDays: 35, purchaseDate: '@-10', fridgeDaysUsed: 0, fridgeSince: '@-3', thawMethod: 'microwave' }, 'no fridge limit, freezer');
 // Not a fridge safety lot: history moves only the estimate's start (fridge storage), nothing else.
