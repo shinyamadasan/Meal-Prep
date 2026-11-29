@@ -25,9 +25,10 @@
 //   - "dried" comes right before a FISH or seafood word ("dried fish", "dried squid"; never "dried
 //     pork", review 6 should-fix);
 //   - canned / tinned / jarred comes right before it (at most two plain words between, no joining word:
-//     "Canned corned beef", "Canned pork and beans") or right after it as "(canned)" / "in can" ("Tuna
-//     (canned)"). A preserved word elsewhere in the name no longer clears it ("Raw chicken (jarred
-//     sauce)" is raw poultry, review 6 MF-2);
+//     "Canned corned beef", "Canned pork and beans") or right after it as "(canned)" / "in can", again
+//     with at most two plain words between ("Tuna (canned)", "Chicken thighs (canned)"). A preserved
+//     word elsewhere in the name no longer clears it ("Raw chicken (jarred sauce)", "Canned corn and
+//     chicken thighs" are raw poultry, review 6 MF-2);
 //   - it is part of a fixed non-meat form ("lamb's lettuce", "hearts of palm", "artichoke hearts").
 //
 // Pure: no Firestore, no clock.
@@ -165,18 +166,22 @@ const VEGGIE_BEFORE = /\b(?:veggie|vegan|vegetarian|meatless|meat[ -]?free|plant
 // Dried fish or seafood named as such ("dried fish", "dried squid") - fish and seafood only.
 const DRIED_BEFORE = /\b(?:dried|dehydrated)[ -]+$/i;
 const DRIED_CLASSES = ['seafood'];
-// Canned / tinned / jarred right before the meat word: at most two plain words between (no joining
-// word, no sauce-style word), or right after it as "(canned)" / "in can" (review 6 MF-2).
+// Canned / tinned / jarred right before the meat word, or right after it as "(canned)" / "in can": at
+// most two plain words between (no joining word, no sauce-style word) on either side (review 6 MF-2).
 const PRESERVED_BEFORE = /\b(?:canned|tinned|jarred)((?:[ -]+[a-z']+){0,2})[ -]+$/i;
-const PRESERVED_AFTER = /^\s*\(\s*(?:canned|tinned|jarred)\s*\)|^[ -]+in[ -]+(?:a[ -]+)?(?:cans?|tins?|jars?)\b/i;
+const PRESERVED_AFTER = /^((?:[ -]+[a-z']+){0,2})(?:\s*\(\s*(?:canned|tinned|jarred)\s*\)|[ -]+in[ -]+(?:a[ -]+)?(?:cans?|tins?|jars?)\b)/i;
 const JOINING_WORDS = /^(?:and|with|w|in|on|plus|n|or|the|a|of|over|under|for|to|from|into|inside)$/i;
 const SAUCE_WORDS = new RegExp('^(?:' + STRONG_FRIENDS.join('|') + '|butter|oils?|creams?|milk)$', 'i');
 
+function plainWords(between) {
+  return between.split(/[ -]+/).filter(Boolean).every((word) => !JOINING_WORDS.test(word) && !SAUCE_WORDS.test(word));
+}
+
 function clearedByPreserved(before, after) {
-  if (PRESERVED_AFTER.test(after)) return true;
+  const a = PRESERVED_AFTER.exec(after);
+  if (a && plainWords(a[1])) return true;
   const m = PRESERVED_BEFORE.exec(before);
-  if (!m) return false;
-  return m[1].split(/[ -]+/).filter(Boolean).every((word) => !JOINING_WORDS.test(word) && !SAUCE_WORDS.test(word));
+  return m != null && plainWords(m[1]);
 }
 
 function clearedOccurrence(name, start, end, word, rule) {
