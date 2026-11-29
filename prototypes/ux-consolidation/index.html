@@ -336,7 +336,7 @@ const PREP_AHEADS = [
   { id: 'p3', name: 'Chopped onions', preparation: 'prepared-raw', sourceName: 'Onion', unit: 'cups', storage: 'Fridge', note: 'Saves 5 min every cook.' },
   { id: 'p4', name: 'Boiled eggs', preparation: 'cooked', storage: 'Fridge', note: 'Quick protein for bowls and breakfasts.' },
   { id: 'p5', name: 'Fried garlic bits', preparation: 'cooked', storage: 'Fridge', note: 'Topping for rice and soups.' },
-  { id: 'p6', name: 'Marinated chicken', preparation: 'prepared-raw', storage: 'Fridge', sourceType: 'poultry', note: 'Ready to cook.' }
+  { id: 'p6', name: 'Marinated chicken', preparation: 'prepared-raw', storage: 'Fridge', sourceName: 'Chicken thigh', sourceType: 'poultry', note: 'Ready to cook.' }
 ];
 const QUICK_PICKS = [
   { role: 'Protein', items: ['Chicken thigh','Eggs','Tofu','Canned tuna','Pork chops'] },
@@ -366,6 +366,11 @@ function localISO(offset = 0) {
   date.setDate(date.getDate() + offset);
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
 }
+// readyFoodContract defaults and app.js cookedShelfLife().
+const READY_FRIDGE_DEFAULT = 3, READY_FREEZER_DEFAULT = 90, COOKED_FRIDGE_LIMIT = 4;
+function cookedPrepBatch(portions, storage, cookedDate = localISO(), useBy = '') {
+  return { portions, init: portions, storage, cookedDate, useBy, fridgeLife: READY_FRIDGE_DEFAULT, freezerLife: READY_FREEZER_DEFAULT };
+}
 function freshState() {
   const bought = localISO(-1);
   return {
@@ -386,16 +391,16 @@ function freshState() {
       { id: 'm1', name: 'Leftover fried rice', portions: 1, storage: 'Fridge', days: 1, protein: '' },
       { id: 'm2', name: 'Eggplant Omelette', portions: 3, storage: 'Fridge', days: 3, protein: 'Egg' },
       { id: 'm3', name: 'Chicken Adobo', portions: 4, storage: 'Freezer', days: 80, protein: 'Chicken' },
-      { id: 'm4', ref: 'p1', name: 'Cooked rice', portions: 3, init: 4, portionUnit: 'cups', storage: 'Fridge', days: 2, protein: '' }
+      { id: 'm4', ref: 'p1', name: 'Cooked rice', ...cookedPrepBatch(3, 'Fridge', bought), init: 4, portionUnit: 'cups', protein: '' }
     ],
     prepped: [
-      { id: 'x1', type: 'sauce', ref: 'f1', name: 'Soy-Calamansi', qty: 4, init: 6, unit: 'portions', storage: 'Fridge', days: 5 },
-      // A sauce carries only a use-by the user typed in; none entered → days: null, no chip (D-074).
-      { id: 'x2', type: 'sauce', ref: 'f3', name: 'Teriyaki-style Glaze', qty: 6, init: 6, unit: 'portions', storage: 'Freezer', days: null }
+      { id: 'x1', type: 'sauce', ref: 'f1', name: 'Soy-Calamansi', qty: 4, init: 6, unit: 'portions', storage: 'Fridge', useBy: localISO(5) },
+      // A sauce carries only a use-by the user typed in (D-074).
+      { id: 'x2', type: 'sauce', ref: 'f3', name: 'Teriyaki-style Glaze', qty: 6, init: 6, unit: 'portions', storage: 'Freezer' }
     ],
     ing: [
       // amt: null = amount not tracked (D-057: an unknown quantity stays unknown, never becomes 1).
-      { id: 'i1', name: 'Chicken thigh', amt: 1, unit: 'kg', storage: 'Fridge', days: 1, foodType: 'poultry', purchaseDate: bought, safetyDays: 2, clockSource: 'chicken' },
+      { id: 'i1', name: 'Chicken thigh', amt: 1, unit: 'kg', storage: 'Fridge', foodType: 'poultry', clockSource: 'chicken' },
       { id: 'i2', name: 'Pechay', amt: 1, unit: 'bunch', storage: 'Fridge', days: -1, printed: true },
       { id: 'i3', name: 'Tofu', amt: 2, unit: 'blocks', storage: 'Fridge', days: 4 },
       { id: 'i4', name: 'Eggs', amt: 10, unit: 'pcs', storage: 'Fridge', days: 14 },
@@ -420,7 +425,10 @@ function freshState() {
       { id: 'i27', name: 'Oats', staple: true, level: 'Low', storage: 'Pantry' },
       { id: 'i28', name: 'Ginger', staple: true, level: 'Full', storage: 'Fridge' },
       { id: 'i29', ref: 'p2', name: 'Minced garlic', amt: 1, unit: 'jars', storage: 'Freezer', days: 30, prepared: true }
-    ].map(i => i.staple ? i : { purchaseDate: bought, ...i }),
+    ].map(({ days, ...i }) => i.staple ? i : {
+      purchaseDate: bought, ...i,
+      ...(days == null ? {} : { [i.printed ? 'useBy' : 'estimatedBy']: localISO(days) })
+    }),
     plan: [ { id: 'b1', rid: 'r4', servings: 6 }, { id: 'b2', rid: 'r5', servings: 4 } ],
     prepDone: {},
     shop: [ { id: 's1', name: 'Milk', src: 'manual', amt: 1, unit: 'L' } ],
@@ -566,16 +574,18 @@ function matchRank(name, q) {
   return n.includes(qq) ? 3 : -1;
 }
 // pantryDateSignal() / cookedDateSignal() (D-088, D-089), reduced to what the sample data carries.
-// x.days = days left on the lot's governing date; x.printed = that date is printed on the pack
-// (x.bestBefore = it is a best-before, not a use-by). Returns 'expired' | 'check' | 'use-soon' | null.
+// Use-by, best-before and estimated dates are stored as calendar dates.
+// Returns 'expired' | 'check' | 'use-soon' | null.
 //   ingredient: printed use-by past → expired · printed best-before past → check · estimate past on a
 //               fridge perishable → check · estimate past anywhere else (pantry, freezer) → nothing on Home
 //   ready food: fridge past its window → expired · freezer past its quality window → check
 const FRESHNESS_WARN_DAYS = 2; // app.js value
-// readyFoodContract defaults and app.js cookedShelfLife(). Sample leftovers still carry simulated days.
-const READY_FRIDGE_DEFAULT = 3, READY_FREEZER_DEFAULT = 90, COOKED_FRIDGE_LIMIT = 4;
+// D-089 intervals by declared raw safety class.
+const RAW_FRIDGE_LIMITS = new Map([
+  ['poultry', 2], ['seafood', 2], ['ground', 2], ['raw-sausage', 2], ['variety', 2], ['whole-cut', 3]
+]);
 function readyDaysLeft(meal) {
-  if (!meal.cookedDate) return meal.days;
+  if (!meal.cookedDate) return daysFromDate(meal.useBy) ?? meal.days;
   const shelfLife = meal.storage === 'Freezer' ? meal.freezerLife : Math.min(meal.fridgeLife ?? COOKED_FRIDGE_LIMIT, COOKED_FRIDGE_LIMIT);
   if (shelfLife == null) return null;
   const days = daysFromDate(meal.cookedDate) + shelfLife;
@@ -585,12 +595,12 @@ function dateSignal(x, kind) {
   if (x.staple) return null;
   // D-089 fridge safety limit: the `safety` flag mirrors the app signal, including for bulk removal.
   if (kind === 'ing' && safetyExpiredLot(x)) return 'expired';
-  const days = kind === 'ready' ? readyDaysLeft(x) : x.days;
+  const days = kind === 'ready' ? readyDaysLeft(x) : pantryDaysLeft(x);
   if (days == null) return null;
   if (days < 0) {
     if (kind === 'ready') return x.storage === 'Freezer' ? 'check' : 'expired';
-    if (x.printed || x.useBy) return x.bestBefore ? 'check' : 'expired';
-    return x.storage === 'Fridge' ? 'check' : null;
+    if (daysFromDate(x.useBy) < 0) return 'expired';
+    return daysFromDate(x.bestBefore) < 0 || x.storage === 'Fridge' ? 'check' : null;
   }
   return days <= FRESHNESS_WARN_DAYS ? 'use-soon' : null;
 }
@@ -609,9 +619,11 @@ const lotNeedsCheck = i => !i.kept && dateSignal(i, 'ing') === 'check';
 // Prototype recipe reuse: a measured portion of cooked rice can satisfy the exact recipe line.
 // It comes out of the same Ready record that Eat 1 uses. Sauces also match by exact name (D-074).
 const exactName = (a, b) => words(a).join(' ') === words(b).join(' ');
-const preppedAvailable = p => p.qty > 0 && !(p.days != null && p.days < 0);
+const sameStockName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const preppedAvailable = p => p.qty > 0 && !(daysFromDate(p.useBy) < 0);
+const sauceNameMatches = (sauce, name) => exactName(sauce, name) || exactName(sauce + ' sauce', name);
 function haveLot(name) {
-  return S.prepped.find(p => preppedAvailable(p) && (exactName(p.name, name) || exactName(p.name + ' sauce', name)))
+  return S.prepped.find(p => preppedAvailable(p) && sauceNameMatches(p.name, name))
     || S.ready.find(m => m.portionUnit && m.portions > 0 && readyDaysLeft(m) >= 0 && exactName(m.name, name))
     || S.ing.find(i => i.prepared && lotAvailable(i) && exactName(i.name, name))
     || S.ing.find(i => lotAvailable(i) && nameMatch(name, i.name));
@@ -627,8 +639,10 @@ function checkFirst(r) {
   return out;
 }
 const missing = r => r.ing.map(x => x[0]).filter(n => !haveLot(n));
-// Recipe availability treats raw rice as a fallback. Keep the cooked and raw entries distinct on Shop.
-const inShop = name => S.shop.find(s => exactName(name, 'Cooked rice') || exactName(s.name, 'Cooked rice')
+// Recipe fallbacks can satisfy a line at home. Shop keeps prepared products and their raw inputs distinct.
+const distinctShopItem = name => PREP_AHEADS.some(p => p.preparation === 'cooked' && exactName(p.name, name))
+  || S.flavors.some(f => sauceNameMatches(f.name, name));
+const inShop = name => S.shop.find(s => distinctShopItem(name) || distinctShopItem(s.name)
   ? exactName(s.name, name) : nameMatch(s.name, name));
 // Amounts: "1½ cups", "500 g", "2" → { v, unit }. Units convert only within mass, volume, or the same count noun.
 const UNITS = { g: ['g', 1], kg: ['g', 1000], ml: ['ml', 1], l: ['ml', 1000], cup: ['ml', 240], cups: ['ml', 240], tbsp: ['ml', 15], tsp: ['ml', 5], '': ['pc', 1], pc: ['pc', 1], pcs: ['pc', 1] };
@@ -654,7 +668,18 @@ function cost(name, v, unit) {
   const n = convert(v, unit, p[2]); return n == null ? null : Math.round(p[0] * n / p[1]);
 }
 const daysFromDate = iso => { if (!iso) return null; const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((new Date(iso + 'T00:00:00') - t) / 864e5); };
-const safetyExpiredLot = x => x.safety || (x.storage === 'Fridge' && x.safetyDays && (!x.purchaseDate || daysFromDate(x.purchaseDate) + x.safetyDays < 0));
+const earliestDate = dates => dates.filter(Boolean).sort()[0];
+function safetyDaysLeft(x) {
+  const limit = RAW_FRIDGE_LIMITS.get(x.foodType);
+  if (x.storage !== 'Fridge' || limit == null) return Infinity;
+  return x.purchaseDate ? daysFromDate(x.purchaseDate) + limit : -Infinity;
+}
+const safetyExpiredLot = x => Boolean(x.safety || safetyDaysLeft(x) < 0);
+function pantryDaysLeft(x) {
+  const date = earliestDate([x.useBy, x.bestBefore, x.estimatedBy]);
+  const days = Math.min(daysFromDate(date) ?? Infinity, safetyDaysLeft(x));
+  return days === Infinity ? null : days;
+}
 function daysChip(d) {
   if (d == null) return '';
   if (d < 0) return '<span class="chip bad">Expired</span>';
@@ -667,7 +692,7 @@ function daysChip(d) {
 // A same-day `kept` (keptOn) hides an Expired or Check row; it never hides a Use soon
 // row, exactly as the app's `signal.kind !== 'use-soon' && isKeptToday(rec)` skip.
 const attention = () => [
-  ...S.ing.map(i => ({ ...i, kind: 'ing', safety: safetyExpiredLot(i), sig: dateSignal(i, 'ing') })),
+  ...S.ing.map(i => ({ ...i, days: pantryDaysLeft(i), kind: 'ing', safety: safetyExpiredLot(i), sig: dateSignal(i, 'ing') })),
   ...S.ready.map(m => ({ ...m, days: readyDaysLeft(m), kind: 'ready', sig: dateSignal(m, 'ready') }))
 ].filter(x => x.sig && (x.sig === 'use-soon' || !x.kept)).sort((a, b) => a.days - b.days);
 const expired = () => attention().filter(x => x.sig === 'expired');
@@ -683,7 +708,7 @@ function lotChip(x, kind) {
   const sig = dateSignal(x, kind);
   if (sig === 'expired') return '<span class="chip bad">Expired</span>' + (x.kept ? ' <span class="chip">Kept today</span>' : '');
   if (sig === 'check') return '<span class="chip warn">Check it</span>' + (x.kept ? ' <span class="chip">Still good today</span>' : '');
-  const days = kind === 'ready' ? readyDaysLeft(x) : x.days;
+  const days = kind === 'ready' ? readyDaysLeft(x) : pantryDaysLeft(x);
   if (days != null && days < 0) return '<span class="chip">Past its estimate</span>';
   return daysChip(days);
 }
@@ -741,6 +766,10 @@ function planHave() {
   S.plan.forEach(b => recipe(b.rid).ing.forEach(x => { if (haveLot(x[0])) set.add(x[0]); }));
   return [...set];
 }
+function renderStock() {
+  syncPlanShop();
+  render();
+}
 
 /* ── Undo: each toast owns the inverse of exactly its own writes ──
    An action calls tx(), mutates only through push/del/set, then done(msg).
@@ -758,7 +787,7 @@ function del(arr, id) {
 function set(obj, key, val) { const old = obj[key]; obj[key] = val; if (T) T.push(() => { obj[key] = old; }); }
 function done(msg) {
   const ops = T || []; T = null;
-  undoFn = ops.length ? () => { ops.slice().reverse().forEach(f => f()); syncPlanShop(); } : null;
+  undoFn = ops.length ? () => ops.slice().reverse().forEach(f => f()) : null;
   toast(msg, !!undoFn);
 }
 function toast(msg, undoable) {
@@ -774,7 +803,7 @@ $('toast-undo').addEventListener('click', () => {
   const f = undoFn; undoFn = null; f();
   $('toast').classList.remove('show');
   if ($('sheet').classList.contains('open')) closeSheet();
-  render(); toast('Undone');
+  renderStock(); toast('Undone');
 });
 
 /* ════════════════════════════════════════════════════════════════
@@ -1058,7 +1087,7 @@ function renderKitchen() {
       <button class="btn block" data-act="go" data-tab="cook" data-mode="flavors">Make a sauce or prep-ahead</button>`;
   } else {
     body = ['Fridge', 'Freezer', 'Pantry'].map(loc => {
-      const list = S.ing.filter(i => !i.prepared && i.storage === loc).sort((a, b) => (a.staple ? 999 : a.days) - (b.staple ? 999 : b.days));
+      const list = S.ing.filter(i => !i.prepared && i.storage === loc).sort((a, b) => (pantryDaysLeft(a) ?? Infinity) - (pantryDaysLeft(b) ?? Infinity));
       return list.length ? `<div class="card"><h3>${loc} (${list.length})</h3>${list.map(itemRow).join('')}</div>` : '';
     }).join('') + `<button class="btn block" data-act="add-sheet">+ Add ingredients</button>`;
   }
@@ -1096,8 +1125,8 @@ function attentionRow(a) {
     </div>`;
   }
   const check = a.sig === 'check';
-  const why = check ? (a.kind === 'ready' ? 'freezer quality window passed — check it' : a.printed ? 'best before passed — check it' : 'estimated window passed — check it')
-    : a.kind === 'ready' ? 'past its fridge window' : a.safety ? 'past its fridge safety limit' : a.useBy ? 'past its use-by' : 'past its printed use-by';
+  const why = check ? (a.kind === 'ready' ? 'freezer quality window passed — check it' : daysFromDate(a.bestBefore) < 0 ? 'best before passed — check it' : 'estimated window passed — check it')
+    : a.kind === 'ready' ? 'past its fridge window' : a.safety ? 'past its fridge safety limit' : a.printed ? 'past its printed use-by' : 'past its use-by';
   return `<div class="row">${open}
       <div class="row-title">${esc(a.name)}</div><div class="row-meta">${kindLabel(a)} · ${why}</div>
       <div class="chips" style="margin-top:3px">${lotChip(a, a.kind)}</div></button>
@@ -1108,12 +1137,13 @@ function attentionRow(a) {
 function itemRow(x) {
   if (x.kind === 'ready') return readyRow(x);
   const isPrep = x.kind === 'prepped' || S.prepped.includes(x);
+  const days = isPrep ? daysFromDate(x.useBy) : pantryDaysLeft(x);
   const right = x.staple
     ? `<button class="lvl ${x.level === 'Full' ? 'ok' : x.level === 'Low' ? 'warn' : 'bad'}" data-act="level" data-id="${x.id}" aria-label="${esc(x.name)} stock: ${x.level}. Tap to change">${x.level}</button>`
-    : isPrep ? daysChip(x.days) : lotChip(x, 'ing');
+    : isPrep ? daysChip(days) : lotChip(x, 'ing');
   return `<div class="row">
     <button class="row-main" data-act="item-sheet" data-kind="${isPrep ? 'prepped' : 'ing'}" data-id="${x.id}">
-      <div class="row-title">${esc(x.name)}</div><div class="row-meta">${esc(lotQty(x))}${isPrep || x.prepared ? ' · ' + esc(x.storage) + (x.days == null ? ' · no use-by date' : '') : ''}</div>
+      <div class="row-title">${esc(x.name)}</div><div class="row-meta">${esc(lotQty(x))}${isPrep || x.prepared ? ' · ' + esc(x.storage) + (days == null ? ' · no use-by date' : '') : ''}</div>
       ${x.prepared ? '<span class="chip">Prepped</span>' : ''}</button>
     ${right}
     ${isPrep ? `<button class="btn sm" data-act="use-prepped" data-id="${x.id}" aria-label="Use 1 ${esc(x.unit.replace(/s$/, ''))} of ${esc(x.name)}">Use 1</button>` : ''}
@@ -1132,7 +1162,8 @@ function renderShop() {
   const costs = S.shop.map(s => cost(s.name, s.amt, s.unit)).filter(c => c != null);
   const total = costs.reduce((a, b) => a + b, 0);
   const receiptText = b => b.receipt.mode === 'staple' ? `${b.receipt.name} set to Full (was ${b.receipt.prev})`
-    : b.receipt.mode === 'merged' ? `Added to your ${b.receipt.name}` : 'New in Kitchen' + (b.row.amt != null ? ' · ' + amtText(b.row.amt, b.row.unit) : '');
+    : b.receipt.mode === 'merged' ? `Added to your ${b.receipt.name}`
+    : (b.receipt.mode === 'ready' ? 'New in Kitchen › Ready' : 'New in Kitchen') + (b.row.amt != null ? ' · ' + amtText(b.row.amt, b.row.unit) : '');
   return `
   <p class="sub" style="margin-top:4px">${S.shop.length ? `<b>${S.shop.length} to buy.</b> Tick items as you shop; they go straight into your kitchen.` : 'Your list is empty.'}
     ${costs.length ? `<br><span id="shop-total">About ₱${total} for the ${costs.length} item${costs.length > 1 ? 's' : ''} with a price in your Price book.</span>` : ''}</p>
@@ -1318,7 +1349,7 @@ function flavorSheet(id, confirmDelete) {
     return;
   }
   openSheet(f.name, `
-    <div class="facts"><span class="chip">${f.active} min</span><span class="chip">${esc(f.style)}</span>${f.custom ? '<span class="chip">Yours</span>' : ''}${stock ? `<span class="chip ok">In kitchen: ${esc(amtText(stock.qty, stock.unit))}</span>${daysChip(stock.days)}` : ''}</div>
+    <div class="facts"><span class="chip">${f.active} min</span><span class="chip">${esc(f.style)}</span>${f.custom ? '<span class="chip">Yours</span>' : ''}${stock ? `<span class="chip ok">In kitchen: ${esc(amtText(stock.qty, stock.unit))}</span>${daysChip(daysFromDate(stock.useBy))}` : ''}</div>
     <p class="row-meta" style="margin:0 0 6px">Goes with ${esc(f.goes.join(', ') || 'anything')}.</p>
     ${pairs.length ? `<div class="status-box ok">Try it on your ready <b>${esc(pairs.map(p => p.name).join(', '))}</b>.</div>` : ''}
     <details class="fold" open><summary>Ingredients</summary><ul class="ing-list">${f.ing.map(n => `<li><span class="${haveLot(n) ? 'have' : 'miss'}">${haveLot(n) ? '✓' : '•'}</span>${esc(n)}</li>`).join('') || '<li class="row-meta">None listed</li>'}</ul></details>
@@ -1348,13 +1379,11 @@ const leftText = d => d == null ? 'no use-by date' : d < 0 ? 'past its use-by' :
 const clockNote = x => `Clock from the ${esc(x.clockSource)} bought ${esc(x.purchaseDate)}.`;
 const rawInputs = src => S.ing.filter(i => !i.prepared && !i.staple && i.purchaseDate
   && (i.amt == null || i.amt > 0)
-  && (!src.sourceType || i.foodType === src.sourceType)
-  && (!src.sourceName || nameMatch(src.sourceName, i.name)));
-const sourceSafetyDaysLeft = i => i.storage === 'Fridge' && i.safetyDays
-  ? daysFromDate(i.purchaseDate) + i.safetyDays : Infinity;
-const sourceDaysLeft = i => Math.min(i.days ?? Infinity, sourceSafetyDaysLeft(i));
-const hardSourceDate = i => (i.printed || i.useBy) && !i.bestBefore;
-const sourceCaption = i => `${esc(i.name)}<small>${esc(lotQty(i))} · Bought ${esc(i.purchaseDate)}${lotAvailable(i) ? '' : ' · Expired'}</small>`;
+  && ((!src.sourceName && !src.sourceType) || (src.sourceType && i.foodType === src.sourceType)
+    || (src.sourceName && nameMatch(src.sourceName, i.name))));
+const sourceFoodType = (i, src) => i.foodType || src.sourceType;
+const sourceAvailable = (i, src) => lotAvailable({ ...i, foodType: sourceFoodType(i, src) });
+const sourceCaption = (i, available) => `${esc(i.name)}<small>${esc(lotQty(i))} · Bought ${esc(i.purchaseDate)}${available ? '' : ' · Expired'}</small>`;
 let madeDraft;
 function customPrepSheet() {
   openSheet('Made another prep-ahead', `
@@ -1365,11 +1394,11 @@ function customPrepSheet() {
 }
 function prepSourceSheet(src) {
   madeDraft = { kind: 'prep-ahead', src };
-  const inputs = rawInputs(src);
+  const inputs = rawInputs(src).map(i => ({ id: i.id, available: sourceAvailable(i, src), lot: i }));
   openSheet('Raw input for ' + src.name, `
     <p>Choose the raw stock you used. Its bought date and remaining storage time carry over.</p>
-    ${inputs.length > 1 ? inputs.map(i => `<label class="menu-row"><input class="prep-source" type="checkbox" value="${i.id}" ${lotAvailable(i) ? '' : 'disabled'}><span>${sourceCaption(i)}</span></label>`).join('') :
-      inputs.map(i => `<button class="menu-row" data-act="made-source" data-id="${i.id}" ${lotAvailable(i) ? '' : 'disabled'}><div>${sourceCaption(i)}</div></button>`).join('')}
+    ${inputs.length > 1 ? inputs.map(i => `<label class="menu-row"><input class="prep-source" type="checkbox" value="${i.id}" ${i.available ? '' : 'disabled'}><span>${sourceCaption(i.lot, i.available)}</span></label>`).join('') :
+      inputs.map(i => `<button class="menu-row" data-act="made-source" data-id="${i.id}" ${i.available ? '' : 'disabled'}><div>${sourceCaption(i.lot, i.available)}</div></button>`).join('')}
     ${inputs.length > 1 ? '<p class="err" id="prep-source-error" role="alert" hidden>Choose at least one usable lot.</p><button class="menu-row" data-act="made-source">Use selected lots</button>' : ''}
     ${inputs.length ? '' : '<p class="row-meta">No matching dated lots. Staple levels carry no amount or bought date.</p>'}
     <button class="menu-row" data-act="made-source" data-external="1"><div>Not from kitchen stock<small>Adds a new lot bought today</small></div></button>`);
@@ -1378,25 +1407,25 @@ function openMadePrep(src) {
   if (src.preparation === 'prepared-raw') prepSourceSheet(src);
   else madeSheet('prep-ahead', src);
 }
-function madeSheet(kind, src, inputs = []) {
+function madeSheet(kind, src, inputs = [], purchase = null) {
   const sauce = kind === 'sauce', raw = src.preparation === 'prepared-raw';
   const cooked = !sauce && !raw;
-  const old = sauce ? S.prepped.find(p => p.ref === src.id) : !raw && src.id && S.ready.find(m => m.ref === src.id);
+  const old = sauce ? S.prepped.find(p => p.ref === src.id) : !raw && !purchase && src.id && S.ready.find(m => m.ref === src.id);
   const singleTracked = inputs.length === 1 && inputs[0].amt != null;
   const unit = (singleTracked && inputs[0].unit) || src.unit || 'portions';
   const sourceStorage = inputs.some(i => i.storage === 'Fridge') ? 'Fridge' : inputs[0]?.storage;
   const store = sourceStorage || old?.storage || src.storage || (src.style === 'Freezer-friendly' ? 'Freezer' : 'Fridge');
-  const places = sourceStorage ? [sourceStorage] : raw ? ['Fridge', 'Freezer', 'Pantry'] : ['Fridge', 'Freezer'];
+  const places = sourceStorage ? [sourceStorage] : raw && !src.sourceType ? ['Fridge', 'Freezer', 'Pantry'] : ['Fridge', 'Freezer'];
   const destination = raw || sauce ? 'Prepped' : 'Ready';
-  madeDraft = { kind, src, inputs, singleTracked, old, unit };
-  openSheet(old ? 'Replace ' + src.name + ' batch?' : 'Made: ' + src.name, `
-    ${old ? `<div class="status-box warn" id="replace-note"><b>Replaces your ${esc(lotQty(old))} (${esc(leftText(cooked ? readyDaysLeft(old) : old.days))}).</b> Saving swaps the old batch for this one. Count the old one as used up or tossed.</div>` : ''}
+  madeDraft = { kind, src, inputs, singleTracked, old, unit, purchase };
+  openSheet(old ? 'Replace ' + src.name + ' batch?' : (purchase ? 'Bought: ' : 'Made: ') + src.name, `
+    ${old ? `<div class="status-box warn" id="replace-note"><b>Replaces your ${esc(lotQty(old))} (${esc(leftText(cooked ? readyDaysLeft(old) : daysFromDate(old.useBy)))}).</b> Saving swaps the old batch for this one. Count the old one as used up or tossed.</div>` : ''}
     ${inputs.map((input, index) => input.amt == null
       ? `<p class="row-meta">Uses all of ${esc(input.name)} from ${esc(input.purchaseDate)} (amount untracked).</p>`
       : `<label class="lbl" for="mq-input-${index}">${singleTracked ? 'How much?' : 'Amount from ' + esc(input.name) + ' bought ' + esc(input.purchaseDate)} (${esc(input.unit || unit)})</label>
         <input class="field" id="mq-input-${index}" type="number" min="0.01" step="any" max="${input.amt}" value="${input.amt}">`).join('')}
     ${singleTracked ? '' : `<label class="lbl" id="mq-lbl">How much? (${unit}${src.portionUnit ? ' · 1 cup each' : ''})</label>
-      <div class="stepper" role="group" aria-labelledby="mq-lbl"><button data-act="stp" data-t="mq" data-d="-1" aria-label="Less">−</button><span id="mq">${old?.init ?? 6}</span><button data-act="stp" data-t="mq" data-d="1" aria-label="More">+</button></div>`}
+      <div class="stepper" role="group" aria-labelledby="mq-lbl"><button data-act="stp" data-t="mq" data-d="-1" aria-label="Less">−</button><span id="mq">${old?.init ?? (purchase ? 0 : 6)}</span><button data-act="stp" data-t="mq" data-d="1" aria-label="More">+</button></div>`}
     <label class="lbl" for="mstore">Where is it?</label>
     <select class="field" id="mstore">${places.map(s => `<option ${s === store ? 'selected' : ''}>${s}</option>`).join('')}</select>
     ${cooked ? `<label class="lbl" for="mcooked">Cooked on</label><input class="field" id="mcooked" type="date" value="${localISO()}" max="${localISO()}">` : ''}
@@ -1404,7 +1433,7 @@ function madeSheet(kind, src, inputs = []) {
     <input class="field" id="muse" type="date" aria-describedby="muse-note">
     <p class="row-meta" id="muse-note" style="margin:4px 0 0">${sauce ? 'Leave it blank if you have no date in mind. The app never guesses one for a sauce, so no "days left" is shown.' :
       inputs.length ? 'Uses the earliest limit from your raw stock or an earlier use-by.' :
-      raw ? 'This is a new lot bought today. Add a use-by date if you have one.' : 'Fridge defaults to 3 days. A use-by date stays within 4 days in the fridge or 90 days in the freezer.'}</p>
+      raw ? 'This is a new lot bought today. Add a use-by date if you have one.' : 'Fridge defaults to 3 days and freezer to 90 days. A use-by date can shorten that window.'}</p>
     <p class="row-meta">It will show in Kitchen › ${destination}${sauce ? ', and as a pairing on matching ready food' : ''}.</p>
     <p class="err" id="made-error" role="alert" hidden></p>
     <div class="sticky-actions"><button class="btn primary" data-act="save-made">${old ? 'Replace batch' : 'Save to Kitchen'}</button></div>`);
@@ -1437,16 +1466,21 @@ function leftoverSheet() {
 function itemSheet(kind, id) {
   const x = kind === 'prepped' ? S.prepped.find(p => p.id === id) : S.ing.find(i => i.id === id);
   if (!x) return;
+  const days = kind === 'prepped' ? daysFromDate(x.useBy) : pantryDaysLeft(x);
+  const signal = dateSignal(x, kind);
   openSheet(x.name, `
-    <div class="facts">${x.staple ? `<span class="chip">Staple · ${x.level}</span>` : kind === 'prepped' ? daysChip(x.days) : lotChip(x, 'ing')}<span class="chip">${esc(x.storage)}</span><span class="chip">${esc(lotQty(x))}</span>${x.prepared ? '<span class="chip">Prepped</span>' : ''}</div>
+    <div class="facts">${x.staple ? `<span class="chip">Staple · ${x.level}</span>` : kind === 'prepped' ? daysChip(days) : lotChip(x, 'ing')}<span class="chip">${esc(x.storage)}</span><span class="chip">${esc(lotQty(x))}</span>${x.prepared ? '<span class="chip">Prepped</span>' : ''}</div>
     ${x.prepared && x.clockSource ? `<p class="row-meta">${clockNote(x)}</p>` : ''}
-    ${!x.staple ? `<p class="row-meta">${x.days == null ? 'No use-by date. You can add one under Edit details.'
-      : kind === 'prepped' && x.days < 0 ? 'Past the use-by you entered. It no longer counts as stock.'
-      : dateSignal(x, 'ing') === 'expired' && safetyExpiredLot(x) ? 'Past its fridge safety limit, so it does not count as stock and is never suggested for a recipe. Remove it on its own: Remove expired never includes it.'
-      : dateSignal(x, 'ing') === 'expired' ? `Past its ${x.useBy ? '' : 'printed '}use-by date, so it does not count as stock and is never suggested for a recipe.` + (x.kept ? ' You kept it today: it is hidden from alerts until tomorrow, but it still does not count. The date is unchanged.' : '')
-      : dateSignal(x, 'ing') === 'check' ? (x.printed ? 'Best before passed' : 'Estimated window passed') + ' — check it.' + (x.kept ? ' You marked it still good today, so recipes no longer say "check it first". The date is unchanged.' : ' Recipes that use it say "check it first" until you mark it Still good.')
-      : x.days < 0 ? 'Past its estimated date. Pantry and freezer estimates are a quality note only; it still counts as stock.'
-      : kind === 'prepped' || x.useBy ? 'Use by in ' + x.days + ' days (the date you entered).' : x.printed ? 'Printed use-by in ' + x.days + ' days.' : x.prepared && x.safetyDays ? 'Fridge safety window ends ' + dateOf(x.days) + '.' : 'Best by in ' + x.days + ' days (estimated from when you bought it).'}</p>` : ''}
+    ${!x.staple ? `<p class="row-meta">${days == null ? 'No use-by date. You can add one under Edit details.'
+      : kind === 'prepped' && days < 0 ? 'Past the use-by you entered. It no longer counts as stock.'
+      : signal === 'expired' && safetyExpiredLot(x) ? 'Past its fridge safety limit, so it does not count as stock and is never suggested for a recipe. Remove it on its own: Remove expired never includes it.'
+      : signal === 'expired' ? `Past its ${x.printed ? 'printed ' : ''}use-by date, so it does not count as stock and is never suggested for a recipe.` + (x.kept ? ' You kept it today: it is hidden from alerts until tomorrow, but it still does not count. The date is unchanged.' : '')
+      : signal === 'check' ? (daysFromDate(x.bestBefore) < 0 ? 'Best before passed' : 'Estimated window passed') + ' — check it.' + (x.kept ? ' You marked it still good today, so recipes no longer say "check it first". The date is unchanged.' : ' Recipes that use it say "check it first" until you mark it Still good.')
+      : days < 0 ? 'Past its estimated date. Pantry and freezer estimates are a quality note only; it still counts as stock.'
+      : safetyDaysLeft(x) === days ? 'Fridge safety window ends ' + dateOf(days) + '.'
+      : days === daysFromDate(x.useBy) ? (x.printed ? 'Printed use-by in ' + days + ' days.' : 'Use by in ' + days + ' days (the date you entered).')
+      : days === daysFromDate(x.bestBefore) ? 'Printed best-before in ' + days + ' days.'
+      : 'Best by in ' + days + ' days (estimated from when you bought it).'}</p>` : ''}
     <button class="menu-row" data-act="mark-out" data-kind="${kind}" data-id="${x.id}"><div>We're out<small>Removes it and adds it to Shop</small></div></button>
     ${x.staple ? `<button class="menu-row" data-act="level" data-id="${x.id}" data-close="1"><div>Change stock level<small>Full → Low → Out</small></div></button>` : ''}
     ${kind === 'ing' && !x.staple && lotAvailable(x) ? `<button class="menu-row" data-act="cook-with" data-name="${esc(x.name)}"><div>Cook with it<small>Recipes that use ${esc(x.name.toLowerCase())}</small></div></button>` : ''}
@@ -1578,22 +1612,34 @@ function addShop(name, src = 'manual') {
   if (inShop(name)) { toast(name + ' is already on the list'); return false; }
   push(S.shop, { id: nid('s'), name: name.trim().replace(/^./, c => c.toUpperCase()), src, amt: null, unit: '' }); return true;
 }
-// stockPurchasedGroceryItem() (D-057): staple → Full; an exact-name, unexpired lot → merge (amounts sum
-// only when both are known, otherwise unknown; its date is kept); else a new lot. Returns the receipt
-// that unstockPurchasedGroceryItem() reverses exactly.
+// stockPurchasedGroceryItem() (D-057): buy the exact name on the row. The receipt reverses that write.
 function stockBought(s) {
-  const staple = S.ing.find(i => i.staple && nameMatch(i.name, s.name));
+  const staple = S.ing.find(i => i.staple && sameStockName(i.name, s.name));
   if (staple) { const prev = staple.level; set(staple, 'level', 'Full'); return { mode: 'staple', id: staple.id, name: staple.name, prev }; }
-  const same = S.ing.find(i => !i.staple && i.name.toLowerCase() === s.name.toLowerCase() && i.days >= 0);
+  const same = S.ing.find(i => !i.staple && sameStockName(i.name, s.name) && lotAvailable(i)
+    && !i.useBy && !i.bestBefore && pantryDaysLeft(i) >= 0);
   if (same) {
     const prev = same.amt, add = s.amt != null && same.amt != null ? convert(s.amt, s.unit, same.unit) : null;
     set(same, 'amt', add == null ? null : +(same.amt + add).toFixed(2));
     return { mode: 'merged', id: same.id, name: same.name, prev };
   }
-  const lot = push(S.ing, { id: nid('i'), name: s.name, amt: s.amt ?? null, unit: s.unit || '', storage: CAT[s.name] === 'Pantry' ? 'Pantry' : 'Fridge', days: CAT[s.name] === 'Pantry' ? 180 : 5, purchaseDate: localISO() });
+  const pantry = CAT[s.name] === 'Pantry';
+  const lot = push(S.ing, { id: nid('i'), name: s.name, amt: s.amt ?? null, unit: s.unit || '', storage: pantry ? 'Pantry' : 'Fridge', estimatedBy: localISO(pantry ? 180 : 5), purchaseDate: localISO() });
   return { mode: 'created', id: lot.id, name: lot.name };
 }
+function buyShopRow(row, ready) {
+  tx();
+  del(S.shop, row.id);
+  if (ready) push(S.ready, ready);
+  const receipt = ready ? { mode: 'ready', id: ready.id } : stockBought(row);
+  push(S.bought, { id: nid('t'), row, receipt });
+  closeSheet(); renderStock(); done(`${row.name} → Kitchen`);
+}
+function cookedPrepLot(src, batch, portionUnit = src.portionUnit) {
+  return { ...batch, id: nid('m'), ref: src.id, name: src.name, portionUnit, protein: '' };
+}
 function unstockBought(rc) {
+  if (rc.mode === 'ready') { removeById(S.ready, rc.id); return; }
   const x = S.ing.find(i => i.id === rc.id); if (!x) return; // already removed by hand: nothing to undo
   if (rc.mode === 'created') removeById(S.ing, rc.id);
   else if (rc.mode === 'staple') x.level = rc.prev;
@@ -1622,7 +1668,7 @@ const A = {
   settings: () => settingsSheet(),
   history: () => historySheet(),
   stub: d => toast('Prototype: ' + d.msg),
-  reset: () => { const t = S.tab; S = freshState(); S.tab = t; pick = { q: '', low: false }; syncPlanShop(); undoFn = null; closeSheet(); render(); toast('Sample data restored'); },
+  reset: () => { const t = S.tab; S = freshState(); S.tab = t; pick = { q: '', low: false }; undoFn = null; closeSheet(); renderStock(); toast('Sample data restored'); },
   recipe: d => recipeSheet(d.id),
   dserv: d => {
     const r = recipe(d.id); detailServ.n = Math.max(1, Math.min(40, detailServ.n + +d.d));
@@ -1662,9 +1708,8 @@ const A = {
     const m = S.ready.find(x => x.id === d.id); if (!m) return;
     tx(); set(m, 'portions', m.portions - 1);
     if (m.portions <= 0) del(S.ready, m.id);
-    syncPlanShop();
     if (d.close) closeSheet();
-    render(); done(m.portions > 0 ? `Enjoy! ${m.portions} left` : `Enjoy! That was the last of ${m.name}`);
+    renderStock(); done(m.portions > 0 ? `Enjoy! ${m.portions} left` : `Enjoy! That was the last of ${m.name}`);
   },
   'ready-sheet': d => readySheet(d.id),
   'item-sheet': d => d.kind === 'ready' ? readySheet(d.id) : itemSheet(d.kind, d.id),
@@ -1672,14 +1717,13 @@ const A = {
     const m = S.ready.find(x => x.id === d.id);
     tx(); set(m, 'storage', m.storage === 'Fridge' ? 'Freezer' : 'Fridge');
     if (!m.cookedDate) set(m, 'days', m.storage === 'Freezer' ? 60 : 3);
-    else syncPlanShop();
-    closeSheet(); render(); done('Moved to ' + m.storage.toLowerCase());
+    closeSheet(); renderStock(); done('Moved to ' + m.storage.toLowerCase());
   },
-  toss: d => { const x = listFor(d.kind).find(i => i.id === d.id); tx(); del(listFor(d.kind), d.id); closeSheet(); render(); done((x ? x.name : 'Item') + ' removed'); },
+  toss: d => { const x = listFor(d.kind).find(i => i.id === d.id); tx(); del(listFor(d.kind), d.id); closeSheet(); renderStock(); done((x ? x.name : 'Item') + ' removed'); },
   // keepAttentionItem(): keptOn = today. Nothing else changes: an expired lot is still not stock.
   keep: d => { const x = listFor(d.kind).find(i => i.id === d.id); if (!x) return; const chk = dateSignal(x, d.kind) === 'check'; tx(); set(x, 'kept', true); closeSheet(); render(); done(chk ? `${x.name} marked still good for today · date unchanged` : `${x.name} kept for today · still not counted as stock`); },
-  'use-prepped': d => { const x = S.prepped.find(p => p.id === d.id); tx(); set(x, 'qty', x.qty - 1); if (x.qty <= 0) del(S.prepped, x.id); closeSheet(); render(); done(x.qty > 0 ? `${x.name}: ${x.qty} ${x.unit} left` : `${x.name} used up`); },
-  level: d => { const x = S.ing.find(i => i.id === d.id); tx(); set(x, 'level', { Full: 'Low', Low: 'Out', Out: 'Full' }[x.level]); if (x.level === 'Out' && !inShop(x.name)) addShop(x.name, 'out'); if (d.close) closeSheet(); render(); done(`${x.name}: ${x.level}${x.level === 'Out' ? ' · added to Shop' : ''}`); },
+  'use-prepped': d => { const x = S.prepped.find(p => p.id === d.id); tx(); set(x, 'qty', x.qty - 1); if (x.qty <= 0) del(S.prepped, x.id); closeSheet(); renderStock(); done(x.qty > 0 ? `${x.name}: ${x.qty} ${x.unit} left` : `${x.name} used up`); },
+  level: d => { const x = S.ing.find(i => i.id === d.id); tx(); set(x, 'level', { Full: 'Low', Low: 'Out', Out: 'Full' }[x.level]); if (x.level === 'Out' && !inShop(x.name)) addShop(x.name, 'out'); if (d.close) closeSheet(); renderStock(); done(`${x.name}: ${x.level}${x.level === 'Out' ? ' · added to Shop' : ''}`); },
   'cook-with': d => { S.cq = d.name; go('cook'); },
   'out-sheet': () => outSheet(),
   'mark-out': d => {
@@ -1687,15 +1731,16 @@ const A = {
     const alsoShop = $('out-shop') ? $('out-shop').checked : true;
     tx();
     if (x.staple) set(x, 'level', 'Out'); else del(list, x.id);
-    const added = alsoShop && addShop(x.name, 'out');
+    syncPlanShop();
+    const added = alsoShop && (inShop(x.name) || addShop(x.name, 'out'));
     closeSheet(); render(); done(`Out of ${x.name}${added ? ' · added to Shop' : ''}`);
   },
   'not-anymore': d => notAnymoreSheet(d.name),
   'not-anymore-confirm': d => {
     const list = listFor(d.kind); const x = list.find(i => i.id === d.id); if (!x) return;
     tx(); if (x.staple) set(x, 'level', 'Out'); else del(list, x.id);
-    addShop(d.name, 'out'); syncPlanShop();
-    closeSheet(); render(); done(`${x.name} corrected · ${d.name} on your list`);
+    addShop(d.name, 'out');
+    closeSheet(); renderStock(); done(`${x.name} corrected · ${d.name} on your list`);
   },
   // removeAllExpired() → confirmExpiredRemoval(): name every record and its date before anything is
   // removed; safety-expired lots are excluded. Confirm re-checks the list (stillBulkExpired()), because
@@ -1704,7 +1749,7 @@ const A = {
     const ex = bulkExpired(); if (!ex.length) { closeSheet(); toast('Nothing to remove in bulk'); return; }
     const sn = safetyExpired().length;
     openSheet('Remove expired food?', `
-      <ul class="confirm-expired-list" id="expired-confirm" tabindex="0" aria-label="Records to remove">${ex.map(x => `<li><strong>${esc(x.name)}</strong> — ${x.kind === 'ready' ? 'fridge window ended ' : 'use-by '}${esc(dateOf(x.days))}</li>`).join('')}</ul>
+      <ul class="confirm-expired-list" id="expired-confirm" tabindex="0" aria-label="Records to remove">${ex.map(x => `<li><strong>${esc(x.name)}</strong> — ${x.kind === 'ready' ? 'fridge window ended ' : 'use-by '}${esc(dateOf(x.kind === 'ready' ? x.days : daysFromDate(x.useBy)))}</li>`).join('')}</ul>
       <p class="row-meta">Estimated dates and best-before items are not included.${sn ? ` ${sn} item${sn > 1 ? 's' : ''} with a fridge safety warning ${sn > 1 ? 'are' : 'is'} not included either: use Remove on each.` : ''}</p>
       <div class="sticky-actions"><button class="btn" data-act="close">Cancel</button><button class="btn danger" data-act="remove-expired-confirm" data-ids="${esc(ex.map(x => x.kind + ':' + x.id).join(','))}">Remove ${ex.length}</button></div>`);
   },
@@ -1712,7 +1757,7 @@ const A = {
     const want = d.ids.split(','), now = bulkExpired().map(x => x.kind + ':' + x.id);
     if (want.length !== now.length || want.some(k => !now.includes(k))) { closeSheet(); toast('The expired list changed. Review it again before removing food.'); return; }
     tx(); bulkExpired().forEach(x => del(listFor(x.kind), x.id));
-    closeSheet(); render(); done(`Removed ${want.length} expired item${want.length > 1 ? 's' : ''}`);
+    closeSheet(); renderStock(); done(`Removed ${want.length} expired item${want.length > 1 ? 's' : ''}`);
   },
   'add-sheet': () => addSheet(),
   'bought-other': () => addSheet('bought'),
@@ -1723,18 +1768,18 @@ const A = {
     lines.forEach(l => {
       const m = l.match(/^(.*?)(?:\s+([\d.]+)\s*([a-zA-Z]*))?$/);
       const name = m[1].replace(/^./, c => c.toUpperCase());
-      const staple = S.ing.find(i => i.staple && nameMatch(i.name, name));
+      const staple = S.ing.find(i => i.staple && sameStockName(i.name, name));
       if (staple) set(staple, 'level', 'Full');
-      else push(S.ing, { id: nid('i'), name, amt: m[2] ? +m[2] : null, unit: m[3] || '', storage: /rice|oat|noodle|bread|can|bean/i.test(name) ? 'Pantry' : 'Fridge', days: 5, purchaseDate: localISO() });
-      const s = inShop(name); if (s) del(S.shop, s.id);
+      else push(S.ing, { id: nid('i'), name, amt: m[2] ? +m[2] : null, unit: m[3] || '', storage: /rice|oat|noodle|bread|can|bean/i.test(name) ? 'Pantry' : 'Fridge', estimatedBy: localISO(5), purchaseDate: localISO() });
+      const s = S.shop.find(row => sameStockName(row.name, name)); if (s) del(S.shop, s.id);
     });
-    closeSheet(); render(); done(`${lines.length} item${lines.length > 1 ? 's' : ''} added to Kitchen`);
+    closeSheet(); renderStock(); done(`${lines.length} item${lines.length > 1 ? 's' : ''} added to Kitchen`);
   },
   'leftover-sheet': () => leftoverSheet(),
   'save-leftover': () => {
     const name = $('lo-name').value.trim(); if (!name) { $('lo-name').focus(); return; }
     tx(); push(S.ready, { id: nid('m'), name, portions: +$('lo-p').textContent, storage: $('lo-s').value, days: $('lo-s').value === 'Freezer' ? 60 : 3, protein: '' });
-    closeSheet(); render(); done(name + ' saved to Ready food');
+    closeSheet(); renderStock(); done(name + ' saved to Ready food');
   },
   stp: d => { const el = $(d.t); el.textContent = Math.max(0, Math.min(99, +el.textContent + +d.d)); },
   'cooked-sheet': d => cookedSheet(d.id),
@@ -1745,8 +1790,7 @@ const A = {
     if (left > 0) push(S.ready, { id: nid('m'), name: r.name, portions: left, storage: 'Fridge', days: r.fridge, protein: '' });
     S.history.unshift({ id: nid('h'), rid: r.id, name: r.name, ago: 0, portions: left });
     const h = S.history[0]; T.push(() => removeById(S.history, h.id));
-    syncPlanShop();
-    closeSheet(); render(); done((left ? `${left} portions saved to Ready food` : 'Logged. Enjoy!') + (stock ? ' · ' + stock : ''));
+    closeSheet(); renderStock(); done((left ? `${left} portions saved to Ready food` : 'Logged. Enjoy!') + (stock ? ' · ' + stock : ''));
   },
   'add-missing': d => { tx(); let n = 0; missing(recipe(d.id)).forEach(x => { if (addShop(x, 'manual')) n++; }); recipeSheet(d.id, true); render(); done(n ? `${n} added to Shop` : 'Already on the list'); },
   'add-shop': d => { tx(); if (addShop(d.name)) { render(); done(d.name + ' added to Shop'); } else T = null; },
@@ -1777,10 +1821,10 @@ const A = {
     tx();
     const stock = applyTakeOut();
     push(S.ready, { id: nid('m'), name: r.name, portions: b.servings, storage: 'Fridge', days: r.fridge, protein: '' });
-    del(S.plan, b.id); syncPlanShop();
+    del(S.plan, b.id);
     S.history.unshift({ id: nid('h'), rid: r.id, name: r.name, ago: 0, portions: b.servings });
     const h = S.history[0]; T.push(() => removeById(S.history, h.id));
-    render(); if (S.plan.length) prepDaySheet(); else closeSheet();
+    renderStock(); if (S.plan.length) prepDaySheet(); else closeSheet();
     done(`${r.name}: ${b.servings} portions in Kitchen` + (stock ? ' · ' + stock : ''));
   },
   'made-sheet': d => {
@@ -1811,7 +1855,7 @@ const A = {
     const { src } = madeDraft;
     if (d.external) { madeSheet('prep-ahead', src); return; }
     const ids = d.id ? [d.id] : Array.from(document.querySelectorAll('.prep-source:checked'), el => el.value);
-    const inputs = rawInputs(src).filter(i => ids.includes(i.id) && lotAvailable(i));
+    const inputs = rawInputs(src).filter(i => ids.includes(i.id) && sourceAvailable(i, src));
     if (!inputs.length || inputs.length !== ids.length) {
       if (!ids.length) $('prep-source-error').hidden = false;
       else prepSourceSheet(src);
@@ -1820,17 +1864,17 @@ const A = {
     madeSheet('prep-ahead', src, inputs);
   },
   'save-made': () => {
-    const { kind, src, inputs, singleTracked, old, unit } = madeDraft;
+    const { kind, src, inputs, singleTracked, old, unit, purchase } = madeDraft;
     const sauce = kind === 'sauce', raw = src.preparation === 'prepared-raw';
     const amounts = inputs.map((_, index) => $('mq-input-' + index));
     const qty = singleTracked ? amounts[0].valueAsNumber : +$('mq').textContent;
     const storage = $('mstore').value;
     const useBy = $('muse').value;
-    const days = daysFromDate(useBy);
     const cookedDate = $('mcooked')?.value || localISO();
     const currentInputs = inputs.length ? rawInputs(src) : [];
     let error = '';
-    if (inputs.some(i => !currentInputs.includes(i) || !lotAvailable(i))) error = 'A selected raw lot has expired or is no longer available.';
+    if (purchase && !S.shop.includes(purchase)) error = 'This item is no longer on your Shop list.';
+    else if (inputs.some(i => !currentInputs.includes(i) || !sourceAvailable(i, src))) error = 'A selected raw lot has expired or is no longer available.';
     else if (amounts.some((field, index) => field && (!field.validity.valid || !(field.valueAsNumber > 0) || field.valueAsNumber > inputs[index].amt))) error = 'Enter an amount available in each raw lot.';
     else if (!(qty > 0)) error = 'Add an amount greater than zero.';
     else if (daysFromDate(cookedDate) > 0) error = 'Choose today or an earlier cooked date.';
@@ -1839,24 +1883,24 @@ const A = {
       $('made-error').hidden = false;
       return;
     }
+    if (purchase) {
+      buyShopRow(purchase, cookedPrepLot(src, cookedPrepBatch(qty, storage, cookedDate, useBy)));
+      return;
+    }
     tx();
     if (raw) {
-      const lot = { id: nid('i'), ref: src.id, name: src.name, amt: qty, unit, storage, days, prepared: true, useBy, purchaseDate: localISO(), sourceName: src.sourceName };
+      const lot = { id: nid('i'), ref: src.id, name: src.name, amt: qty, unit, storage, prepared: true, useBy, purchaseDate: localISO(), sourceName: src.sourceName, foodType: src.sourceType };
       if (inputs.length) {
         const oldest = inputs.reduce((a, b) => a.purchaseDate <= b.purchaseDate ? a : b);
-        const strictest = inputs.reduce((a, b) => (a.safetyDays ?? Infinity) <= (b.safetyDays ?? Infinity) ? a : b);
-        const firstDue = inputs.reduce((a, b) => sourceDaysLeft(b) < sourceDaysLeft(a)
-          || (sourceDaysLeft(a) === sourceDaysLeft(b) && hardSourceDate(b)) ? b : a);
-        Object.assign(lot, { purchaseDate: oldest.purchaseDate, foodType: strictest.foodType, safetyDays: strictest.safetyDays, clockSource: oldest.clockSource || oldest.name });
-        const inheritedDays = Math.min(sourceDaysLeft(firstDue), sourceSafetyDaysLeft(lot));
-        if (inheritedDays < (days ?? Infinity)) {
-          lot.days = inheritedDays;
-          if (inheritedDays === firstDue.days) {
-            lot.useBy = firstDue.useBy || '';
-            lot.printed = firstDue.printed;
-            lot.bestBefore = firstDue.bestBefore;
-          } else lot.useBy = '';
-        }
+        const limit = i => RAW_FRIDGE_LIMITS.get(sourceFoodType(i, src)) ?? Infinity;
+        const strictest = inputs.reduce((a, b) => limit(a) <= limit(b) ? a : b);
+        lot.purchaseDate = oldest.purchaseDate;
+        lot.foodType = sourceFoodType(strictest, src);
+        lot.clockSource = oldest.clockSource || oldest.name;
+        lot.useBy = earliestDate([useBy, ...inputs.map(i => i.useBy)]);
+        lot.printed = inputs.some(i => i.printed && i.useBy === lot.useBy);
+        lot.estimatedBy = earliestDate(inputs.map(i => i.estimatedBy));
+        lot.bestBefore = earliestDate(inputs.map(i => i.bestBefore));
       }
       inputs.forEach((input, index) => {
         const rest = amounts[index] ? +(input.amt - amounts[index].valueAsNumber).toFixed(8) : 0;
@@ -1865,34 +1909,33 @@ const A = {
       });
       push(S.ing, lot);
     } else {
-      const batch = { init: qty, storage };
-      const record = sauce ? { ...batch, qty, days }
-        : { ...batch, portions: qty, cookedDate, fridgeLife: useBy ? COOKED_FRIDGE_LIMIT : READY_FRIDGE_DEFAULT, freezerLife: READY_FREEZER_DEFAULT, useBy };
+      const record = sauce ? { init: qty, storage, qty, useBy } : cookedPrepBatch(qty, storage, cookedDate, useBy);
       if (old) {
         Object.keys(record).forEach(key => set(old, key, record[key]));
         if (old.kept) set(old, 'kept', false);
       } else if (sauce) {
         push(S.prepped, { ...record, id: nid('x'), type: 'sauce', ref: src.id, name: src.name, unit });
       } else {
-        push(S.ready, { ...record, id: nid('m'), ref: src.id, name: src.name, portionUnit: src.portionUnit, protein: '' });
+        push(S.ready, cookedPrepLot(src, record));
       }
     }
     const destination = raw || sauce ? KSEG.prepped : KSEG.ready;
-    syncPlanShop(); closeSheet(); render();
+    closeSheet(); renderStock();
     done(old ? `Replaced ${src.name} — ${amtText(qty, src.portionUnit || unit)}` : `${src.name} saved to Kitchen › ${destination}`);
   },
   bought: d => {
     const s = S.shop.find(x => x.id === d.id); if (!s) return;
-    tx(); del(S.shop, s.id); const receipt = stockBought(s);
-    push(S.bought, { id: nid('t'), row: s, receipt });
-    render(); done(`${s.name} → Kitchen`);
+    const cooked = PREP_AHEADS.find(p => p.preparation === 'cooked' && sameStockName(p.name, s.name));
+    if (!cooked) buyShopRow(s);
+    else if (s.amt > 0) buyShopRow(s, cookedPrepLot(cooked, cookedPrepBatch(s.amt, 'Fridge'), s.unit || cooked.portionUnit));
+    else madeSheet('prep-ahead', cooked, [], s);
   },
   // Untick from "Bought today": reverse exactly what the tick did, then put the row back on the list.
   unbuy: d => {
     const b = S.bought.find(x => x.id === d.id); if (!b) return;
     unstockBought(b.receipt); removeById(S.bought, b.id);
     if (!inShop(b.row.name)) S.shop.push(b.row);
-    syncPlanShop(); render();
+    renderStock();
     const back = document.querySelector(`[data-act="bought"][aria-label="Bought ${CSS.escape(b.row.name)}"]`); if (back) back.focus({ preventScroll: true });
     toast(`${b.row.name} is back on your list`);
   },
@@ -1945,8 +1988,13 @@ document.addEventListener('input', e => {
   }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('sheet').classList.contains('open')) closeSheet(); });
-syncPlanShop();
-render();
+function scheduleDayRefresh() {
+  const now = new Date(), midnight = new Date(now);
+  midnight.setHours(24, 0, 0, 0);
+  setTimeout(() => { renderStock(); scheduleDayRefresh(); }, midnight - now);
+}
+renderStock();
+scheduleDayRefresh();
 </script>
 </body>
 </html>

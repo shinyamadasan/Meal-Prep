@@ -81,6 +81,9 @@ function measure() {
   for (const cfg of CONFIGS) {
     const ctx = await browser.newContext({ viewport: { width: cfg.w, height: cfg.h }, colorScheme: cfg.scheme, hasTouch: true, isMobile: true, deviceScaleFactor: cfg.shots ? 2 : 1 });
     const page = await ctx.newPage();
+    const testTime = new Date();
+    testTime.setHours(12, 0, 0, 0);
+    await page.clock.install({ time: testTime });
     const errors = [], requests = [], jobs = [], m = { text: [], ui: [], taps: [] }, overflow = [];
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
     page.on('pageerror', e => errors.push(String(e)));
@@ -225,7 +228,7 @@ function measure() {
       if (!/no use-by date/.test(chili) || /d left|Today|Expired/.test(chili)) throw new Error('sauce got an inferred date: ' + chili.replace(/\s+/g, ' '));
       await snap('kitchen-prepped'); await shot('proto-07-kitchen');
       await btn(/^Ready/, false).click();
-      await expectText(page.locator('main .row', { hasText: 'Boiled eggs' }), /4d left/);
+      await expectText(page.locator('main .row', { hasText: 'Boiled eggs' }), /3d left/);
     });
 
     await job('7 Find a flavor', 1, async () => {
@@ -625,7 +628,7 @@ function measure() {
       await btn(/use soon/, false).click();
       await expectText(kitchenRow('Chopped onions'), /Prepped ingredient/);
       await snap('prepared-raw-attention');
-      await page.evaluate(() => { S.ing.find(i => i.name === 'Chopped onions').days = -1; render(); });
+      await page.evaluate(() => { S.ing.find(i => i.name === 'Chopped onions').useBy = localISO(-1); render(); });
       await expectText(kitchenRow('Chopped onions'), /past its use-by/);
       if (await page.evaluate(() => haveLot('Chopped onions')?.name === 'Chopped onions')) throw new Error('expired prepared pantry lot still counts');
     });
@@ -660,7 +663,7 @@ function measure() {
       await expectText(sheet, new RegExp('Clock from the chicken bought ' + bought));
       await snap('prepared-raw-clock'); await shot('proto-28-prepared-raw-clock');
       const [source, result] = await page.evaluate(() => ['Chicken thigh', 'Marinated chicken'].map(name => S.ing.find(i => i.name === name)));
-      if (source.amt !== 0.5 || result.purchaseDate !== source.purchaseDate || result.foodType !== source.foodType || result.days !== source.days) {
+      if (source.amt !== 0.5 || result.purchaseDate !== source.purchaseDate || result.foodType !== source.foodType) {
         throw new Error('raw input amount or its original clock was lost');
       }
       await closeSheet();
@@ -714,7 +717,7 @@ function measure() {
     await job('34 Cooked prep-aheads use cooked dates and Ready storage limits', 0, async () => {
       await reset();
       for (const [storage, useBy, age, left, label] of [
-        ['Fridge', 10, 0, 4, 'Made Boiled eggs'],
+        ['Fridge', 10, 0, 3, 'Made Boiled eggs'],
         ['Freezer', null, 0, 90, 'Replace batch of Boiled eggs'],
         ['Fridge', null, -2, 1, 'Replace batch of Boiled eggs'],
         ['Fridge', 0, 0, 0, 'Replace batch of Boiled eggs']
@@ -737,7 +740,7 @@ function measure() {
       await reset();
       const bought = await localDate(-3);
       await page.evaluate(date => {
-        S.ing.push({ id: 'onion-lot', name: 'Onion', amt: 4, unit: 'pcs', storage: 'Fridge', purchaseDate: date, days: 1 });
+        S.ing.push({ id: 'onion-lot', name: 'Onion', amt: 4, unit: 'pcs', storage: 'Fridge', purchaseDate: date, estimatedBy: localISO(1) });
       }, bought);
       await openPrepAheads();
       await btn('Made Chopped onions').click();
@@ -747,14 +750,14 @@ function measure() {
       await btn('Save to Kitchen').click();
       const onions = () => page.evaluate(() => S.ing.filter(i => i.id === 'onion-lot' || i.name === 'Chopped onions'));
       const [source, result] = await onions();
-      if (source.amt !== 2 || result?.purchaseDate !== bought || result.days !== 1) {
+      if (source.amt !== 2 || result?.purchaseDate !== bought || result.estimatedBy !== source.estimatedBy) {
         throw new Error('the blank use-by lost the source clock or skipped deduction');
       }
       await btn('Undo').click();
       const restored = await onions();
       if (restored.length !== 1 || restored[0].amt !== 4) throw new Error('Undo did not restore the raw source');
       await page.evaluate(date => {
-        S.ing.push({ id: 'second-onion', name: 'Onion', amt: 3, unit: 'pcs', storage: 'Fridge', purchaseDate: date, days: 0, printed: true });
+        S.ing.push({ id: 'second-onion', name: 'Onion', amt: 3, unit: 'pcs', storage: 'Fridge', purchaseDate: date, useBy: localISO(), printed: true });
       }, await localDate(-1));
       const combinedStock = () => page.evaluate(() => JSON.stringify(S.ing));
       const before = await combinedStock();
@@ -766,7 +769,7 @@ function measure() {
       await page.getByLabel('Use by (optional)').fill(await localDate(10));
       await btn('Save to Kitchen').click();
       const [partlyUsed, mixed] = await onions();
-      if (partlyUsed.amt !== 3 || mixed?.purchaseDate !== bought || mixed.days !== 0 || !mixed.printed
+      if (partlyUsed.amt !== 3 || mixed?.purchaseDate !== bought || mixed.useBy !== await localDate(0) || !mixed.printed
           || await page.evaluate(() => S.ing.some(i => i.id === 'second-onion'))) {
         throw new Error('combined batch lost the oldest purchase date or earliest deadline, or skipped a deduction');
       }
@@ -774,7 +777,7 @@ function measure() {
       if (await combinedStock() !== before) throw new Error('Undo did not restore both raw sources');
       await page.evaluate(() => {
         S.ing.splice(S.ing.findIndex(i => i.id === 'second-onion'), 1);
-        Object.assign(S.ing.find(i => i.id === 'onion-lot'), { days: -1, printed: true });
+        Object.assign(S.ing.find(i => i.id === 'onion-lot'), { useBy: localISO(-1), printed: true });
       });
       await btn('Made Chopped onions').click();
       if (await btn(/^Onion.*Bought/, false).isEnabled()) throw new Error('an expired source was selectable');
@@ -806,6 +809,202 @@ function measure() {
       await snap('shop-last-cooked-rice');
       await btn('Undo').click();
       if (await btn('Bought Cooked rice').count()) throw new Error('Undo left Cooked rice on Shop');
+    });
+
+    await job('37 Inherited printed use-by expires across midnight', 0, async () => {
+      await reset();
+      const today = await localDate(0);
+      await page.evaluate(useBy => {
+        // Include the old days field so this also reproduces on the review baseline.
+        S.ing.push({ id: 'printed-onion', name: 'Onion', amt: 2, unit: 'pcs', storage: 'Fridge',
+          purchaseDate: localISO(-1), useBy, days: 0, printed: true });
+      }, today);
+      await openPrepAheads();
+      await btn('Made Chopped onions').click();
+      await btn(/^Onion.*Bought/, false).click();
+      await btn('Save to Kitchen').click();
+      await nav('Kitchen').click(); await btn(/^Prepped/, false).click();
+      await expectText(kitchenRow('Chopped onions'), /Today/);
+      try {
+        await page.clock.fastForward(864e5);
+        const { available, useBy } = await page.evaluate(() => ({
+          available: haveLot('Chopped onions')?.name === 'Chopped onions',
+          useBy: S.ing.find(i => i.name === 'Chopped onions').useBy
+        }));
+        if (available || useBy !== today) throw new Error('expired onions still count or lost their printed date');
+        await expectText(kitchenRow('Chopped onions'), /Expired/);
+        await snap('inherited-use-by-next-day');
+      } finally {
+        await page.clock.setFixedTime(testTime);
+      }
+    });
+
+    await job('38 External marinated chicken keeps its fridge safety class', 0, async () => {
+      await reset();
+      for (const [offset, badge] of [[10, /2d left/], [0, /Today/]]) {
+        await openPrepAheads();
+        await btn('Made Marinated chicken').click();
+        await btn(/Not from kitchen stock/, false).click();
+        await page.getByLabel('Use by (optional)').fill(await localDate(offset));
+        await btn('Save to Kitchen').click();
+        await nav('Kitchen').click(); await btn(/^Prepped/, false).click();
+        await expectText(kitchenRow('Marinated chicken'), badge);
+        const lot = await page.evaluate(() => S.ing.find(i => i.name === 'Marinated chicken'));
+        if (lot.foodType !== 'poultry' || lot.purchaseDate !== await localDate(0)) {
+          throw new Error('external chicken lost its class or bought date');
+        }
+        await btn('Undo').click();
+      }
+      for (const [name, foodType, limit] of [['Snapper', 'seafood', 2], ['Pork chops', 'whole-cut', 3], ['Ground beef', 'ground', 2]]) {
+        await page.evaluate(({ name, foodType }) => {
+          S.ing.push({ id: 'protein-source', name, foodType, amt: 500, unit: 'g', storage: 'Fridge', purchaseDate: localISO() });
+        }, { name, foodType });
+        const prepared = 'Seasoned ' + name;
+        await openPrepAheads();
+        await btn('Made another prep-ahead').click();
+        await page.getByLabel('What did you make?').fill(prepared);
+        await btn('Continue').click();
+        await btn(/^Prepped, still raw/, false).click();
+        await sheet.getByRole('checkbox', { name: new RegExp('^' + name + '.*Bought') }).check();
+        await btn('Use selected lots').click();
+        await page.getByLabel('Use by (optional)').fill(await localDate(10));
+        await btn('Save to Kitchen').click();
+        await nav('Kitchen').click(); await btn(/^Prepped/, false).click();
+        await expectText(kitchenRow(prepared), new RegExp(limit + 'd left'));
+      }
+    });
+
+    const addKitchen = async line => {
+      await nav('Kitchen').click();
+      await btn('+ Add').click();
+      await page.getByLabel('One item per line. Amount and date are optional.').fill(line);
+      await btn('Add to Kitchen').click();
+    };
+    await job('39 Source picker includes Chicken thigh added through Kitchen', 0, async () => {
+      await reset();
+      await addKitchen('Chicken thigh 500 g');
+      await openPrepAheads();
+      await btn('Made Marinated chicken').click();
+      const added = sheet.getByRole('checkbox', { name: /^Chicken thigh.*500 g.*Bought/ });
+      if (!(await added.count())) throw new Error('the lot added through Kitchen is missing from the picker');
+      await added.check();
+      await btn('Use selected lots').click();
+      await page.getByLabel('How much? (g)').fill('200');
+      await btn('Save to Kitchen').click();
+      await nav('Kitchen').click(); await btn(/^Prepped/, false).click();
+      await expectText(kitchenRow('Marinated chicken'), /200 g.*2d left/s);
+      const amounts = await page.evaluate(() => S.ing.filter(i => i.name === 'Chicken thigh').map(i => i.amt));
+      if (String(amounts) !== '1,300') throw new Error('the wrong source lot was deducted');
+    });
+
+    const planRiceOrTofu = async (fixture, recipeName = /^Garlic Fried Rice/) => {
+      await reset();
+      await page.evaluate(fixture);
+      await nav('Cook').click(); await btn('Quick cook').click();
+      await btn(recipeName, false).click();
+      await btn('Add to meal prep').click(); await closeSheet();
+    };
+    const riceStock = () => { S.ing.find(i => i.name === 'Rice').level = 'Out'; };
+    const noRice = () => {
+      S.ing.find(i => i.name === 'Rice').level = 'Out';
+      S.ready.splice(S.ready.findIndex(m => m.name === 'Cooked rice'), 1);
+    };
+    const openReadyRice = async () => {
+      await nav('Kitchen').click(); await btn(/^Ready/, false).click();
+      await kitchenRow('Cooked rice').locator('.row-main').click();
+    };
+    await job('40 Stock actions and Undo immediately refresh planned Shop rows', 0, async () => {
+      const cases = [
+        ['Toss', riceStock, 'Cooked rice', true, async () => {
+          await openReadyRice(); await btn('Toss it').click();
+        }],
+        ['Eat 1', () => {
+          S.ing.find(i => i.name === 'Rice').level = 'Out';
+          S.ready.find(m => m.name === 'Cooked rice').portions = 1;
+        }, 'Cooked rice', true, async () => {
+          await openReadyRice(); await btn('Eat 1 portion').click();
+        }],
+        ['Kitchen Add', noRice, 'Cooked rice', false, async () => addKitchen('Rice 1 kg')],
+        ['Bought', noRice, 'Cooked rice', false, async () => {
+          await nav('Shop').click(); await btn('Bought Rice').click();
+        }],
+        ['Mark out', () => { S.ing.find(i => i.name === 'Garlic').level = 'Out'; }, 'Garlic', true, async () => {
+          await nav('Kitchen').click(); await btn("We're out of…").click();
+          await sheet.getByRole('button', { name: /^Minced garlic/ }).click();
+        }],
+        ['Use 1 sauce', () => {
+          S.ing.find(i => i.name === 'Soy sauce').level = 'Out';
+          S.prepped.find(p => p.ref === 'f1').qty = 1;
+        }, 'Soy-Calamansi sauce', true, async () => {
+          await nav('Kitchen').click(); await btn(/^Prepped/, false).click();
+          await btn('Use 1 portion of Soy-Calamansi').click();
+        }, /^Crispy Tofu, Soy-Calamansi/],
+        ['Made it', noRice, 'Cooked rice', false, async () => {
+          await openPrepAheads(); await btn('Made Cooked rice').click(); await btn('Save to Kitchen').click();
+        }]
+      ];
+      const failures = [];
+      for (const [label, fixture, item, appears, action, recipeName] of cases) {
+        try {
+          await planRiceOrTofu(fixture, recipeName);
+          const row = btn('Bought ' + item);
+          await nav('Shop').click();
+          if (Boolean(await row.count()) === appears) throw new Error('unexpected starting Shop row for ' + item);
+          await action();
+          await nav('Shop').click();
+          const updated = Boolean(await row.count()) === appears;
+          await btn('Undo').click();
+          if (Boolean(await row.count()) === appears) throw new Error('Undo did not restore Shop row for ' + item);
+          if (!updated) throw new Error('stale Shop row for ' + item);
+        } catch (e) {
+          failures.push(label + ' — ' + String(e).split('\n')[0]);
+          await closeSheet();
+        }
+      }
+      if (failures.length) throw new Error(failures.join(' | '));
+    });
+
+    await job('41 Buying Cooked rice adds Ready food and leaves raw Rice Out', 0, async () => {
+      await planRiceOrTofu(noRice);
+      await nav('Shop').click(); await btn('Bought Cooked rice').click();
+      const verify = () => page.evaluate(() => {
+        const rice = S.ready.find(m => m.name === 'Cooked rice');
+        return S.ing.find(i => i.name === 'Rice').level === 'Out'
+          && rice?.cookedDate === localISO() && rice.portions === 2;
+      });
+      if (!(await verify())) throw new Error('Cooked rice check-off did not create its own Ready record');
+      if (!(await btn('Bought Rice').count())) throw new Error('the raw Rice row was removed');
+      await page.getByText(/^Bought today \(1\)$/).click();
+      await btn('Untick Cooked rice').click();
+      if (await verify() || !(await btn('Bought Cooked rice').count())) throw new Error('unticking did not reverse the Ready receipt');
+      await btn('Bought Cooked rice').click();
+      await nav('Kitchen').click(); await btn(/^Ready/, false).click();
+      await expectText(kitchenRow('Cooked rice'), /2 portions · Fridge.*3d left/s);
+      await btn('Undo').click();
+      if (await kitchenRow('Cooked rice').count()) throw new Error('Undo left the purchase in Ready');
+      await reset();
+      await nav('Shop').click();
+      await page.getByRole('textbox', { name: 'Add an item to the list' }).fill('Cooked rice');
+      await btn('Add').click(); await btn('Bought Cooked rice').click();
+      await btn('Save to Kitchen').click();
+      await expectText(sheet.getByRole('alert'), /amount greater than zero/);
+      await btn('More').click(); await btn('Save to Kitchen').click();
+      const portions = await page.evaluate(() => S.ready.filter(m => m.name === 'Cooked rice').map(m => m.portions));
+      if (String(portions) !== '3,1') throw new Error('the unknown purchase replaced the existing batch or invented a quantity');
+    });
+
+    await job('42 A typed fridge use-by can only shorten the cooked default', 0, async () => {
+      await reset();
+      for (const [offset, badge, label, save] of [
+        [10, /3d left/, 'Made Boiled eggs', 'Save to Kitchen'],
+        [1, /1d left/, 'Replace batch of Boiled eggs', 'Replace batch']
+      ]) {
+        await openPrepAheads(); await btn(label).click();
+        await page.getByLabel('Use by (optional)').fill(await localDate(offset));
+        await btn(save).click();
+        await nav('Kitchen').click(); await btn(/^Ready/, false).click();
+        await expectText(kitchenRow('Boiled eggs'), badge);
+      }
     });
 
     // Extra screens for measurement only.

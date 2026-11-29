@@ -37,19 +37,25 @@
       "PASS 33 Made it Undo restores only its own writes in every path",
       "PASS 34 Cooked prep-aheads use cooked dates and Ready storage limits",
       "PASS 35 Prepared-raw lots inherit stock clocks and deduct their sources with Undo",
-      "PASS 36 Eating the last cooked rice refreshes the planned Shop list"
+      "PASS 36 Eating the last cooked rice refreshes the planned Shop list",
+      "PASS 37 Inherited printed use-by expires across midnight",
+      "PASS 38 External marinated chicken keeps its fridge safety class",
+      "PASS 39 Source picker includes Chicken thigh added through Kitchen",
+      "PASS 40 Stock actions and Undo immediately refresh planned Shop rows",
+      "PASS 41 Buying Cooked rice adds Ready food and leaves raw Rice Out",
+      "PASS 42 A typed fridge use-by can only shorten the cooked default"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2850,
+    "textSamples": 2902,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat 1\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1687,
+    "uiSamples": 1721,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -59,7 +65,7 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 90,
+        "samples": 92,
         "min": {
           "kind": "badge",
           "el": "#kitchen-badge \"7\"",
@@ -68,7 +74,7 @@
         }
       },
       "focus": {
-        "samples": 1478,
+        "samples": 1508,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -77,7 +83,7 @@
         }
       },
       "selected": {
-        "samples": 40,
+        "samples": 41,
         "min": {
           "kind": "selected",
           "el": "button \"Quick cook\"",
@@ -86,7 +92,7 @@
         }
       },
       "border": {
-        "samples": 64,
+        "samples": 65,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -104,7 +110,7 @@
         }
       }
     },
-    "tapSamples": 1478,
+    "tapSamples": 1508,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -151,19 +157,25 @@
       "PASS 33 Made it Undo restores only its own writes in every path",
       "PASS 34 Cooked prep-aheads use cooked dates and Ready storage limits",
       "PASS 35 Prepared-raw lots inherit stock clocks and deduct their sources with Undo",
-      "PASS 36 Eating the last cooked rice refreshes the planned Shop list"
+      "PASS 36 Eating the last cooked rice refreshes the planned Shop list",
+      "PASS 37 Inherited printed use-by expires across midnight",
+      "PASS 38 External marinated chicken keeps its fridge safety class",
+      "PASS 39 Source picker includes Chicken thigh added through Kitchen",
+      "PASS 40 Stock actions and Undo immediately refresh planned Shop rows",
+      "PASS 41 Buying Cooked rice adds Ready food and leaves raw Rice Out",
+      "PASS 42 A typed fridge use-by can only shorten the cooked default"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2850,
+    "textSamples": 2902,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
       "ratio": 4.8,
       "at": "home"
     },
-    "uiSamples": 1687,
+    "uiSamples": 1721,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -173,7 +185,7 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 90,
+        "samples": 92,
         "min": {
           "kind": "badge",
           "el": "#kitchen-badge \"7\"",
@@ -182,7 +194,7 @@
         }
       },
       "focus": {
-        "samples": 1478,
+        "samples": 1508,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -191,7 +203,7 @@
         }
       },
       "selected": {
-        "samples": 40,
+        "samples": 41,
         "min": {
           "kind": "selected",
           "el": "button \"All 9\"",
@@ -200,7 +212,7 @@
         }
       },
       "border": {
-        "samples": 64,
+        "samples": 65,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -218,7 +230,7 @@
         }
       }
     },
-    "tapSamples": 1478,
+    "tapSamples": 1508,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -265,19 +277,25 @@
       "PASS 33 Made it Undo restores only its own writes in every path",
       "PASS 34 Cooked prep-aheads use cooked dates and Ready storage limits",
       "PASS 35 Prepared-raw lots inherit stock clocks and deduct their sources with Undo",
-      "PASS 36 Eating the last cooked rice refreshes the planned Shop list"
+      "PASS 36 Eating the last cooked rice refreshes the planned Shop list",
+      "PASS 37 Inherited printed use-by expires across midnight",
+      "PASS 38 External marinated chicken keeps its fridge safety class",
+      "PASS 39 Source picker includes Chicken thigh added through Kitchen",
+      "PASS 40 Stock actions and Undo immediately refresh planned Shop rows",
+      "PASS 41 Buying Cooked rice adds Ready food and leaves raw Rice Out",
+      "PASS 42 A typed fridge use-by can only shorten the cooked default"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2799,
+    "textSamples": 2851,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat 1\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1659,
+    "uiSamples": 1693,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -287,7 +305,7 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 90,
+        "samples": 92,
         "min": {
           "kind": "badge",
           "el": "#kitchen-badge \"7\"",
@@ -296,7 +314,7 @@
         }
       },
       "focus": {
-        "samples": 1452,
+        "samples": 1482,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -305,7 +323,7 @@
         }
       },
       "selected": {
-        "samples": 39,
+        "samples": 40,
         "min": {
           "kind": "selected",
           "el": "button \"Quick cook\"",
@@ -314,7 +332,7 @@
         }
       },
       "border": {
-        "samples": 63,
+        "samples": 64,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -332,7 +350,7 @@
         }
       }
     },
-    "tapSamples": 1452,
+    "tapSamples": 1482,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -379,19 +397,25 @@
       "PASS 33 Made it Undo restores only its own writes in every path",
       "PASS 34 Cooked prep-aheads use cooked dates and Ready storage limits",
       "PASS 35 Prepared-raw lots inherit stock clocks and deduct their sources with Undo",
-      "PASS 36 Eating the last cooked rice refreshes the planned Shop list"
+      "PASS 36 Eating the last cooked rice refreshes the planned Shop list",
+      "PASS 37 Inherited printed use-by expires across midnight",
+      "PASS 38 External marinated chicken keeps its fridge safety class",
+      "PASS 39 Source picker includes Chicken thigh added through Kitchen",
+      "PASS 40 Stock actions and Undo immediately refresh planned Shop rows",
+      "PASS 41 Buying Cooked rice adds Ready food and leaves raw Rice Out",
+      "PASS 42 A typed fridge use-by can only shorten the cooked default"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2799,
+    "textSamples": 2851,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
       "ratio": 4.8,
       "at": "home"
     },
-    "uiSamples": 1659,
+    "uiSamples": 1693,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -401,7 +425,7 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 90,
+        "samples": 92,
         "min": {
           "kind": "badge",
           "el": "#kitchen-badge \"7\"",
@@ -410,7 +434,7 @@
         }
       },
       "focus": {
-        "samples": 1452,
+        "samples": 1482,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -419,7 +443,7 @@
         }
       },
       "selected": {
-        "samples": 39,
+        "samples": 40,
         "min": {
           "kind": "selected",
           "el": "button \"All 9\"",
@@ -428,7 +452,7 @@
         }
       },
       "border": {
-        "samples": 63,
+        "samples": 64,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -446,7 +470,7 @@
         }
       }
     },
-    "tapSamples": 1452,
+    "tapSamples": 1482,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
