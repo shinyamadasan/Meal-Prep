@@ -7330,7 +7330,7 @@ constraints: Test files only. A scenario that exposes a product bug is recorded 
 verification: `npm run test:bridge`; `npm run test:ledger-contract`; `git diff --check`.
 
 ### TASK-105 · Test-only: `release-hardening.spec.js` expiry-plan case fails on Sundays
-status: review
+status: approved
 owner: Claude (trivial test-fixture fix, 2026-11-29) · independent review
 risk: Low (test file only)
 source: ROADMAP Known Issue (2026-11-29); owner: resolve or document the failing tests before release
