@@ -584,9 +584,45 @@ table (`PANTRY_KNOWLEDGE`) is copied. Every refusal below happens before the com
 the `requestId` stays unspent (the same id can carry a corrected call).
 
 "Safety lot" below = a lot with a fridge safety limit (`pantryFridgeSafety` on the lot as if in the
-fridge: raw meat, poultry, seafood, ground, variety, sausage, cured or cooked food), or a meat or
-fish name `INGREDIENT_DB` does not know (see `unrecognized_food`). Messages call it "raw meat,
-poultry or fish, or a food the bridge cannot classify".
+fridge: raw meat, poultry, seafood, ground, variety, sausage, cured or cooked food), a lot whose
+stored or declared `foodType` is a safety type (D-093, below), or a meat or fish name
+`INGREDIENT_DB` does not know (see `unrecognized_food`). Messages call it "raw meat, poultry or
+fish, or a food the bridge cannot classify".
+
+- **`foodType` (D-093, owner decision after STRICT review 6).** One of `raw-meat`, `raw-poultry`,
+  `raw-seafood`, `cured-meat`, `cooked`, `produce`, `dairy`, `eggs`, `bread-grain`, `pantry`,
+  `condiment`. There is no "other" and no default. It is **required on `add_pantry_item` when the
+  name is not an exact or alias `INGREDIENT_DB` entry**: missing -> `needs_food_type` (zero writes,
+  `requestId` unspent). Chat sends it only when the user's own words make the type plain ("raw
+  chicken thighs" -> `raw-poultry`, "leftover adobo" -> `cooked`); otherwise it asks, and never
+  guesses (the tool description says the same). A known name needs no type. Ready-to-eat food the
+  user cooked belongs in `record_ready_food`, not here.
+  - The five **safety types** and their fridge limits: `raw-poultry` and `raw-seafood` 2 days,
+    `raw-meat` and `cured-meat` 3, `cooked` 4. A lot with one is a safety lot: storage and bought
+    date are stated (`needs_storage` / `needs_bought_date`), never the counter (`unsafe_storage`),
+    and refused in the fridge when already past the limit (`past_safety_limit`). In the fridge
+    `shelfLifeDays` is capped at the limit.
+  - The type is **stored on the record** as `foodType` (the one stored-shape change D-093 allows;
+    the app ignores it). For an unknown name it also sets `category` (`raw-*` / `cured-meat` /
+    `eggs` -> `Protein`, `cooked` -> `''`, `produce` -> `Vegetable`, `dairy` -> `Dairy`,
+    `bread-grain` -> `Grain`, `pantry` / `condiment` -> `Pantry`) and so `shelfLifeDays`
+    (`categoryShelfLife`), so the app's own read is as close to the type as the D-090 freeze allows.
+    An unknown name typed `pantry` or `condiment` is stored with `staple: false` (category Pantry
+    would otherwise read as a staple in the app). A known name keeps its DB category unless a safety
+    type is declared.
+  - **Names can only make it stricter.** `food_type_conflict` (zero writes, ask the user): a
+    non-safety type on an unknown name that the name words below read as raw meat, poultry, fish or
+    cured meat ("Pork mince" as `pantry`); or, on a known name, a type with a longer fridge limit than
+    the shared class ("Chicken Breast" as `cooked`, `raw-meat` or `produce`). A safety type on a
+    meat name is accepted, and the shorter of the type's and the name's limit applies ("Pork mince"
+    as `raw-meat` is 2-day ground).
+  - **Reads** (`get_inventory`, `pantrySafety`) take the strictest of the shared clock, the name clock
+    and the stored type's clock in the fridge, so a lot typed `raw-poultry` with a 30-day shelf life
+    and no category is expired on day 3.
+  - App edits keep the field: the app's pantry edits change the record in place
+    (`applyPantryStorage`, `updatePantryDate`) and `buildFirestorePayload()` saves the whole
+    `pantry` array, so unknown fields survive app saves and the whole-record sync merge. If the app
+    ever drops it, the bridge falls back to the shared and name rules.
 
 - **`add_pantry_item`** creates ONE lot shaped like the app's manual Add / grocery `buy_` path:
   `id` `buy_<ms>_<rand5>`; `name` (trimmed, used as given); `category` = the `INGREDIENT_DB` entry
@@ -621,14 +657,18 @@ poultry or fish, or a food the bridge cannot classify".
   catfish / hito, tanigue, lapu-lapu, maya-maya, milkfish, dalagang bukid, tulingan, swordfish,
   lobster, octopus, eel, herring; and (review 3 SF-2) tocino, tapa, pata, gizzard(s), oxtail,
   rabbit, quail; and (review 4) mutton, venison, carabao (whole cut, 3 days), goose, pheasant
-  (poultry, 2 days), crayfish, crawfish (seafood, 2 days). Sardines and anchovies are left out on purpose: they are commonly canned and kept
-  on the counter, so a name-only match would refuse a shelf-stable tin there. A match needs a stated storage and bought date, is never on the counter and is
-  stored as `Protein`. With Protein the shared limits place most of them ("Chicken wings", "Steak",
-  "Turkey", "Sausages", "Lamb chops", "Chicken liver", "Rib eye", "Spare ribs", "Scallops", "Fish
-  fillet", "Pork mince", "Chicken sausage", "Sliced ham" are accepted in the fridge). A name the
-  shared limits still cannot place (cod, mackerel, bratwurst, meatballs, venison...) is refused in
-  the fridge as `unrecognized_food` (it can be recorded in the freezer) instead of getting the
-  category default; the message does not suggest renaming the food.
+  (poultry, 2 days), crayfish, crawfish (seafood, 2 days); and (review 6 MF-4) cream dory, dory,
+  pangasius, basa, pompano, grouper, talaba, kani (seafood, 2 days), hen / cornish hen, pato
+  (poultry, 2 days), kambing (whole cut, 3 days), luncheon meat, deli meat, bologna (cured, 3 days),
+  and fillet / filet (fish or meat, the stricter 2 days). Sardines and anchovies are left out on purpose: they are commonly canned and kept
+  on the counter, so a name-only match would refuse a shelf-stable tin there. A match needs a stated
+  storage and bought date, is never on the counter, needs a safety `foodType` (D-093: no type is
+  `needs_food_type`, a non-safety type is `food_type_conflict`) and is stored with that type's
+  category (`Protein`). With a safety type every such name has a fridge limit, so since D-093 cod,
+  mackerel, bratwurst, meatballs, venison and the like **are recorded in the fridge** on the stricter
+  of the type's and the name's limit ("Cod fillet" as `raw-seafood`: 2 days). `unrecognized_food`
+  remains only for a lot with no type and no shared limit (an app-created lot) being moved into the
+  fridge by `update_pantry_item` or an undo.
 - **Names fail closed (review 5 MF-A, `src/operations/nameSafety.js`).** For a name `INGREDIENT_DB`
   does not know, ANY of the meat or fish words above anywhere in the name makes it a safety lot,
   whatever joins it to the rest ("w/", "+", "/", "-", ";", "(...)", "plus", "on", "n", or nothing):
@@ -639,37 +679,45 @@ poultry or fish, or a food the bridge cannot classify".
   meat word is cleared ONLY when:
   - a false-friend word comes **immediately after it as one phrase** (only spaces or hyphens
     between, optionally a sauce-style word: curry, bbq, barbecue, teriyaki, satay): sauce, stock,
-    broth, bouillon, powder, granules, gravy, cheese, mushroom, mayo/mayonnaise, flavored/flavoring,
-    bun, seasoning, rub, marinade, dressing, paste, oil, ketchup, chips, crackers, crisps, noodles,
-    ramen, milk, yogurt, cream, butter, eggs; and "balls" only after fish, squid, shrimp, prawn,
-    cuttlefish, lobster or crab ("Fish balls"; "Beef balls" stays raw beef). So "Steak sauce", "Fish
-    sauce", "Chicken stock", "Beef broth", "Goat cheese", "Oyster mushrooms", "Oyster sauce", "Tuna
-    mayo", "Chicken-flavored ramen", "Hamburger buns", "Eel sauce", "Quail eggs", "Shrimp paste",
-    "Mutton curry paste" pass; "Beef steak sauce", "Pork rib, oyster sauce", "Fish sauce chicken" do
-    not (another meat word, or a meat word with nothing after it, is still standing);
-  - a veggie word (veggie, vegan, vegetarian, meatless, meat-free, plant-based) comes just before it
-    in the same phrase (at most two words between, none of them a joining word such as and / with /
-    in / on / plus / n): "Vegan chicken nuggets", "Plant-based ground beef", "Veggie burger patties",
-    "Meatless meatballs" pass; "Chicken wings with vegan dip" does not;
-  - "dried" comes right before it ("Dried Fish (Tuyo)", "Dried squid"; "Chicken wings with dried
-    herbs" is still raw poultry);
+    broth, bouillon, powder, granules, gravy, cheese, mayo/mayonnaise, flavored/flavoring, bun,
+    seasoning, rub, marinade, dressing, paste, ketchup, chips, crackers, crisps, noodles, ramen,
+    yogurt; and "balls" only after fish, squid, shrimp, prawn, cuttlefish, lobster or crab ("Fish
+    balls"; "Beef balls" stays raw beef). The vague false friends **butter, oil, cream, milk, eggs,
+    mushroom clear only when they END the name** (review 6 should-fix): "Fish oil", "Quail eggs",
+    "Chicken eggs" pass; "Chicken butter masala", "Fish oil marinated tilapia", "Chicken mushroom
+    rice" do not. "Oyster mushroom(s)" clears wherever it stands. So "Steak sauce", "Fish sauce",
+    "Chicken stock", "Beef broth", "Goat cheese", "Oyster sauce", "Tuna mayo", "Chicken-flavored
+    ramen", "Hamburger buns", "Eel sauce", "Shrimp paste", "Mutton curry paste" pass; "Beef steak
+    sauce", "Pork rib, oyster sauce", "Fish sauce chicken" do not (another meat word, or a meat word
+    with nothing after it, is still standing);
+  - a veggie word (veggie, vegan, vegetarian, meatless, meat-free, plant-based) comes RIGHT before
+    it, with only ground / minced / burger / style allowed between (review 6 MF-3): "Vegan chicken
+    nuggets", "Plant-based ground beef", "Veggie burger patties", "Meatless meatballs" pass;
+    "Vegetarian-fed chicken thighs" and "Chicken wings with vegan dip" do not;
+  - "dried" / "dehydrated" comes right before a **fish or seafood** word (review 6 should-fix):
+    "Dried Fish (Tuyo)", "Dried squid" pass; "Dried pork", "Dried chicken", "Dried beef strips" and
+    "Chicken wings with dried herbs" do not;
+  - canned / tinned / jarred stands right next to it (review 6 MF-2): right before it with at most
+    two plain words between ("Canned corned beef", "Canned pork and beans", "Canned tuna flakes"), or
+    right after it as "(canned)" / "in can" with at most two plain words between ("Tuna (canned)",
+    "Chicken thighs (canned)", "Chicken thighs in a can"). A joining word (and, with, in, on, plus,
+    ...) or a sauce word between blocks it, and a preserved word elsewhere in the name clears
+    nothing: "Canned corn and chicken thighs", "Raw chicken (jarred sauce)", "Chicken with rice
+    (canned)" are raw poultry;
   - it is part of a fixed non-meat form: "lamb's lettuce" (straight or typographic apostrophe),
     "hearts of palm", "artichoke / palm / celery / romaine / lettuce hearts", "gooseberries". The
     rest of the name is still read ("Artichoke hearts with chicken" is raw poultry).
-  A name containing **canned, tinned or jarred** is not a raw safety lot (the shared exclusion
-  behaviour, kept as is). No other shared exclusion word (beans, tofu, eggs, lentils) clears a meat
-  word any more.
+  No shared exclusion word (canned anywhere, beans, tofu, eggs, lentils) clears a meat word on its
+  own any more.
   Several of these names ("... BBQ sauce", "... oyster sauce", "... seasoning") are condiments to the
   shared `stockFoodClass`, so the shared rules give them no fridge limit: they are refused in the
   fridge (`unrecognized_food`) and can be recorded in the freezer.
-- **Accepted friction (review 5 should-fix, by design, no allowlist).** Shelf-stable meat or fish
-  named without saying so, such as "Mackerel in tomato sauce", "Pork and beans", "Vienna sausage" or
-  "Liver spread", is read as raw protein: refused on the counter (`unsafe_storage`), and asked for a
-  storage and bought date. **Workaround:** have the user say canned, tinned or jarred in the name
-  ("Canned pork and beans", "Jarred liver spread"), which records it on the counter. An unrecognised
-  fish such as "Cod fillet" is refused in the fridge by design (`unrecognized_food`: the shared rules
-  have no fridge limit to read it by); it can be recorded in the freezer, or the user records it in
-  the app.
+- **Accepted friction (review 5 should-fix, D-093, by design, no allowlist).** Shelf-stable meat or
+  fish named without saying so, such as "Mackerel in tomato sauce", "Pork and beans", "Vienna
+  sausage", "Liver spread", "Beef jerky" or "Bacon bits", reads as meat: typed `pantry` it is
+  `food_type_conflict`, typed `cured-meat` it is refused on the counter (`unsafe_storage`).
+  **Workaround:** have the user say canned, tinned or jarred next to the meat word ("Canned pork and
+  beans", "Jarred liver spread"), which records it on the counter, or record it in the app.
 - **The stricter fridge limit wins, on writes and reads (review 4 MF-2, review 5 MF-B/MF-C).** Where
   the shared rule is missing or looser than the bridge's name-only rule, the bridge uses the
   name-only clock (`stricterNameClock` / `fridgeClock` in `nameSafety.js`): "Pork mince", "Lamb
@@ -687,9 +735,19 @@ poultry or fish, or a food the bridge cannot classify".
   fridge, past the name-only clock the lot reads `expired` / `past-safety-limit`, not usable; with no
   bought date `expired` / `no-bought-date`; otherwise `daysLeft` is the sooner of the two clocks (a
   printed date never outruns it). This only ever makes the read stricter. One exception keeps parity
-  with the app: where the shared rules read the lot as a cooked leftover ("Chicken Curry", 4 days),
-  `get_inventory` keeps the shared verdict; the write paths still use the stricter raw clock there,
-  because a raw "Chicken adobo cut" also matches the shared cooked words. A stored storage of
+  with the app: where the shared rules read the lot as a cooked leftover AND the name says "cooked"
+  or "leftover(s)", or the stored `foodType` is `cooked`, the name words yield to the shared 4-day
+  rule on read ("Cooked chicken adobo", "Leftover pork stew"). Dish words alone (adobo, curry, stew,
+  soup) no longer yield (review 6 MF-1), because they also name raw cuts: "Chicken adobo cut",
+  "Chicken for curry", "Raw chicken for adobo" and "Pork mince for curry" bought on D0 read expired
+  on D+3, "Pork adobo cut" on D+4, whether chat or the app created them. **Behaviour change:** a
+  "Chicken Curry" lot with no `foodType` (app-created) now runs on the raw poultry clock (the
+  parity fixture's daysLeft moves from -1 to -3; intended); typed `cooked` it gets the 4-day rule. A
+  chat-registered "Chicken Curry" typed `cooked` keeps the write path's stricter clock (the write
+  paths never yield): its `shelfLifeDays` is capped at the 2-day poultry name limit, a bought date 3
+  days back is refused (`past_safety_limit`), and on read it shows "estimated window passed" from
+  D+3 until the 4-day limit expires it on D+5 (stricter only; recorded as a TASK-099 finding).
+  Ready-to-eat food the user cooked belongs in `record_ready_food`. A stored storage of
   "Fridge" in any case (e.g. "Fridge", " FRIDGE ") is read as the fridge for the safety verdict only
   (stricter: the shared rules would skip the fridge limits); the item still reports the stored value
   and nothing is written. "Freezer" or "Counter" in another case is not normalised (that could only
@@ -714,8 +772,14 @@ poultry or fish, or a food the bridge cannot classify".
   printed-date input). A different day or storage, or two different printed dates, is a new lot.
 - **`update_pantry_item`** changes only `storage`, `purchaseDate` (`boughtDate`, or `thawedToday`
   = household day), `expiryDate` / `dateMode` (`printedDate`; `null` clears both and the kind),
-  `printedDateKind` (a new printed date is use-by unless `best-before` is sent) and, when a lot
-  leaves the freezer for the fridge, `shelfLifeDays` (capped, below). `thawedToday` is only valid
+  `printedDateKind` (a new printed date is use-by unless `best-before` is sent), `foodType` (D-093)
+  and, when a lot leaves the freezer for the fridge or gets a safety type in the fridge,
+  `shelfLifeDays` (capped at the fridge life / the type's limit). **`foodType` only ever gets the
+  same or stricter:** a type that conflicts with the name, or that would raise the fridge limit the
+  bridge read applies (`readFridgeLimit`; e.g. `raw-poultry` -> `raw-meat` / `cooked` / `pantry`, or
+  any non-safety type on an untyped meat name), is `food_type_conflict` (zero writes, `requestId`
+  unspent); `raw-meat` -> `cured-meat` (equal) and `raw-meat` -> `raw-poultry` (stricter) are made,
+  and an untyped name with no limit may gain a safety type. `thawedToday` is only valid
   with `storage: 'fridge'` on a lot recorded in the freezer. Unknown / tombstoned ids are
   `not_found`; lots `get_inventory` flags `invalid-record` are `invalid_record`. Values already as
   asked -> `unchanged: true`, no user document write (the request record is still kept, like
@@ -779,9 +843,11 @@ poultry or fish, or a food the bridge cannot classify".
     a safety lot with no bought date, past its limit, or not usable as if in the fridge
     (`unknown_bought_date` / `past_safety_limit` / `not_usable`). A storage sent with any date field,
     and a later or cleared printed date on a lot already past its estimate or best-before, are still
-    refused.
+    refused. **D-093:** the exception applies only to a name `INGREDIENT_DB` knows, or a lot with a
+    stored `foodType` (or one sent in the same call, which still counts as storage-only); an untyped
+    unknown name is never placed this way (`unsafe_edit`).
 - **Results** state back `item` = the `get_inventory` item for the stored record (same `safety`
-  computation) plus `shelfLifeDays`, and `storageSource`; `add_pantry_item` adds `prepared`,
+  computation) plus `shelfLifeDays` and `foodType` (or `null`), and `storageSource`; `add_pantry_item` adds `prepared`,
   `update_pantry_item` adds `unchanged` and `thawed`.
 - **Undo.** `undo_request` removes an added lot with a fresh tombstone and restores an edited lot's
   earlier values, `shelfLifeDays` included (TASK-095 planner, unchanged), refusing `changed_since`
@@ -795,7 +861,9 @@ poultry or fish, or a food the bridge cannot classify".
   the fridge, a safety lot left in the fridge past the stricter name-only limit while the shared
   read calls it usable (review 4), a safety lot that is not usable for any reason going back into the freezer, or a lot
   that is not usable, or carries a warning (expired, unknown, past its estimate), coming back
-  usable or clean (the `readsSaferThan` rule `update_pantry_item` also applies). Chat tells the user to check the item in the app. A
+  usable or clean (the `readsSaferThan` rule `update_pantry_item` also applies), or (D-093) a lot
+  going back to a food type with a longer fridge limit, or none ("raw-poultry" back to "cooked", or
+  a newly typed lot back to no type). An undo to an equal limit is made. Chat tells the user to check the item in the app. A
   same-day undo of a mistaken thaw still works. Undo of `add_pantry_item` (a removal) is unchanged.
 
 ### Known gaps (TASK-099)
@@ -812,13 +880,12 @@ poultry or fish, or a food the bridge cannot classify".
   recognised on the way out of the freezer by its ready-food freezer `shelfLifeDays` (90), whatever
   the raw item's life; any lot whose shelf life is 90 for another reason is treated the same way
   (the fridge cap only shortens its life, the stricter outcome).
-- **Name-only meat and fish words are a list, not a classifier.** The bridge's extra words (above)
-  catch common names; a raw meat or fish name using none of them and not in the ingredient list is
-  not asked about: it gets the inferred storage (usually none, so chat asks), may go on the counter,
-  and with no stated bought date is assumed bought today. Cod, mackerel, bratwurst, meatballs and
-  similar have no shared fridge limit, so they are recorded only in the freezer from chat. A name
-  that says canned, tinned or jarred anywhere is never a raw safety lot (review 5 kept the shared
-  exclusion as specified), so "Chicken wings with canned beans" is not asked about.
+- **Name-only meat and fish words are a list, not a classifier** (closed for chat writes by D-093).
+  Every name the ingredient list does not know must now carry a `foodType`, so a raw meat or fish
+  name the word lists miss is asked about (`needs_food_type`) and, typed by the user's words, follows
+  its type's rules. The word lists only tighten that (and guard app-created lots, which have no
+  type): an app-created raw meat name using none of the words is still read by the shared rules
+  alone.
 - **A freeze then thaw restarts the fridge clock** (review SF5, corrected in review 3 SF-1). No
   storage history is kept, so a fridge lot moved to the freezer and back to the fridge with
   `thawedToday` gets a fresh fridge clock from the thaw day, even if it spent most of its fridge
