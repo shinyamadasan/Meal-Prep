@@ -7,7 +7,7 @@
       "PASS 3 Plan a meal-prep batch (from Home) (4 taps)",
       "PASS 4 I just shopped (2 taps)",
       "PASS 5 We're out of X (egg ranks Eggs first) (3 taps)",
-      "PASS 6 Make a sauce / prepped ingredient (4 taps)",
+      "PASS 6 Make a sauce / cooked prep-ahead (4 taps)",
       "PASS 7 Find a flavor (1 taps)",
       "PASS 8 Shop without a plan (2 taps)",
       "PASS 9 Flavor authoring: add, edit, delete, undo, style filter, starters (4 taps)",
@@ -30,19 +30,23 @@
       "PASS 26 Use-soon ready food offers Eat 1, not Cook (1 taps)",
       "PASS 27 Expired lot sheet never offers Cook with it (2 taps)",
       "PASS 28 Made it defaults copy openPrepareFlavorDialog()",
-      "PASS 29 Nits: Replace batch label, Kitchen filter resets, no doubled \"with\""
+      "PASS 29 Nits: Replace batch label, Kitchen filter resets, no doubled \"with\"",
+      "PASS 30 Prepared-raw pantry lots count as stock and show in attention",
+      "PASS 31 Cooked prep-aheads land in Ready food with portions, a date and Eat 1",
+      "PASS 32 Marinating raw chicken preserves its bought date and fridge clock",
+      "PASS 33 Made it Undo restores only its own writes in every path"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2169,
+    "textSamples": 2498,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat 1\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1299,
+    "uiSamples": 1471,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -52,16 +56,16 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 64,
+        "samples": 76,
         "min": {
           "kind": "badge",
-          "el": "#kitchen-badge \"6\"",
+          "el": "#kitchen-badge \"7\"",
           "ratio": 6.61,
           "at": "home"
         }
       },
       "focus": {
-        "samples": 1142,
+        "samples": 1294,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -70,7 +74,7 @@
         }
       },
       "selected": {
-        "samples": 34,
+        "samples": 36,
         "min": {
           "kind": "selected",
           "el": "button \"Quick cook\"",
@@ -79,7 +83,7 @@
         }
       },
       "border": {
-        "samples": 48,
+        "samples": 54,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -97,7 +101,7 @@
         }
       }
     },
-    "tapSamples": 1142,
+    "tapSamples": 1294,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -114,7 +118,7 @@
       "PASS 3 Plan a meal-prep batch (from Home) (4 taps)",
       "PASS 4 I just shopped (2 taps)",
       "PASS 5 We're out of X (egg ranks Eggs first) (3 taps)",
-      "PASS 6 Make a sauce / prepped ingredient (4 taps)",
+      "PASS 6 Make a sauce / cooked prep-ahead (4 taps)",
       "PASS 7 Find a flavor (1 taps)",
       "PASS 8 Shop without a plan (2 taps)",
       "PASS 9 Flavor authoring: add, edit, delete, undo, style filter, starters (4 taps)",
@@ -137,19 +141,23 @@
       "PASS 26 Use-soon ready food offers Eat 1, not Cook (1 taps)",
       "PASS 27 Expired lot sheet never offers Cook with it (2 taps)",
       "PASS 28 Made it defaults copy openPrepareFlavorDialog()",
-      "PASS 29 Nits: Replace batch label, Kitchen filter resets, no doubled \"with\""
+      "PASS 29 Nits: Replace batch label, Kitchen filter resets, no doubled \"with\"",
+      "PASS 30 Prepared-raw pantry lots count as stock and show in attention",
+      "PASS 31 Cooked prep-aheads land in Ready food with portions, a date and Eat 1",
+      "PASS 32 Marinating raw chicken preserves its bought date and fridge clock",
+      "PASS 33 Made it Undo restores only its own writes in every path"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2169,
+    "textSamples": 2498,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
       "ratio": 4.8,
       "at": "home"
     },
-    "uiSamples": 1299,
+    "uiSamples": 1471,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -159,16 +167,16 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 64,
+        "samples": 76,
         "min": {
           "kind": "badge",
-          "el": "#kitchen-badge \"6\"",
+          "el": "#kitchen-badge \"7\"",
           "ratio": 5.3,
           "at": "home"
         }
       },
       "focus": {
-        "samples": 1142,
+        "samples": 1294,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -177,7 +185,7 @@
         }
       },
       "selected": {
-        "samples": 34,
+        "samples": 36,
         "min": {
           "kind": "selected",
           "el": "button \"All 9\"",
@@ -186,7 +194,7 @@
         }
       },
       "border": {
-        "samples": 48,
+        "samples": 54,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -204,7 +212,7 @@
         }
       }
     },
-    "tapSamples": 1142,
+    "tapSamples": 1294,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -221,7 +229,7 @@
       "PASS 3 Plan a meal-prep batch (from Home) (4 taps)",
       "PASS 4 I just shopped (2 taps)",
       "PASS 5 We're out of X (egg ranks Eggs first) (3 taps)",
-      "PASS 6 Make a sauce / prepped ingredient (4 taps)",
+      "PASS 6 Make a sauce / cooked prep-ahead (4 taps)",
       "PASS 7 Find a flavor (1 taps)",
       "PASS 8 Shop without a plan (2 taps)",
       "PASS 9 Flavor authoring: add, edit, delete, undo, style filter, starters (4 taps)",
@@ -244,19 +252,23 @@
       "PASS 26 Use-soon ready food offers Eat 1, not Cook (1 taps)",
       "PASS 27 Expired lot sheet never offers Cook with it (2 taps)",
       "PASS 28 Made it defaults copy openPrepareFlavorDialog()",
-      "PASS 29 Nits: Replace batch label, Kitchen filter resets, no doubled \"with\""
+      "PASS 29 Nits: Replace batch label, Kitchen filter resets, no doubled \"with\"",
+      "PASS 30 Prepared-raw pantry lots count as stock and show in attention",
+      "PASS 31 Cooked prep-aheads land in Ready food with portions, a date and Eat 1",
+      "PASS 32 Marinating raw chicken preserves its bought date and fridge clock",
+      "PASS 33 Made it Undo restores only its own writes in every path"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2128,
+    "textSamples": 2453,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat 1\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1273,
+    "uiSamples": 1445,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -266,16 +278,16 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 64,
+        "samples": 76,
         "min": {
           "kind": "badge",
-          "el": "#kitchen-badge \"6\"",
+          "el": "#kitchen-badge \"7\"",
           "ratio": 6.61,
           "at": "home"
         }
       },
       "focus": {
-        "samples": 1118,
+        "samples": 1270,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -284,7 +296,7 @@
         }
       },
       "selected": {
-        "samples": 33,
+        "samples": 35,
         "min": {
           "kind": "selected",
           "el": "button \"Quick cook\"",
@@ -293,7 +305,7 @@
         }
       },
       "border": {
-        "samples": 47,
+        "samples": 53,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -311,7 +323,7 @@
         }
       }
     },
-    "tapSamples": 1118,
+    "tapSamples": 1270,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -328,7 +340,7 @@
       "PASS 3 Plan a meal-prep batch (from Home) (4 taps)",
       "PASS 4 I just shopped (2 taps)",
       "PASS 5 We're out of X (egg ranks Eggs first) (3 taps)",
-      "PASS 6 Make a sauce / prepped ingredient (4 taps)",
+      "PASS 6 Make a sauce / cooked prep-ahead (4 taps)",
       "PASS 7 Find a flavor (1 taps)",
       "PASS 8 Shop without a plan (2 taps)",
       "PASS 9 Flavor authoring: add, edit, delete, undo, style filter, starters (4 taps)",
@@ -351,19 +363,23 @@
       "PASS 26 Use-soon ready food offers Eat 1, not Cook (1 taps)",
       "PASS 27 Expired lot sheet never offers Cook with it (2 taps)",
       "PASS 28 Made it defaults copy openPrepareFlavorDialog()",
-      "PASS 29 Nits: Replace batch label, Kitchen filter resets, no doubled \"with\""
+      "PASS 29 Nits: Replace batch label, Kitchen filter resets, no doubled \"with\"",
+      "PASS 30 Prepared-raw pantry lots count as stock and show in attention",
+      "PASS 31 Cooked prep-aheads land in Ready food with portions, a date and Eat 1",
+      "PASS 32 Marinating raw chicken preserves its bought date and fridge clock",
+      "PASS 33 Made it Undo restores only its own writes in every path"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2128,
+    "textSamples": 2453,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
       "ratio": 4.8,
       "at": "home"
     },
-    "uiSamples": 1273,
+    "uiSamples": 1445,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -373,16 +389,16 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 64,
+        "samples": 76,
         "min": {
           "kind": "badge",
-          "el": "#kitchen-badge \"6\"",
+          "el": "#kitchen-badge \"7\"",
           "ratio": 5.3,
           "at": "home"
         }
       },
       "focus": {
-        "samples": 1118,
+        "samples": 1270,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -391,7 +407,7 @@
         }
       },
       "selected": {
-        "samples": 33,
+        "samples": 35,
         "min": {
           "kind": "selected",
           "el": "button \"All 9\"",
@@ -400,7 +416,7 @@
         }
       },
       "border": {
-        "samples": 47,
+        "samples": 53,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -418,7 +434,7 @@
         }
       }
     },
-    "tapSamples": 1118,
+    "tapSamples": 1270,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",

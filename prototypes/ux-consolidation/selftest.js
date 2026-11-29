@@ -206,7 +206,7 @@ function measure() {
       await expectText(page.locator('#toast-msg'), /Out of Eggs · added to Shop/);
     });
 
-    await job('6 Make a sauce / prepped ingredient', 4, async () => {
+    await job('6 Make a sauce / cooked prep-ahead', 4, async () => {
       await nav('Cook').click();
       await btn('Sauces & prep').click();
       await btn('Made a batch of Chili-Garlic Oil').click();
@@ -223,8 +223,9 @@ function measure() {
       await btn(/^Prepped/, false).click();
       const chili = await page.locator('main .row', { hasText: 'Chili-Garlic Oil' }).textContent();
       if (!/no use-by date/.test(chili) || /d left|Today|Expired/.test(chili)) throw new Error('sauce got an inferred date: ' + chili.replace(/\s+/g, ' '));
-      await expectText(page.locator('main .row', { hasText: 'Boiled eggs' }), /4d left/);
       await snap('kitchen-prepped'); await shot('proto-07-kitchen');
+      await btn(/^Ready/, false).click();
+      await expectText(page.locator('main .row', { hasText: 'Boiled eggs' }), /4d left/);
     });
 
     await job('7 Find a flavor', 1, async () => {
@@ -561,7 +562,11 @@ function measure() {
       await btn('Prep-aheads ↓ (cooked rice, garlic…)').click();
       await btn('Made Fried garlic bits').click();
       await expectText(page.locator('#mq'), /^6$/);
-      if ((await opts()).join() !== 'Fridge,Freezer,Pantry') throw new Error('prep-ahead places: ' + (await opts()));
+      if ((await opts()).join() !== 'Fridge,Freezer') throw new Error('cooked prep-ahead places: ' + (await opts()));
+      await closeSheet();
+      await btn('Made Chopped onions').click();
+      await expectText(page.locator('#mq'), /^6$/);
+      if ((await opts()).join() !== 'Fridge,Freezer,Pantry') throw new Error('raw prep-ahead places: ' + (await opts()));
       await closeSheet();
     });
 
@@ -584,6 +589,120 @@ function measure() {
       await page.locator('main').getByRole('button', { name: /^Review \d/ }).click(); // a link that asks for the filter still sets it
       if (!(await btn('Show all').count())) throw new Error('Home › Review did not open the filter');
       await btn('Show all').click();
+    });
+
+    const openPrepAheads = async () => {
+      await nav('Cook').click();
+      await btn('Sauces & prep').click();
+      await btn('Prep-aheads ↓ (cooked rice, garlic…)').click();
+    };
+    const kitchenRow = name => page.locator('main .row', { hasText: name });
+    const localDate = days => page.evaluate(offset => {
+      const date = new Date();
+      date.setDate(date.getDate() + offset);
+      return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+    }, days);
+    const openMarinatedChicken = async () => {
+      await btn('Made Marinated chicken').click();
+      await btn(/^Chicken thigh.*Bought/, false).click();
+    };
+
+    await job('30 Prepared-raw pantry lots count as stock and show in attention', 0, async () => {
+      await reset(); await openPrepAheads();
+      if (!(await page.evaluate(() => haveLot('Minced garlic')?.prepared))) throw new Error('seeded minced garlic is missing from pantry stock');
+      await btn('Made Chopped onions').click();
+      await page.getByLabel('Use by (optional)').fill(await localDate(1));
+      await btn('Save to Kitchen').click();
+      await nav('Kitchen').click(); await btn(/^Prepped/, false).click();
+      await expectText(kitchenRow('Chopped onions'), /6 cups · Fridge\s*Prepped\s*1d left/);
+      const counted = await page.evaluate(() => {
+        const lot = S.ing.find(i => i.name === 'Chopped onions');
+        return lot?.prepared && haveLot(lot.name) === lot && !S.prepped.some(p => p.name === lot.name);
+      });
+      if (!counted) throw new Error('chopped onions failed the pantry stock check');
+      await btn(/use soon/, false).click();
+      await expectText(kitchenRow('Chopped onions'), /Prepped ingredient/);
+      await snap('prepared-raw-attention');
+      await page.evaluate(() => { S.ing.find(i => i.name === 'Chopped onions').days = -1; render(); });
+      await expectText(kitchenRow('Chopped onions'), /past its use-by/);
+      if (await page.evaluate(() => haveLot('Chopped onions')?.name === 'Chopped onions')) throw new Error('expired prepared pantry lot still counts');
+    });
+
+    await job('31 Cooked prep-aheads land in Ready food with portions, a date and Eat 1', 0, async () => {
+      await reset(); await openPrepAheads();
+      await btn('Made Boiled eggs').click();
+      await expectText(sheet, /Kitchen › Ready/);
+      await page.getByLabel('Use by (optional)').fill(await localDate(1));
+      await btn('Save to Kitchen').click();
+      await nav('Kitchen').click(); await btn(/^Prepped/, false).click();
+      if (await kitchenRow('Boiled eggs').count()) throw new Error('cooked prep-ahead also in Prepped');
+      await btn(/^Ready/, false).click();
+      await expectText(kitchenRow('Boiled eggs'), /6 portions · Fridge\s*1d left/);
+      await snap('cooked-prep-ahead-ready'); await shot('proto-27-cooked-prep-ahead');
+      await btn(/use soon/, false).click();
+      await kitchenRow('Boiled eggs').getByRole('button', { name: 'Eat 1 portion of Boiled eggs' }).click();
+      await expectText(kitchenRow('Boiled eggs'), /5 portions/);
+    });
+
+    await job('32 Marinating raw chicken preserves its bought date and fridge clock', 0, async () => {
+      await reset(); await openPrepAheads();
+      await openMarinatedChicken();
+      await page.getByLabel('How much? (kg)').fill('0.5');
+      await page.getByLabel('Use by (optional)').fill(await localDate(10));
+      await snap('made-raw-protein');
+      await btn('Save to Kitchen').click();
+      await nav('Kitchen').click(); await btn(/^Prepped/, false).click();
+      await expectText(kitchenRow('Marinated chicken'), /½ kg · Fridge\s*Prepped\s*1d left/);
+      await kitchenRow('Marinated chicken').locator('.row-main').click();
+      const bought = await localDate(-1);
+      await expectText(sheet, new RegExp('Clock from the chicken bought ' + bought));
+      await snap('prepared-raw-clock'); await shot('proto-28-prepared-raw-clock');
+      const [source, result] = await page.evaluate(() => ['Chicken thigh', 'Marinated chicken'].map(name => S.ing.find(i => i.name === name)));
+      if (source.amt !== 0.5 || result.purchaseDate !== source.purchaseDate || result.foodType !== source.foodType || result.days !== source.days) {
+        throw new Error('raw input amount or its original clock was lost');
+      }
+      await closeSheet();
+    });
+
+    await job('33 Made it Undo restores only its own writes in every path', 0, async () => {
+      await reset(); await openPrepAheads();
+      const stock = () => page.evaluate(() => JSON.stringify([S.ing, S.ready, S.prepped]));
+      const before = await stock();
+      const undoMade = async () => {
+        if (await stock() === before) throw new Error('Made it did not change stock');
+        await page.locator('#toast-undo').click();
+        if (await stock() !== before) throw new Error('Made it Undo failed to restore the original stock');
+      };
+      for (const [label, save] of [
+        ['Made a batch of Chili-Garlic Oil', 'Save to Kitchen'],
+        ['Replace batch of Soy-Calamansi', 'Replace batch'],
+        ['Made Boiled eggs', 'Save to Kitchen'],
+        ['Replace batch of Cooked rice', 'Replace batch']
+      ]) {
+        await btn(label).click(); await btn(save).click(); await undoMade();
+      }
+      await openMarinatedChicken(); await btn('Save to Kitchen').click();
+      if (await page.evaluate(() => S.ing.some(i => i.name === 'Chicken thigh'))) throw new Error('used-up raw lot was not removed');
+      await undoMade();
+      for (const [name, preparation, destination] of [
+        ['Diced peppers', 'Prepped, still raw', 'Prepped'],
+        ['Roast potatoes', 'Cooked, ready to eat', 'Ready']
+      ]) {
+        await btn('Made another prep-ahead').click();
+        await page.getByLabel('What did you make?').fill(name);
+        await btn('Continue').click();
+        await snap('classify-prep-ahead');
+        await btn(new RegExp('^' + preparation), false).click();
+        if (destination === 'Prepped') await btn('No raw meat, poultry or seafood').click();
+        await btn('Save to Kitchen').click();
+        await expectText(page.locator('#toast-msg'), new RegExp(name + ' saved to Kitchen › ' + destination));
+        await btn('Made another prep-ahead').click();
+        await page.getByLabel('What did you make?').fill(name);
+        await btn('Continue').click();
+        await expectText(sheet, new RegExp('Kitchen › ' + destination));
+        await closeSheet();
+        await undoMade();
+      }
     });
 
     // Extra screens for measurement only.
