@@ -11,6 +11,7 @@ import { getFirestoreAccessToken } from './auth.js';
 import { commitRequestWrite, getRequestDocument, getRequestRecord, getUserDocument, RequestAlreadyRecordedError, RevisionConflictError } from './firestore.js';
 import { AmbiguousError, InsufficientServingsError, InsufficientStockError, NotFoundError, ValidationError } from './errors.js';
 import * as inventory from './operations/inventory.js';
+import * as pantryItems from './operations/pantryItems.js';
 import * as readyFood from './operations/readyFood.js';
 import * as requests from './operations/requests.js';
 import { householdDayFromEnv } from './householdDay.js';
@@ -108,6 +109,24 @@ const MARK_IN_STOCK_ANNOTATIONS = {
 // replay (same revision) is a revision_conflict with zero mutation; a call with the new revision is
 // a different call, not a replay.
 const SET_QUANTITY_ANNOTATIONS = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: true,
+  openWorldHint: false
+};
+
+// add_pantry_item (TASK-099) creates one new lot with a fresh id on every applied call, so it is not
+// idempotent across different requestIds; it never removes or overwrites anything.
+const ADD_PANTRY_ITEM_ANNOTATIONS = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false
+};
+
+// update_pantry_item (TASK-099) overwrites storage and dates (destructive); the same arguments give
+// the same record, so repeating it adds no further effect.
+const UPDATE_PANTRY_ITEM_ANNOTATIONS = {
   readOnlyHint: false,
   destructiveHint: true,
   idempotentHint: true,
@@ -244,6 +263,43 @@ function addStockInputSchema() {
   });
 }
 
+// TASK-099: add_pantry_item / update_pantry_item. Shapes are typed for the public schema; the
+// operation repeats every rule (operations/pantryItems.js) before and after the read.
+const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function addPantryItemInputSchema() {
+  return z.strictObject({
+    name: z.string().min(1).max(pantryItems.MAX_NAME_LENGTH).refine((value) => value.trim().length > 0),
+    quantity: z.number().finite().positive().optional(),
+    unit: z.string().min(1).max(pantryItems.MAX_UNIT_LENGTH).refine((value) => value.trim().length > 0).optional(),
+    storage: z.enum(pantryItems.PANTRY_STORAGE).optional(),
+    boughtDate: z.string().regex(CALENDAR_DAY).optional(),
+    printedDate: z.string().regex(CALENDAR_DAY).optional(),
+    printedDateKind: z.enum(pantryItems.PRINTED_DATE_KINDS).optional(),
+    staple: z.boolean().optional(),
+    level: z.enum(pantryItems.STOCK_LEVELS).optional(),
+    prepared: z.boolean().optional(),
+    confirmNewLot: z.boolean().optional(),
+    foodType: z.enum(pantryItems.FOOD_TYPES).optional(),
+    requestId: requestIdSchema(),
+    expectedRevision: z.number().int().nonnegative()
+  });
+}
+
+function updatePantryItemInputSchema() {
+  return z.strictObject({
+    ingredientId: z.string().min(1).refine((value) => value.trim().length > 0),
+    storage: z.enum(pantryItems.PANTRY_STORAGE).optional(),
+    boughtDate: z.string().regex(CALENDAR_DAY).optional(),
+    printedDate: z.string().regex(CALENDAR_DAY).nullable().optional(),
+    printedDateKind: z.enum(pantryItems.PRINTED_DATE_KINDS).optional(),
+    thawedToday: z.literal(true).optional(),
+    foodType: z.enum(pantryItems.FOOD_TYPES).optional(),
+    requestId: requestIdSchema(),
+    expectedRevision: z.number().int().nonnegative()
+  });
+}
+
 // TASK-095: requestId names the request to undo; undoRequestId is this undo's own id.
 function undoRequestInputSchema() {
   return z.strictObject({
@@ -298,6 +354,11 @@ function inventoryReadItemSchema() {
     printedDateKind: z.string().nullable(),
     safety: safetySchema()
   });
+}
+
+// TASK-099: the pantry-item tools state back the get_inventory item plus the stored shelf life.
+function pantryItemReadBackSchema() {
+  return inventoryReadItemSchema().extend({ shelfLifeDays: z.number().nullable(), foodType: z.enum(pantryItems.FOOD_TYPES).nullable() });
 }
 
 function readyFoodReadItemSchema() {
@@ -632,6 +693,112 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
   );
 
   server.registerTool(
+    'add_pantry_item',
+    {
+      title: 'Add a pantry item',
+      description: 'Register ONE new pantry lot the user explicitly asked to record: a grocery purchase, or (prepared: true) a ' +
+        'prepared ingredient such as frozen minced garlic or chopped onions. It creates a new record the same way the app\'s ' +
+        'own Add does and never changes an existing lot (to add to an existing lot use add_stock). name is used exactly as ' +
+        'given; the app\'s ingredient list (exact name) supplies shelf life, default unit and the staple flag, and the ' +
+        'category (exact name or alias). ' +
+        'foodType (raw-meat, raw-poultry, raw-seafood, cured-meat, cooked, produce, dairy, eggs, bread-grain, pantry, ' +
+        'condiment) says what kind of food it is. It is REQUIRED when the ingredient list does not know the name (by name or ' +
+        'alias): on needs_food_type ask the user what kind of food it is, listing the choices. Send foodType only when the ' +
+        'user\'s own words make the type plain ("raw chicken thighs" -> raw-poultry, "leftover adobo" -> cooked); otherwise ask; ' +
+        'never guess, and there is no "other". Ready-to-eat cooked food belongs in record_ready_food, not here. Cooked dishes ' +
+        'containing meat or fish are held to the raw clock in the pantry: a name that names raw poultry, fish or meat ' +
+        '("Chicken curry", "Cooked chicken adobo", "Leftover pork stew") gets the raw fridge limit (2 days poultry and fish, 3 ' +
+        'meat) even with foodType "cooked" and whatever cooked or leftover words it has; use record_ready_food for ' +
+        'ready-to-eat cooked food. For a name the bridge does not recognise, the declared foodType governs, so ask the user ' +
+        'when unsure. ' +
+        'In the fridge, a canned or shelf name the ingredient list knows whose words read as meat or fish ("Tuna flakes", ' +
+        '"Corned beef", "Beef cubes") also needs foodType (an opened can is "cooked"). On unreadable_name (the name mixes ' +
+        'Latin letters with Cyrillic or Greek look-alikes) ask the user to retype the name. ' +
+        'raw-meat, raw-poultry, raw-seafood, cured-meat and cooked follow the raw meat rules below and their fridge limit ' +
+        '(2 days poultry and seafood, 3 meat and cured meat, 4 cooked); the name can only make it stricter. ' +
+        'food_type_conflict means the type does not match the name (for example "pantry" for a name that reads as raw meat, ' +
+        'or "cooked" for Chicken Breast): ask the user what it is, or ask them to record it in the app. ' +
+        'boughtDate defaults to today on the household calendar; a future boughtDate is refused. storage: send it when the ' +
+        'user said it; otherwise it is inferred from the ingredient list and the result says storageSource "inferred": tell ' +
+        'the user ("stored in the fridge - say if not"). For raw meat, poultry, fish, other foods with a fridge safety limit ' +
+        'and foods the bridge cannot classify, storage and bought date are never guessed: on needs_storage or ' +
+        'needs_bought_date ask the user (use today only if they said "today" or "just bought"); they are never kept on the ' +
+        'counter (unsafe_storage). A fridge lot already past its fridge safety limit is refused (past_safety_limit), and so ' +
+        'is a printed date that ends after that limit (unsafe_printed_date). A meat or fish word directly after canned or ' +
+        'tinned ("Canned corned beef", "Tuna (canned)"), or a fish word after jarred, is not treated as raw meat, unless the ' +
+        'name also says raw, uncooked or fresh. On unrecognized_food, unsafe_storage or unsafe_printed_date, ask for the ingredient\'s name as the app lists it, or ask the user to check ' +
+        'the item in the app. A prepared ingredient needs storage (fridge or freezer); in the freezer with no printed date ' +
+        'it gets the ready-food freezer life, in the fridge the ready-food fridge life, never longer than the raw ' +
+        'ingredient\'s; this tool ' +
+        'does NOT deduct the raw ingredients used. printedDate is the date printed on the pack (printedDateKind "use-by", ' +
+        'the default, or "best-before"). staple: true makes it a staple tracked by level (default "full"). If the same ' +
+        'item with the same bought date, storage and printed date is already recorded, the result is ambiguous with its ' +
+        'ingredientId: ask the user, then use add_stock on that lot (offered only when neither lot has a printed date) or ' +
+        'call again with confirmNewLot: true and a new requestId. A different printed date is a new lot. Never ' +
+        'register items the user did not mention. State back the stored name, amount, storage, bought date, printed date ' +
+        'and safety label from the result. Requires expectedRevision; on revision_conflict, re-read before deciding ' +
+        'whether to retry.' + REQUEST_ID_TEXT,
+      inputSchema: addPantryItemInputSchema(),
+      outputSchema: z.strictObject({
+        ok: z.literal(true),
+        revision: z.number().int().nonnegative(),
+        replayed: REPLAYED_SCHEMA,
+        item: pantryItemReadBackSchema(),
+        storageSource: z.enum(['given', 'inferred']),
+        prepared: z.boolean()
+      }),
+      _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
+      annotations: ADD_PANTRY_ITEM_ANNOTATIONS
+    },
+    async (args) => addPantryItemTool(env, deps, ctx, args)
+  );
+
+  server.registerTool(
+    'update_pantry_item',
+    {
+      title: 'Correct a pantry item\'s storage or dates',
+      description: 'Correct the storage location, dates and/or foodType of ONE existing pantry lot, using ingredientId ONLY from ' +
+        'get_inventory (never guess or fuzzy-match; ask which row if several match). storage is fridge, freezer or ' +
+        'counter; boughtDate is the bought day (not in the future); printedDate is the date printed on the pack (null ' +
+        'clears it; a new printed date counts as use-by unless printedDateKind "best-before" is sent). Moving raw meat, ' +
+        'poultry or fish, or a frozen prepared ingredient (any lot whose freezer shelf life is longer than its fridge life), ' +
+        'from the freezer to the fridge needs the thaw day: on needs_thaw_date remind the user that fridge time counts from ' +
+        'thawing, then send thawedToday: true if it moved today, or boughtDate as the day it moved; a freezer shelf life is ' +
+        'capped at the fridge life. Food safety refusals (raw meat, poultry, fish or a food the bridge cannot classify): ' +
+        'unsafe_storage (never the counter), past_safety_limit or unknown_bought_date (a lot past its fridge limit, or with ' +
+        'no known bought date, is not moved to the freezer: freezing does not make it safe again), later_bought_date (its ' +
+        'bought date may only move earlier, except the thaw day when leaving the freezer for the fridge), ' +
+        'unrecognized_food (a meat or fish name with no shared fridge limit never moves into the fridge), ' +
+        'frozen_printed_date (a lot with a printed date is not moved from the freezer to the fridge from chat, even with ' +
+        'the thaw day: its printed date no longer applies; nor is that printed date cleared while it is frozen), not_usable (a lot that is not usable now, for example past ' +
+        'its use-by, is not moved to the freezer), unsafe_printed_date (a passed printed date is never cleared, moved ' +
+        'later or made a best-before, nor moved past the fridge limit), unsafe_edit (no edit makes a lot that is not ' +
+        'usable, or has a warning, read as usable or clean; a lot whose only warning is an unrecorded storage may be ' +
+        'given its storage alone, with no date fields, when it reads with no warning there). On any of these, tell the user and ' +
+        'ask them to check the item in the app; never retry with a different date to get past it. foodType (same choices ' +
+        'as add_pantry_item, only from the user\'s words) can be set or changed only to a type that is the same or stricter ' +
+        '(food_type_conflict otherwise: a lot is never made to read as having more fridge time). A lot with no recorded ' +
+        'storage whose name the ingredient list does not know can only be given its storage once it has a foodType. Name, ' +
+        'amount, staple flag and level are not changed here. unchanged: true means nothing needed changing. On ' +
+        'invalid_record, ask the user to check the item in the app. Tell the user the new safety label from the result. ' +
+        'Requires expectedRevision; on revision_conflict, re-read before deciding whether to retry.' + REQUEST_ID_TEXT,
+      inputSchema: updatePantryItemInputSchema(),
+      outputSchema: z.strictObject({
+        ok: z.literal(true),
+        revision: z.number().int().nonnegative(),
+        replayed: REPLAYED_SCHEMA,
+        item: pantryItemReadBackSchema(),
+        storageSource: z.enum(['given', 'recorded', 'inferred']).nullable(),
+        unchanged: z.boolean(),
+        thawed: z.boolean()
+      }),
+      _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
+      annotations: UPDATE_PANTRY_ITEM_ANNOTATIONS
+    },
+    async (args) => updatePantryItemTool(env, deps, ctx, args)
+  );
+
+  server.registerTool(
     'undo_request',
     {
       title: 'Undo an earlier chat change',
@@ -647,7 +814,9 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         'item changed since (changed_since; so to undo two changes to the same item, only the latest can ' +
         'be undone - the earlier one is then refused) or a removed item\'s id is in use again (id_in_use); it was ' +
         'itself an undo (undo_of_undo); it changed nothing (nothing_to_undo); it recorded food that was ' +
-        'eaten (undo_not_supported: eaten-meal history is permanent); or its record is incomplete ' +
+        'eaten (undo_not_supported: eaten-meal history is permanent); putting back an update_pantry_item ' +
+        'edit would make the item read safer than it is (unsafe_restore: for example a thawed item now past its ' +
+        'fridge limit going back into the freezer, or a later bought date); or its record is incomplete ' +
         '(undo_record_incomplete). Tell the user the reason and suggest fixing it in the app. Requires ' +
         'expectedRevision from a fresh read; on revision_conflict, re-read before deciding whether to retry. ' +
         'Undo one change per call.',
@@ -850,6 +1019,54 @@ async function addStockTool(env, deps, ctx, args) {
   });
 }
 
+// add_pantry_item (TASK-099): one new lot, built by operations/pantryItems.js; one guarded pantry
+// write. The household day and the arguments are checked before any Firestore access.
+function toolClock(deps) {
+  return typeof deps.now === 'function' ? Number(deps.now()) : Date.now();
+}
+
+async function addPantryItemTool(env, deps, ctx, args) {
+  let today;
+  return requestWriteTool(env, deps, ctx, 'add_pantry_item', args, {
+    fallback: 'The pantry item could not be added.',
+    precheck: (input) => {
+      today = householdDayFromEnv(env, deps.now);
+      pantryItems.validateAddPantryItemArgs(input, today);
+    },
+    apply: (doc) => {
+      const r = pantryItems.addPantryItem(doc.pantry || [], doc.deletions.pantry || {}, args, {
+        today,
+        nowMs: toolClock(deps),
+        random: typeof deps.random === 'function' ? deps.random : Math.random
+      });
+      return {
+        write: { fieldPaths: ['pantry'], fields: { pantry: r.pantry } },
+        result: (revision) => ({ ok: true, revision, item: r.item, storageSource: r.storageSource, prepared: args.prepared === true })
+      };
+    }
+  });
+}
+
+// update_pantry_item (TASK-099): storage/date correction of one existing lot; one guarded pantry
+// write, or none when nothing changes (the request record is still kept, like mark_in_stock).
+async function updatePantryItemTool(env, deps, ctx, args) {
+  let today;
+  return requestWriteTool(env, deps, ctx, 'update_pantry_item', args, {
+    fallback: 'The pantry item could not be updated.',
+    precheck: (input) => {
+      today = householdDayFromEnv(env, deps.now);
+      pantryItems.validateUpdatePantryItemArgs(input, today);
+    },
+    apply: (doc) => {
+      const r = pantryItems.updatePantryItem(doc.pantry || [], doc.deletions.pantry || {}, args, { today, nowMs: toolClock(deps) });
+      return {
+        write: r.unchanged ? null : { fieldPaths: ['pantry'], fields: { pantry: r.pantry } },
+        result: (revision) => ({ ok: true, revision, item: r.item, storageSource: r.storageSource, unchanged: r.unchanged, thawed: r.thawed })
+      };
+    }
+  });
+}
+
 async function markOutOfStockTool(env, deps, ctx, args) {
   return requestWriteTool(env, deps, ctx, 'mark_out_of_stock', args, {
     fallback: 'The inventory item could not be marked out of stock.',
@@ -987,10 +1204,12 @@ async function undoRequestTool(env, deps, ctx, args) {
       const found = await readOriginal(io);
       requests.checkUndoable(found ? found.record : null, args.requestId, io.nowMs);
       originalUpdateTime = found.updateTime;
-      return Object.assign({ nowMs: io.nowMs }, found);
+      // One household day for the whole call (the restore safety check below).
+      return Object.assign({ nowMs: io.nowMs, today: householdDayFromEnv(env, deps.now) }, found);
     },
     apply: (doc, original) => {
       const plan = requests.planUndo(original.record, doc, args.requestId, original.nowMs);
+      if (original.record.tool === 'update_pantry_item') refuseUnsafeRestore(original.record, plan, original.today, args.requestId);
       return {
         write: plan.write,
         undoes: args.requestId,
@@ -1009,6 +1228,24 @@ async function undoRequestTool(env, deps, ctx, args) {
     onCommitConflict: async (io) => {
       const found = await readOriginal(io);
       if (found && found.record && found.record.undoneBy != null) requests.checkUndoable(found.record, args.requestId, io.nowMs);
+    }
+  });
+}
+
+// undo_request of update_pantry_item (TASK-099 review MF1): putting the edited lot back is itself
+// a storage/date edit, so it must pass the same food-safety rules update_pantry_item applies. Each
+// restored pantry record is checked as the move from what the request left (its `after` copy, which
+// planUndo has just matched against the live record) to its `before` copy. A refusal throws before
+// any write, so undoRequestId stays unspent.
+function refuseUnsafeRestore(record, plan, today, requestId) {
+  plan.restored.filter((entry) => entry.collection === 'pantry').forEach((entry) => {
+    const current = record.after.pantry.find((r) => String(r.id) === entry.id);
+    const restored = record.before.pantry.find((r) => String(r.id) === entry.id);
+    if (!current || !restored) return;
+    const reason = pantryItems.unsafeRestoreReason(current, restored, today);
+    if (reason) {
+      throw new requests.UndoRefusedError('unsafe_restore', 'Request "' + requestId + '" cannot be undone from chat: ' + reason +
+        ' Nothing was changed. Ask the user to check the item in the app.');
     }
   });
 }
@@ -1092,6 +1329,8 @@ const TOOL_SECURITY_SCHEMES = {
   set_inventory_quantity: WRITE_SECURITY_SCHEMES,
   consume_stock: WRITE_SECURITY_SCHEMES,
   add_stock: WRITE_SECURITY_SCHEMES,
+  add_pantry_item: WRITE_SECURITY_SCHEMES,
+  update_pantry_item: WRITE_SECURITY_SCHEMES,
   undo_request: WRITE_SECURITY_SCHEMES
 };
 

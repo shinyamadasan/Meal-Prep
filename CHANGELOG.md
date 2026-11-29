@@ -5,6 +5,552 @@
 
 ---
 
+## TASK-099 — STRICT review 8 rework: MF-A, MF-B, should-fixes 1-4 (branch: task-099-register-edit; on a560a46)
+Builder: Claude sub-agent standing in for Codex. Bridge only (`workers/conversational-bridge`) plus
+this file and TEST_REPORT.md: no `app.js`, `shared/`, ledger or `index.html` change; no deploy.
+Word lists NOT extended beyond what review 8 listed (the tech lead stopped the word-list chase;
+D-093 trusts the declared type). Commits: `de54bce` (implementation + pinned tests updated),
+`631079a` + `306b73a` (new `test/mcp-review8.node.js`), `28b5a92` (README), then this entry.
+- **MF-A (regression from review 7's single normalised spelling).** `nameSafety.js`
+  `nameMatchVariants(name)`: the name words are read over (1) the name as typed, (2) `\p{Cf}` and
+  `\p{M}` replaced by a space, (3) `\p{Cf}` deleted then NFKC, (4) NFKD with `\p{M}` stripped then
+  NFKC — each with `_` as a space and with and without the camelCase split — and `nameWordRule`
+  keeps the STRICTEST reading (shortest limit). Every path that reads a name goes through
+  `nameWordRule` (`unrecognizedSafetyRule`, `knownNameMeatWords`, `foodTypeConflict`,
+  `stricterNameClock` -> `pantrySafety` read, add, update, undo), so all agree.
+  `normalizeNameForMatch` stays (spelling 3, split) for its existing callers/tests. Now read:
+  "Chicken<ZWSP>thighs", "Pork<ZWSP>mince" (ground/2), "Ground<ZWSP>pork" (ground/2),
+  "Beef<WJ>steak", "Chicken<BOM>breast", "Chicken<ZWNJ>wings", "Chicken<ZWJ>wings",
+  "Shrimp<SHY>cocktail", "Chickeń" (precomposed and n + combining acute), "Chícken", "Póllo",
+  "Camarón". To make the required "Camarón" test read, "camarones" became "camaron(?:es)?" (the
+  one word-list touch, implied by the listed test).
+- **MF-B (tech-lead design decision).** The name-based cooked yield is removed: `namedCooked`,
+  `COOKED_WORDS`, `RAW_STATE_WORDS` deleted; `governingNameRule(record)` is now just the name-word
+  rule (no `today`, no shared-rule check). Nothing remains that can lengthen a raw clock: a name
+  that reads as raw poultry / fish / meat / ground / cured (any spelling) is always on that raw
+  clock for writes and reads, whatever cooked / leftover words it has and whatever its `foodType`.
+  The 4-day cooked clock applies only to names with no raw-protein word ("Leftover adobo",
+  "Cooked rice"). `cookedTypeNote` (the cooked refusal note) now says cooked dishes containing meat
+  or fish are held to the raw clock in the pantry and to use `record_ready_food` for ready-to-eat
+  cooked food (the "or name it as cooked" advice is gone). `src/mcp.js` `add_pantry_item`
+  description says the same, drops the "unless the name itself says cooked or leftover" exception,
+  and says the declared type governs a name the bridge does not recognise (ask when unsure).
+- **Pinned tests changed (intended behaviour change).** "Cooked chicken curry", "Cooked chicken
+  adobo", "Leftovers chicken soup" are now 2-day poultry and "Leftover pork stew" a 3-day whole cut
+  (typed cooked: stored `shelfLifeDays` 2/3, clock 2/3, refused one day past it; app-shaped
+  untyped: the same clock) — `mcp-review7.node.js` (test renamed "MF-B: ...") and
+  `mcp-food-type.node.js` ("MF-B read: ..."). Chat is stricter than the app here (D-091): the app
+  still applies the shared 4-day cooked-leftover rule.
+- **Should-fix 1.** `update_pantry_item` refuses (`food_type_conflict`, zero writes) a new
+  `foodType` whose own fridge limit is longer than the stored type's, or than the type the name's
+  raw class belongs to (`nameClassTypeDays`: poultry / seafood / fish-or-meat 2; ground, whole cut,
+  variety, raw sausage, cured 3). The existing `readFridgeLimit` check stays. Interpretation:
+  "longer than the name's raw class" is read as the class's *type* limit, not its clock days, so
+  untyped "Pork mince" (ground, 2-day clock) may still be typed `raw-meat` (its natural type; the
+  2-day name clock still applies) — refusing it would leave a ground-meat name no usable meat type.
+  Pinned test changed: untyped "Chicken Curry" -> `cooked` is now refused (review 7 allowed it).
+- **Should-fix 2.** `FIXED_NON_MEAT` "sabaw ng <word>" -> only `manok|baka|baboy|buto|gulay`.
+  "Sabaw ng isda" / "Sabaw ng hipon" read seafood/2 again (typed produce / condiment refused).
+- **Should-fix 3.** Cleared: "Buko meat", "Beyond meat" (meat `clearBefore`), "Meat pie crust"
+  (meat `clearAfter`), "Siomai wrapper(s)" (`NAME_ONLY_GROUND.clearAfter` wrappers), "Drumsticks
+  (moringa)" / "(malunggay)" and "Kidney beans" (`FIXED_NON_MEAT`; the rest of the name is still
+  read, "Kidney beans with pork" is pork). Left as is, documented: "Jarred liver spread", "Liver
+  spread", "Pork and beans", "Crab sticks".
+- **Should-fix 4 (README).** New "Residual risk accepted under D-093" known-gap entry (other
+  scripts / languages, joined compound words like "Chickenthighs", misspellings, long-tail regional
+  names; for unknown names the declared `foodType` governs and chat must ask when unsure), a
+  "Review 8 name rules" bullet, and the cooked-yield paragraph rewritten (no yield).
+- **Behaviour changes (all stricter):**
+  - Cooked- / leftover-named lots that name raw poultry, fish or meat are on the raw clock (2 or 3
+    days, or 1 for liver / crab words) instead of 4 — chat- or app-created, typed `cooked` or not.
+  - Names with invisible characters or accents now read as raw protein (above).
+  - A format character or combining mark between a meat word and its false friend can keep the
+    meat reading ("Chicken<ZWSP>stock" reads as poultry via the as-typed spelling).
+  - `update_pantry_item` type changes bounded by the stored type and the name's class type.
+  - "Sabaw ng isda" / "Sabaw ng hipon" read as fish again. Only SF3 clears loosen, for the listed
+    non-meat names.
+blockers: none for review.
+→ status stays `review` in TASKS.md (not changed by this builder)
+
+## TASK-099 — STRICT review 7 rework: MF-1, MF-2, should-fixes 1-5 (branch: task-099-register-edit; on 798e88e)
+Builder: Claude sub-agent standing in for Codex. Bridge only (`workers/conversational-bridge`) plus
+this file and TEST_REPORT.md: no `app.js`, `shared/`, ledger or `index.html` change; no deploy.
+Commits: `0dd4dbd` (implementation + pinned tests updated), `82ea452` (new
+`test/mcp-review7.node.js`), then README and this entry.
+- **MF-1 (Claude's decision as tech lead, applying D-093 "name words only tighten").** A declared
+  or stored `foodType: 'cooked'` never removes a raw clock the name gives. `nameSafety.js`:
+  `namedOrTypedCooked` is replaced by `namedCooked(name)` — the name must say cooked / leftover(s)
+  and must NOT also say raw, uncooked, marinated, marinade, fresh, cut(s), pack(s), bone(s), half- /
+  par- / semi-cooked, partly / partially, or "for <dish>"; the `record.foodType === 'cooked'` branch
+  is gone. New `governingNameRule(record, today)` is the one name rule after that yield, and
+  `stricterNameClock` no longer takes `{ yieldToCooked }`: the read path (`inventory.js`
+  `pantrySafety`), `readFridgeLimit`, the add path (`fridgeClock`, past-limit, printed-date checks,
+  the shelf-life cap) and `fridgeLifeFor` all use the same yield, so **writes and reads agree**.
+  Repros, each typed `cooked`, fridge, bought D0, and untyped app-shaped (category '' and Protein):
+  "Raw chicken adobo cut", "Raw shrimp for curry", "Uncooked chicken adobo", "Marinated chicken
+  adobo", "Chicken for curry", "Raw fish soup pack", "Chicken soup bones" read expired (not usable)
+  on D+3; "Cooked chicken curry" / "Leftover pork stew" keep 4 days (stored shelf life 4, a bought
+  date 3 days back accepted).
+- **Pinned "Chicken Curry typed cooked" test changed (intended).** Typed `cooked` it is now the
+  2-day poultry clock on the write (`shelfLifeDays` 2, bought 3 days back `past_safety_limit`) and
+  on the read (expired / past-safety-limit on D+3; before: usable on the 4-day cooked rule, and a
+  chat-registered one showed "estimated window passed" D+3-D+4). This resolves the review-6
+  "write path does not yield" finding the other way: neither path yields to a declared type.
+- **Tool description (`src/mcp.js`, `add_pantry_item`).** Besides routing ready-to-eat food to
+  `record_ready_food`, it now says a cooked dish whose name names raw poultry, fish or meat is held
+  to the raw clock even with `foodType: 'cooked'` unless the name says cooked or leftover (and not
+  raw / uncooked / marinated / fresh / cut / pack / bones / "for <dish>"); that a known canned or
+  shelf meat name in the fridge needs `foodType` (an opened can is `cooked`); `unreadable_name`
+  (ask the user to retype); and that jarred clears only fish and a raw / uncooked / fresh word
+  blocks the canned clear.
+- **MF-2.** Bare `meat` / `meats` (whole cut, 3 days), cleared only by "coconut / imitation /
+  plant-based meat" right before and "meat tenderizer / tenderiser / substitute / alternative /
+  analogue", "meat-free" right after; "ground / minced / mince meat" are 2-day ground.
+  `DB_DERIVED_RULES`: built once at module load from `INGREDIENT_DB` — every entry whose shared
+  fridge class (`pantryFridgeSafety` on the entry as a fridge lot) is poultry, seafood, ground,
+  whole-cut, raw-sausage, variety or cured-processed adds its name and aliases (lowercased,
+  word-bounded, optional plural s, parenthesised parts split) with **that entry's class and fridge
+  limit**. The hand-written lists stay. "Karne ng baka", "Karne ng baboy", "Raw meat", "Meat",
+  "Ground meat", "Minced meat", "Mixed meat" typed `produce` -> `food_type_conflict`; "Coconut
+  meat" typed produce accepted.
+- **Should-fix 1.** `knownNameMeatWords(name, today)`: a known (exact or alias) name with no shared
+  fridge rule whose words read as raw meat, fish or cured meat ("Tuna flakes", "Tuna in oil", "Tuna
+  in water", "Corned beef", "Karne norte", "Palm corned beef", "Beef cubes") needs `foodType` in the
+  fridge: `add_pantry_item` (given or inferred storage fridge) and `update_pantry_item` moving it
+  into the fridge with no stored or sent type -> `needs_food_type` (message: ask the user; an opened
+  can is `cooked`). `foodTypeConflict` takes the lot's storage: in the fridge a non-safety type on
+  such a name conflicts; a safety type governs the clock. Counter / freezer unchanged (no type).
+- **Should-fix 2.** `normalizeNameForMatch`: NFKC, `\p{Cf}` (zero-width space / joiner, word
+  joiner, soft hyphen, BOM) and U+180E removed, camelCase and `_` as spaces, typographic
+  apostrophes, lowercased — for matching only; the name is stored as given. The known-name check
+  stays on the trimmed exact name (as the shared rules read it), so "Chicken_Breast" is read by the
+  words, never treated as the known Chicken Breast that the shared read would not recognise.
+  `isUnreadableName`: Latin mixed with Cyrillic or Greek letters -> new refusal `unreadable_name`
+  on `add_pantry_item` (ask the user to retype).
+- **Should-fix 3.** New words: whole cut spareribs, tenderloin, ribeye / rib eye, soup bones,
+  trotters, cerdo; variety bone marrow, sisig; poultry drumstick(s), wing(s), thigh(s), pollo,
+  poulet, "breast" alone or with cut words only; seafood frog legs, crabmeat, langoustine, abalone,
+  uni, roe, ikura, sashimi, ceviche, lox, gravlax, surimi, tinapa, sapsap, tamban, dilis, dulong,
+  espada, dalag, pampano, talakitok, bisugo, pescado(s), camarones; ground embutido, siomai /
+  shumai, lumpia / shanghai filling, lumpiang shanghai; cured hamonado (2); fish-or-meat kikiam,
+  tartare, carpaccio. Fixed non-meat forms: drumstick leaves / pods, moringa / malunggay
+  drumsticks, Carabao mango(es), winged / wing beans, "sabaw ng ..."; bagoong / patis are false
+  friends after a seafood word and "bagoong" / "fermented" before one clears it (these came up
+  because should-fix 1 now reads known aliases such as "drumstick leaves", "Carabao mango",
+  "shrimp bagoong", "sabaw ng baka").
+- **Should-fix 4.** A raw / uncooked / fresh word anywhere blocks the canned clear; jarred / jar
+  forms clear only seafood-class words; "style" / "styled" between never clears.
+- **Should-fix 5.** `cookedTypeNote`: `past_safety_limit` (add and update) and
+  `unsafe_printed_date` on a lot typed `cooked` whose clock comes from the name
+  (`stricterNameClock(...).fromName`) say the name names raw poultry, fish or meat, ask the user
+  whether it is cooked, and point cooked ready-to-eat food to `record_ready_food`.
+- **Tests.** New `test/mcp-review7.node.js` (11 tests); `mcp-food-type.node.js` (Chicken Curry
+  pin, "Chicken eggs and liver" now variety/1), `mcp-safety.node.js` (parity: "Smoked Sausage"
+  gains a 7-day cured clock, verdict unchanged), `mcp-pantry-items.node.js` ("Jarred liver spread"
+  -> "Canned liver spread" in the cleared list) updated for the intended changes.
+- **Behaviour changes for names that previously needed no extra input (all stricter):**
+  - Known canned / shelf meat names in the FRIDGE ("Tuna flakes", "Tuna in oil", "Tuna in water",
+    "Corned beef", "Karne norte", "Palm corned beef", "Beef cubes") now need `foodType`.
+  - Unknown names now read as raw protein that did not before (so they need a safety type, and a
+    non-safety type is `food_type_conflict`): bare "meat"; INGREDIENT_DB-derived words ("karne",
+    "baka", "baboy", "sugpo", "calamares", "alimasag", "tahong", "franks", "jamon", ...); the
+    should-fix 3 words; "Jarred chicken / pork / liver spread"; "Canned-style ..."; "Canned raw
+    ...". Workaround as before: say canned or tinned (jarred for fish).
+  - Shorter limits: "liver" / "atay" read 1-day variety and crab / mussel / clam words 1-day
+    seafood in unknown names (the DB limit; before 2). "Smoked Sausage" gains a 7-day cured clock
+    (before none).
+  - A lot typed `cooked` whose name names raw poultry / fish / meat and does not say cooked /
+    leftover (e.g. "Chicken Curry") runs on the raw clock on read and write.
+  - Names mixing Latin with Cyrillic / Greek letters are refused (`unreadable_name`).
+  - None of these loosen anything: every change only adds a refusal, a question or a shorter clock.
+- **Docs.** README: the cooked-leftover yield paragraph rewritten (MF-1, writes = reads, behaviour
+  change, cooked-type wording), friction workaround (jarred fish only), and a new "Review 7 name
+  rules" bullet (meat words, DB-derived words, known canned names in the fridge, normalisation,
+  `unreadable_name`, new words, canned rules).
+blockers: none for review.
+→ status stays `review` in TASKS.md (not changed by this builder)
+
+## TASK-099 — D-093 foodType + STRICT review 6 fixes, finished (branch: task-099-register-edit; on 13ccb91)
+Builder: Claude sub-agent standing in for Codex. Bridge only (`workers/conversational-bridge`) plus
+this file and TEST_REPORT.md: no `app.js`, `shared/`, ledger or `index.html` change; no deploy.
+Commits: `13ccb91` (previous builder's WIP: D-093 `foodType` on `add_pantry_item` /
+`update_pantry_item`, review-6 MF-1..MF-4 name fixes and should-fixes, existing tests adapted),
+`ac15fcb` (new tests + one implementation fix), `4ab46b9` (README), and this entry.
+- **D-093 (13ccb91).** `foodType` enum (`raw-meat`, `raw-poultry`, `raw-seafood`, `cured-meat`,
+  `cooked`, `produce`, `dairy`, `eggs`, `bread-grain`, `pantry`, `condiment`) on both tools.
+  Required on add when the name is not an exact or alias `INGREDIENT_DB` entry (`needs_food_type`).
+  Stored as `foodType`; for an unknown name it sets `category` and `shelfLifeDays`; safety types
+  (2/2/3/3/4 days) are safety lots (stated storage and bought date, never the counter, fridge limit).
+  `food_type_conflict`: a non-safety type on a name that reads as meat or fish, or a type looser
+  than a known name's shared class. Reads (`stricterNameClock`) take the strictest of shared, name
+  and stored-type clocks. `update_pantry_item` only sets the same or a stricter type
+  (`readFridgeLimit`); `unsafeRestoreReason` refuses an undo to a looser type; the storage-only
+  exception needs a known name or a stored / sent `foodType`. The `add_pantry_item` tool
+  description says to send the type only when the user's words make it plain, otherwise ask, never
+  guess (checked, unchanged this round).
+- **Review 6 (13ccb91).** MF-1: dish words (adobo, curry, stew, soup) no longer make the read yield
+  to the shared cooked-leftover rule; only "cooked" / "leftover(s)" in the name or `foodType:
+  'cooked'` do. MF-2: canned / tinned / jarred clears only the meat word next to it. MF-3: a veggie
+  word clears only right before the meat word (ground / minced / burger / style between). MF-4:
+  new words cream dory, dory, pangasius, basa, pompano, grouper, talaba, kani, hen, cornish hen,
+  pato, kambing, luncheon meat, deli meat, bologna, fillet / filet. Should-fixes: butter, oil,
+  cream, milk, eggs, mushroom clear only at the end of the name (oyster mushrooms anywhere);
+  "dried" clears only fish / seafood words.
+- **Implementation change this round (`nameSafety.js`, `clearedByPreserved`).** "(canned)" / "in
+  can" AFTER the meat word now allows up to two plain words between, like the canned-BEFORE rule,
+  so "Chicken thighs (canned)" clears as review 6 MF-2 specifies (13ccb91 cleared only "Tuna
+  (canned)" with the marker directly after the word). A joining or sauce word between still blocks
+  it ("Chicken and corn (canned)", "Chicken with rice (canned)", "Chicken thighs in BBQ sauce
+  (canned)" stay raw poultry); "Raw chicken (jarred sauce)" and "Canned corn and chicken thighs"
+  are unchanged (raw poultry). Shared helper `plainWords()` for both sides.
+- **Tests.** New `test/mcp-food-type.node.js` (16 tests, see TEST_REPORT). Every refusal asserts
+  the code, zero commits, an unchanged store and request map, and the requestId unspent.
+- **Docs.** README TASK-099 section: `foodType` bullet (enum, when required, stored fields,
+  conflicts, reads, app preservation), name rules (MF-2/MF-3/MF-4, vague friends, dried), friction,
+  the cooked-leftover yield and the Chicken Curry change, update / storage-only / undo rules,
+  results (`foodType`), Known gaps.
+- **Behaviour changes (intended, D-093 / review 6):**
+  - Every name the ingredient list does not know now needs `foodType` (`needs_food_type`).
+  - A known name with a looser type is refused (`food_type_conflict`), e.g. "Chicken Breast" as
+    `cooked`, `raw-meat` or `produce`.
+  - An unknown meat or fish name with a safety type is now accepted in the fridge ("Cod fillet" as
+    `raw-seafood`: 2 days; before D-093 it was `unrecognized_food`).
+  - An unknown name typed `pantry` or `condiment` is stored with `staple: false` (category Pantry
+    would read as a staple in the app).
+  - "Beef jerky" / "Bacon bits" (and other shelf-stable meat named without canned / tinned /
+    jarred) typed `pantry` is `food_type_conflict`; typed `cured-meat` it is refused on the counter
+    — accepted friction, workaround documented.
+  - **Chicken Curry parity change:** an untyped "Chicken Curry" (parity fixture
+    `chicken-curry-past-cooked-limit`, bought @-5) now reads on the raw poultry clock: still
+    expired / not usable, `daysLeft` -1 -> -3. Intended (MF-1); `test/mcp-safety.node.js` asserts
+    it is the only fixture case the bridge clock changes.
+- **Finding — app keeps `foodType` (no app change).** The app's pantry edits change the record in
+  place (`applyPantryStorage()`, `updatePantryDate()`), `buildFirestorePayload()` saves the whole
+  `pantry` array, and the sync merges (`unionById()` in `mergeCloudConflict()`, `unionByIdLWW()`)
+  keep or replace whole records, never pick fields, so an unknown field such as `foodType`
+  survives app edits and sync. (A concurrent edit that loses by last-write-wins loses its
+  `foodType` change the same way it loses any other field; the bridge then falls back to the shared
+  and name rules.) No app change.
+- **Finding — write path does not yield for a typed-cooked meat name (recorded, not changed).**
+  `add_pantry_item({ name: 'Chicken Curry', foodType: 'cooked', storage: 'fridge' })` stores
+  `shelfLifeDays: 2` (the poultry name word caps it; the write paths never yield) and refuses a bought
+  date 3 days back (`past_safety_limit`), while the read applies the 4-day cooked rule: the lot shows
+  "use soon" to D+2, "estimated window passed" (check, usable) on D+3-D+4, expired on D+5. Stricter
+  than the app-shaped lot only, never looser. Whether the write path should yield to a declared
+  `cooked` type (D-093 "declared type drives") is a Claude/owner call; pinned in the test as found.
+blockers: none for review.
+→ status stays `review` in TASKS.md (not changed by this builder)
+
+## TASK-099 — STRICT review 5 fixes (branch: task-099-register-edit; on da48ed2)
+Builder: Claude sub-agent standing in for Codex. Bridge only: no `app.js`, `shared/`, ledger,
+`index.html` or stored-shape change; no deploy. Every new refusal throws before the
+`requestWriteTool()` commit (zero writes, no request record, `requestId` unspent) and tells chat to
+ask the user to check the item in the app. WIP `02dd5ec` (MF-A, MF-B, MF-C, should-fix tests).
+- **New module `src/operations/nameSafety.js`.** The name-only rules, `unrecognizedSafetyRule()`,
+  `fridgeRuleFor()`, `stricterNameClock()` and `fridgeClock()` moved out of `pantryItems.js` so the
+  write paths and the `inventory.js` read path use one clock (no import cycle: it imports only the
+  shared rules).
+- **MF-A (fail closed on names).** The connector split (`NAME_ONLY_CONNECTORS`) and per-part false
+  friends are gone. For a name `INGREDIENT_DB` does not know, every meat or fish word occurrence is
+  read; it is cleared only when a false-friend word follows it immediately as one phrase (spaces or
+  hyphens only, optionally a sauce-style word: curry, bbq, barbecue, teriyaki, satay), "balls"
+  follows fish/squid/shrimp/prawn/cuttlefish/lobster/crab, a veggie word comes just before it in the
+  same phrase (at most two non-joining words between), "dried" comes right before it, or it is part
+  of a fixed non-meat form (lamb's lettuce incl. typographic apostrophe, hearts of palm,
+  artichoke/palm/celery/romaine/lettuce hearts, gooseberries). A name with canned/tinned/jarred is
+  not a raw safety lot. The strictest uncleared occurrence wins. "Chicken wings w/ / + / / / - / ; /
+  (...) / plain / on / plus ...", "Pork chops w/ rub", "Salmon fillet w/ butter", "Pork belly +
+  seasoning", "Beef strips (oyster sauce)", "Chicken thighs marinade", "Chicken n gravy" are raw
+  protein. "cubes" is no longer a false friend ("Beef cubes" is raw beef). No other shared exclusion
+  word (beans, tofu, eggs, lentils) clears a meat word.
+- **MF-B (printed date within the name clock).** `printedPastNameClock()`: on `update_pantry_item`,
+  a NEW printed date (or kind change) on a safety lot ending up in the fridge that ends after
+  `stricterNameClock()` (shared rule null or looser), or on a lot with no bought date, is refused
+  `unsafe_printed_date`. Same check on `add_pantry_item` in the fridge. A shared-rule lot is
+  unaffected (the shared read already caps it).
+- **MF-C (read path).** `pantrySafety()` applies `stricterNameClock()` to fridge lots: past it ->
+  `expired` / `past-safety-limit` (label "ground, 2-day limit"), usable false; no bought date ->
+  `expired` / `no-bought-date`; otherwise `daysLeft` = the sooner clock (and use-soon). Stricter
+  only. Parity exception: a lot the shared rules read as `cooked-leftover` ("Chicken Curry",
+  fixture `chicken-curry-past-cooked-limit`) keeps the shared verdict on read
+  (`yieldToCooked`); writes keep the stricter raw clock ("Chicken adobo cut" matches the shared
+  cooked words). `pastStricterLimit()` now asks the shared rules alone
+  (`FoodSafety.pantryLotAvailable`) whether the lot would read usable, so its existing refusals
+  are unchanged now that the bridge read is stricter.
+- **Should-fixes.** Stored storage that lower-cases to "fridge" ("Fridge", " FRIDGE ") is read as
+  the fridge for the safety verdict only (`fridgeCased()`); the item reports the stored value,
+  nothing is written; other storages are not normalised (would read looser). README documents the
+  accepted friction ("Mackerel in tomato sauce", "Pork and beans", "Vienna sausage", "Liver spread"
+  refused on the counter unless named canned/tinned/jarred; workaround) and that an unrecognised
+  fish such as "Cod fillet" stays refused in the fridge by design. No allowlists added.
+- **Docs.** README TASK-099 section: "Names fail closed", "Accepted friction", "The stricter fridge
+  limit wins, on writes and reads", `unsafe_printed_date` bullet, Known gaps (canned anywhere
+  clears a name). `add_pantry_item` tool description names `unsafe_printed_date` and the canned rule.
+- **Classification changes vs da48ed2** (373 names from the bridge tests, the food-safety parity
+  fixture and extra probes): newly raw protein — the 16 review-5 bypass forms, "Fish sauce
+  chicken" (poultry/2), "Beef balls" and "Beef steak sauce" (whole-cut/3); stricter class —
+  "Beef Tapa"/"Beef tapa" whole-cut/3 -> cured-processed/2; no longer a raw safety lot — "Jarred
+  liver spread" (jarred). Every other name is unchanged.
+
+## TASK-099 — STRICT review 4 fixes (branch: task-099-register-edit; on 4a17b64)
+Builder: Claude sub-agent standing in for Codex. Bridge only: no `app.js`, `shared/`, ledger,
+`index.html` or stored-shape change. Every new refusal throws before the `requestWriteTool()`
+commit (zero writes, no request record, `requestId` unspent) and tells chat to ask the user to
+check the item in the app. WIP `67e3cc7` (MF-1), `7647761` (MF-2, MF-3, should-fixes).
+- **MF-1 (raw meat named with a sauce or seasoning word).** `unrecognizedSafetyRule()` splits a
+  name the ingredient list does not know on `in`, `with`, `and`, `&` and commas
+  (`NAME_ONLY_CONNECTORS`) and judges each part with `namePartSafetyRule()` (the old whole-name
+  logic); the strictest part wins. A false friend or a shared exclusion ("beans") now clears only
+  its own part, so "Chicken wings in BBQ sauce", "Pork chops with rub", "Chicken thighs in
+  marinade", "Beef strips in oyster sauce", "Salmon fillet with butter", "Pork belly with
+  seasoning" and "Chicken in black bean sauce" are raw protein (Protein, stated storage and bought
+  date, never the counter), while "Steak sauce", "Fish balls in sauce", "Goat cheese and crackers",
+  "Canned tuna in oil" stay non-meat. Four of the seven are condiments to the shared
+  `stockFoodClass`, so the shared rules give them no fridge limit; like any such name they are
+  refused in the fridge (`unrecognized_food`) and recorded in the freezer, rather than accepted
+  in the fridge where the read could never show them past their limit. `shared/` unchanged.
+- **MF-2 (stricter fridge limit).** `fridgeClock()` returns the shorter of the shared rule and the
+  name-only rule (before: shared first). Used by the add past-limit check (was the shared rule
+  only), the freeze guard, the printed-date guard, and a new check on `update_pantry_item` and
+  undo (`pastStricterLimit()`): a fridge lot past the stricter limit that the shared read would
+  still call usable is refused (`past_safety_limit` / `unsafe_restore`); a correction the shared
+  read already shows as expired is still made. `fridgeLifeFor()` (thaw cap) is capped at the
+  name-only limit too. "Pork mince", "Lamb mince", "Beef patties": 2 days, not the shared 3.
+  `get_inventory` still reads only the shared rules (TASK-092; documented).
+- **MF-3.** Tests for the `readsSaferThan` usable clause (edit and undo); see TEST_REPORT.
+- **SF (meat words).** `NAME_ONLY_EXTRA`: mutton, venison, carabao (whole-cut, 3), goose/geese,
+  pheasant (poultry, 2), crayfish, crawfish (seafood, 2).
+- **SF (frozen printed date).** A frozen safety lot's printed date is not cleared
+  (`frozen_printed_date`), so clear-then-thaw cannot get around the freezer -> fridge refusal. A
+  frozen prepared non-safety lot may still clear it (MF-B unchanged). The review 3 test that
+  expected the frozen chicken clear to be made now expects the refusal.
+- **SF (point 4, narrow).** A storage-only change (`storage` and no `boughtDate`, `printedDate`,
+  `printedDateKind`, `thawedToday`) on a lot whose only warning is `unknown-storage` is made when
+  the read in the new place carries no warning (not expired / unknown / check). Every destination
+  keeps its guard: counter `unsafe_storage` for safety lots; fridge applies the full fridge clock
+  (`unrecognized_food`, the stricter-limit check; a raw lot with no bought date or past its limit
+  is recorded but reads expired); freezer `unknown_bought_date` / `past_safety_limit` and
+  `not_usable` judged as if in the fridge. Storage with any date field, and later or cleared
+  printed dates on lots past their estimate or best-before, stay refused. The review 3
+  unknown-storage test now uses a relish past its estimate (still refused) and adds a
+  storage-plus-date refusal.
+- `src/mcp.js` `update_pantry_item` description: the frozen printed-date clear and the
+  storage-only placement. README TASK-099 section updated for all of the above.
+- Files: `src/operations/pantryItems.js`, `src/mcp.js`, `test/mcp-pantry-items.node.js`,
+  `README.md`.
+blockers: none
+deviations: the MF-1 names with no shared fridge limit are refused in the fridge rather than
+  accepted with a bridge-only limit (the read could not enforce it); flagged for the reviewer.
+→ status stays `review` in TASKS.md
+
+## TASK-099 — STRICT review 3 fixes (branch: task-099-register-edit; on a45aded)
+Builder: Claude sub-agents standing in for Codex. A first builder wrote `f9a1a7a` (WIP) and the
+remainder saved as `66fd92d` before its usage limit; a second builder reviewed that diff
+(`a45aded..66fd92d`), confirmed each finding, added one test and a README note (`7a7367e`), and
+ran every gate. Bridge only: no `app.js`, `shared/`, ledger, `index.html` or stored-shape change.
+Every new refusal throws before the commit (zero writes, no request record, `requestId` unspent)
+and tells chat to ask the user to check the item in the app.
+- **MF-A (printed dates and freezing on fridge-safety lots).** In `updatePantryItem()`, for a lot
+  with a fridge safety rule (`needsStatedStorage`: the shared `pantryFridgeSafety` rule as if in
+  the fridge, or the name-only meat/fish rule):
+  - new `unsafe_printed_date`: clearing the printed date, moving it later, or turning a use-by into
+    a best-before is refused when the current printed date has passed, or when the new governing
+    date (the new printed date; when cleared, the bought-date estimate capped by the fridge clock in
+    the fridge) would end after the fridge limit counted from the bought date. An earlier date, or
+    a correction that stays within the fridge limit on an in-date lot, is still made.
+  - new `not_usable`: fridge (or counter, or unknown place) -> freezer is refused whenever the
+    current `pantrySafety` verdict is not usable for any reason, not only a run-out fridge clock.
+    `unsafeRestoreReason()` (undo) applies the same rule.
+  - new shared helper `readsSaferThan(current, next, today)`, used by both `updatePantryItem()`
+    (new `unsafe_edit`, any lot) and `unsafeRestoreReason()` (`unsafe_restore`): a lot that is not
+    usable, or carries an expired / unknown / check warning, is never changed into a usable or clean
+    read. Only exception: the thaw restart of a frozen lot past only its quality estimate
+    (`estimate-passed`) leaving the freezer with the thaw day.
+- **MF-B (prepared signature).** The first builder chose to store
+  `READY_FOOD_CONTRACT.defaultFreezerLife` (90) for every frozen prepared lot, with or without a
+  printed date (`addPantryItem()`), rather than refusing to clear a frozen lot's printed date.
+  Verified safe both ways: while the printed date is set it governs the read and a freezer -> fridge
+  move is `frozen_printed_date`; once cleared, the freezer read is the same 90 days the add path
+  gives an undated prepared lot, and the move to the fridge needs the thaw day and is capped at
+  `min(defaultFridgeLife, raw life)` via `fridgeLifeFor()`. Documented in README.
+- **SF-1 (docs).** README Known gaps: repeated freeze -> thaw cycles can extend the fridge clock
+  (a chat thaw restarts it; no storage history); mirrors USDA guidance and relies on the user's
+  report; the false "bounds the error" sentence is gone; owner decision point recorded (refuse a
+  thaw restart on the same household day as a chat freeze).
+- **SF-2 (name-only words).** `NAME_ONLY_EXTRA` adds tocino, tapa (cured-processed, 2 days),
+  gizzard(s) (variety, 2), quail(s) (poultry, 2), pata, oxtail(s), rabbit(s) (whole-cut, 3), eel(s)
+  and herring(s) (seafood, 2). Sardines and anchovies left out on purpose (commonly canned and kept
+  on the counter); README notes it.
+- **SF-3.** `needs_bought_date` text: "has a fridge safety limit (raw meat, poultry, fish or a
+  cooked leftover)".
+- Resume changes (second builder): added a test asserting that a lot whose storage is not
+  recorded (`unknown`) is refused `unsafe_edit` when chat gives it a storage that would read it
+  clean (zero writes, `requestId` unspent), and a README sentence saying so. This follows the
+  generalised MF-A rule as written; it means storage for such a lot is set in the app, not from
+  chat (flagged for the reviewer). No other change to the first builder's code.
+- Tool description: `update_pantry_item` names `not_usable`, `unsafe_printed_date`, `unsafe_edit`.
+- Files: `src/operations/pantryItems.js`, `src/mcp.js`, `test/mcp-pantry-items.node.js`,
+  `README.md`.
+blockers: none
+deviations: none beyond the flagged `unknown`-storage consequence of the MF-A rule.
+→ status stays `review` in TASKS.md
+
+## TASK-099 — STRICT re-review round 2 fixes (branch: task-099-register-edit; on 9d0c28c)
+Builder: Claude sub-agent standing in for Codex. Fixes MF1, MF2 and SF1-SF3 of the latest STRICT
+re-review and documents SF4 and SF5. Bridge only: no `app.js`, `shared/`, ledger, `index.html` or
+stored-shape change. Every new refusal throws before the commit (zero writes, no request record,
+`requestId` / `undoRequestId` unspent).
+- **MF1 (unsafe undo of `update_pantry_item`).** New `pantryItems.unsafeRestoreReason(current,
+  restored, today)` treats the restore as an edit from the current lot (the request's after-state,
+  which `planUndo` has just matched to the live record) to the restored `before` copy. It refuses
+  when: a safety lot would go back onto the counter; a safety lot past its fridge limit, or with no
+  known bought date, would go back into the freezer (a week-old thaw); a safety lot's bought date
+  would move later; a meat or fish name with no shared limit would go back into the fridge; or a
+  lot that is not usable, or carries a warning (expired / unknown / check), would come back usable
+  or clean (general rule; catches a week-old thawed prepared lot regaining its 90-day freezer life).
+  `mcp.js` `undoRequestTool()` fixes the household day once in `load` and calls the new
+  `refuseUnsafeRestore()` after `planUndo()` for `update_pantry_item` records only, throwing
+  `UndoRefusedError('unsafe_restore', ...)` (text `unsafe_restore: ...`, code `undo_refused`)
+  whose message tells chat to ask the user to check the item in the app. A same-day undo of a
+  mistaken thaw still works; undo of `add_pantry_item` (a removal) and of other tools is unchanged.
+- **MF2 (frozen prepared detection).** `fridgeLifeFor()` reads `shelfLifeDays ===
+  READY_FOOD_CONTRACT.defaultFreezerLife` as the prepared signature whatever the raw life, so
+  prepared Rice, Peanut Butter and Pasta (raw life > 90) need the thaw day and are capped at
+  `min(defaultFridgeLife, raw)`. New `frozen_printed_date`: a `dateMode: 'expiry'` lot leaving the
+  freezer for the fridge first needs the thaw day (`needs_thaw_date`), then is refused; the printed
+  date is never invented or cleared.
+- **SF1 (duplicate guard).** Same name, day and storage is `ambiguous` unless both lots have
+  printed dates and they differ; a printed date missing on either side is unknown. When either side
+  has a printed date only `confirmNewLot` is offered.
+- **SF2 (over-refusal).** `categoryFor()` stores `Protein` for any unknown name the name-only rules
+  match (the loose `inferCategory()` path is removed), so the shared fridge limits place "Chicken
+  wings", "Steak", "Turkey", "Sausages", "Lamb chops", "Chicken liver", "Rib eye", "Spare ribs",
+  "Scallops", "Fish fillet", "Pork mince", "Chicken sausage". Names still unplaced (cod, bratwurst,
+  meatballs, venison...) stay `unrecognized_food` in the fridge; that message no longer suggests
+  renaming the food. A name-only match's `shelfLifeDays` is capped at its name-only limit, and
+  ground words are checked first, so "Pork mince" is 2-day ground, not 3-day whole cut.
+- **SF3 (more words).** `NAME_ONLY_GROUND` adds `mince`, `meatball(s)`, `patty` / `patties` /
+  `burger patties`; new `NAME_ONLY_EXTRA` adds `bratwurst`, `kielbasa`, `ham` / `sliced ham` and
+  fish and shellfish (cod, mackerel, trout, halibut, haddock, pollock, snapper, sea bass, catfish /
+  hito, tanigue, lapu-lapu, maya-maya, milkfish, dalagang bukid, hasa-hasa, tulingan, swordfish,
+  mahi-mahi, lobster, octopus, cuttlefish); salmon, tilapia, bangus, galunggong and tuna were already
+  shared words. False friends add veggie, vegan, vegetarian, plant-based, meatless.
+- **SF4 / SF5 (docs only).** README: `defaultInferStorage` returns empty for most groceries, so
+  chat asks for storage (safe, owner-facing spec note); Known gaps now cover the name-only list
+  limit (counter and the assumed bought date for names on no list), the 90-day prepared signature
+  and the same-day freeze -> thaw clock restart (no storage history).
+- Tool descriptions: `update_pantry_item` names `frozen_printed_date`; `undo_request` names
+  `unsafe_restore`. `pantryItems.js` header comment updated for the duplicate rule and undo.
+- Files: `src/operations/pantryItems.js`, `src/mcp.js`, `test/mcp-pantry-items.node.js`,
+  `README.md`.
+
+## TASK-099 — STRICT review fixes (branch: task-099-register-edit; on 42a2c19)
+Builder: Claude sub-agent standing in for Codex. Fixes every must-fix (M1, M2a-d) and should-fix
+(1-5) of the failed independent STRICT review. Bridge only: no `app.js`, `shared/`, ledger,
+`index.html` or stored-shape change. Every new refusal throws before the commit (zero writes, no
+request record, `requestId` unspent).
+- **M1 (unknown protein into the fridge by an edit).** `updatePantryItem()` runs the add path's
+  `unrecognized_food` check on every move INTO the fridge (freezer, counter or unknown place ->
+  fridge), even with `thawedToday` / a thaw `boughtDate`. Lots stored the old way (category `''`,
+  e.g. the reviewer's "Chicken Thighs") are refused; new adds of such names now get Protein (should-
+  fix 4) and carry the 2-day poultry limit after thawing.
+- **M2a.** `unsafe_storage`: a safety lot (`needsStatedStorage`: shared fridge-safety lot or unknown
+  meat/fish name) is refused on the counter in `add_pantry_item` (before the date checks, so
+  counter no longer skips `past_safety_limit`) and in `update_pantry_item` (moved to, or edited
+  while left on, the counter).
+- **M2b.** A safety lot leaving the fridge (or counter / unknown place) for the freezer is refused
+  while past its fridge limit (`past_safety_limit`) or with no known bought date
+  (`unknown_bought_date`), checked on both the stored and the corrected date. New `fridgeClock()`
+  uses the name-matched rule for names the shared limits cannot place.
+- **M2c.** `later_bought_date`: a safety lot's `boughtDate` may only move earlier (and is not set
+  when the stored date is unknown -> `unknown_bought_date`); the one exception is leaving the
+  freezer for the fridge with `thawedToday` or a thaw `boughtDate`.
+- **M2d.** Every new refusal message tells chat to ask the user to check the item in the app.
+- **SF1.** Prepared lots in the freezer with no printed date get `defaultFreezerLife` (no raw cap);
+  fridge prepared lots and printed-date lots keep the `min()` cap. On freezer -> fridge, any lot
+  whose `shelfLifeDays` exceeds its fridge life (`fridgeLifeFor()`: bridge-prepared signature ->
+  `min(defaultFridgeLife, raw)`, else exact-name DB / category life) needs the thaw day
+  (`needs_thaw_date`) and is capped; such a lot is not moved to the counter. `shelfLifeDays` added
+  to `EDITED_FIELDS` (undo restores it). Test that expected `min(90, 7)` updated.
+- **SF2.** Duplicate guard compares printed dates: different printed dates (incl. one missing) are
+  different lots; same-date printed twins are `ambiguous` offering only `confirmNewLot`.
+- **SF3.** `NAME_ONLY_FALSE_FRIENDS` (cheese, mushroom, sauce, lettuce, palm, mayo, balls,
+  artichoke, dressing, paste, broth, stock, buns, bread, milk...) on the unknown-name path only;
+  the eight reviewer examples pass in the fridge. `NAME_ONLY_GROUND` adds `giniling`, `hamburger`,
+  `stew meat` (not "minced"). Neutral wording in `needs_storage` / `needs_bought_date`.
+- **SF4.** `categoryFor()`: exact name -> exact alias (`stockIngredientEntry`) -> the app's loose
+  `inferCategory()` match only when it yields Protein for a name that reads as raw meat/poultry/fish
+  (stricter only) -> `''`.
+- **SF5.** README TASK-099 section rewritten (incl. Known gaps: fish species and cured meats missing
+  from the shared regex; "prepared" not stored); `add_pantry_item` / `update_pantry_item` tool
+  descriptions name every new refusal code.
+- Files: `src/operations/pantryItems.js`, `src/mcp.js`, `test/mcp-pantry-items.node.js`,
+  `README.md`.
+
+## TASK-099 — implementation complete (branch: task-099-register-edit; base: prop041-p2 99a4bce)
+Builder: Claude sub-agent standing in for Codex. PROP-041 P2-1 + P2-2 (owner decisions D2-D3). Bridge only:
+no `app.js`, `shared/`, `index.html` or stored-shape change.
+changed:
+  - New `workers/conversational-bridge/src/operations/pantryItems.js` (pure): `validateAddPantryItemArgs()`,
+    `addPantryItem()`, `validateUpdatePantryItemArgs()`, `updatePantryItem()`, `readBackItem()`. Uses only
+    `MealPrepFoodSafety` (`INGREDIENT_DB`, `categoryShelfLife`, `defaultInferStorage`, `stockIngredientEntry`,
+    `pantryFridgeSafety`, `FRIDGE_SAFETY_LIMITS` / `FRIDGE_SAFETY_EXCLUSIONS`) and
+    `MealPrepReadyFoodContract`; read-back goes through the existing `listInventoryWithSafety()`, so the
+    `safety` is exactly `get_inventory`'s. No existing helper was refactored (only imported).
+  - `src/mcp.js`: two tools registered after `add_stock`, both through `requestWriteTool()` with a
+    precheck (household day from `HOUSEHOLD_TIME_ZONE` + argument rules) before any Firestore access:
+    `add_pantry_item` (annotations: not destructive, not idempotent) and `update_pantry_item` (destructive,
+    idempotent). Strict zod input schemas, output = `get_inventory` item + `shelfLifeDays`, `storageSource`,
+    and `prepared` / `unchanged` + `thawed`. Both added to `TOOL_SECURITY_SCHEMES` (write scope). An
+    optional `deps.random` (tests) feeds the id's random part, like `deps.now` feeds the clock.
+  - Record built by `add_pantry_item` (the app's `addToPantry()` / grocery `buy_` path): `id`
+    `buy_<now ms>_<Math.random base36 5>`; trimmed `name`; exact-name DB `category` else `''`;
+    `purchaseDate` = `boughtDate` else household today; `shelfLifeDays` = exact-name DB value else
+    `categoryShelfLife(category)`; `storage`; `quantity` > 0 else `null`; `unit` given else DB unit else `''`;
+    `staple` given, else `!!db.isStaple` when the name is in the DB (as the app stores it), else unset;
+    `stockLevel` (`level` or `full`) only for a stored staple; printed date -> `expiryDate` +
+    `dateMode: 'expiry'` (+ `printedDateKind` only for best-before); `updatedAt`. Keys the app leaves
+    `undefined` are omitted (Firestore drops them anyway); `expiryDate: null` is not written when there is
+    no printed date (the `buy_` path's shape).
+  - Docs: README "TASK-099 register and correct pantry items" section.
+design choices where the spec left room:
+  - Storage when not given: `defaultInferStorage(name)`; if that is null (name not in INGREDIENT_DB) the
+    call is refused `needs_storage` rather than storing a lot `get_inventory` would call `unknown`. "Raw
+    meat, poultry or fish" = the lot gets a shared fridge safety rule when evaluated as if in the fridge
+    (`pantryFridgeSafety`), which also covers cured/processed and cooked food (stricter than the wording).
+  - Those same lots also need an explicit `boughtDate` (`needs_bought_date`), per D3 / owner decision 4 ("a
+    missing date on raw meat is never invented"); everything else defaults to household today.
+  - `past_safety_limit`: a fridge lot whose shared fridge limit has already run out on the bought day is
+    refused; the freezer is suggested.
+  - `unrecognized_food` (extra guard): the spec's exact-name category leaves a name INGREDIENT_DB does not
+    know (by name or alias) with category `''`, and the shared fridge limits only fire for category
+    Protein, so "Venison Steak" in the fridge would get the 7-day default. In the fridge, such a name that
+    matches a poultry / seafood / whole-cut / variety / raw-sausage rule is refused, asking for the app's
+    name. The `ground` rule is left out of this name-only check because it matches "minced" (garlic).
+    Residual: an unknown ground-meat name without another meat word is not caught.
+  - Prepared shelf life: `min(ready-food default for the storage, ingredientShelfLife(name, category))`,
+    also when a printed date is given. So an unknown prepared name in the freezer gets 7 days (category
+    default), not 90; e.g. "Frozen Minced Garlic" -> 7. `prepared` is not stored.
+  - Duplicate guard compares storage as stored, else `defaultInferStorage` (so an older lot without a stored
+    storage is still compared); tombstoned ids are not active. Several matching lots are all listed.
+  - update: `thawedToday` must be `true`, needs `storage: 'fridge'`, a lot recorded in the freezer, and no
+    `boughtDate`. A new `printedDate` without a kind resets `printedDateKind` to use-by (stricter).
+    `printedDate: null` deletes `expiryDate`, `dateMode` and `printedDateKind`. A past-limit result on update
+    is NOT refused (it is a correction of the truth); `safety` states it. Freezer -> fridge thaw rule uses the
+    same "fridge safety limit" test as add. `shelfLifeDays` is not changed by a storage move (as the app's
+    `applyPantryStorage()`). No-op edit -> `unchanged: true`, no user-document write, request record kept.
+  - Results are refusals as plain `code: message` text like the other tools; refused calls write nothing and
+    do not spend the `requestId`.
+existing tests changed (why): six tools/list tests (`mcp.node.js`, `mcp-add-stock`, `mcp-consume-stock`,
+  `mcp-consume`, `mcp-set-quantity`, `mcp-stock-state`) assert the exact tool list; the list gains
+  `add_pantry_item`, `update_pantry_item` before `undo_request`, and the titles say twelve tools / ten write.
+  `test/support/requestIds.js` `WRITE_TOOL_NAMES` gains both tools (so the requestId contract test covers
+  them), and `mcp-request-ids.node.js` gets one valid call and the expected field mask for each (its
+  every-write-tool loops would otherwise send them empty arguments). No assertion was weakened.
+  - New `test/mcp-pantry-items.node.js` (17 tests).
+merge note: TASK-098 (`set_stock_level`) also edits the same tool-list assertions, `WRITE_TOOL_NAMES`,
+  `VALID_CALLS` and `TOOL_SECURITY_SCHEMES`; expect trivial conflicts there only.
+
 ## TASK-098 — re-review fixes (Claude, 2026-11-27; branch task-098-stock-levels)
 changed: `operations/inventory.js` `requireSafeConversion()` also refuses when `pantryFridgeSafety()` applies before the conversion and not after (MF-1b: a leftover whose own shelf life/best-before is under its fridge limit read the same today but stayed usable after the limit). `markInStock()` clears `suggestDismissed` when it raises a staple to full (same as `set_stock_level` full / app `syncStapleToGrocery`); the already-full no-op is unchanged. `set_stock_level` description names `unsafe_conversion`. README safety-gate paragraph updated.
 correction to the earlier TASK-098 entry: the conversion gate compares status, reason, usable **and daysLeft**; the app paths that clear `suggestDismissed` are `syncStapleToGrocery` (called from `cycleStapleLevel`, `setBrowserItemLevel`, `applyPurchaseToStock`).
@@ -2031,3 +2577,15 @@ findings (recorded, not fixed):
   - F1 A lot without `storage` whose name INGREDIENT_DB can place is merged with the inferred
     storage stated back; a lot it cannot place is unknown and refused (TASK-092 rule, unchanged).
 → status set to `review` in TASKS.md
+
+## TASK-099 — STRICT review 9 must-fix (Claude, trivial fix, 2026-11-29)
+
+- `nameSafety.js`: removed the `NAME_ONLY_GROUND.clearAfter` wrapper clear, which cleared every ground word
+  ("Hamburger wrapper", "Mince wrapper", "Giniling wrapper", "Meatball wrappers", "Burger patty wrapper",
+  "Ground meat wrapper" — looser than 798e88e and a560a46). Replaced with a `FIXED_NON_MEAT` form for
+  siomai / shu mai / lumpia(ng) (shanghai) wrapper(s) only.
+- Review 9 should-fix 1: the "kidney beans" clear no longer applies when a meat word sits right before it
+  ("Pork kidney beans", "Beef kidney beans" keep the 2-day variety-meat clock).
+- Tests: `test/mcp-review8.node.js` SF3 test extended (six ground-word wrappers read ground/2; pork/beef kidney
+  beans read variety/2; shumai, lumpia and lumpiang shanghai wrappers clear).
+- README: should-fix 3 bullet updated.

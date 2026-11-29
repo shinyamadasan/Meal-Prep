@@ -5,6 +5,526 @@
 
 ---
 
+## TASK-099 · 2026-11-29 · STRICT review 8 rework (MF-A, MF-B, should-fixes 1-4; code de54bce, tests 631079a + 306b73a, README 28b5a92)
+Builder: Claude sub-agent standing in for Codex.
+syntax: `node --check` on `src/operations/nameSafety.js`, `pantryItems.js`, `src/mcp.js`,
+  `test/mcp-review8.node.js`, `test/mcp-review7.node.js`, `test/mcp-food-type.node.js`: clean.
+bridge: `npm run test:bridge` 512 passed, 0 failed (502 before; +10 in the new
+  `test/mcp-review8.node.js`; 3 existing tests changed for the intended MF-B / SF1 behaviour).
+  `D` = household day 2026-11-27. Every refusal asserts the code, zero commits, an unchanged store
+  and request map, and the requestId unspent.
+  1. MF-A readings: 14 spellings (ZWSP, WJ, BOM, ZWNJ, ZWJ, SHY joins; precomposed and combining
+     "Chickeń"; "Chícken", "Póllo", "Camarón" x2; all asserted unknown) read as their class
+     (poultry/2, ground/2 for Pork- and Ground-<ZWSP>, whole-cut/3 Beef<WJ>steak, seafood/2).
+     One case per spelling: "Chicken<U+0301> stock" (as typed only), "Ground<ZWSP>pork" (Cf as
+     space), "Chic<ZWSP>ken" (Cf deleted), "Chícken" (accents stripped), "ChickenThighs" (split),
+     "BeeF strips" (unsplit). "Chicken stock", "Chicken_stock", "Coconut meat", "Fish sauce" clear.
+  2. MF-A write: each spelling typed produce (fridge and counter) `food_type_conflict`; typed
+     cooked recorded with the name stored as given, `shelfLifeDays` = the raw limit, usable D..D+n,
+     expired / past-safety-limit D+n+1; bought D-(n+1) `past_safety_limit`.
+  3. MF-A read: app-shaped untyped (category Vegetable, shelfLifeDays 30; asserted no shared fridge
+     rule) fridge lot: the raw clock, expired at D+n+1.
+  4. MF-A update: freezer lot typed produce -> fridge with `thawedToday` refused
+     (`unrecognized_food`) for every spelling.
+  5. MF-B: "Not cooked chicken", "Chicken to be cooked", "Never cooked chicken", "Chicken, not yet
+     cooked", "Leftover salmon sashimi", "Leftover tuna poke", "Leftover kinilaw na tanigue",
+     "Leftover ceviche", "Leftover beef tartare" (shared rule asserted cooked-leftover): typed cooked
+     stored with 2 days, 2-day clock, bought D-3 `past_safety_limit` with the new note ("cooked
+     dishes containing meat or fish are held to the raw", "use record_ready_food"); app-shaped
+     ('' shelf 4 and Protein shelf 3, untyped and typed cooked): 2-day clock.
+  6. MF-B: "Leftover adobo", "Cooked rice" typed cooked: `shelfLifeDays` 4, 4-day clock.
+  7. MF-B: `tools/list` `add_pantry_item` description has the raw-clock / record_ready_food wording
+     and no longer the "unless the name itself says cooked" exception.
+  8. SF1: stored raw-poultry "Chicken thighs" -> cooked / raw-meat / cured-meat refused ("recorded
+     as foodType raw-poultry"), -> raw-seafood made; stored raw-poultry "Pork mince" -> raw-meat
+     refused; untyped "Chicken Curry" -> cooked / raw-meat refused ("reads as poultry food"), ->
+     raw-poultry made; untyped "Pork mince" -> cooked refused, -> raw-meat made (still 2 days left).
+  9. SF2: "Sabaw ng isda", "Sabaw ng hipon" seafood/2, typed produce / condiment refused; "Sabaw ng
+     baboy", "Sabaw ng buto", "Sabaw ng gulay" clear, typed condiment recorded.
+  10. SF3: "Buko meat", "Beyond meat", "Meat pie crust", "Siomai wrapper(s)", "Drumsticks
+     (moringa)", "Drumsticks (malunggay)", "Moringa drumsticks", "Kidney beans", "Red kidney beans"
+     clear and recorded with a non-safety type; still read: "Kidney" / "Pork kidney" variety/2,
+     "Kidney beans with pork" whole-cut/3, "Siomai" ground/2, "Beyond meat and chicken" poultry/2,
+     "Buko meat with shrimp" seafood/2, "Drumsticks" poultry/2, "Jarred liver spread" / "Liver
+     spread" variety/1, "Pork and beans" whole-cut/3, "Crab sticks" seafood/1.
+  Updated existing tests (intended): `mcp-review7.node.js` "MF-B: names that say cooked / leftover
+  and name meat run on the raw clock" (was the 4-day cooked pin), and its update test (untyped
+  "Chicken Curry" -> cooked now `food_type_conflict`); `mcp-food-type.node.js` "MF-B read: Cooked
+  chicken adobo / Leftover pork stew run on the raw clock (2 / 3 days)".
+mutation check (each guard disabled alone, full bridge suite of 512, source restored; tree clean
+  after):
+  | guard disabled | failing tests |
+  |---|---|
+  | MF-A spelling 1 (as typed) removed | 1 |
+  | MF-A spelling 2 (Cf / marks as a space) removed | 3 |
+  | MF-A spelling 3 (Cf deleted, NFKC) removed | 2 |
+  | MF-A spelling 4 (accents stripped, NFKC) removed | 4 |
+  | MF-A camelCase-split copy removed | 2 |
+  | MF-A unsplit copy removed | 1 |
+  | MF-B review 7 cooked-name yield restored | 3 |
+  | SF1 whole guard off | 2 |
+  | SF1 stored-type bound only off | 1 |
+  | SF1 name-class bound only off | 2 |
+  | SF2 "sabaw ng" any word again | 1 |
+  | SF3 buko / beyond clear off | 1 |
+  | SF3 meat pie crust clear off | 1 |
+  | SF3 siomai wrapper clear off | 1 |
+  | SF3 drumsticks (moringa) clear off | 1 |
+  | SF3 kidney beans clear off | 1 |
+  | "camaron" word off | 4 |
+full local: `npm test` (Playwright local, port 47813, free before the run) 910 passed, 2 failed
+  (2.3m):
+  - `tests/release-hardening.spec.js:292` "review expiry-plan imported handler arguments stay
+    literal" — the known Sunday failure (run day 2026-11-29 is a Sunday).
+  - `tests/tombstone-namespace.spec.js:426` "Firestore payload and load round-trip namespaced
+    tombstones" — the known failure.
+  No app, `shared/` or `tests/` file changed. `git checkout -- feature-evidence` run; tree clean.
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `git diff --check` clean.
+untested: production, live ChatGPT, `npx wrangler deploy --dry-run`, coverage instrumentation.
+
+## TASK-099 · 2026-11-29 · STRICT review 7 rework (MF-1, MF-2, should-fixes 1-5; code 0dd4dbd, tests 82ea452)
+Builder: Claude sub-agent standing in for Codex.
+syntax: `node --check` on `src/operations/nameSafety.js`, `pantryItems.js`, `inventory.js`,
+  `quantity.js`, `readyFood.js`, `requests.js` and `src/mcp.js`: clean.
+bridge: `npm run test:bridge` 502 passed, 0 failed (491 before; +11 in the new
+  `test/mcp-review7.node.js`). `D` = household day 2026-11-27. Every refusal asserts the code, zero
+  commits, an unchanged store and request map, and the requestId unspent.
+  1. MF-1 raw-named dishes: "Raw chicken adobo cut", "Raw shrimp for curry", "Uncooked chicken
+     adobo", "Marinated chicken adobo", "Chicken for curry", "Raw fish soup pack", "Chicken soup
+     bones", and cooked-word-but-raw names ("Leftover raw chicken", "Marinated chicken (cooked)",
+     "Half-cooked chicken adobo", "Leftover chicken for adobo", "Cooked fish soup pack", "Leftover
+     chicken soup bones", "Fresh chicken, cooked", "Cooked chicken cuts", "Leftover marinated
+     chicken"; shared rule asserted cooked-leftover for '' and Protein). Typed `cooked` via
+     `add_pantry_item`: stored `shelfLifeDays` 2, usable D..D+2 with 2-d days left, expired /
+     past-safety-limit / not usable D+3; bought D-3 `past_safety_limit` with the cooked note ("names
+     raw poultry, fish or meat", "record_ready_food"). App-shaped (category '' and Protein, untyped
+     and typed cooked): expired / not usable D+3.
+  2. MF-1 cooked names: "Cooked chicken curry", "Leftover pork stew", "Cooked chicken adobo",
+     "Leftovers chicken soup" typed cooked: `shelfLifeDays` 4, 4-day clock D..D+5; bought D-3
+     accepted (usable, 1 day left — the write agrees with the read); D-5 `past_safety_limit`;
+     app-shaped '' shelf 4: the same 4-day clock.
+  3. MF-1 update: untyped "Chicken Curry" -> foodType cooked made, still not usable D+3; typed
+     cooked bought D-3 -> freezer `past_safety_limit` with the cooked note.
+  4. MF-2 meat words: "Raw meat", "Meat", "Meats", "Mixed meat", "Meat for sinigang" whole-cut/3;
+     "Ground meat", "Minced meat", "Mince meat" ground/2; "Karne ng baka", "Karne ng baboy", "Baboy
+     adobo cut", "Hiniwang baka" whole-cut/3 — typed produce `food_type_conflict`, no type in the
+     fridge `needs_food_type`, raw-meat recorded with the name's days. Cleared: "Coconut meat",
+     "Young coconut meat" (produce), "Imitation meat", "Plant-based meat", "Meat substitute",
+     "Meat-free sausages", "Meatless burger" (pantry), "Meat tenderizer / tenderiser" (condiment).
+     Not cleared for another word: "Coconut meat and pork belly", "Meat tenderizer chicken".
+  5. MF-2 DB-derived: `DB_DERIVED_RULES` built; every raw-protein INGREDIENT_DB entry's name and
+     alias part, as "Market <part> portion" (asserted unknown), reads as raw protein at no more
+     than the entry's fridge limit (>80 names); "Baka strips", "Baboy cubes" whole-cut/3, "Sugpo
+     heads", "Calamares rings" seafood/2, "Alimasag claws", "Tahong meat" seafood/1, "Atay strips"
+     variety/1 typed produce `food_type_conflict`.
+  6. SF1 add: "Tuna flakes", "Tuna in oil", "Tuna in water", "Corned beef", "Karne norte", "Beef
+     cubes" (asserted known, no shared fridge rule): fridge no type `needs_food_type` ("reads as
+     seafood / whole-cut", "opened can of it is cooked"); counter and freezer recorded with no
+     type; fridge typed pantry `food_type_conflict`; typed cooked no date `needs_bought_date`;
+     typed cooked recorded, 4-day clock; raw-seafood 2 days; typed pantry on the counter recorded.
+     Not affected (fridge, no type, recorded): "Canned tuna", "Sardines", "Shrimp bagoong", "Bagoong
+     hipon", "Drumstick leaves", "Carabao mango", "Sabaw ng baka", "Fish sauce".
+  7. SF1 update: counter "Tuna flakes" -> fridge `needs_food_type`; with pantry
+     `food_type_conflict`; with cooked moved (foodType cooked, shelf 4, 4 days left); pantry type on
+     the counter made.
+  8. SF2 normalisation: "Chicken_thighs", "ChickenThighs", "Chic​ken", "Chic­ken",
+     "Chic⁠ken", full-width "chicken" and "Pork_belly", "pork_Mince" read as raw protein,
+     typed pantry `food_type_conflict`, no type `needs_food_type`, raw-meat recorded with the name
+     stored exactly as given; app-shaped untyped usable the day before its name clock ends and not
+     usable the day after. "Chicken_stock", full-width "CoconutMeat" cleared.
+  9. SF2 mixed script: Cyrillic-C "Chicken", Greek-omicron "Pork belly", "Beef <Cyrillic C>ubes",
+     "Mystery <Greek o>il" — no type, raw-poultry fridge, pantry counter — each `unreadable_name`
+     ("retype the name"); "Курица", "Κοτόπουλο", "Jalapeño peppers", "Crème fraîche" not unreadable;
+     "Crème fraîche" typed dairy recorded.
+  10. SF3: 57 new-word names (asserted unknown) read as their class (e.g. Spareribs whole-cut/3,
+     Drumsticks poultry/2, "Boneless skinless breasts" poultry/2, Bone marrow variety/2, Frog legs
+     seafood/2, "Crab meat" seafood/1, Uni / Roe / Sashimi seafood/2, Tartare / Kikiam fish-or-meat/2,
+     Embutido / Siomai / Lumpia filling ground/2, Hamonado cured-processed/2, the Filipino fish,
+     Pollo, Cerdo, Camarones, "Chicken wings sauce", "Chicken_wings") — typed pantry
+     `food_type_conflict`. Cleared (typed, in the fridge): "Unicorn sprinkles", "Tartar sauce",
+     "Breast milk", "Drumstick leaves", "Malunggay drumsticks", "Winged beans", "Wing beans", "Dried
+     dilis", "Carabao mangoes", "Roebuck tea", "Loxa honey".
+  11. SF4: raw — "Canned-style chicken", "Canned style chicken", "Tinned-style beef", "Jarred
+     chicken", "Chicken (jarred)", "Chicken thighs in a jar", "Jarred liver spread" (variety/1),
+     "Jarred pork", "Canned raw chicken", "Raw canned chicken", "Fresh tuna (canned)", "Uncooked
+     canned pork", "Tuna (canned) fresh"; cleared — "Jarred tuna", "Tuna (jarred)", "Anchovies in a
+     jar", "Jarred anchovies", "Canned corned beef", "Canned chicken", "Chicken (canned)", "Tinned
+     mackerel", "Canned pork and beans", "Canned liver spread".
+  Updated existing tests (intended changes): `mcp-food-type.node.js` Chicken Curry pin (typed
+  cooked: 2-day clock on write and read, D-3 `past_safety_limit` with the cooked note) and "Chicken
+  eggs and liver" variety/2 -> variety/1; `mcp-safety.node.js` parity (`stricterNameClock` without
+  the removed option; "Smoked Sausage" now has a cured-processed/7 bridge clock that is later than
+  the shared estimate on every fixture day, verdict unchanged); `mcp-pantry-items.node.js` "Jarred
+  liver spread" -> "Canned liver spread" in the cleared list.
+mutation check (each guard disabled alone, full bridge suite of 502, source restored; tree clean
+  after):
+  | guard disabled | failing tests |
+  |---|---|
+  | MF-1: stored foodType 'cooked' yields again | 3 |
+  | MF-1: raw / marinated / cut / pack / bones / "for" words no longer block a cooked name | 1 |
+  | MF-1: add-path shelf cap ignores the yield (writes and reads disagree) | 1 |
+  | MF-2: bare meat word removed | 1 |
+  | MF-2: INGREDIENT_DB-derived words removed | 9 |
+  | SF1: known-name foodType requirement removed (add) | 1 |
+  | SF1: known-name foodType requirement removed (update) | 1 |
+  | SF2: normalisation disabled (lowercase + trim only) | 1 |
+  | SF2: mixed-script refusal disabled | 1 |
+  | SF4: raw word no longer blocks the canned clear | 1 |
+  | SF4: jarred clears every class again | 1 |
+  | SF4: "-style" clears again | 1 |
+  | SF5: cooked-type refusal note removed | 3 |
+full local: `npm test` (Playwright local, port 47813) 910 passed, 2 failed (912 total, 2.1m):
+  - `tests/release-hardening.spec.js:292` "review expiry-plan imported handler arguments stay
+    literal" — the known Sunday failure (run day 2026-11-29 is a Sunday).
+  - `tests/tombstone-namespace.spec.js:426` "Firestore payload and load round-trip namespaced
+    tombstones" — the known date failure.
+  No app, `shared/` or `tests/` file changed. Rewritten `feature-evidence` screenshots restored
+  (`git checkout -- feature-evidence`).
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `git diff --check` clean.
+untested: production, live ChatGPT, `npx wrangler deploy --dry-run`, coverage instrumentation.
+
+## TASK-099 · 2026-11-29 · D-093 foodType + STRICT review 6, finished (on 13ccb91; tests ac15fcb)
+Builder: Claude sub-agent standing in for Codex.
+syntax: `node --check` on `src/operations/nameSafety.js` and `test/mcp-food-type.node.js`: clean.
+bridge: `npm run test:bridge` 491 passed, 0 failed (475 at 13ccb91; +16 in the new
+  `test/mcp-food-type.node.js`). `D` = household day 2026-11-27; every refusal below asserts the
+  code, zero commits, unchanged store and request map, and the requestId unspent.
+  1. 11 foodTypes on the unknown "Mystery item": stored `foodType`, `category` (type table),
+     `shelfLifeDays` (category default, capped at 2/2/3/3/4 in the fridge for the safety types),
+     `staple: false` only for pantry/condiment, stated back.
+  2. Safety types: no storage `needs_storage`, counter `unsafe_storage`, fridge/freezer with no
+     date `needs_bought_date`, fridge past the limit `past_safety_limit`, freezer D-30 recorded.
+     Non-safety types: no storage `needs_storage`; counter, fridge, freezer recorded usable.
+  3. No foodType on an unknown name (4 argument shapes) `needs_food_type` ("Ask the user", "never
+     guess"); known exact ("Soy Sauce") and alias ("Canned tuna") names need none; `foodType:
+     'other'` refused.
+  4. `food_type_conflict` both ways: "Chicken wings", "Pork mince", "Cream dory", "Luncheon meat" x
+     6 non-safety types refused, x 5 safety types recorded; "Chicken Breast" as cooked / raw-meat /
+     cured-meat / 6 non-safety types refused, as raw-poultry / raw-seafood recorded (2 days).
+  5. Behaviour: "Cod fillet", "Cream dory" (raw-seafood), "Kambing" (raw-meat), "Cornish hen"
+     (raw-poultry) recorded in the fridge with 2/2/3/2 days; "Beef jerky", "Bacon bits" typed
+     pantry `food_type_conflict`, typed cured-meat on the counter `unsafe_storage`.
+  6. Stored-foodType read clock: "Mystery item", category '', shelf 30, fridge, bought D, each
+     safety type: usable with limit-d days left D..D+limit, expired / past-safety-limit / not
+     usable on D+limit+1. A stored condiment type adds no clock (D+10: 20 days left).
+  7. Dish-word raw cuts ("Chicken adobo cut", "Chicken for curry", "Chicken for stew", "Chicken soup
+     cut", "Raw chicken for adobo", "Pork mince for curry", "Pork adobo cut"; shared rule asserted
+     cooked-leftover 4 days): bridge-created (typed raw-poultry / raw-meat) and app-shaped (category
+     'Protein' shelf 3, and '' shelf 7, no foodType), fridge, bought D: usable to D+2 (D+3 for pork
+     adobo cut) with the raw days left, expired / past-safety-limit / not usable on D+3 (D+4).
+  8. "Cooked chicken adobo", "Leftover pork stew" (Protein and ''): usable D+3, expired D+5 (4-day
+     cooked rule). "Chicken Curry" untyped: not usable D+3 (daysLeft -1); typed cooked: usable.
+     Chat-registered "Chicken Curry" typed cooked: `shelfLifeDays` 2, check on D+3, expired D+5
+     (see finding).
+  9. update foodType: raw-meat -> cooked / 6 non-safety `food_type_conflict`; -> raw-meat
+     `unchanged: true`; -> cured-meat made; -> raw-poultry made (shelf <= 2, 2 days left); then ->
+     raw-meat / cured-meat / cooked / pantry refused. Untyped no-limit lot -> raw-meat made (shelf
+     3), -> condiment refused. "Chicken Breast" -> cooked / raw-meat / produce refused, ->
+     raw-poultry made. Untyped "Pork mince" -> pantry refused, -> raw-meat made (still 2 days).
+  10. Storage-only exception: untyped unknown name to counter/fridge/freezer `unsafe_edit`; stored
+     condiment type placed; known "Eggs" placed; type sent in the same call placed (stored);
+     stored raw-poultry to counter `unsafe_storage`, to fridge placed (2 days).
+  11. undo: cooked -> raw-poultry undone `unsafe_restore` ("fridge limit"); untyped -> raw-meat
+     undone `unsafe_restore`; both leave the lot, undoRequestId unspent, original not marked
+     undone. raw-meat -> cured-meat (equal) undone and restored.
+  12. MF-2: cleared — "Canned tuna" (alias, counter, no type), "Canned tuna flakes", "Tinned
+     mackerel", "Jarred anchovies", "Chicken thighs (canned)", "Tuna chunks (tinned)", "Chicken
+     thighs in a can", "Canned corned beef", "Canned pork and beans" (typed pantry on the counter);
+     raw — "Canned corn and chicken thighs", "Raw chicken (jarred sauce)", "Chicken and corn
+     (canned)", "Chicken with rice (canned)", "Chicken thighs in BBQ sauce (canned)" poultry/2,
+     "Canned beans with pork belly" whole-cut/3 (pantry `food_type_conflict`).
+  13. MF-3: "Vegetarian-fed chicken thighs" poultry/2 (no type `needs_food_type`, pantry conflict),
+     "Vegan-fed pork belly" whole-cut/3; cleared — "Veggie burger", "Veggie burger patties", "Vegan
+     chicken nuggets", "Plant-based ground beef", "Meatless meatballs".
+  14. MF-4 (each asserted unknown to INGREDIENT_DB): Cream dory, Dory, Pangasius, Basa, Pompano,
+     Grouper, Talaba, Kani seafood/2; Hen, Cornish hen, Pato poultry/2; Kambing whole-cut/3;
+     Luncheon meat, Deli meat, Bologna cured-processed/3; Fillet, Filet, Pork fillets
+     fish-or-meat/2 — each pantry conflict, no type `needs_food_type`, raw-meat counter
+     `unsafe_storage`, raw-meat fridge recorded with min(name, 3) days. "Canned luncheon meat"
+     clears.
+  15. Vague friends: cleared at the end — "Fish oil", "Chicken eggs", "Quail eggs", "Chicken
+     butter", "Chicken cream", "Beef milk", "Chicken mushroom", "Oyster mushrooms and garlic"; raw
+     — "Chicken butter masala", "Fish oil marinated tilapia", "Chicken eggs and liver" (variety/2),
+     "Chicken cream stew", "Pork milk braise", "Chicken mushroom rice", "Beef oil drizzle".
+  16. Dried: cleared — "Dried squid", "Dried fish", "Dried shrimp", "Dehydrated squid"; raw —
+     "Dried pork", "Dried chicken", "Dried beef strips", "Dehydrated chicken breast".
+mutation check (each guard disabled alone, full bridge suite of 491, reverted; tree clean after):
+  | guard disabled | failing tests |
+  |---|---|
+  | `needs_food_type` | 14 |
+  | `food_type_conflict`, unknown name + non-safety type | 18 |
+  | `food_type_conflict`, known name + looser type | 3 |
+  | safety-type counter / storage / date refusal (`noFridgeLimit` ignores `foodType`) | 14 |
+  | stored-foodType read clock (read path ignores `foodType`) | 3 |
+  | `yieldToCooked` restriction (dish words yield again) | 5 |
+  | update looser-type refusal | 1 |
+  | storage-only exception tightening (known name / foodType) | 2 |
+  | undo looser-type refusal | 1 |
+  | MF-2: a preserved word anywhere clears | 1 |
+  | MF-2: no plain-word check between | 1 |
+  | MF-2: "(canned)" only directly after (13ccb91 behaviour) | 1 |
+  | MF-3: veggie word anywhere before | 1 |
+  | MF-4 fish words (dory ... kani) | 2 |
+  | MF-4 hen / pato | 1 |
+  | MF-4 kambing | 1 |
+  | MF-4 luncheon / deli meat / bologna | 1 |
+  | MF-4 fillet / filet | 1 |
+  | should-fix: vague friends clear anywhere | 1 |
+  | should-fix: dried clears any meat | 1 |
+full local: `npm test` (Playwright local, port 47813) 910 passed, 2 failed (912 total, 2.1m):
+  - `tests/tombstone-namespace.spec.js:426` "Firestore payload and load round-trip namespaced
+    tombstones" — the known date failure (received ["5"] for recipes).
+  - `tests/release-hardening.spec.js:292` "review expiry-plan imported handler arguments stay
+    literal" — date-dependent, not this change: the test plans the recipe for `Sunday` dinner and
+    the run day (2026-11-29) is a Sunday, and with today's dinner planned the dashboard does not render the
+    expiry-plan button (`querySelector(...)` null). Fails alone too; with the plan moved to
+    Monday (temporary local edit, reverted) it passes. No app, `shared/` or `tests/` file changed on
+    this branch this round.
+  Rewritten `feature-evidence/task-079` screenshots restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `git diff --check` clean.
+findings: the typed-cooked "Chicken Curry" write path (CHANGELOG); the app keeps `foodType` through
+  edits and sync (CHANGELOG).
+untested: production, live ChatGPT, `npx wrangler deploy --dry-run`, coverage instrumentation.
+
+## TASK-099 · 2026-11-28 · STRICT review 5 (MF-A..MF-C, should-fixes)
+Builder: Claude sub-agent standing in for Codex.
+syntax: `node --check` on `nameSafety.js`, `pantryItems.js`, `inventory.js`, `mcp.js`,
+  `test/mcp-pantry-items.node.js`: clean.
+bridge: `npm run test:bridge` 435 passed, 0 failed (428 before). `test/mcp-pantry-items.node.js`
+  55 tests (48 before). New (`T` = 2026-11-27):
+  MF-A 16 bypass forms ("Chicken wings w/ BBQ sauce", "+", "/", " - ", ";", "(BBQ sauce)", plain,
+  "BBQ sauce chicken wings", "on", "plus marinade", "Pork chops w/ rub", "Salmon fillet w/ butter",
+  "Pork belly + seasoning", "Beef strips (oyster sauce)", "Chicken thighs marinade", "Chicken n
+  gravy"): counter `unsafe_storage`, freezer/fridge without a date `needs_bought_date`, no storage
+  `needs_storage` (each with explicit requestId asserted unspent, zero writes), plus the R4 raw
+  protein checks. Storage-only exception, category Protein and '': unknown-storage lot to counter
+  `unsafe_storage` (dated and undated), undated to freezer `unknown_bought_date`, past-limit to
+  freezer `past_safety_limit`. 36 non-meat/preserved names accepted on the counter (Steak sauce,
+  Fish balls, Fish sauce, Chicken stock, Beef broth, Goat cheese, Oyster mushrooms, Oyster sauce,
+  Tuna mayo, Chicken-flavored ramen, Hamburger buns, Lamb's lettuce (both apostrophes), Hearts of
+  palm, Artichoke hearts, Quail eggs, Eel sauce, Gooseberries, Veggie burger patties, Vegan chicken
+  nuggets, Plant-based ground beef, Meatless meatballs, Dried Fish (Tuyo), Dried squid, Canned /
+  Tinned / Jarred names...). Still raw: "Chicken wings with vegan dip", "Artichoke hearts with
+  chicken", "Chicken wings with dried herbs", "Beef balls", "Beef steak sauce", "Pork rib, oyster
+  sauce", "Fish sauce chicken".
+  Should-fix friction: "Mackerel in tomato sauce", "Pork and beans", "Vienna sausage", "Liver
+  spread" counter `unsafe_storage`; "Canned ..." versions accepted on the counter; "Cod fillet"
+  fridge `unrecognized_food`.
+  MF-B lot {Chicken wings in BBQ sauce, Protein, fridge, T-1, shelf 7} (shared rule asserted null):
+  printedDate T+30, T+30 best-before, T+2 refused `unsafe_printed_date` (requestId unspent, record
+  unchanged); T+1 made. Pork mince {fridge, T-1}: T+2 and T+30 best-before refused, T+1 made; add
+  Pork mince fridge bought T printed T+30 refused, T+2 made; Chicken Breast (shared rule) T+30 made.
+  MF-C get_inventory: Pork/Beef/Lamb mince, Beef patties, Pork meatballs fridge bought T-3, three
+  shapes each (bridge Protein shelf 2, app Protein shelf 3, app no category shelf 7): expired,
+  past-safety-limit, "ground, 2-day limit", daysLeft -1, not usable; T-1 daysLeft 1 usable; freezer
+  not past-safety-limit. Chicken wings in BBQ sauce fridge: no date `no-bought-date` not usable;
+  T-3 past-safety-limit; T-1 daysLeft 1; printed T+30 daysLeft 1. Ground pork T-1 daysLeft equals
+  the shared ground rule, usable. Parity fixtures (incl. chicken-curry-past-cooked-limit,
+  dried-fish-excluded) unchanged.
+  SF "Fridge" / " FRIDGE " Chicken Breast bought T-4 shelf 30 (shared alone asserted usable): read
+  expired past-safety-limit not usable; stored storage reported and unchanged.
+  Updated: R4 MF-2 fixture now asserts the shared rules alone call the T-3 Pork mince usable and the
+  bridge read is expired / past-safety-limit (MF-C); its refusals are unchanged.
+mutations (each applied in place, `npm run test:bridge`, reverted with `git checkout`):
+  false friend anywhere after the meat word -> 11 fail; any false friend anywhere in the name -> 7
+  fail; veggie word anywhere -> 1 fail; balls after any meat -> 1 fail; "dried" anywhere in the
+  name -> 4 fail; a fixed form anywhere clears the whole name -> 23 fail; MF-B update guard off -> 1
+  fail; MF-B add guard off -> 1 fail; MF-C read clock off -> 2 fail; MF-C without the cooked
+  parity yield -> 3 fail; "Fridge" normalisation off -> 1 fail.
+app: `npm test` (port 47813 free) 911 passed, 1 failed — only the known
+  `tests/tombstone-namespace.spec.js` "Firestore payload and load round-trip namespaced tombstones"
+  date failure. Rewritten `feature-evidence/task-079/home-*.png` restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+diff: `git diff --check` clean.
+result: all gates as expected. TASK-099 stays `review`.
+
+## TASK-099 · 2026-11-28 · STRICT review 4 (MF-1..MF-3, should-fixes)
+Builder: Claude sub-agent standing in for Codex.
+bridge: `npm run test:bridge` 428 passed, 0 failed (424 before the new tests).
+  `test/mcp-pantry-items.node.js` 48 tests (42 before). New (`T` = 2026-11-27):
+  MF-1 "Chicken wings in BBQ sauce", "Pork chops with rub", "Chicken thighs in marinade", "Beef
+  strips in oyster sauce", "Salmon fillet with butter", "Pork belly with seasoning", "Chicken in
+  black bean sauce", "Pork chops, rub", "Chicken & gravy", "Beef and broth": `needs_storage`,
+  counter `unsafe_storage`, freezer and fridge without a date `needs_bought_date`, fridge bought
+  past the limit refused (`past_safety_limit`, or `unrecognized_food` with no shared limit), fridge
+  bought T accepted with daysLeft <= limit and Protein (or `unrecognized_food`, then freezer
+  accepted as Protein); 18 non-meat names incl. "Fish balls in sauce", "Goat cheese and crackers",
+  "Canned tuna in oil", "Black bean sauce", "Bread and butter pickles" accepted, not Protein.
+  SF mutton, goose, venison, crayfish, crawfish, carabao meat, pheasant, goose breast, venison steak
+  same rules; gooseberries, gooseberry jam, mutton curry paste, crayfish sauce not Protein.
+  MF-2 Pork mince / Beef patties / Lamb mince (shared limit asserted 3): fridge bought T-3 refused
+  `past_safety_limit` ("2-day ... (ground)"), T-2 accepted with daysLeft 0 and shelfLifeDays 2;
+  app lot {fridge, T-3, shelf 3} freeze refused `past_safety_limit`, printed date T refused
+  (shared read "usable" asserted first), bought date T-4 made (reads expired); frozen lot thaw
+  with boughtDate T-3 refused, `thawedToday` made with shelfLifeDays 2 and a warning 3 days later;
+  freeze on T-1 then undo on T refused `unsafe_restore` (ids unspent).
+  MF-3 Yogurt {fridge, purchaseDate T-20, shelfLifeDays 14, use-by T-1} reads expired (cleared
+  read asserted usable): `printedDate: null` and `printedDateKind: 'best-before'` refused
+  `unsafe_edit`, record unchanged; frozen chicken past its estimate given printedDate T-1, then
+  `undo_request` refused `unsafe_restore`.
+  SF frozen Chicken Breast printed 2027-01-01: clear refused `frozen_printed_date`, thaw refused;
+  prepared garlic clear still made. SF storage-only on unknown-storage Chicken wings: counter
+  `unsafe_storage`; fridge made (usable, daysLeft <= 2); freezer made; T-5 to freezer
+  `past_safety_limit`, to fridge made reading `past-safety-limit`; no bought date to freezer
+  `unknown_bought_date`, to counter `unsafe_storage`, to fridge made reading `no-bought-date`;
+  passed use-by to freezer `not_usable`; storage + printed date `unsafe_edit`; Cod fillet to fridge
+  `unrecognized_food`; Pork mince T-3 to fridge `past_safety_limit`; relish T-2 placed on counter,
+  fridge, freezer (usable); relish T-20 refused `unsafe_edit` in all three. Updated: review 3
+  frozen clear now `frozen_printed_date`; review 3 unknown-storage relish now past its estimate.
+  Every refusal asserts zero writes, `requestId` unspent and the "check the item in the app" text.
+mutation check (each guard disabled alone in the source, suite run, source restored; failing
+  tests): MF-1 per-part split 1; new meat words 1; `fridgeClock` stricter choice 2; add check on
+  the shared rule only 1; thaw cap name-only min 1; update stricter-limit fridge check 2; undo
+  stricter-limit fridge check 1; `readsSaferThan` usable clause 3 (it survived in review 3);
+  frozen printed-date clear 2; storage-only placement off 1; placement without the destination
+  warning check 2; freezer placement judged as stored instead of as fridge 1.
+full local: `npm test` (Playwright local, port 47813 free) 911 passed, 1 failed: the known
+  `tests/tombstone-namespace.spec.js` "Firestore payload and load round-trip namespaced tombstones"
+  date failure (TASK-102). Rewritten `feature-evidence/task-079` screenshots restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `node --check` on `src/operations/pantryItems.js`, `src/mcp.js`,
+  `test/mcp-pantry-items.node.js`; `git diff --check` clean.
+self-review/qa: app.js, shared/, index.html, style.css and the ledger untouched; no stored-shape
+  change; every new refusal throws before the commit. No deploy.
+untested: production Firestore, live ChatGPT, deploy (none done).
+result: bridge and ledger pass; the one known Playwright failure is TASK-102. TASK-099 stays
+  `review`.
+
+## TASK-099 · 2026-11-28 · STRICT review 3 (MF-A, MF-B, SF-1..SF-3)
+Builder: Claude sub-agents standing in for Codex (first builder `f9a1a7a` + `66fd92d`, verified
+and completed by a second builder, `7a7367e`).
+bridge: `npm run test:bridge` 422 passed, 0 failed (416 before). `test/mcp-pantry-items.node.js` 42
+  tests (36 before). New: MF-A Chicken Breast {fridge, bought 2026-11-26, printed 2026-11-25} on
+  2026-11-27 -> `printedDate: null`, `printedDate: '2026-12-20'`, `printedDateKind: 'best-before'`
+  each refused `unsafe_printed_date`; Chicken Thigh same dates -> `storage: 'freezer'` refused
+  `not_usable`; in-date breast bought 2026-11-27: printed 2026-11-30 (past the 2-day limit)
+  refused, 2026-11-27 (earlier), 2026-11-29 (within the limit), best-before, and clear all made;
+  frozen chicken printed 2027-01-01 moved later refused, cleared made (reads `check`); `unsafe_edit`
+  on a soy sauce past its best-before (later or cleared printed date) and on a lot with no recorded
+  storage (`unknown`) given storage counter or fridge; in-date sauce edit and the frozen
+  estimate-passed thaw still made; `unsafeRestoreReason` refuses freezing a not-usable lot and a
+  restore that reads safer, allows a stricter one. MF-B add Minced garlic {freezer, prepared,
+  printed 2027-03-01} stores 90 -> clear printed date -> fridge without thaw day `needs_thaw_date`
+  -> with `thawedToday` capped at min(defaultFridgeLife, raw), bought date today. SF-2 10 names
+  (needs_storage, counter refused, needs_bought_date with the SF-3 text, Protein; fridge refused
+  where no shared limit), 13 non-meat names not Protein, sardines / anchovies accepted on the
+  counter. Every new refusal asserts zero writes, `requestId` unspent and the "check the item in the
+  app" text.
+mutation check (each guard disabled alone in a scratch copy, reverted): update `not_usable` 1 fail;
+  `unsafe_printed_date` 2; `unsafe_edit` 1; undo `not_usable` 1; MF-B 90-with-printed-date 2;
+  SF-2 tocino/tapa 1, eel/herring 1, pata/oxtail/rabbit 1, gizzard 1, quail 1; SF-3 text 1; thaw
+  restart exception 7; undo `readsSaferThan` call 2; `readsSaferThan` warning clause 2. The
+  `readsSaferThan` usable clause alone survives (0 fails): an equivalent mutant today, since every
+  not-usable verdict an edit can flip (expired, unknown) is also a warning status and the other
+  not-usable case (out of stock) cannot be changed by these tools; kept as defence in depth.
+full local: `npm test` (Playwright local, port 47813 free) 911 passed, 1 failed: the known
+  `tests/tombstone-namespace.spec.js` "Firestore payload and load round-trip namespaced tombstones"
+  date failure (TASK-102). Rewritten `feature-evidence/task-079` screenshots restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `node --check` on `src/operations/pantryItems.js`, `src/mcp.js`,
+  `test/mcp-pantry-items.node.js`; `git diff --check` clean.
+self-review/qa: app.js, shared/, index.html, style.css and the ledger untouched; no stored-shape
+  change; every new refusal throws before the `requestWriteTool()` commit. No deploy.
+untested: production Firestore, live ChatGPT, deploy (none done).
+result: bridge and ledger pass; the one known Playwright failure is TASK-102. TASK-099 stays
+  `review`.
+
+## TASK-099 · 2026-11-27 · STRICT re-review round 2 (MF1, MF2, SF1-SF3; SF4-SF5 docs)
+Builder: Claude sub-agent standing in for Codex.
+bridge: `npm run test:bridge` 416 passed, 0 failed (406 before). `test/mcp-pantry-items.node.js` 36
+  tests (26 before). New: MF1 week-old thaw undo refused (Chicken Breast frozen 2026-10-01, thawed
+  2026-11-20 with `thawedToday`, undone 2026-11-27); MF1 later-bought-date undo refused (2026-11-26
+  corrected to 2026-11-20); MF1 general rule (prepared garlic thawed a week ago); MF1 counter and
+  unknown-meat-into-fridge restores refused; MF1 safe undos exact (storage edit, printed-date edit,
+  same-day thaw) and undo of `add_pantry_item` a week later still removes the lot; MF2 Rice / Peanut
+  Butter / Pasta prepared freezer -> fridge; MF2 Chopped onions printed 2027-02-27 freezer -> fridge
+  (`needs_thaw_date`, then `frozen_printed_date`); SF1 Milk `expiryDate 2026-12-05` + undated Milk
+  -> ambiguous, only confirmNewLot; SF2 the 12 named foods accepted in the fridge (shared limit
+  asserted for each, Protein, needs_storage / unsafe_storage / needs_bought_date), Pork mince 2
+  days, Bratwurst refused with no rename advice; SF3 15 names (storage stated, counter refused,
+  Protein) and 9 non-meat names pass. Updated: Venison Steak cases now accepted via Protein (cod
+  used for the unplaced-name case); the printed-date split test now expects `ambiguous` for one
+  missing printed date. Every refusal goes through `refused()` (no commit; user document and
+  request records byte-identical); undo refusals also assert `undoRequestId` absent and the
+  original record has no `undoneBy`, and one test reuses the refused undo id for a later safe undo.
+mutation check: each new guard disabled alone fails tests: MF1 hook 4; restore freezer past-limit
+  1; restore later date 1; restore general rule 1; restore counter 1; restore unknown food into
+  fridge 1; MF2 90-day signature 1; MF2 frozen printed date 1; SF1 unknown printed date 2; SF2
+  Protein category 4; SF3 extra words 4; SF3 ground words 2; ground-before-whole-cut 1; name-only
+  shelf-life cap 1; veggie false friend 1.
+full local: `npm test` (Playwright local, port 47813 free) 911 passed, 1 failed: the known
+  `tests/tombstone-namespace.spec.js` "Firestore payload and load round-trip namespaced tombstones"
+  date failure (fixed separately as TASK-102). Rewritten `feature-evidence/task-079` screenshots
+  restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `node --check` on `src/mcp.js`, `src/operations/pantryItems.js`,
+  `test/mcp-pantry-items.node.js`; `git diff --check` clean.
+self-review/qa: app.js, shared/, index.html, style.css and the ledger untouched; no stored-shape
+  change; every write still one `requestWriteTool()` commit; undo refusals throw inside `apply`,
+  before the commit. No deploy.
+untested: production Firestore, live ChatGPT, deploy (none done).
+result: bridge and ledger pass; the one known Playwright failure is TASK-102. TASK-099 stays
+  `review`.
+
+## TASK-099 · 2026-11-27 · STRICT review fixes (M1, M2a-d, should-fix 1-5)
+Builder: Claude sub-agent standing in for Codex.
+bridge: `npm run test:bridge` 406 passed, 0 failed. `test/mcp-pantry-items.node.js` 26 tests (17
+  before): new M1, M2a, M2b-c, M2b unknown-date, requestId-unspent, SF1, SF2, SF3, SF4 cases;
+  the prepared-life test updated (freezer = `defaultFreezerLife`, no longer `min(90, 7)`); the
+  tools/list test asserts every new refusal code is named in the descriptions. Every refusal case
+  goes through `refused()`: no commit, user document and request records byte-identical.
+mutation check: disabling each new guard fails tests: move-into-fridge `unrecognized_food` 1;
+  update counter refusal 1; add counter refusal 1; leave-fridge past-limit/unknown-date 3;
+  later-bought-date 1; freezer->fridge shelf-life cap 1; printed-date lot split 1; false-friend
+  exclusions 1; alias category 2.
+full local: `npm test` (Playwright local, port 47813 waited for until free, never killed) 911
+  passed, 1 failed: `tests/tombstone-namespace.spec.js` "Firestore payload and load round-trip
+  namespaced tombstones", 3/3 on re-run. Pre-existing date time bomb, not this change: the
+  fixture `TOMB = '2026-06-01T00:00:00.000Z'` is now older than `purgeOldTombstones()`'s 180-day
+  cutoff (today minus 180 days = 2026-06-01T04:19Z), so the app purges it on load. That spec loads
+  no bridge code, and this task may not touch app tests, so it is left for Claude to schedule
+  (fixture date relative to today). Rewritten `feature-evidence/` screenshots restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `node --check` on `src/operations/pantryItems.js`, `src/mcp.js`; `git diff --check` clean.
+self-review/qa: app.js, shared/, index.html, style.css and the ledger are untouched; no stored-shape
+  change (only `shelfLifeDays` is newly edited, and the app already reads it); every write is still
+  one `requestWriteTool()` commit with its request record; undo restores `shelfLifeDays`.
+untested: production Firestore, live ChatGPT, deploy (none done).
+result: bridge and ledger pass; one unrelated, pre-existing Playwright failure recorded above.
+  TASK-099 stays `review`.
+
+## TASK-099 · 2026-11-27 · add_pantry_item + update_pantry_item (PROP-041 P2-1, P2-2)
+Builder: Claude sub-agent standing in for Codex.
+suite: `npm run test:bridge` 397/397 PASS (baseline on prop041-p2 99a4bce: 380; +17 in
+`test/mcp-pantry-items.node.js`; 8 existing test files updated for the two new tools, see CHANGELOG);
+`npm test` (local) 912/912 PASS; `npm run test:ledger-contract` 13/13 PASS; `node --check` on every
+changed Worker src/test file; `git diff --check` clean. No deploy, no production call.
+covered: tools/list schemas (strict keys, required fields, storage enum), write scope, annotations,
+descriptions; 16 malformed calls refused with zero Firestore access (blank name, quantity 0, `Fridge`,
+future and impossible boughtDate, kind without date, prepared without/with counter storage, unknown key,
+update with nothing to change, thawedToday false / without fridge / with boughtDate, kind while clearing,
+future boughtDate, bad storage); a known item (`Tomato (Kamatis)`) stored with the exact app record shape
+(id, category, purchaseDate today, DB shelf life/storage/unit, `staple: false`, updatedAt), inferred storage
+stated back, result item deep-equal to the `get_inventory` item (+ shelfLifeDays); unknown name ->
+needs_storage, then category '' + category shelf life, staple unset; DB staple (Salt) and explicit staple +
+level; level on non-staple refused; best-before stored, use-by stores no kind (daysLeft 5); raw chicken /
+salmon / ground pork: needs_storage, needs_bought_date (also in the freezer), accepted with both (poultry
+2-day limit, use-soon); fridge lot past its limit refused, same lot in the freezer recorded; unknown meat
+name refused in the fridge (unrecognized_food), alias name accepted, freezer accepted; prepared: freezer
+unknown name = min(90, 7), DB name = min(90, 180), fridge = 3, raw chicken prepared = 2, raw lots untouched;
+duplicate same name/day/storage ambiguous naming the id, confirmNewLot adds, different day or storage adds;
+replay of add (1 lot), undo of add (removed + tombstone at undo time); update storage + boughtDate (exact
+stored record, read-back = get_inventory), printed best-before, new date resets kind, null clears all three,
+amount untouched; freezer -> fridge raw chicken needs_thaw_date, thawedToday sets today (2 days), boughtDate
+sets that day, eggs move freely; not_found, invalid_record, unchanged (revision and store unchanged); undo of
+an edit restores the exact earlier record (updatedAt restamped), undo after a later edit -> changed_since;
+pure op does not mutate input and avoids an id collision. Every refusal: no commit, store and request
+records byte-identical.
+result: all pass. TASK-099 set to `review`.
+
 ## TASK-098 · 2026-11-27 · re-review fixes (MF-1b, should-fix 1-2)
 suite: `npm run test:bridge` 419/419 PASS (416 + 3). Mutation: removing the `dropsFridgeLimit` refusal → 1 failure. `node --check` + `git diff --check` clean. App suite unaffected (bridge-only change); last full run 911/912 with the known TASK-102 date failure.
 
@@ -1416,3 +1936,13 @@ self-review/qa: Code Health and the applicable AI checks in `QA.md` passed: app.
   requestId, expectedRevision and updateTime guards unchanged; every refusal throws before the
   commit (zero writes, no request record); no debug leftovers; removed helpers have no callers.
 untested: production Firestore, live ChatGPT, coverage instrumentation.
+
+## TASK-099 — STRICT review 9 must-fix (Claude, 2026-11-29)
+
+- `node --check` nameSafety.js: clean. `git diff --check`: clean.
+- `npm run test:bridge`: 512 passed, 0 failed.
+- Mutation: restoring the a/8f7d35b `nameSafety.js` (broad wrapper clear, kidney clear without the meat-word
+  guard) → 1 failing test (the extended SF3 test); restored fix → 512/512.
+- `npm run test:ledger-contract`: 13 passed. The two Playwright specs that read bridge files
+  (`food-safety-parity.spec.js`, `ready-food-parity.spec.js`): 7 passed. Full `npm test` not re-run for this
+  two-file bridge change (round 8 run on 8f7d35b: 910/912, only the two known failures).

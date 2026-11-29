@@ -8,6 +8,7 @@ import { routeRequest } from '../src/index.js';
 import { MCP_ISSUER, MCP_RESOURCE, MCP_SCOPE } from '../src/mcpAuth.js';
 import { testEnv } from './support/fixtures.js';
 import { listReadyFoodWithSafety } from '../src/operations/readyFood.js';
+import { stricterNameClock } from '../src/operations/nameSafety.js';
 import '../../../tests/fixtures/food-safety-parity-eval.js';
 
 const FoodSafety = globalThis.MealPrepFoodSafety;
@@ -138,6 +139,25 @@ for (const today of safetyFixture.todays) {
       }
       // Past its estimate (no printed date): the app shows "Estimated window passed" -> check.
       if (kind == null && daysLeft != null && daysLeft < 0 && !signal.printed) kind = 'check';
+      // TASK-099 review 6 MF-1 (intended change): dish words alone (curry, adobo, stew, soup) no longer
+      // make the bridge yield to the shared cooked-leftover rule, so "Chicken Curry" (no foodType, no
+      // "cooked"/"leftover" word) runs on the raw poultry clock and reads STRICTER than the shared
+      // verdict. It is the only fixture case the bridge clock changes; status and usable are the same.
+      // TASK-099 review 7 MF-2 (intended change): the INGREDIENT_DB-derived name words include the
+      // Hotdog alias "sausage" (cured-processed, 7 days), so "Smoked Sausage" - which the shared rules
+      // exclude from raw sausage and give no limit - gets a 7-day cured clock. It is stricter only, and
+      // at the fixture days it is still later than the shared estimate, so the verdict is unchanged.
+      const bridgeClock = record.storage === 'fridge' ? stricterNameClock(record, today) : null;
+      const changed = ['chicken-curry-past-cooked-limit', 'smoked-sausage-excluded-from-raw-sausage'];
+      assert.equal(bridgeClock != null, changed.includes(testCase.id), label + ' bridge clock');
+      if (testCase.id === 'smoked-sausage-excluded-from-raw-sausage') {
+        assert.equal(bridgeClock.safetyClass + '/' + bridgeClock.limitDays, 'cured-processed/7', label);
+        assert.ok(bridgeClock.daysLeft >= 0 && bridgeClock.daysLeft > daysLeft, label + ' later than the estimate here');
+      } else if (bridgeClock) {
+        assert.equal(kind, 'expired', label);
+        assert.ok(bridgeClock.daysLeft < daysLeft, label + ' stricter');
+        daysLeft = bridgeClock.daysLeft;
+      }
       assert.equal(item.ingredientId, testCase.id, label);
       assertSafetyShape(item.safety, label);
       assert.equal(item.safety.status, statusFromKind(kind), label);
