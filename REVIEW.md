@@ -4,6 +4,39 @@
 > After writing: set the task status in TASKS.md to `approved` or back to `codex`.
 
 ---
+## Review TASK-099 (PROP-041 P2-1 + P2-2 register and edit pantry items from chat) — APPROVED (held) — Claude, 2026-11-29
+branch `task-099-register-edit` @ `d98a7b0`, merged `--no-ff` into `prop041-p2` (`8f69f36`).
+Ten independent STRICT rounds. Rounds 1-6 FAILED the same way: each time a new free-text raw-meat name got past the
+bridge's word lists and read usable past its D-089 limit. After round 6 the owner decided D-093: a name that is not an
+exact or alias INGREDIENT_DB entry must carry `foodType` (11 types, no default; missing → `needs_food_type`; chat asks
+the user when the type is not plain from their words); the declared type drives safety; name words may only tighten.
+7. FAIL — MF-1 a declared `cooked` type let the shared cooked-leftover rule cancel a raw clock ("Raw chicken adobo cut"
+   usable D+4); MF-2 bare "meat" / "Karne ng baka" typed produce accepted. Fixed in `0dd4dbd`..`a560a46` (bare meat
+   word; raw-protein words derived from INGREDIENT_DB names and aliases; known meat-reading shelf names need a type
+   in the fridge; mixed-script names → `unreadable_name`).
+8. FAIL — MF-A regression: zero-width / combining characters hid meat words; MF-B negated or raw-dish "cooked" names
+   still got 4 days. Fixed in `de54bce`..`8f7d35b`: names checked in several normalised spellings, strictest wins;
+   tech-lead decision — the name-based cooked yield is removed entirely (any name reading as raw protein stays on
+   its raw clock, even "Cooked chicken curry"; D-091 allows chat to be stricter than the app; ready-to-eat food goes
+   to `record_ready_food`); update cannot move to a type with a longer limit; "sabaw ng" clears only the plain broths.
+   Tech lead fixed the must-fix bar for round 9 and stopped the word-list chase: long-tail words, other scripts and
+   joined compounds are residual risk accepted under D-093 (README section).
+9. FAIL — MF-1 the siomai-wrapper clear applied to every ground word ("Mince wrapper" typed bread-grain accepted).
+   Claude fixed in `708857b`/`d98a7b0` (trivial: siomai / shumai / lumpia wrappers only; meat word before
+   "kidney beans" keeps the kidney).
+10. PASS — narrow independent re-check of `8f7d35b..d98a7b0`: wrapper and kidney inputs incl. spelling variants; no
+   looser reading on 125,995 generated names vs `8f7d35b`; each change caught by a test when undone.
+Gates: `test:bridge` 512/512; `test:ledger-contract` 13/13; `npm test` 910/912 on `8f7d35b` (known failures only:
+`tombstone-namespace.spec.js:426`, fixed by TASK-102; `release-hardening.spec.js:292` on Sundays, ROADMAP Known
+Issue); bridge-reading parity specs 7/7 on `d98a7b0`; `git diff --check` clean. App edits keep `foodType` (whole-record
+saves and sync). No app, `shared/` or ledger change.
+Follow-ups (should-fix, not blocking): everyday names that need a type or get refused ("Pork and beans", "Corned beef"
+in the fridge, "Pancit canton chicken" on the counter, "Ox kidney beans" still clears); the fixed-non-meat comment
+order in `nameSafety.js`; "Siomai" + zero-width + "wrapper" reads ground (stricter only).
+Gate: `approved` (held) — red zone (D-032): bridge writes create and change household pantry records and food-safety
+dates. No deploy.
+
+---
 ## Review TASK-098 (PROP-041 P2-3 + P2-0b staple stock levels, presence conversions) — APPROVED (held) — Claude, 2026-11-27
 branch `task-098-stock-levels` @ `aa6863f` (base `99a4bce`), merged `--no-ff` into `prop041-p2` (`33cb4ff`).
 Three independent STRICT rounds:
