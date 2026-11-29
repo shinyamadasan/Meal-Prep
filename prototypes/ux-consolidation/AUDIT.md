@@ -91,7 +91,7 @@ semantic re-check) pass at 390×844 and 360×780, in light and dark. Each run ha
 | Fridge: Prepared Flavors | **Kitchen › Prepped** (sauces + prepped ingredients, single home) |
 | Fridge: Ingredients on hand, add row, Bulk add, Browse | **Kitchen › Ingredients** + "+ Add" sheet (one textarea, optional qty/date) |
 | Fridge: Inventory checked, Stock health, Select | **Kitchen ⋯** menu (and Settings › Stock health) |
-| Fridge: bulk **Remove expired (N)** | **Kitchen ⋯ › Remove expired (N)**, working. It lists what will go, removes all expired ingredients, ready food and prepped items in one step, and the toast's Undo restores exactly those items |
+| Fridge: bulk **Remove expired (N)** | **Kitchen ⋯ › Remove expired (N)**, working. It lists what will go and removes expired ingredients and ready food in one step (prepped items are not touched, matching `collectAttentionItems()`); the toast's Undo restores exactly those items. **Differs from the app:** the app asks for a confirmation that names each record (D-088) and never bulk-removes safety-expired lots (D-089); see §10 open items |
 | Fridge: Bulk add + voice (`startVoiceInput()`) | **Kitchen › + Add** and **Shop › Bought something else?** use the same one-item-per-line box, with a **Say it instead** button that fills it (stub for the existing Web Speech path, Chrome/Edge only) |
 | Fridge: freshness banner / badge | **Kitchen** tab badge + one "N to check · N use soon → Review" bar inside Kitchen. No global banner |
 | Recipes: list, search | **Cook** (Instant / Quick cook / All recipes + global search) |
@@ -381,7 +381,7 @@ An independent re-check failed the prototype on semantics: production will copy 
 | M3 | **Prep-day Done did not deduct ingredients** | Done opens **Move to Kitchen?** with the same take-out list as *I cooked this* (tracked amounts ticked, untracked unticked, staples never), and **Prepped — add to Kitchen** deducts, adds the servings as portions and logs history, all in one Undo (jobs 3, 22). Tap count is now +3 (§2) | `completePlannedBatch()` confirm → `completePlannedBatchNow()` → `_doMarkCooked()` → `deductIngredientsForRecipe()` |
 | S1 | **Made it on an existing batch was silent** | The sheet is titled "Replace … batch?", says **Replaces your 3 cups (2d left)** (or "no use-by date"), defaults to the existing amount and place, and the button is **Replace batch**; the toast says "Replaced …" (job 23). The batch is replaced, never merged, so the new date never makes old food look fresh | `openPrepareFlavorDialog()` ("You have N left (Fridge). Saving replaces it with a new batch.", "Replace"), `savePreparedFlavor()`, `findPreparedFlavorByFlavorId()` (D-074) |
 | S2 | **Matcher was a re-implementation** | The app's matcher is pasted verbatim with an empty alias table (§5 risk 7; job 24) | `ingredientNamesMatch()` and helpers |
-| S3 | **Deduction ran once per lot** (a `seen` set in `cookPlan()`) | `cookPlan()` walks the ingredient **lines**; two lines on the same lot both deduct, each from what the previous line left | `deductIngredientsForRecipe()` (`ingredients.forEach`, no per-lot dedupe) |
+| S3 | **Deduction ran once per lot** (a `seen` set in `cookPlan()`) | `cookPlan()` walks the ingredient **lines**; two lines on the same lot both deduct, each from what the previous line left | Line-by-line walk only, as in `deductIngredientsForRecipe()` (`ingredients.forEach`, no per-lot dedupe). **Lot choice is NOT copied:** see the take-out-list bullet below |
 | N1 | Shop said "2 bunch" | Count units agree with the amount: "1 bunch", "2 bunches", "1 can", "2 cans"; g, kg, ml, L, tbsp and tsp never change | — |
 
 **App finding (not fixed; the app is out of scope here).** `ingredientNamesMatch('Soy-Calamansi sauce',
@@ -403,5 +403,29 @@ belongs in its own reviewed app task (for example, treating a compound hyphenate
   `collectAttentionItems()`, which scans pantry and cooked meals only.
 - *Untracked amounts in the take-out list* are shown unticked with "Used it all up?"; the app simply
   skips them. Unticked is the app's behaviour; the tick is an addition (§9 #1).
+- *The take-out list follows the read path, not the app's deduction.* It picks lots with
+  `lotAvailable()` + `ingredientNamesMatch()` (prepped stock first) and lets the user untick tracked
+  rows. The app's `deductIngredientsForRecipe()` uses `findPantryMatch()` — a substring match that takes
+  the first lot of any date, including an expired or kept-expired one — and has no checklist. Example:
+  after Keep Pechay, cooking Mung Bean Stew in the app deducts (and may remove) the expired Pechay; the
+  prototype leaves it. D-086 deliberately left that write path alone. Adopting the prototype's behaviour
+  needs the deferred D-086 High-risk write-path task and an owner decision on whether kept-expired food
+  is deducted. Do **not** port `findPantryMatch()` into the prototype: it would bring back the earlier
+  finding that *I cooked this* offered to deduct expired Pechay.
 - *Sample data has no bought dates*, so the D-089 fridge safety limits (raw meat, poultry and seafood
-  2–3 days from purchase) are not modelled. Chicken thigh is shown at 1d left, inside its limit.
+  2–3 days from purchase) are not modelled. Chicken thigh is shown at 1d left as if inside its limit; in
+  the app, a fridge Chicken thigh with **no bought date** is safety-Expired (unknown date), and
+  safety-expired lots are never bulk-removed.
+
+**Open items from re-check 2 (2026-11-28), not yet fixed in the prototype:**
+
+1. Kitchen ⋯ **Remove expired** removes in one tap with Undo; the app requires a confirmation naming
+   each record (D-088) and excludes safety-expired lots (D-089).
+2. A use-soon ready-food row says "use it in Garlic Fried Rice" with **Cook**, but `haveLot()` never
+   reads ready food, so the leftover is not used; ready food should offer **Eat 1**.
+3. The expired Pechay sheet says "never suggested for a recipe" yet offers "Cook with it".
+4. *Made it* defaults differ from the app: replace defaults to the remaining amount (app:
+   `portionsInitial`), a new batch defaults to 4 (app: 6), and sauces may be stored in Pantry (app:
+   Fridge or Freezer only). S1's "defaults to the existing amount" describes the prototype, not the app.
+5. Nits: list rows say "Made it" when a batch exists (app card: Replace batch); Kitchen keeps the
+   Needs-attention filter on return; one label reads "Cook Overnight Oats with Banana with Banana".
