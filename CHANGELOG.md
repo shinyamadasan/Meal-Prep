@@ -5,6 +5,58 @@
 
 ---
 
+## TASK-099 — STRICT review 3 fixes (branch: task-099-register-edit; on a45aded)
+Builder: Claude sub-agents standing in for Codex. A first builder wrote `f9a1a7a` (WIP) and the
+remainder saved as `66fd92d` before its usage limit; a second builder reviewed that diff
+(`a45aded..66fd92d`), confirmed each finding, added one test and a README note (`7a7367e`), and
+ran every gate. Bridge only: no `app.js`, `shared/`, ledger, `index.html` or stored-shape change.
+Every new refusal throws before the commit (zero writes, no request record, `requestId` unspent)
+and tells chat to ask the user to check the item in the app.
+- **MF-A (printed dates and freezing on fridge-safety lots).** In `updatePantryItem()`, for a lot
+  with a fridge safety rule (`needsStatedStorage`: the shared `pantryFridgeSafety` rule as if in
+  the fridge, or the name-only meat/fish rule):
+  - new `unsafe_printed_date`: clearing the printed date, moving it later, or turning a use-by into
+    a best-before is refused when the current printed date has passed, or when the new governing
+    date (the new printed date; when cleared, the bought-date estimate capped by the fridge clock in
+    the fridge) would end after the fridge limit counted from the bought date. An earlier date, or
+    a correction that stays within the fridge limit on an in-date lot, is still made.
+  - new `not_usable`: fridge (or counter, or unknown place) -> freezer is refused whenever the
+    current `pantrySafety` verdict is not usable for any reason, not only a run-out fridge clock.
+    `unsafeRestoreReason()` (undo) applies the same rule.
+  - new shared helper `readsSaferThan(current, next, today)`, used by both `updatePantryItem()`
+    (new `unsafe_edit`, any lot) and `unsafeRestoreReason()` (`unsafe_restore`): a lot that is not
+    usable, or carries an expired / unknown / check warning, is never changed into a usable or clean
+    read. Only exception: the thaw restart of a frozen lot past only its quality estimate
+    (`estimate-passed`) leaving the freezer with the thaw day.
+- **MF-B (prepared signature).** The first builder chose to store
+  `READY_FOOD_CONTRACT.defaultFreezerLife` (90) for every frozen prepared lot, with or without a
+  printed date (`addPantryItem()`), rather than refusing to clear a frozen lot's printed date.
+  Verified safe both ways: while the printed date is set it governs the read and a freezer -> fridge
+  move is `frozen_printed_date`; once cleared, the freezer read is the same 90 days the add path
+  gives an undated prepared lot, and the move to the fridge needs the thaw day and is capped at
+  `min(defaultFridgeLife, raw life)` via `fridgeLifeFor()`. Documented in README.
+- **SF-1 (docs).** README Known gaps: repeated freeze -> thaw cycles can extend the fridge clock
+  (a chat thaw restarts it; no storage history); mirrors USDA guidance and relies on the user's
+  report; the false "bounds the error" sentence is gone; owner decision point recorded (refuse a
+  thaw restart on the same household day as a chat freeze).
+- **SF-2 (name-only words).** `NAME_ONLY_EXTRA` adds tocino, tapa (cured-processed, 2 days),
+  gizzard(s) (variety, 2), quail(s) (poultry, 2), pata, oxtail(s), rabbit(s) (whole-cut, 3), eel(s)
+  and herring(s) (seafood, 2). Sardines and anchovies left out on purpose (commonly canned and kept
+  on the counter); README notes it.
+- **SF-3.** `needs_bought_date` text: "has a fridge safety limit (raw meat, poultry, fish or a
+  cooked leftover)".
+- Resume changes (second builder): added a test asserting that a lot whose storage is not
+  recorded (`unknown`) is refused `unsafe_edit` when chat gives it a storage that would read it
+  clean (zero writes, `requestId` unspent), and a README sentence saying so. This follows the
+  generalised MF-A rule as written; it means storage for such a lot is set in the app, not from
+  chat (flagged for the reviewer). No other change to the first builder's code.
+- Tool description: `update_pantry_item` names `not_usable`, `unsafe_printed_date`, `unsafe_edit`.
+- Files: `src/operations/pantryItems.js`, `src/mcp.js`, `test/mcp-pantry-items.node.js`,
+  `README.md`.
+blockers: none
+deviations: none beyond the flagged `unknown`-storage consequence of the MF-A rule.
+→ status stays `review` in TASKS.md
+
 ## TASK-099 — STRICT re-review round 2 fixes (branch: task-099-register-edit; on 9d0c28c)
 Builder: Claude sub-agent standing in for Codex. Fixes MF1, MF2 and SF1-SF3 of the latest STRICT
 re-review and documents SF4 and SF5. Bridge only: no `app.js`, `shared/`, ledger, `index.html` or

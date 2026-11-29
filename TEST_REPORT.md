@@ -5,6 +5,45 @@
 
 ---
 
+## TASK-099 · 2026-11-28 · STRICT review 3 (MF-A, MF-B, SF-1..SF-3)
+Builder: Claude sub-agents standing in for Codex (first builder `f9a1a7a` + `66fd92d`, verified
+and completed by a second builder, `7a7367e`).
+bridge: `npm run test:bridge` 422 passed, 0 failed (416 before). `test/mcp-pantry-items.node.js` 42
+  tests (36 before). New: MF-A Chicken Breast {fridge, bought 2026-11-26, printed 2026-11-25} on
+  2026-11-27 -> `printedDate: null`, `printedDate: '2026-12-20'`, `printedDateKind: 'best-before'`
+  each refused `unsafe_printed_date`; Chicken Thigh same dates -> `storage: 'freezer'` refused
+  `not_usable`; in-date breast bought 2026-11-27: printed 2026-11-30 (past the 2-day limit)
+  refused, 2026-11-27 (earlier), 2026-11-29 (within the limit), best-before, and clear all made;
+  frozen chicken printed 2027-01-01 moved later refused, cleared made (reads `check`); `unsafe_edit`
+  on a soy sauce past its best-before (later or cleared printed date) and on a lot with no recorded
+  storage (`unknown`) given storage counter or fridge; in-date sauce edit and the frozen
+  estimate-passed thaw still made; `unsafeRestoreReason` refuses freezing a not-usable lot and a
+  restore that reads safer, allows a stricter one. MF-B add Minced garlic {freezer, prepared,
+  printed 2027-03-01} stores 90 -> clear printed date -> fridge without thaw day `needs_thaw_date`
+  -> with `thawedToday` capped at min(defaultFridgeLife, raw), bought date today. SF-2 10 names
+  (needs_storage, counter refused, needs_bought_date with the SF-3 text, Protein; fridge refused
+  where no shared limit), 13 non-meat names not Protein, sardines / anchovies accepted on the
+  counter. Every new refusal asserts zero writes, `requestId` unspent and the "check the item in the
+  app" text.
+mutation check (each guard disabled alone in a scratch copy, reverted): update `not_usable` 1 fail;
+  `unsafe_printed_date` 2; `unsafe_edit` 1; undo `not_usable` 1; MF-B 90-with-printed-date 2;
+  SF-2 tocino/tapa 1, eel/herring 1, pata/oxtail/rabbit 1, gizzard 1, quail 1; SF-3 text 1; thaw
+  restart exception 7; undo `readsSaferThan` call 2; `readsSaferThan` warning clause 2. The
+  `readsSaferThan` usable clause alone survives (0 fails): an equivalent mutant today, since every
+  not-usable verdict an edit can flip (expired, unknown) is also a warning status and the other
+  not-usable case (out of stock) cannot be changed by these tools; kept as defence in depth.
+full local: `npm test` (Playwright local, port 47813 free) 911 passed, 1 failed: the known
+  `tests/tombstone-namespace.spec.js` "Firestore payload and load round-trip namespaced tombstones"
+  date failure (TASK-102). Rewritten `feature-evidence/task-079` screenshots restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `node --check` on `src/operations/pantryItems.js`, `src/mcp.js`,
+  `test/mcp-pantry-items.node.js`; `git diff --check` clean.
+self-review/qa: app.js, shared/, index.html, style.css and the ledger untouched; no stored-shape
+  change; every new refusal throws before the `requestWriteTool()` commit. No deploy.
+untested: production Firestore, live ChatGPT, deploy (none done).
+result: bridge and ledger pass; the one known Playwright failure is TASK-102. TASK-099 stays
+  `review`.
+
 ## TASK-099 · 2026-11-27 · STRICT re-review round 2 (MF1, MF2, SF1-SF3; SF4-SF5 docs)
 Builder: Claude sub-agent standing in for Codex.
 bridge: `npm run test:bridge` 416 passed, 0 failed (406 before). `test/mcp-pantry-items.node.js` 36
