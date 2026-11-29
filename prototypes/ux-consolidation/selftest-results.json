@@ -16,7 +16,7 @@
       "PASS 12 Undo restores only its own change (3 taps)",
       "PASS 13 Serving scaler in recipe sheet (2 taps)",
       "PASS 14 Cook history (Settings › History) (2 taps)",
-      "PASS 15 Remove expired (Kitchen ⋯) (3 taps)",
+      "PASS 15 Remove expired (Kitchen ⋯): confirm names each record, then Undo (4 taps)",
       "PASS 16 Shop \"Not anymore?\" (3 taps)",
       "PASS 17 Keep an expired item (today only, date unchanged) (2 taps)",
       "PASS 18 Matching (D-086): Eggs is not Egg noodles (2 taps)",
@@ -25,19 +25,24 @@
       "PASS 21 Attention tiers: Use soon has no Still good; Check has Still good (2 taps)",
       "PASS 22 Meal prep Done deducts like I cooked this (and Undo restores) (3 taps)",
       "PASS 23 Made it says what happens to the existing batch (3 taps)",
-      "PASS 24 Matcher is the app's, verbatim (incl. its Soy-Calamansi false positive)"
+      "PASS 24 Matcher is the app's, verbatim (incl. its Soy-Calamansi false positive)",
+      "PASS 25 Remove expired leaves safety-expired lots out (D-089) and re-checks on confirm",
+      "PASS 26 Use-soon ready food offers Eat 1, not Cook (1 taps)",
+      "PASS 27 Expired lot sheet never offers Cook with it (2 taps)",
+      "PASS 28 Made it defaults copy openPrepareFlavorDialog()",
+      "PASS 29 Nits: Replace batch label, Kitchen filter resets, no doubled \"with\""
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2129,
+    "textSamples": 2169,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat 1\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1269,
+    "uiSamples": 1299,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -47,7 +52,7 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 62,
+        "samples": 64,
         "min": {
           "kind": "badge",
           "el": "#kitchen-badge \"6\"",
@@ -56,7 +61,7 @@
         }
       },
       "focus": {
-        "samples": 1116,
+        "samples": 1142,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -65,7 +70,7 @@
         }
       },
       "selected": {
-        "samples": 33,
+        "samples": 34,
         "min": {
           "kind": "selected",
           "el": "button \"Quick cook\"",
@@ -74,7 +79,7 @@
         }
       },
       "border": {
-        "samples": 47,
+        "samples": 48,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -92,7 +97,7 @@
         }
       }
     },
-    "tapSamples": 1116,
+    "tapSamples": 1142,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -118,7 +123,7 @@
       "PASS 12 Undo restores only its own change (3 taps)",
       "PASS 13 Serving scaler in recipe sheet (2 taps)",
       "PASS 14 Cook history (Settings › History) (2 taps)",
-      "PASS 15 Remove expired (Kitchen ⋯) (3 taps)",
+      "PASS 15 Remove expired (Kitchen ⋯): confirm names each record, then Undo (4 taps)",
       "PASS 16 Shop \"Not anymore?\" (3 taps)",
       "PASS 17 Keep an expired item (today only, date unchanged) (2 taps)",
       "PASS 18 Matching (D-086): Eggs is not Egg noodles (2 taps)",
@@ -127,19 +132,24 @@
       "PASS 21 Attention tiers: Use soon has no Still good; Check has Still good (2 taps)",
       "PASS 22 Meal prep Done deducts like I cooked this (and Undo restores) (3 taps)",
       "PASS 23 Made it says what happens to the existing batch (3 taps)",
-      "PASS 24 Matcher is the app's, verbatim (incl. its Soy-Calamansi false positive)"
+      "PASS 24 Matcher is the app's, verbatim (incl. its Soy-Calamansi false positive)",
+      "PASS 25 Remove expired leaves safety-expired lots out (D-089) and re-checks on confirm",
+      "PASS 26 Use-soon ready food offers Eat 1, not Cook (1 taps)",
+      "PASS 27 Expired lot sheet never offers Cook with it (2 taps)",
+      "PASS 28 Made it defaults copy openPrepareFlavorDialog()",
+      "PASS 29 Nits: Replace batch label, Kitchen filter resets, no doubled \"with\""
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2129,
+    "textSamples": 2169,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
       "ratio": 4.8,
       "at": "home"
     },
-    "uiSamples": 1269,
+    "uiSamples": 1299,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -149,7 +159,7 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 62,
+        "samples": 64,
         "min": {
           "kind": "badge",
           "el": "#kitchen-badge \"6\"",
@@ -158,7 +168,221 @@
         }
       },
       "focus": {
-        "samples": 1116,
+        "samples": 1142,
+        "min": {
+          "kind": "focus",
+          "el": "button.btn.sm \"Open Shop\"",
+          "ratio": 5.07,
+          "at": "picker"
+        }
+      },
+      "selected": {
+        "samples": 34,
+        "min": {
+          "kind": "selected",
+          "el": "button \"All 9\"",
+          "ratio": 6.31,
+          "at": "cook-quick"
+        }
+      },
+      "border": {
+        "samples": 48,
+        "min": {
+          "kind": "border",
+          "el": "#cook-q \"Search recipes and flavors\"",
+          "ratio": 3.76,
+          "at": "cook-quick"
+        }
+      },
+      "checkbox": {
+        "samples": 11,
+        "min": {
+          "kind": "checkbox",
+          "el": "span.check \"\"",
+          "ratio": 6.92,
+          "at": "picker"
+        }
+      }
+    },
+    "tapSamples": 1142,
+    "tapsBelow44": [],
+    "minTap": {
+      "el": "button.icon-btn \"\"",
+      "w": 44,
+      "h": 44,
+      "at": "home"
+    }
+  },
+  {
+    "config": "360x780 light",
+    "jobs": [
+      "PASS 1 What can I eat now (1 taps)",
+      "PASS 2 Cook something quick (deducts amounts, never deletes untracked) (4 taps)",
+      "PASS 3 Plan a meal-prep batch (from Home) (4 taps)",
+      "PASS 4 I just shopped (2 taps)",
+      "PASS 5 We're out of X (egg ranks Eggs first) (3 taps)",
+      "PASS 6 Make a sauce / prepped ingredient (4 taps)",
+      "PASS 7 Find a flavor (1 taps)",
+      "PASS 8 Shop without a plan (2 taps)",
+      "PASS 9 Flavor authoring: add, edit, delete, undo, style filter, starters (4 taps)",
+      "PASS 10 Favorites (none hidden by the mode) (2 taps)",
+      "PASS 11 Method chips (D-060) + filters (2 taps)",
+      "PASS 12 Undo restores only its own change (3 taps)",
+      "PASS 13 Serving scaler in recipe sheet (2 taps)",
+      "PASS 14 Cook history (Settings › History) (2 taps)",
+      "PASS 15 Remove expired (Kitchen ⋯): confirm names each record, then Undo (4 taps)",
+      "PASS 16 Shop \"Not anymore?\" (3 taps)",
+      "PASS 17 Keep an expired item (today only, date unchanged) (2 taps)",
+      "PASS 18 Matching (D-086): Eggs is not Egg noodles (2 taps)",
+      "PASS 19 Homes: Something different, balance line, Clear all data (3 taps)",
+      "PASS 20 Keep never makes expired food available (Mung Bean Stew still needs Pechay) (3 taps)",
+      "PASS 21 Attention tiers: Use soon has no Still good; Check has Still good (2 taps)",
+      "PASS 22 Meal prep Done deducts like I cooked this (and Undo restores) (3 taps)",
+      "PASS 23 Made it says what happens to the existing batch (3 taps)",
+      "PASS 24 Matcher is the app's, verbatim (incl. its Soy-Calamansi false positive)",
+      "PASS 25 Remove expired leaves safety-expired lots out (D-089) and re-checks on confirm",
+      "PASS 26 Use-soon ready food offers Eat 1, not Cook (1 taps)",
+      "PASS 27 Expired lot sheet never offers Cook with it (2 taps)",
+      "PASS 28 Made it defaults copy openPrepareFlavorDialog()",
+      "PASS 29 Nits: Replace batch label, Kitchen filter resets, no doubled \"with\""
+    ],
+    "consoleErrors": [],
+    "networkRequests": [],
+    "horizontalOverflow": [],
+    "textSamples": 2128,
+    "textBelow45": [],
+    "minTextContrast": {
+      "el": "button.btn.sm.primary \"Eat 1\"",
+      "ratio": 4.65,
+      "at": "home+toast"
+    },
+    "uiSamples": 1273,
+    "uiBelow3": [],
+    "minUiContrast": {
+      "kind": "border",
+      "el": "#cook-q \"Search recipes and flavors\"",
+      "ratio": 3.88,
+      "at": "cook-quick"
+    },
+    "uiByKind": {
+      "badge": {
+        "samples": 64,
+        "min": {
+          "kind": "badge",
+          "el": "#kitchen-badge \"6\"",
+          "ratio": 6.61,
+          "at": "home"
+        }
+      },
+      "focus": {
+        "samples": 1118,
+        "min": {
+          "kind": "focus",
+          "el": "button.btn.sm \"Open Shop\"",
+          "ratio": 6.88,
+          "at": "picker"
+        }
+      },
+      "selected": {
+        "samples": 33,
+        "min": {
+          "kind": "selected",
+          "el": "button \"Quick cook\"",
+          "ratio": 6.89,
+          "at": "cook-quick"
+        }
+      },
+      "border": {
+        "samples": 47,
+        "min": {
+          "kind": "border",
+          "el": "#cook-q \"Search recipes and flavors\"",
+          "ratio": 3.88,
+          "at": "cook-quick"
+        }
+      },
+      "checkbox": {
+        "samples": 11,
+        "min": {
+          "kind": "checkbox",
+          "el": "span.check \"\"",
+          "ratio": 6.67,
+          "at": "picker"
+        }
+      }
+    },
+    "tapSamples": 1118,
+    "tapsBelow44": [],
+    "minTap": {
+      "el": "button.icon-btn \"\"",
+      "w": 44,
+      "h": 44,
+      "at": "home"
+    }
+  },
+  {
+    "config": "360x780 dark",
+    "jobs": [
+      "PASS 1 What can I eat now (1 taps)",
+      "PASS 2 Cook something quick (deducts amounts, never deletes untracked) (4 taps)",
+      "PASS 3 Plan a meal-prep batch (from Home) (4 taps)",
+      "PASS 4 I just shopped (2 taps)",
+      "PASS 5 We're out of X (egg ranks Eggs first) (3 taps)",
+      "PASS 6 Make a sauce / prepped ingredient (4 taps)",
+      "PASS 7 Find a flavor (1 taps)",
+      "PASS 8 Shop without a plan (2 taps)",
+      "PASS 9 Flavor authoring: add, edit, delete, undo, style filter, starters (4 taps)",
+      "PASS 10 Favorites (none hidden by the mode) (2 taps)",
+      "PASS 11 Method chips (D-060) + filters (2 taps)",
+      "PASS 12 Undo restores only its own change (3 taps)",
+      "PASS 13 Serving scaler in recipe sheet (2 taps)",
+      "PASS 14 Cook history (Settings › History) (2 taps)",
+      "PASS 15 Remove expired (Kitchen ⋯): confirm names each record, then Undo (4 taps)",
+      "PASS 16 Shop \"Not anymore?\" (3 taps)",
+      "PASS 17 Keep an expired item (today only, date unchanged) (2 taps)",
+      "PASS 18 Matching (D-086): Eggs is not Egg noodles (2 taps)",
+      "PASS 19 Homes: Something different, balance line, Clear all data (3 taps)",
+      "PASS 20 Keep never makes expired food available (Mung Bean Stew still needs Pechay) (3 taps)",
+      "PASS 21 Attention tiers: Use soon has no Still good; Check has Still good (2 taps)",
+      "PASS 22 Meal prep Done deducts like I cooked this (and Undo restores) (3 taps)",
+      "PASS 23 Made it says what happens to the existing batch (3 taps)",
+      "PASS 24 Matcher is the app's, verbatim (incl. its Soy-Calamansi false positive)",
+      "PASS 25 Remove expired leaves safety-expired lots out (D-089) and re-checks on confirm",
+      "PASS 26 Use-soon ready food offers Eat 1, not Cook (1 taps)",
+      "PASS 27 Expired lot sheet never offers Cook with it (2 taps)",
+      "PASS 28 Made it defaults copy openPrepareFlavorDialog()",
+      "PASS 29 Nits: Replace batch label, Kitchen filter resets, no doubled \"with\""
+    ],
+    "consoleErrors": [],
+    "networkRequests": [],
+    "horizontalOverflow": [],
+    "textSamples": 2128,
+    "textBelow45": [],
+    "minTextContrast": {
+      "el": "div.thumb \"T\"",
+      "ratio": 4.8,
+      "at": "home"
+    },
+    "uiSamples": 1273,
+    "uiBelow3": [],
+    "minUiContrast": {
+      "kind": "border",
+      "el": "#cook-q \"Search recipes and flavors\"",
+      "ratio": 3.76,
+      "at": "cook-quick"
+    },
+    "uiByKind": {
+      "badge": {
+        "samples": 64,
+        "min": {
+          "kind": "badge",
+          "el": "#kitchen-badge \"6\"",
+          "ratio": 5.3,
+          "at": "home"
+        }
+      },
+      "focus": {
+        "samples": 1118,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -194,211 +418,7 @@
         }
       }
     },
-    "tapSamples": 1116,
-    "tapsBelow44": [],
-    "minTap": {
-      "el": "button.icon-btn \"\"",
-      "w": 44,
-      "h": 44,
-      "at": "home"
-    }
-  },
-  {
-    "config": "360x780 light",
-    "jobs": [
-      "PASS 1 What can I eat now (1 taps)",
-      "PASS 2 Cook something quick (deducts amounts, never deletes untracked) (4 taps)",
-      "PASS 3 Plan a meal-prep batch (from Home) (4 taps)",
-      "PASS 4 I just shopped (2 taps)",
-      "PASS 5 We're out of X (egg ranks Eggs first) (3 taps)",
-      "PASS 6 Make a sauce / prepped ingredient (4 taps)",
-      "PASS 7 Find a flavor (1 taps)",
-      "PASS 8 Shop without a plan (2 taps)",
-      "PASS 9 Flavor authoring: add, edit, delete, undo, style filter, starters (4 taps)",
-      "PASS 10 Favorites (none hidden by the mode) (2 taps)",
-      "PASS 11 Method chips (D-060) + filters (2 taps)",
-      "PASS 12 Undo restores only its own change (3 taps)",
-      "PASS 13 Serving scaler in recipe sheet (2 taps)",
-      "PASS 14 Cook history (Settings › History) (2 taps)",
-      "PASS 15 Remove expired (Kitchen ⋯) (3 taps)",
-      "PASS 16 Shop \"Not anymore?\" (3 taps)",
-      "PASS 17 Keep an expired item (today only, date unchanged) (2 taps)",
-      "PASS 18 Matching (D-086): Eggs is not Egg noodles (2 taps)",
-      "PASS 19 Homes: Something different, balance line, Clear all data (3 taps)",
-      "PASS 20 Keep never makes expired food available (Mung Bean Stew still needs Pechay) (3 taps)",
-      "PASS 21 Attention tiers: Use soon has no Still good; Check has Still good (2 taps)",
-      "PASS 22 Meal prep Done deducts like I cooked this (and Undo restores) (3 taps)",
-      "PASS 23 Made it says what happens to the existing batch (3 taps)",
-      "PASS 24 Matcher is the app's, verbatim (incl. its Soy-Calamansi false positive)"
-    ],
-    "consoleErrors": [],
-    "networkRequests": [],
-    "horizontalOverflow": [],
-    "textSamples": 2094,
-    "textBelow45": [],
-    "minTextContrast": {
-      "el": "button.btn.sm.primary \"Eat 1\"",
-      "ratio": 4.65,
-      "at": "home+toast"
-    },
-    "uiSamples": 1246,
-    "uiBelow3": [],
-    "minUiContrast": {
-      "kind": "border",
-      "el": "#cook-q \"Search recipes and flavors\"",
-      "ratio": 3.88,
-      "at": "cook-quick"
-    },
-    "uiByKind": {
-      "badge": {
-        "samples": 62,
-        "min": {
-          "kind": "badge",
-          "el": "#kitchen-badge \"6\"",
-          "ratio": 6.61,
-          "at": "home"
-        }
-      },
-      "focus": {
-        "samples": 1095,
-        "min": {
-          "kind": "focus",
-          "el": "button.btn.sm \"Open Shop\"",
-          "ratio": 6.88,
-          "at": "picker"
-        }
-      },
-      "selected": {
-        "samples": 32,
-        "min": {
-          "kind": "selected",
-          "el": "button \"Quick cook\"",
-          "ratio": 6.89,
-          "at": "cook-quick"
-        }
-      },
-      "border": {
-        "samples": 46,
-        "min": {
-          "kind": "border",
-          "el": "#cook-q \"Search recipes and flavors\"",
-          "ratio": 3.88,
-          "at": "cook-quick"
-        }
-      },
-      "checkbox": {
-        "samples": 11,
-        "min": {
-          "kind": "checkbox",
-          "el": "span.check \"\"",
-          "ratio": 6.67,
-          "at": "picker"
-        }
-      }
-    },
-    "tapSamples": 1095,
-    "tapsBelow44": [],
-    "minTap": {
-      "el": "button.icon-btn \"\"",
-      "w": 44,
-      "h": 44,
-      "at": "home"
-    }
-  },
-  {
-    "config": "360x780 dark",
-    "jobs": [
-      "PASS 1 What can I eat now (1 taps)",
-      "PASS 2 Cook something quick (deducts amounts, never deletes untracked) (4 taps)",
-      "PASS 3 Plan a meal-prep batch (from Home) (4 taps)",
-      "PASS 4 I just shopped (2 taps)",
-      "PASS 5 We're out of X (egg ranks Eggs first) (3 taps)",
-      "PASS 6 Make a sauce / prepped ingredient (4 taps)",
-      "PASS 7 Find a flavor (1 taps)",
-      "PASS 8 Shop without a plan (2 taps)",
-      "PASS 9 Flavor authoring: add, edit, delete, undo, style filter, starters (4 taps)",
-      "PASS 10 Favorites (none hidden by the mode) (2 taps)",
-      "PASS 11 Method chips (D-060) + filters (2 taps)",
-      "PASS 12 Undo restores only its own change (3 taps)",
-      "PASS 13 Serving scaler in recipe sheet (2 taps)",
-      "PASS 14 Cook history (Settings › History) (2 taps)",
-      "PASS 15 Remove expired (Kitchen ⋯) (3 taps)",
-      "PASS 16 Shop \"Not anymore?\" (3 taps)",
-      "PASS 17 Keep an expired item (today only, date unchanged) (2 taps)",
-      "PASS 18 Matching (D-086): Eggs is not Egg noodles (2 taps)",
-      "PASS 19 Homes: Something different, balance line, Clear all data (3 taps)",
-      "PASS 20 Keep never makes expired food available (Mung Bean Stew still needs Pechay) (3 taps)",
-      "PASS 21 Attention tiers: Use soon has no Still good; Check has Still good (2 taps)",
-      "PASS 22 Meal prep Done deducts like I cooked this (and Undo restores) (3 taps)",
-      "PASS 23 Made it says what happens to the existing batch (3 taps)",
-      "PASS 24 Matcher is the app's, verbatim (incl. its Soy-Calamansi false positive)"
-    ],
-    "consoleErrors": [],
-    "networkRequests": [],
-    "horizontalOverflow": [],
-    "textSamples": 2094,
-    "textBelow45": [],
-    "minTextContrast": {
-      "el": "div.thumb \"T\"",
-      "ratio": 4.8,
-      "at": "home"
-    },
-    "uiSamples": 1246,
-    "uiBelow3": [],
-    "minUiContrast": {
-      "kind": "border",
-      "el": "#cook-q \"Search recipes and flavors\"",
-      "ratio": 3.76,
-      "at": "cook-quick"
-    },
-    "uiByKind": {
-      "badge": {
-        "samples": 62,
-        "min": {
-          "kind": "badge",
-          "el": "#kitchen-badge \"6\"",
-          "ratio": 5.3,
-          "at": "home"
-        }
-      },
-      "focus": {
-        "samples": 1095,
-        "min": {
-          "kind": "focus",
-          "el": "button.btn.sm \"Open Shop\"",
-          "ratio": 5.07,
-          "at": "picker"
-        }
-      },
-      "selected": {
-        "samples": 32,
-        "min": {
-          "kind": "selected",
-          "el": "button \"All 9\"",
-          "ratio": 6.31,
-          "at": "cook-quick"
-        }
-      },
-      "border": {
-        "samples": 46,
-        "min": {
-          "kind": "border",
-          "el": "#cook-q \"Search recipes and flavors\"",
-          "ratio": 3.76,
-          "at": "cook-quick"
-        }
-      },
-      "checkbox": {
-        "samples": 11,
-        "min": {
-          "kind": "checkbox",
-          "el": "span.check \"\"",
-          "ratio": 6.92,
-          "at": "picker"
-        }
-      }
-    },
-    "tapSamples": 1095,
+    "tapSamples": 1118,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",

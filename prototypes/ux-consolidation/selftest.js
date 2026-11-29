@@ -346,10 +346,15 @@ function measure() {
       await closeSheet();
     });
 
-    await job('15 Remove expired (Kitchen ⋯)', 3, async () => {
+    await job('15 Remove expired (Kitchen ⋯): confirm names each record, then Undo', 4, async () => {
       await nav('Kitchen').click();
       await btn('More kitchen tools').click();
       await btn(/^Remove expired \(1\)/, false).click();
+      await expectText(sheet, /Remove expired food\?/);
+      await expectText(page.locator('#expired-confirm'), /^Pechay — use-by \d+ \w+ \d{4}$/);
+      if (!(await page.evaluate(() => S.ing.some(i => i.name === 'Pechay')))) throw new Error('removed before confirming');
+      await snap('remove-expired-confirm'); await shot('proto-26-remove-expired-confirm');
+      await btn('Remove 1').click();
       await expectText(page.locator('#toast-msg'), /Removed 1 expired item/);
       await page.locator('#toast-undo').click();
       await btn(/expired ·/, false).click();
@@ -415,7 +420,7 @@ function measure() {
       await closeSheet();
       await nav('Shop').click();
       await expectText(page.locator('main'), /Pechay/);
-      await nav('Kitchen').click(); await btn('Show all').click();
+      await nav('Kitchen').click(); // the Needs-attention filter resets on return
     });
 
     await job('21 Attention tiers: Use soon has no Still good; Check has Still good', 2, async () => {
@@ -431,7 +436,8 @@ function measure() {
       await snap('kitchen-review-tiers'); await shot('proto-24-attention-tiers');
       await nav('Cook').click(); await btn('All recipes').click();
       await expectText(page.locator('#recipe-browser .row', { hasText: 'Pork & Tamarind Sour Soup' }), /Check Radish first/);
-      await nav('Kitchen').click(); // the review filter is still on
+      await nav('Kitchen').click(); // the review filter resets on return (job 29), so open it again
+      await btn(/to check/, false).click();
       await btn('Radish is still good').click();
       await expectText(page.locator('#toast-msg'), /Radish marked still good for today · date unchanged/);
       if (await page.locator('main .row', { hasText: 'Radish' }).count()) throw new Error('still-good item still in review');
@@ -440,7 +446,7 @@ function measure() {
       const soup = await page.locator('#recipe-browser .row', { hasText: 'Pork & Tamarind Sour Soup' }).textContent();
       if (/Check Radish first/.test(soup)) throw new Error('check note survived Still good');
       await page.locator('#toast-undo').click();
-      await nav('Kitchen').click(); await btn('Show all').click();
+      await nav('Kitchen').click(); // the Needs-attention filter resets on return
     });
 
     await job('22 Meal prep Done deducts like I cooked this (and Undo restores)', 3, async () => {
@@ -466,13 +472,13 @@ function measure() {
     await job('23 Made it says what happens to the existing batch', 3, async () => {
       await nav('Cook').click(); await btn('Sauces & prep').click();
       await btn('Prep-aheads ↓ (cooked rice, garlic…)').click();
-      await btn('Made Cooked rice').click();
+      await btn('Replace batch of Cooked rice').click();
       await expectText(page.locator('#replace-note'), /Replaces your [23] cups \(2d left\)/);
       await snap('made-replace'); await shot('proto-25-made-replace');
       await btn('Replace batch').click();
-      await expectText(page.locator('#toast-msg'), /Replaced Cooked rice — [23] cups/);
+      await expectText(page.locator('#toast-msg'), /Replaced Cooked rice — 4 cups/); // portionsInitial, not what is left
       await page.locator('#toast-undo').click();
-      await btn('Made a batch of Soy-Calamansi').click();
+      await btn('Replace batch of Soy-Calamansi').click();
       await expectText(page.locator('#replace-note'), /Replaces your 4 portions \(5d left\)/);
       await closeSheet();
     });
@@ -482,6 +488,102 @@ function measure() {
         .map(([a, b]) => a + '|' + b + '=' + nameMatch(a, b)).join(' ') + ' ' + amtText(2, 'bunch') + '/' + amtText(1, 'bunches'));
       const want = 'Garlic cloves|Garlic=true Onion, chopped|Onion=true Bay leaves|Bay leaf=true Rice|Sticky rice=false Soy-Calamansi sauce|Soy sauce=true Eggs|Egg noodles=false Rice|Rice vinegar=false 2 bunches/1 bunch';
       if (got !== want) throw new Error(got);
+    });
+
+    // ── Repros for the open items from re-check 2 (each starts from fresh sample data) ──
+    await job('25 Remove expired leaves safety-expired lots out (D-089) and re-checks on confirm', 0, async () => {
+      await reset(); await closeSheet();
+      await page.evaluate(() => { S.ing.find(i => i.name === 'Chicken thigh').safety = true; render(); });
+      await nav('Kitchen').click();
+      await expectText(page.locator('main .alert'), /2 expired/);
+      await btn('More kitchen tools').click();
+      await expectText(sheet, /Remove expired \(1\)Pechay · 1 with a fridge safety warning: remove it one by one/);
+      await btn(/^Remove expired \(1\)/, false).click();
+      const list = await page.locator('#expired-confirm').textContent();
+      if (/Chicken/.test(list) || !/Pechay/.test(list)) throw new Error('confirm list: ' + list);
+      await expectText(sheet, /1 item with a fridge safety warning is not included either/);
+      await btn('Remove 1').click();
+      const left = await page.evaluate(() => S.ing.map(i => i.name).join(','));
+      if (/Pechay/.test(left) || !/Chicken thigh/.test(left)) throw new Error('after remove: ' + left);
+      await page.locator('#toast-undo').click();
+      // Stale list: the expired set changes while the sheet is open → nothing is removed.
+      await btn('More kitchen tools').click();
+      await btn(/^Remove expired \(1\)/, false).click();
+      await page.evaluate(() => { S.ing.find(i => i.name === 'Pechay').kept = true; });
+      await btn('Remove 1').click();
+      await expectText(page.locator('#toast-msg'), /The expired list changed/);
+      if (!(await page.evaluate(() => S.ing.some(i => i.name === 'Pechay')))) throw new Error('stale confirm removed Pechay');
+      // The safety lot's own sheet: removed one by one, never offered for a recipe.
+      await btn(/expired ·/, false).click();
+      await expectText(page.locator('main .row', { hasText: 'Chicken thigh' }), /past its fridge safety limit/);
+      await page.locator('main .row', { hasText: 'Chicken thigh' }).locator('.row-main').click();
+      await expectText(sheet, /fridge safety limit[\s\S]*Remove expired never includes it/);
+      if (await sheet.getByRole('button', { name: /^Cook with it/ }).count()) throw new Error('safety lot offers Cook with it');
+      await closeSheet();
+    });
+
+    await job('26 Use-soon ready food offers Eat 1, not Cook', 1, async () => {
+      await reset(); await closeSheet();
+      await nav('Kitchen').click();
+      await btn(/use soon/, false).click();
+      const row = page.locator('main .row', { hasText: 'Leftover fried rice' });
+      await expectText(row, /Ready food · 1 portion · Fridge/);
+      if (await row.getByRole('button', { name: /^Cook/ }).count()) throw new Error('ready row offers Cook');
+      await row.getByRole('button', { name: 'Eat 1 portion of Leftover fried rice' }).click();
+      await expectText(page.locator('#toast-msg'), /That was the last of Leftover fried rice/);
+      await page.locator('#toast-undo').click();
+    });
+
+    await job('27 Expired lot sheet never offers Cook with it', 2, async () => {
+      await reset(); await closeSheet();
+      await nav('Kitchen').click(); await btn(/^Ingredients/, false).click();
+      await page.locator('main .row', { hasText: 'Pechay' }).locator('.row-main').click();
+      await expectText(sheet, /never suggested for a recipe/);
+      if (await sheet.getByRole('button', { name: /^Cook with it/ }).count()) throw new Error('expired Pechay offers Cook with it');
+      await closeSheet();
+      await page.locator('main .row', { hasText: 'Tofu' }).locator('.row-main').click();
+      if (!(await sheet.getByRole('button', { name: /^Cook with it/ }).count())) throw new Error('Tofu lost Cook with it');
+      await closeSheet();
+    });
+
+    await job('28 Made it defaults copy openPrepareFlavorDialog()', 0, async () => {
+      await reset(); await closeSheet();
+      await nav('Cook').click(); await btn('Sauces & prep').click();
+      const opts = () => page.locator('#mstore option').allTextContents();
+      await btn('Replace batch of Soy-Calamansi').click();
+      await expectText(page.locator('#mq'), /^6$/); // portionsInitial 6, though 4 are left
+      if ((await opts()).join() !== 'Fridge,Freezer') throw new Error('sauce places: ' + (await opts()));
+      await closeSheet();
+      await btn('Made a batch of Chili-Garlic Oil').click();
+      await expectText(page.locator('#mq'), /^6$/);
+      if ((await opts()).join() !== 'Fridge,Freezer') throw new Error('new sauce places: ' + (await opts()));
+      await closeSheet();
+      await btn('Prep-aheads ↓ (cooked rice, garlic…)').click();
+      await btn('Made Fried garlic bits').click();
+      await expectText(page.locator('#mq'), /^6$/);
+      if ((await opts()).join() !== 'Fridge,Freezer,Pantry') throw new Error('prep-ahead places: ' + (await opts()));
+      await closeSheet();
+    });
+
+    await job('29 Nits: Replace batch label, Kitchen filter resets, no doubled "with"', 0, async () => {
+      await reset(); await closeSheet();
+      await nav('Cook').click(); await btn('Sauces & prep').click();
+      await expectText(page.locator('#flavor-library .row', { hasText: 'Soy-Calamansi' }).locator('[data-act="made-sheet"]'), /^Replace batch$/);
+      await expectText(page.locator('#flavor-library .row', { hasText: 'Chili-Garlic Oil' }).locator('[data-act="made-sheet"]'), /^Made it$/);
+      await expectText(page.locator('#prep-aheads .row', { hasText: 'Cooked rice' }).locator('[data-act="made-sheet"]'), /^Replace batch$/);
+      await nav('Kitchen').click();
+      await btn(/use soon/, false).click();
+      const labels = await page.locator('main [aria-label]').evaluateAll(els => els.map(e => e.getAttribute('aria-label')));
+      const bad = labels.filter(l => /\bwith (\w+(?: \w+)*) with \1\b/i.test(l) || /with Banana with Banana/.test(l));
+      if (bad.length) throw new Error('doubled label: ' + bad.join(' | '));
+      if (!labels.includes('Cook Overnight Oats with Banana')) throw new Error('Banana row label: ' + labels.filter(l => /Banana/.test(l)).join(' | '));
+      await nav('Home').click(); await nav('Kitchen').click();
+      if (await btn('Show all').count()) throw new Error('Needs-attention filter survived leaving Kitchen');
+      if (!(await btn(/^Ready/, false).count())) throw new Error('Kitchen sections not shown on return');
+      await nav('Home').click();
+      await page.locator('main').getByRole('button', { name: /^Review \d/ }).click(); // a link that asks for the filter still sets it
+      if (!(await btn('Show all').count())) throw new Error('Home › Review did not open the filter');
+      await btn('Show all').click();
     });
 
     // Extra screens for measurement only.

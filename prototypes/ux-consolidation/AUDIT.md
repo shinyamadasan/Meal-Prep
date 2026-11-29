@@ -219,7 +219,7 @@ Each phase is independently shippable and reversible, and follows D-001 (no fram
 "I cooked this" takes out), `proto-20-picker` (search + Low effort), `proto-21-bought-today`,
 `proto-22-made-use-by` (optional use-by), `proto-23-batch-done` (what prep-day Done takes out),
 `proto-24-attention-tiers` (Expired / Check / Use soon in Kitchen › Review), `proto-25-made-replace`
-("Replaces your … cups (2d left)").
+("Replaces your … cups (2d left)"), `proto-26-remove-expired-confirm` (the record list before Remove expired).
 
 Note: some prototype screenshots show the toast from the previous step, because the self-test
 captures them mid-flow.
@@ -231,14 +231,14 @@ Method: [`selftest.js`](selftest.js) runs Playwright 1.65 (Chromium) against the
 and accessible names (`getByRole('button', { name })`, `getByLabel`). It runs four configurations:
 390×844 light, 390×844 dark, 360×780 light and 360×780 dark (`colorScheme`). After each step it
 measures every visible element across about 30 screens, sheets and toasts. Raw output:
-[`selftest-results.json`](selftest-results.json). Re-run after the semantic re-check on 2026-11-28.
+[`selftest-results.json`](selftest-results.json). Re-run after the semantic re-check and again after the re-check 2 fixes on 2026-11-28.
 
 | Config | Jobs | Console errors | Network requests | Horizontal scroll |
 |---|---|---|---|---|
-| 390×844 light | 24/24 pass | 0 | 0 | none |
-| 390×844 dark | 24/24 pass | 0 | 0 | none |
-| 360×780 light | 24/24 pass | 0 | 0 | none |
-| 360×780 dark | 24/24 pass | 0 | 0 | none |
+| 390×844 light | 29/29 pass | 0 | 0 | none |
+| 390×844 dark | 29/29 pass | 0 | 0 | none |
+| 360×780 light | 29/29 pass | 0 | 0 | none |
+| 360×780 dark | 29/29 pass | 0 | 0 | none |
 
 The jobs are the 8 everyday jobs in §2, plus: (9) Flavor authoring (empty-name error, add, edit,
 delete, Undo, Freezer-friendly filter, starter prompt that never re-offers a deleted starter and
@@ -246,7 +246,8 @@ retires after "Add them"); (10) Favorites (heart a recipe, then ♥ Favorites li
 ones); (11) all eight method chips visible in Quick cook, the empty "Rice cooker 0" D-060 message,
 "Rice cooker 1" in All recipes, and Filters (Breakfast + High fiber → "Show 1 recipe"); (12) undo
 isolation; (13) serving scaler (Chicken Adobo 4 → 5 servings: 1 kg → 1¼ kg); (14) Settings › Cook
-history; (15) Kitchen ⋯ Remove expired (1) + Undo; (16) Shop "Not anymore?"; (17) Keep an expired
+history; (15) Kitchen ⋯ Remove expired (1) → **Remove expired food?** lists "Pechay — use-by …" and
+nothing is removed before **Remove 1** → Undo; (16) Shop "Not anymore?"; (17) Keep an expired
 item (hidden from Review today, still "Expired · Kept today" in Kitchen) + Undo; (18) D-086 matching
 (Stir-Fried Noodles shows "Need 3: Egg noodles, Cabbage…" although Eggs are at home); (19) the new homes
 (Home "Something different", the recipe-sheet balance line, Settings › Clear all data).
@@ -261,7 +262,16 @@ clears the note; (22) **meal prep Done deducts**: Rice Cooker Chicken & Rice →
 says "1 reduced", Kitchen shows less chicken, Undo restores 1 kg; (23) **Made it on an existing
 batch**: Cooked rice says "Replaces your N cups (2d left)" and saves as "Replaced Cooked rice — …";
 Soy-Calamansi says "Replaces your 4 portions (5d left)"; (24) the matcher pairs in §5 risk 7 and the
-Shop pluralisation (`2 bunches`, `1 bunch`). Job 3 also now confirms the batch-done sheet ("Mung
+Shop pluralisation (`2 bunches`, `1 bunch`).
+
+Re-check 2 repros (§10, R1–R5; each starts from fresh sample data): (25) with Chicken thigh marked
+safety-expired, Remove expired still says (1), the confirm lists Pechay only and says the safety item
+is not included, Remove 1 leaves Chicken thigh, a list that changes while the sheet is open removes
+nothing, and the safety lot's sheet has no Cook with it; (26) use-soon Leftover fried rice shows
+**Eat 1**, no Cook; (27) expired Pechay's sheet has no Cook with it, Tofu's does; (28) Made it
+defaults: Soy-Calamansi replace = 6 (`portionsInitial`, 4 left), new Chili-Garlic Oil = 6, sauce
+places Fridge, Freezer; (29) Replace batch / Made it row labels, the Kitchen filter resets on return
+(Home › Review still opens it), and the Banana row reads "Cook Overnight Oats with Banana". Job 3 also now confirms the batch-done sheet ("Mung
 beans: use 250 g · 250 g left", "Its ingredients are deducted…") before the portions reach Kitchen.
 
 Jobs 2, 3, 4, 6, 10 and 11 also gained checks for the second-review fixes: the cook sheet's deductions
@@ -277,10 +287,10 @@ held to 4.5:1, with no large-text allowance):
 
 | Config | Text samples | Lowest text ratio | Text < 4.5 |
 |---|---|---|---|
-| 390×844 light | 2,129 | 4.65 (primary button text) | 0 |
-| 390×844 dark | 2,129 | 4.80 (recipe initial tile) | 0 |
-| 360×780 light | 2,094 | 4.65 | 0 |
-| 360×780 dark | 2,094 | 4.80 | 0 |
+| 390×844 light | 2,169 | 4.65 (primary button text) | 0 |
+| 390×844 dark | 2,169 | 4.80 (recipe initial tile) | 0 |
+| 360×780 light | 2,128 | 4.65 | 0 |
+| 360×780 dark | 2,128 | 4.80 | 0 |
 
 **Non-text UI contrast** (WCAG 1.4.11, held to 3:1). The self-test now measures five kinds of element.
 The **focus ring** is the `--focus` outline that sits 2px outside every visible button, input, select,
@@ -292,13 +302,13 @@ and **badge** are as before.
 
 | Kind | Samples (390 light) | Lowest, light | Lowest, dark | Before this round (light / dark) |
 |---|---|---|---|---|
-| Focus ring | 1,116 | 6.88 | 5.07 | 1.48 / 2.01 (45% alpha green) |
-| Selected chip fill | 33 | 6.89 | 6.31 | 2.56 / 6.31 |
-| Control border | 47 | 3.88 (search box) | 3.76 (search box) | 1.36 / 1.94 (20% / 22% alpha) |
+| Focus ring | 1,142 | 6.88 | 5.07 | 1.48 / 2.01 (45% alpha green) |
+| Selected chip fill | 34 | 6.89 | 6.31 | 2.56 / 6.31 |
+| Control border | 48 | 3.88 (search box) | 3.76 (search box) | 1.36 / 1.94 (20% / 22% alpha) |
 | Checkbox | 11 | 6.67 | 6.92 | unchanged |
-| Nav badge | 62 | 6.61 | 5.30 | unchanged |
+| Nav badge | 64 | 6.61 | 5.30 | unchanged |
 
-0 UI samples are below 3:1 in any of the four configs (1,269 / 1,269 / 1,246 / 1,246 samples). The
+0 UI samples are below 3:1 in any of the four configs (1,299 / 1,299 / 1,273 / 1,273 samples). The
 360px runs give the same lowest values.
 
 Token changes behind this (prototype only; production `style.css` is untouched):
@@ -326,10 +336,10 @@ checkbox label):
 
 | Config | Targets measured | Smallest | Below 44 px |
 |---|---|---|---|
-| 390×844 light | 1,116 | 44×44 (icon buttons) | 0 |
-| 390×844 dark | 1,116 | 44×44 | 0 |
-| 360×780 light | 1,095 | 44×44 | 0 |
-| 360×780 dark | 1,095 | 44×44 | 0 |
+| 390×844 light | 1,142 | 44×44 (icon buttons) | 0 |
+| 390×844 dark | 1,142 | 44×44 | 0 |
+| 360×780 light | 1,118 | 44×44 | 0 |
+| 360×780 dark | 1,118 | 44×44 | 0 |
 
 `.btn.sm`, mode, method and flavor-filter chips, the stock-level chip (`.lvl`, min 60×44), steppers,
 hearts and ✕ buttons, the Shop checkbox (a 44×44 `.check-btn` around the 26px box) and toast Undo
@@ -372,14 +382,14 @@ date, is Check with Still good / Toss and is never bulk-removed. Pechay (printed
 ## 10. Semantic re-check: model the app, do not approximate it (2026-11-28)
 
 An independent re-check failed the prototype on semantics: production will copy it, so it must do what
-`origin/main` does. Each fix below is copied from `app.js` and has a self-test repro (§8, jobs 20–24).
+`origin/main` does. Each fix below is copied from `app.js` and has a self-test repro (§8, jobs 20–24; re-check 2 fixes: jobs 25–29).
 
 | # | Finding | Fix in the prototype | App code it now copies |
 |---|---|---|---|
 | M1 | **Keep made expired food available.** `haveLot()` had `\|\| i.kept`, so after Keep Pechay, Mung Bean Stew stopped needing Pechay and *I cooked this* offered to deduct it | `haveLot()` → `lotAvailable()`, which never reads `kept`. A kept expired lot is never "have", never recommended, never in the take-out list, and stays on Shop. Its sheet says "it still does not count" (job 20) | `pantryLotAvailable()` ignores `keptOn`; `keepAttentionItem()` only writes `keptOn` |
 | M2 | **Attention lists did not match the app.** Use-soon rows offered Still good and hid when tapped; there was no Check tier | One `dateSignal()` (Expired / Check / Use soon) and one `attentionRow()`: Expired → Keep / Remove, Check → Still good / Toss, Use soon → no keep button and never hidden. A sample Check item, **Radish** (fridge, estimate passed, no printed date), shows "estimated window passed — check it", still counts as stock, and puts "Check Radish first" on Pork & Tamarind Sour Soup until Still good (job 21). The Kitchen bar reads "1 expired · 1 to check · 4 use soon" | `collectAttentionItems()` (`signal.kind !== 'use-soon' && isKeptToday(rec)`), `pantryDateSignal()`, `cookedDateSignal()`, `attentionActionRow()` (`check ? 'Still good' : 'Keep'`, `check ? 'Toss' : 'Remove'`), `lotNeedsCheck()` |
 | M3 | **Prep-day Done did not deduct ingredients** | Done opens **Move to Kitchen?** with the same take-out list as *I cooked this* (tracked amounts ticked, untracked unticked, staples never), and **Prepped — add to Kitchen** deducts, adds the servings as portions and logs history, all in one Undo (jobs 3, 22). Tap count is now +3 (§2) | `completePlannedBatch()` confirm → `completePlannedBatchNow()` → `_doMarkCooked()` → `deductIngredientsForRecipe()` |
-| S1 | **Made it on an existing batch was silent** | The sheet is titled "Replace … batch?", says **Replaces your 3 cups (2d left)** (or "no use-by date"), defaults to the existing amount and place, and the button is **Replace batch**; the toast says "Replaced …" (job 23). The batch is replaced, never merged, so the new date never makes old food look fresh | `openPrepareFlavorDialog()` ("You have N left (Fridge). Saving replaces it with a new batch.", "Replace"), `savePreparedFlavor()`, `findPreparedFlavorByFlavorId()` (D-074) |
+| S1 | **Made it on an existing batch was silent** | The sheet is titled "Replace … batch?", says **Replaces your 3 cups (2d left)** (or "no use-by date"), defaults to the batch's `portionsInitial` (the size it was made at, not what is left) and its place, and the button is **Replace batch**; the toast says "Replaced …" (job 23). The batch is replaced, never merged, so the new date never makes old food look fresh | `openPrepareFlavorDialog()` ("You have N left (Fridge). Saving replaces it with a new batch.", "Replace"), `savePreparedFlavor()`, `findPreparedFlavorByFlavorId()` (D-074) |
 | S2 | **Matcher was a re-implementation** | The app's matcher is pasted verbatim with an empty alias table (§5 risk 7; job 24) | `ingredientNamesMatch()` and helpers |
 | S3 | **Deduction ran once per lot** (a `seen` set in `cookPlan()`) | `cookPlan()` walks the ingredient **lines**; two lines on the same lot both deduct, each from what the previous line left | Line-by-line walk only, as in `deductIngredientsForRecipe()` (`ingredients.forEach`, no per-lot dedupe). **Lot choice is NOT copied:** see the take-out-list bullet below |
 | N1 | Shop said "2 bunch" | Count units agree with the amount: "1 bunch", "2 bunches", "1 can", "2 cans"; g, kg, ml, L, tbsp and tsp never change | — |
@@ -417,15 +427,13 @@ belongs in its own reviewed app task (for example, treating a compound hyphenate
   the app, a fridge Chicken thigh with **no bought date** is safety-Expired (unknown date), and
   safety-expired lots are never bulk-removed.
 
-**Open items from re-check 2 (2026-11-28), not yet fixed in the prototype:**
+**Open items from re-check 2 (2026-11-28): fixed.** Each now copies `origin/main` and has its own
+self-test job (§8, jobs 25–29; jobs 15 and 23 were also tightened).
 
-1. Kitchen ⋯ **Remove expired** removes in one tap with Undo; the app requires a confirmation naming
-   each record (D-088) and excludes safety-expired lots (D-089).
-2. A use-soon ready-food row says "use it in Garlic Fried Rice" with **Cook**, but `haveLot()` never
-   reads ready food, so the leftover is not used; ready food should offer **Eat 1**.
-3. The expired Pechay sheet says "never suggested for a recipe" yet offers "Cook with it".
-4. *Made it* defaults differ from the app: replace defaults to the remaining amount (app:
-   `portionsInitial`), a new batch defaults to 4 (app: 6), and sauces may be stored in Pantry (app:
-   Fridge or Freezer only). S1's "defaults to the existing amount" describes the prototype, not the app.
-5. Nits: list rows say "Made it" when a batch exists (app card: Replace batch); Kitchen keeps the
-   Needs-attention filter on return; one label reads "Cook Overnight Oats with Banana with Banana".
+| # | Finding | Fix in the prototype | App code it now copies |
+|---|---|---|---|
+| R1 | Kitchen ⋯ **Remove expired** removed in one tap, and would have included safety-expired lots | The menu row counts only bulk-removable records. Tapping it opens **Remove expired food?**, which lists each record and its date ("Pechay — use-by …"), says "Estimated dates and best-before items are not included", and removes nothing until **Remove N**. Safety-expired lots (`safety`, D-089) are left out, the menu and the sheet say how many and that they are removed one by one, and their own sheet says "Remove expired never includes it". On confirm the list is re-checked; if it changed while the sheet was open, nothing is removed ("The expired list changed. Review it again…"). Undo still restores everything (jobs 15, 25). The sample data has no safety lot; job 25 marks Chicken thigh `safety` to run the path | `removeAllExpired()` (`collectAttentionItems().expired.filter(e => !e.safety)`), `confirmExpiredRemoval()` (record list, `stillBulkExpired()` re-check, "Remove N"), `deleteSelectedPantryItems()` (refuses safety lots) |
+| R2 | A use-soon **ready food** row offered **Cook** in a recipe that never uses the leftover | Ready-food use-soon rows show "Ready food · N portions · Fridge" and **Eat 1** (job 26). Ingredient use-soon rows keep **Cook** | `useCookedPortion()` (the Ready list's eat action) and `buildReadyEatPick()`; Cook Now reads pantry lots only, never cooked meals |
+| R3 | The expired Pechay sheet said "never suggested for a recipe" but offered **Cook with it** | **Cook with it** is shown only when the lot counts as stock (`lotAvailable()`), so expired and safety-expired lots never offer it; Tofu still does (jobs 25, 27) | `pantryLotAvailable()` (expired is not stock), which gates every Cook Now suggestion |
+| R4 | *Made it* defaults differed from the app | Replace defaults to the batch's `portionsInitial` (stored as `init`; Soy-Calamansi has 4 left of 6, and the sheet defaults to 6), a new batch defaults to **6**, and a sauce's place is **Fridge or Freezer** only (freezer-friendly → Freezer, else Fridge). Saving writes `init` = the new amount. Prep-aheads (no app record type) use the same 6 / `init` defaults and keep Pantry as a place (job 28) | `openPrepareFlavorDialog()` (`existing ? existing.portionsInitial : 6`, Fridge/Freezer radios, `preparationStyle === 'freezer-friendly'`), `savePreparedFlavor()` (`portionsInitial: portions`) |
+| R5 | Nits | (a) Sauce and prep-ahead list rows say **Replace batch** when a batch exists, **Made it** otherwise. (b) Leaving Kitchen and coming back clears the Needs-attention filter; Home › Review still opens it. (c) A use-soon ingredient's Cook label no longer repeats the item when the recipe name already says it: "Cook Overnight Oats with Banana" (job 29) | (a) The flavor card's "Replace batch" (`openPrepareFlavorDialog()` title/button); (b) the app's Fridge tab has no persistent attention filter; (c) — |
