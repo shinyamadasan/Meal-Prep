@@ -907,3 +907,11 @@ test('SF-2: tocino, tapa, pata, gizzards, oxtail, rabbit, quail, eel and herring
     ok(await b.call('add_pantry_item', { name, storage: 'counter' }), name);
   }
 });
+
+test('MF-A: unsafeRestoreReason shares the rules: no freezing a lot that is not usable, no restore that reads safer', () => {
+  const thigh = structuredClone(PASSED_THIGH);
+  assert.match(pantryItems.unsafeRestoreReason(thigh, Object.assign({}, thigh, { storage: 'freezer' }), TODAY), /not safe to use as it is now.*into the freezer/);
+  assert.match(pantryItems.unsafeRestoreReason(thigh, Object.assign({}, thigh, { expiryDate: '2026-11-28' }), TODAY), /would make it read as usable/);
+  const fresh = Object.assign({}, thigh, { expiryDate: '2026-11-28' });
+  assert.equal(pantryItems.unsafeRestoreReason(fresh, Object.assign({}, fresh, { expiryDate: '2026-11-27' }), TODAY), null, 'a stricter restore is safe');
+});

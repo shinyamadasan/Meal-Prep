@@ -459,7 +459,11 @@ function pastLimitError(name, clock, when) {
 //     no known bought date (past_safety_limit / unknown_bought_date);
 //   - its bought date only moves earlier, except when it leaves the freezer for the fridge with the
 //     thaw day (thawedToday or boughtDate), which restarts the fridge clock (later_bought_date);
-//   - a name the shared rules cannot place never moves into the fridge (unrecognized_food).
+//   - a name the shared rules cannot place never moves into the fridge (unrecognized_food);
+//   - it never enters the freezer while its verdict is not usable for any reason (not_usable);
+//   - its printed date is never loosened once passed, nor past its fridge limit (unsafe_printed_date).
+// And for any lot: an edit never makes a lot that is not usable, or carries a warning, read usable
+// or clean (unsafe_edit, the readsSaferThan rule undo shares), except the thaw restart.
 // Any lot leaving the freezer for the fridge with a shelf life longer than its fridge life (a frozen
 // prepared ingredient) needs the thaw day too, and its shelf life is capped at the fridge life.
 export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }) {

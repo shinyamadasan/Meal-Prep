@@ -680,7 +680,10 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         'bought date may only move earlier, except the thaw day when leaving the freezer for the fridge), ' +
         'unrecognized_food (a meat or fish name with no shared fridge limit never moves into the fridge), ' +
         'frozen_printed_date (a lot with a printed date is not moved from the freezer to the fridge from chat, even with ' +
-        'the thaw day: its printed date no longer applies). On any of these, tell the user and ' +
+        'the thaw day: its printed date no longer applies), not_usable (a lot that is not usable now, for example past ' +
+        'its use-by, is not moved to the freezer), unsafe_printed_date (a passed printed date is never cleared, moved ' +
+        'later or made a best-before, nor moved past the fridge limit), unsafe_edit (no edit makes a lot that is not ' +
+        'usable, or has a warning, read as usable or clean). On any of these, tell the user and ' +
         'ask them to check the item in the app; never retry with a different date to get past it. Name, ' +
         'amount, staple flag and level are not changed here. unchanged: true means nothing needed changing. On ' +
         'invalid_record, ask the user to check the item in the app. Tell the user the new safety label from the result. ' +
