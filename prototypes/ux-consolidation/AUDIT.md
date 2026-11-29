@@ -47,7 +47,7 @@ Other observations:
 ## 2. Everyday jobs: current app vs prototype
 
 Taps exclude typing. "Before" is measured or traced on `origin/main`. "After" is the prototype
-self-test (Playwright clicks by visible label, as a first-time user). All 53 jobs pass at 390×844 and
+self-test (Playwright clicks by visible label, as a first-time user). All 57 jobs pass at 390×844 and
 360×780 in light and dark, with zero console errors, network requests or horizontal overflow. See §8
 for the full results and §§9–10 for the data-semantics review.
 
@@ -231,8 +231,9 @@ captures them mid-flow.
 Method: [`selftest.js`](selftest.js) runs Playwright (Chromium) against the file directly with
 `isMobile` + `hasTouch`. Every non-`file:` request is logged and aborted. The everyday jobs click visible labels and accessible names (`getByRole('button', { name })`,
 `getByLabel`). The class regressions also invoke the real handlers with isolated state fixtures and
-advance the page clock. Job 44 derives commit-calling handlers from the implementation's `A` table.
-Jobs 47–48 inspect the prototype script using Playwright's bundled JavaScript parser. The Ready
+advance the page clock. Job 44 derives commit-calling handlers from the implementation's `A` table,
+including calls through `A['action']()` and `A.action()`. Jobs 47–48 and 56 inspect the prototype
+script using Playwright's bundled JavaScript parser. The Ready
 allowlist covers the shared availability and attention helpers, record identity lookups for Review
 and replacement, and record writes. The suite runs four configurations:
 390×844 light, 390×844 dark, 360×780 light and 360×780 dark (`colorScheme`). After each step it
@@ -240,15 +241,16 @@ measures every visible element across about 30 screens, sheets and toasts. Raw o
 [`selftest-results.json`](selftest-results.json). The re-check used Playwright 1.61.
 Run from the repository root with
 `node prototypes/ux-consolidation/selftest.js prototypes/ux-consolidation/index.html`.
+The runner exits with status 1 when any job fails.
 An optional second argument gives the directory for screenshots. The preparation-state check also
 inspected Kitchen › Ready and the marinated chicken sheet at 390px.
 
 | Config | Jobs | Console errors | Network requests | Horizontal scroll |
 |---|---|---|---|---|
-| 390×844 light | 53/53 pass | 0 | 0 | none |
-| 390×844 dark | 53/53 pass | 0 | 0 | none |
-| 360×780 light | 53/53 pass | 0 | 0 | none |
-| 360×780 dark | 53/53 pass | 0 | 0 | none |
+| 390×844 light | 57/57 pass | 0 | 0 | none |
+| 390×844 dark | 57/57 pass | 0 | 0 | none |
+| 360×780 light | 57/57 pass | 0 | 0 | none |
+| 360×780 dark | 57/57 pass | 0 | 0 | none |
 
 The jobs are the 8 everyday jobs in §2, plus: (9) Flavor authoring (empty-name error, add, edit,
 delete, Undo, Freezer-friendly filter, starter prompt that never re-offers a deleted starter and
@@ -553,3 +555,24 @@ four configurations before the fixes.
 - `readyAvailable()` applies the Ready suggestion filter to Home, Heat & eat, Kitchen, recipe stock
   and flavor pairings. Past-window freezer batches appear in Review as Check. Ready batches past a
   fridge window or typed use-by appear in Review as Expired. Neither gets an Eat 1 action.
+
+**Re-review of `347e067`**
+
+Jobs 54–57 each failed on that revision in all four configurations.
+
+| Job | Fix |
+|---|---|
+| 54 | Kitchen Add, Bought something else and Shop check-off use the app's shelf-life and storage inference. Pechay gets 3 days in the fridge, Bacon 7 days in the fridge, and Mixed Berries 365 days in the freezer. |
+| 55 | The app's `cooked-leftover` class routes names such as Chicken stew into Ready under D-094 item 6. Purchase and manual entry use today's cooked date and the Ready defaults. Recipes keep their own Ready limits. A legacy cooked pantry lot in the fridge stops counting as available after day four. |
+| 56 | `kitchenRecord()` creates all pantry lots, Ready batches and prepared sauces, including sample stock. It classifies each record and sets the appropriate calendar fields. The static check flags stock inserts or assignments that bypass it. |
+| 57 | Made it shows the same default clock used by the replacement record, including Chicken Adobo's four-day fridge limit. The old batch's message distinguishes its storage window from an entered use-by date. |
+
+The prototype copies `categoryShelfLife()`, `ingredientShelfLife()`, `inferCategory()`,
+`inferStorage()` and `lookupPantryKnowledge()` verbatim from `origin/main:app.js` (`89072267`),
+with the catalog and pantry-knowledge fields those functions read. Kitchen Add takes a name and
+optional amount and unit. The app also accepts a printed use-by or best-before date on that form
+and fills a missing unit and staple status from its catalog. The prototype uses the sample
+Kitchen's existing staples. Ready-food routing follows D-094, while the app's pantry Add still
+stores cooked names as pantry lots. Prepared-raw lots made from kitchen stock retain the source
+clock. External prepared-raw lots start with today's bought date and any applicable safety limit
+or supplied use-by.

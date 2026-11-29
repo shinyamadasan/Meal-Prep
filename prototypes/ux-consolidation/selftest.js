@@ -28,11 +28,15 @@ const scopeName = p => {
 const memberKey = n => n.computed ? n.property.value : n.property.name;
 const stateRoot = n => n?.type === 'Identifier' ? n.name === 'S'
   : n?.type === 'MemberExpression' && stateRoot(n.object);
+const isStockSeed = p => p.isCallExpression() && p.node.callee.name === 'kitchenRecord' &&
+  namedFunction(p.getFunctionParent()) === 'seed' &&
+  namedFunction(p.getFunctionParent().getFunctionParent()) === 'freshState' &&
+  p.node.arguments[1]?.properties?.some(prop => prop.key?.name === 'seed' && prop.value.type === 'BooleanLiteral' && prop.value.value);
 
 function mutationBypasses() {
   // These helpers implement mutations or their inverses. Check their callers too.
   const helpers = new Set(['push', 'del', 'set', 'removeById', 'dismissShopRow', 'removePlanBatch',
-    'applyTakeOut', 'addShop', 'saveKitchenRecord', 'stockPurchased', 'unstockBought', 'logCooked']);
+    'applyTakeOut', 'addShop', 'kitchenRecord', 'saveKitchenRecord', 'stockPurchased', 'unstockBought', 'logCooked']);
   const arrayWrites = new Set(['push', 'pop', 'splice', 'shift', 'unshift', 'sort', 'reverse', 'fill', 'copyWithin']);
   const bypasses = [];
   const insideCommit = p => p.findParent(parent => parent.isFunction() &&
@@ -40,7 +44,7 @@ function mutationBypasses() {
       (parent.parentPath.isCallExpression() && parent.parentPath.node.callee.name === 'commit'
         && parent.parentPath.node.arguments[0] === parent.node)));
   const check = p => {
-    if (!insideCommit(p) && !helpers.has(scopeName(p))) {
+    if (!insideCommit(p) && !helpers.has(scopeName(p)) && !isStockSeed(p)) {
       bypasses.push(scopeName(p) + ': ' + script.slice(p.node.start, p.node.end).split('\n')[0]);
     }
   };
@@ -73,7 +77,7 @@ function readyBypasses() {
   const allowed = new Map(Object.entries({
     readyStock: 1, attention: 1, listFor: 1, lotKind: 1,
     madeSheet: 1, readySheet: 1, classifyFood: 1, eat: 2, move: 1,
-    applyTakeOut: 1, refreshTakeOut: 1, saveKitchenRecord: 1, unstockBought: 1,
+    applyTakeOut: 1, refreshTakeOut: 1, kitchenRecord: 1, unstockBought: 1,
     toss: 2, keep: 1, 'mark-out': 1, 'not-anymore-confirm': 1, 'remove-expired-confirm': 1
   }));
   const bypasses = [];
@@ -102,7 +106,8 @@ function commitHandlers() {
       if (p.node.id.name === 'A') actions = p.node.init.properties;
     },
     CallExpression(p) {
-      const target = p.node.callee.name;
+      const fn = p.node.callee;
+      const target = fn.name || (fn.type === 'MemberExpression' && fn.object.name === 'A' && memberKey(fn));
       if (!target) return;
       const caller = scopeName(p);
       if (!callers.has(caller)) callers.set(caller, new Set());
@@ -117,6 +122,52 @@ function commitHandlers() {
     });
   }
   return actions.map(p => p.key.name || p.key.value).filter(name => commits.has(name));
+}
+
+function stockFactoryBypasses() {
+  const stockNames = new Set(['ing', 'ready', 'prepped']);
+  const writes = [];
+  const factory = 'kitchenRecord';
+  const calls = new Set();
+  const stockList = (n, p) => {
+    if (n?.type === 'MemberExpression') return n.object.name === 'S' &&
+      (stockNames.has(memberKey(n)) || (n.computed && n.property.type !== 'StringLiteral'));
+    if (n?.type === 'CallExpression') return n.callee.name === 'listFor';
+    if (n?.type !== 'Identifier') return false;
+    const binding = p.scope.getBinding(n.name)?.path;
+    return binding?.isVariableDeclarator() && stockList(binding.node.init, binding);
+  };
+  const report = p => writes.push(scopeName(p) + ': ' + script.slice(p.node.start, p.node.end).split('\n')[0]);
+  traverse(ast, {
+    ObjectProperty(p) {
+      if (scopeName(p) !== 'freshState' || p.parentPath.parentPath.node.type !== 'ReturnStatement') return;
+      const key = p.node.key.name || p.node.key.value;
+      const elements = p.node.value.elements;
+      if (!stockNames.has(key)) return;
+      const seed = p.scope.getBinding('seed')?.path;
+      if (!seed?.isVariableDeclarator() || !isStockSeed(seed.get('init.body')) ||
+        !elements || elements.some(el => el?.callee?.name !== 'seed')) report(p);
+    },
+    AssignmentExpression(p) {
+      const { left } = p.node;
+      if (scopeName(p) !== factory && (stockList(left, p) ||
+        (left.type === 'MemberExpression' && stockList(left.object, p)))) report(p);
+    },
+    CallExpression(p) {
+      const { callee, arguments: args } = p.node;
+      if (scopeName(p) === factory) { calls.add(callee.name); return; }
+      if (callee.type === 'Identifier' && ['push', 'set'].includes(callee.name) &&
+        (stockList(args[0], p) || (callee.name === 'set' && args[0]?.name === 'S' && stockNames.has(args[1]?.value)))) report(p);
+      if (callee.type === 'MemberExpression' && stockList(callee.object, p)) {
+        const method = memberKey(callee);
+        if (['push', 'unshift', 'fill'].includes(method) || (method === 'splice' && args.length > 2)) report(p);
+      }
+    }
+  });
+  for (const call of ['classifyFood', 'localISO', 'shiftDate']) {
+    if (!calls.has(call)) writes.push(factory + ' must call ' + call);
+  }
+  return writes;
 }
 
 const CONFIGS = [
@@ -1318,7 +1369,7 @@ function measure() {
         };
         const purchases = [
           ['Chicken thigh', 'ing', 'raw', 'poultry', 2, 'g'],
-          ['Pechay', 'ing', 'raw', undefined, 5, 'bunches'],
+          ['Pechay', 'ing', 'raw', undefined, 3, 'bunches'],
           ['Pork chops', 'ing', 'raw', 'whole-cut', 3, ''],
           ['Ground pork', 'ing', 'raw', 'ground', 2, ''],
           ['Marinated chicken', 'ing', 'prepared-raw', 'poultry', 2, 'g'],
@@ -1579,11 +1630,107 @@ function measure() {
         return { hasManualDates, loggedToday, hasMadeDates, wording };
       });
       const audit = fs.readFileSync(path.join(path.dirname(FILE), 'AUDIT.md'), 'utf8');
-      const docs = audit.includes('All 53 jobs pass')
+      const docs = /All \d+ jobs pass/.test(audit)
         && /Kitchen → Add leftovers\/takeout has no date inputs and records today/.test(audit);
       if (observed.hasManualDates || !observed.loggedToday || !observed.hasMadeDates ||
         !/past its use-by/.test(observed.wording) || !docs) {
         throw new Error('manual form, Review wording or AUDIT differs: ' + JSON.stringify({ ...observed, docs }));
+      }
+    });
+
+    await job('54 Purchased ingredients use app shelf life and storage', 0, async () => {
+      const failures = await page.evaluate(() => {
+        const failures = [];
+        for (const entry of ['add-sheet', 'bought-other', 'bought']) {
+          closeSheet(); S = freshState(); commit();
+          const expected = [['Pechay', 'Fridge', 3], ['Bacon', 'Fridge', 7], ['Mixed Berries', 'Freezer', 365]];
+          if (entry === 'bought') {
+            for (const [name] of expected) {
+              S.shop.push({ id: 'test-purchase', name, src: 'manual', amt: 1, unit: 'g' });
+              A.bought({ id: 'test-purchase' });
+            }
+          } else {
+            A[entry]();
+            $('add-lines').value = expected.map(([name]) => name).join('\n');
+            A['save-add']();
+          }
+          for (const [name, storage, days] of expected) {
+            const lot = S.ing.filter(lot => lot.name === name).at(-1);
+            if (lot?.storage !== storage || lot.estimatedBy !== localISO(days) ||
+                dateSignal(lot, 'ing').remaining !== days) {
+              failures.push(entry + ' / ' + name + ': expected ' + storage + ' ' + days + ' days');
+            }
+          }
+        }
+        return failures;
+      });
+      if (failures.length) throw new Error(failures.join(' | '));
+    });
+
+    await job('55 Cooked names use Ready clocks at every entry point', 0, async () => {
+      const failures = await page.evaluate(() => {
+        const failures = [];
+        const name = 'Chicken stew';
+        const purchase = amt => {
+          S.shop.push({ id: 'test-purchase', name, src: 'manual', amt, unit: '' });
+          A.bought({ id: 'test-purchase' });
+        };
+        const actions = {
+          'Kitchen Add': () => { A['add-sheet'](); $('add-lines').value = name; A['save-add'](); },
+          'Bought something else': () => { A['bought-other'](); $('add-lines').value = name; A['save-add'](); },
+          'Shop tick (measured)': () => purchase(2),
+          'Shop tick (untracked)': () => { purchase(null); $('mq').textContent = '2'; A['save-made'](); },
+          'Manual leftovers': () => { A['leftover-sheet'](); $('lo-name').value = name; A['save-leftover'](); },
+          'Made another prep-ahead': () => {
+            A['custom-prep'](); $('prep-name').value = name; A['prep-name']();
+            A['classify-prep']({ v: 'cooked' }); A['save-made']();
+          },
+          'I cooked this': () => { A['cooked-sheet']({ id: 'r1' }); A['save-cooked']({ id: 'r1' }); },
+          'Prep day Done': () => {
+            S.plan.push({ id: 'test-batch', rid: 'r1', servings: 2 });
+            A['batch-done']({ id: 'test-batch' }); A['save-batch']({ id: 'test-batch' });
+          }
+        };
+        for (const [entry, action] of Object.entries(actions)) {
+          try {
+            closeSheet(); S = freshState(); commit();
+            action();
+            const recipeBatch = ['I cooked this', 'Prep day Done'].includes(entry);
+            const dish = recipeBatch ? 'Chicken Adobo' : name;
+            const ready = S.ready.filter(lot => lot.name === dish).at(-1);
+            if (!ready || S.ing.some(lot => lot.name === dish)) throw new Error('missing Ready record or duplicated in Ingredients');
+            const days = recipeBatch ? 4 : 3;
+            if (ready.cookedDate !== localISO() || dateSignal(ready, 'ready').remaining !== days) {
+              throw new Error('expected cooked today with a ' + days + '-day fridge window');
+            }
+          } catch (error) { failures.push(entry + ': ' + error.message); }
+        }
+        const oldLot = { name, storage: 'Fridge', purchaseDate: localISO(-4) };
+        if (!lotAvailable(oldLot) || lotAvailable({ ...oldLot, purchaseDate: localISO(-5) })) {
+          failures.push('existing cooked pantry lot did not enforce its four-day limit');
+        }
+        return failures;
+      });
+      if (failures.length) throw new Error(failures.join(' | '));
+    });
+
+    await job('56 Only the stock factory creates pantry, Ready and sauce records', 0, async () => {
+      const writes = stockFactoryBypasses();
+      if (writes.length) throw new Error(writes.join(' | '));
+    });
+
+    await job('57 Made it replacement shows the actual recipe clock and expiry reason', 0, async () => {
+      const visible = await page.evaluate(() => {
+        closeSheet(); S = freshState();
+        const old = S.ready.find(m => m.id === 'm3');
+        old.storage = 'Fridge';
+        old.cookedDate = localISO(-5);
+        commit();
+        A['custom-prep'](); $('prep-name').value = 'Chicken Adobo'; A['prep-name']();
+        return { previous: $('replace-clock').textContent, replacement: $('muse-note').textContent };
+      });
+      if (!/past its fridge window/.test(visible.previous) || !/Fridge defaults to 4 days/.test(visible.replacement)) {
+        throw new Error(JSON.stringify(visible));
       }
     });
 
@@ -1610,4 +1757,5 @@ function measure() {
   }
   await browser.close();
   console.log(JSON.stringify(summary, null, 2));
+  if (summary.some(result => result.jobs.some(job => job.startsWith('FAIL ')))) process.exitCode = 1;
 })();
