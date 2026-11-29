@@ -2747,3 +2747,69 @@ this entry.
 - **mcp.js** descriptions: `refrozen_after_quick_thaw`, the two `needs_storage_history` questions,
   "a user count never lowers recorded days", undo after the thaw day.
 → TASK-103 stays `status: review`
+
+## TASK-103 round 3 — detect app edits since a chat freeze (`historyAt`) (branch: task-103-thaw-history)
+Builder: Claude sub-agent standing in for Codex. Tech-lead decision after round 2 (D-094 owner rule:
+unknown or conflicting safety information fails conservatively): the app can move a chat-frozen lot
+freezer -> fridge -> freezer without writing history (662 / 10,000 property sequences); the bridge
+must detect that the app may have touched the lot and ask. Base `ee20444`; code commit `8e7c9d5`.
+No `app.js`, `index.html`, `shared/` or fixture change; no deploy, no production access.
+- **App timestamp finding (read from `app.js` on this branch).** Field: `updatedAt` (ISO string),
+  set by `stampUpdated(item)`. The only app path that changes a pantry lot's `storage` is
+  `applyPantryStorage(p, storage)`, which calls `stampUpdated(p)`; it is used by
+  `setPantryStorage()` (per item) and `moveSelectedPantryItems()` (bulk). Every other pantry edit
+  stamps too (`updatePantryDate`, `updatePantryPrintedDateKind`, `togglePantryDateMode`,
+  `updatePantryShelf`, `updatePantryQty`, `togglePantryStaple`, the add-to-existing merge,
+  suggestion dismiss). Import/restore re-stamps every revived record (`revivedAt`); the load-time
+  backfill (`it.updatedAt == null` -> Firestore save time / now) only fills a missing value; the
+  cloud/local merge (`unionByIdLWW`) keeps whole records. No storage-moving path that does not stamp
+  was found, so no narrowed Known gap names an app path. Other pantry `storage` assignments create
+  new records (no history) or belong to prepared flavors / cooked meals.
+- **New `src/operations/historyStamp.js`.** `HISTORY_FIELDS` (moved here, re-exported by
+  `pantryItems.js`), `hasStorageHistory`, `historyCurrent` (`historyAt` is a non-empty string equal
+  to `updatedAt`), `historyMayBeIncomplete` (history fields and not current - also when `historyAt`
+  is missing), `stampHistoryWrite(next, nowIso)` (both fields), `stampWrite(prior, next, nowIso)`
+  (`updatedAt`; `historyAt` follows only when `prior` was current). Equality, not "later than", so a
+  phone clock behind the Worker's is still caught.
+- **Writes.** `add_pantry_item` into the freezer (safety lot) and `update_pantry_item` freeze /
+  safety-lot thaw: `stampHistoryWrite`. Any other `update_pantry_item` that keeps the storage, and
+  `set_inventory_quantity`, `set_stock_level`, `mark_out_of_stock` (staple), `mark_in_stock`,
+  `consume_stock`, `add_stock` (`inventory.js`) and `undo_request`'s restore (`requests.js`):
+  `stampWrite`. An `update_pantry_item` that changes storage without recording history leaves the
+  marker behind. Records with no `historyAt` never gain one from these (existing exact-record tests
+  unchanged).
+- **Detection (`updatePantryItem` thaw).** A safety-lot thaw of a recorded freeze (`frozenOn` +
+  `fridgeDaysUsed`) with `historyMayBeIncomplete` -> `needs_storage_history` (asked after
+  `needs_thaw_method` / `needs_thaw_date` / `refrozen_after_quick_thaw`, as before): "was frozen on
+  <frozenOn> (recorded from chat, N fridge days used before that), but it has been changed in the app
+  since ... Ask the user how many days it was in the fridge since it was frozen on <frozenOn> -
+  whether it left the freezer since then, and if so for how many days (0 if it never left the
+  freezer; a day partly in the fridge counts as a whole day) - and send fridgeDaysBeforeFreeze".
+  The count is ADDED (`used = fridgeDaysUsed + given`, never the max, never a replace), must fit
+  `frozenOn + given <= thaw day`, then the normal rules apply. The stale-`fridgeSince` path (MF-2)
+  and the no-history path are unchanged.
+- **Freeze: no detection, by design.** A chat freeze counts every calendar day since `fridgeSince`
+  (complete history) or since the earlier of the bought date and `frozenOn` (incomplete), at least
+  1 after a thaw; an app round trip inside that span only removes fridge days from it, so the count
+  is never short. **Read side unchanged:** a lot the app moved out of a chat freeze has no
+  `fridgeSince`, so the shared read already uses the bought-date fallback (at least recorded days +
+  every day since `frozenOn`); in the freezer a touched lot reads like an app-frozen lot (quality
+  only, as in the app) until the thaw question is answered. Nothing looser was found.
+- **Tests (`test/storage-history.node.js`).** `lot()` fixtures with history default to
+  `historyAt = updatedAt` (as chat writes them); app-refrozen fixtures (MF-2, MF-3, the app-moved
+  S1/S3 cases) carry `APP_TOUCHED`. Two undo assertions now expect `historyAt` to follow the
+  restamped `updatedAt`. Five new tests: markers written by freeze / add-into-freezer / thaw and kept
+  in step by `consume_stock` / `set_inventory_quantity` (normal thaw when untouched); app round trip
+  -> refusal, message, fit check, count added; added-not-replaced (1 -> limit, 2 -> unsafe before
+  freeze, 0 keeps recorded) after an app edit that is not a move; skewed phone clock, missing
+  marker, chat write after the app edit (stays stale); undo unaffected (undone freeze / same-day
+  thaw -> next move normal; undo of a touched thaw keeps it stale -> asked again). Property test:
+  the app step stamps `updatedAt` like `stampUpdated()` (30% from a clock 1..5000 s behind, never
+  equal to a chat stamp), 20% of app steps are edits that are not moves; `hidden` removed;
+  `counted >= actual` over ALL fridge days; every chat thaw records >= every closed fridge day and
+  marks its history current; a frozen lot the app touched has no count until asked.
+- **README.** Thaw section: the `historyAt` rule and detection; undo note. Known gaps: "an app round
+  trip over a chat freeze is invisible" replaced by "an app edit since a chat freeze is detected, not
+  described" (any app edit asks; lots frozen before this rule are asked once; no non-stamping app
+  path found).
+→ TASK-103 stays `status: review`

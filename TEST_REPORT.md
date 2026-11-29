@@ -2091,3 +2091,37 @@ refusals: every new refusal (refrozen_after_quick_thaw, both needs_storage_histo
   requestId / undoRequestId unspent, message says what to ask the user.
 untested: production Firestore, live ChatGPT, the app's own UI on history records (app unchanged),
   wrangler dry run.
+
+## TASK-103 round 3 (historyAt detection) · 2026-11-29
+Builder: Claude sub-agent standing in for Codex. Branch `task-103-thaw-history`, base `ee20444`, code
+commit `8e7c9d5`.
+static: `node --check` on every `src/operations/*.js` (new `historyStamp.js`, `pantryItems.js`,
+  `inventory.js`, `requests.js`) and `storage-history.node.js`: clean. `git diff --check`: clean. No
+  `app.js` / `index.html` / `style.css` / `shared/` / fixture change.
+bridge: `npm run test:bridge` 547 passed, 0 failed (542 before; +5 round-3 tests; 4 older tests needed
+  fixture/expectation updates: chat-written history fixtures now carry `historyAt = updatedAt`,
+  app-refrozen fixtures `APP_TOUCHED`, two undo expectations include the restamped `historyAt`).
+property (seed 0x7A5C103, 10,000 sequences): app steps now stamp `updatedAt` like `stampUpdated()`
+  (3512 from a clock behind the Worker's; 2384 edits that are not moves; 5430 app freezes / 3812 app
+  thaws); `hidden` removed - counted >= actual over ALL fridge days, and every chat thaw records >=
+  every closed fridge day. 630 app trips over a chat freeze, 619 touched thaws asked
+  (`needs_storage_history` "since it was frozen on") and answered with the true count. Other counts:
+  1494 freezes; thaws fridge 2414 / cold-water 2184 / microwave 2181; refusals needs_storage_history
+  5703, expired_cannot_freeze 11983, past_safety_limit 2241, cook_before_refreezing 486,
+  refrozen_after_quick_thaw 1013; undo 252 allowed / 1707 refused (1417 late thaws); 618 stale-stint
+  thaws; 285 counts below recorded; 475 same-day bumps.
+mutation (full bridge suite per mutant, file restored and compared after each; failing tests / 547):
+  | mutant | fails |
+  |---|---|
+  | M1 detection off (`touchedFreeze = false`) | 5 (property + 4 round-3 tests) |
+  | M2 user count replaces instead of adds (`used = given`) | 2 (property + added-not-replaced) |
+  | M3 `stampWrite` always marks current (a chat write hides an app edit) | 25 (incl. 2 round-3 tests) |
+  | M4 "later than" instead of equality (`updatedAt <= historyAt` = current) | 2 (property + skewed-clock test) |
+parity: Node `test/food-safety-parity.node.js` 14 passed; browser `tests/food-safety-parity.spec.js`
+  5 passed (in `npm test`). Shared module and fixtures unchanged this round.
+app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the known
+  `tombstone-namespace.spec.js:426` and `release-hardening.spec.js:292` (Sunday 2026-11-29).
+  `feature-evidence/` restored with `git checkout`.
+ledger: `npm run test:ledger-contract` 13 passed.
+untested: production Firestore, live ChatGPT, the real app writing a record that chat then thaws
+  (simulated with the app's own stamp rule), wrangler dry run.
