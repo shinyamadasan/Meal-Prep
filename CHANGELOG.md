@@ -1524,3 +1524,11 @@ blockers: none.
 deviations: The single full local run passed 903/905. After fixing its two failures,
   all 83 tests in the affected suites passed, including both failures. Ledger passed 13/13.
 → status set to `review` in TASKS.md
+
+## TASK-105 — release-hardening expiry-plan case no longer fails on Sundays (Claude, 2026-11-29)
+
+- `tests/release-hardening.spec.js`: new `planDayNotToday()` plans the "review … imported handler arguments
+  stay literal" payload on Sunday, or on Saturday when today is Sunday. On the planned day itself the Home
+  expiry block hides its "plan for today" button, so the fixed Sunday plan failed every Sunday. No assertion
+  changed; no app change.
+- `planning/ROADMAP.md`: Known Issue removed (fixed here).

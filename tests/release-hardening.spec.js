@@ -288,12 +288,18 @@ for (const [label, id] of [['entity', 'x&#39;);window.__hardeningXss=true;//&quo
   });
 }
 
+// TASK-105: plan the payload on a day that is never today. On the planned day itself the Home
+// expiry block hides its "plan for today" button, so a fixed Sunday failed every Sunday.
+function planDayNotToday(now = new Date()) {
+  return now.getDay() === 0 ? 'Saturday' : 'Sunday';
+}
+
 for (const surface of ['storage-alert', 'what-to-eat', 'home-buy', 'expiry-plan']) {
   test(`review ${surface} imported handler arguments stay literal`, async ({ page }) => {
     await loadApp(page);
     const missing = 'Missing\" onpointerover=\"window.__hardeningXss=true\\\'thing';
     await importHardening(page, { recipes: [{ ...RECIPE, id: BAD_ID, name: 'Review payload', fridgeLife: 0,
-      baseIngredients: [{ name: missing, quantity: 1, unit: 'g' }] }], weeklyPlan: { Sunday: { dinner: BAD_ID } } });
+      baseIngredients: [{ name: missing, quantity: 1, unit: 'g' }] }], weeklyPlan: { [planDayNotToday()]: { dinner: BAD_ID } } });
     const result = await page.evaluate(({ id, missing, surface }) => {
       if (surface === 'storage-alert') {
         renderStorageAlerts(); window.openEditRecipeModal = value => { window.__hardeningArg = value; };

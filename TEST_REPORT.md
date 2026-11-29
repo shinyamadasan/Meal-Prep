@@ -1247,3 +1247,12 @@ qa: Verified local and Firestore payloads carry `plannedNeed`, the 390px Shop co
   are visible, and only one pantry tombstone is written for per-row safety removal. Restored
   the generated TASK-079 PNGs. Code Health and applicable AI checks passed.
 untested: A second full local run, production, real mobile devices, and coverage instrumentation.
+
+## TASK-105 — release-hardening Sunday fix (Claude, 2026-11-29)
+
+- `npx playwright test tests/release-hardening.spec.js --project=local`: 37 passed (run on a Sunday, the
+  failing day).
+- Seven-weekday check (scratch copy, deleted): page clock pinned to 2026-11-29 .. 2026-12-05 × the four
+  "review … stay literal" surfaces = 28 passed. Control: same scratch with the old fixed Sunday plan, clock on
+  Sunday 2026-11-29 → expiry-plan failed (the original failure reproduced).
+- `git diff --check`: clean.
