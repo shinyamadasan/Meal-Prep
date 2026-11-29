@@ -47,19 +47,26 @@
       "PASS 43 Absolute clocks advance across midnight and Keep expires",
       "PASS 44 Every stock, Shop and plan mutation refreshes Shop, including Undo",
       "PASS 45 Every entry point preserves preparation class, safety class and clock",
-      "PASS 46 Expired ready food appears only in Review across suggestion surfaces"
+      "PASS 46 Expired ready food appears only in Review across suggestion surfaces",
+      "PASS 47 State writes must run inside commit",
+      "PASS 48 Ready list surfaces must use the availability helpers",
+      "PASS 49 Open take-out sheets and raw source picker refresh across midnight",
+      "PASS 50 Shop dismissals follow batches and We’re out writes before publication",
+      "PASS 51 Made it replaces expired batches in place",
+      "PASS 52 Chicken Adobo freezer life is 90 days",
+      "PASS 53 Manual leftovers record today and freezer use-by gets the right wording"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2903,
+    "textSamples": 2905,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat 1\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1721,
+    "uiSamples": 1722,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -78,7 +85,7 @@
         }
       },
       "focus": {
-        "samples": 1508,
+        "samples": 1509,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -114,7 +121,7 @@
         }
       }
     },
-    "tapSamples": 1508,
+    "tapSamples": 1509,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -171,7 +178,14 @@
       "PASS 43 Absolute clocks advance across midnight and Keep expires",
       "PASS 44 Every stock, Shop and plan mutation refreshes Shop, including Undo",
       "PASS 45 Every entry point preserves preparation class, safety class and clock",
-      "PASS 46 Expired ready food appears only in Review across suggestion surfaces"
+      "PASS 46 Expired ready food appears only in Review across suggestion surfaces",
+      "PASS 47 State writes must run inside commit",
+      "PASS 48 Ready list surfaces must use the availability helpers",
+      "PASS 49 Open take-out sheets and raw source picker refresh across midnight",
+      "PASS 50 Shop dismissals follow batches and We’re out writes before publication",
+      "PASS 51 Made it replaces expired batches in place",
+      "PASS 52 Chicken Adobo freezer life is 90 days",
+      "PASS 53 Manual leftovers record today and freezer use-by gets the right wording"
     ],
     "consoleErrors": [],
     "networkRequests": [],
@@ -295,7 +309,14 @@
       "PASS 43 Absolute clocks advance across midnight and Keep expires",
       "PASS 44 Every stock, Shop and plan mutation refreshes Shop, including Undo",
       "PASS 45 Every entry point preserves preparation class, safety class and clock",
-      "PASS 46 Expired ready food appears only in Review across suggestion surfaces"
+      "PASS 46 Expired ready food appears only in Review across suggestion surfaces",
+      "PASS 47 State writes must run inside commit",
+      "PASS 48 Ready list surfaces must use the availability helpers",
+      "PASS 49 Open take-out sheets and raw source picker refresh across midnight",
+      "PASS 50 Shop dismissals follow batches and We’re out writes before publication",
+      "PASS 51 Made it replaces expired batches in place",
+      "PASS 52 Chicken Adobo freezer life is 90 days",
+      "PASS 53 Manual leftovers record today and freezer use-by gets the right wording"
     ],
     "consoleErrors": [],
     "networkRequests": [],
@@ -419,7 +440,14 @@
       "PASS 43 Absolute clocks advance across midnight and Keep expires",
       "PASS 44 Every stock, Shop and plan mutation refreshes Shop, including Undo",
       "PASS 45 Every entry point preserves preparation class, safety class and clock",
-      "PASS 46 Expired ready food appears only in Review across suggestion surfaces"
+      "PASS 46 Expired ready food appears only in Review across suggestion surfaces",
+      "PASS 47 State writes must run inside commit",
+      "PASS 48 Ready list surfaces must use the availability helpers",
+      "PASS 49 Open take-out sheets and raw source picker refresh across midnight",
+      "PASS 50 Shop dismissals follow batches and We’re out writes before publication",
+      "PASS 51 Made it replaces expired batches in place",
+      "PASS 52 Chicken Adobo freezer life is 90 days",
+      "PASS 53 Manual leftovers record today and freezer use-by gets the right wording"
     ],
     "consoleErrors": [],
     "networkRequests": [],

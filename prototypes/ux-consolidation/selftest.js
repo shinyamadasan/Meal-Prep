@@ -1,12 +1,123 @@
 // First-time-user self-test for prototypes/ux-consolidation/index.html.
 // Clicks visible labels only. Usage: node selftest.js <path-to-index.html> <audit-dir>
 // Needs Playwright (set PLAYWRIGHT_PATH to a node_modules/playwright folder if it is not resolvable).
-const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const PLAYWRIGHT = process.env.PLAYWRIGHT_PATH || 'playwright';
+const { chromium } = require(PLAYWRIGHT);
 const path = require('path');
 const fs = require('fs');
 const FILE = path.resolve(process.argv[2]);
 const SHOTS = process.argv[3] ? path.resolve(process.argv[3]) : null;
 const URL = 'file:///' + FILE.replace(/\\/g, '/');
+
+// Use the parser bundled with the Playwright version running this suite.
+const playwrightRoot = path.dirname(require.resolve(PLAYWRIGHT));
+const { babelParse, traverse } = require(path.join(playwrightRoot, 'lib/transform/babelBundle.js'));
+const script = fs.readFileSync(FILE, 'utf8').match(/<script>([\s\S]+)<\/script>/)[1];
+const ast = babelParse(script, FILE, false);
+const namedFunction = p => p.isFunctionDeclaration() ? p.node.id?.name
+  : p.parentPath.isVariableDeclarator() ? p.parentPath.node.id.name
+  : p.parentPath.isObjectProperty() ? p.parentPath.node.key.name || p.parentPath.node.key.value
+  : undefined;
+const scopeName = p => {
+  for (let scope = p.getFunctionParent(); scope; scope = scope.getFunctionParent()) {
+    const name = namedFunction(scope);
+    if (name) return name;
+  }
+  return '<script>';
+};
+const memberKey = n => n.computed ? n.property.value : n.property.name;
+const stateRoot = n => n?.type === 'Identifier' ? n.name === 'S'
+  : n?.type === 'MemberExpression' && stateRoot(n.object);
+
+function mutationBypasses() {
+  // These helpers implement mutations or their inverses. Check their callers too.
+  const helpers = new Set(['push', 'del', 'set', 'removeById', 'dismissShopRow', 'removePlanBatch',
+    'applyTakeOut', 'addShop', 'saveKitchenRecord', 'stockPurchased', 'unstockBought', 'logCooked']);
+  const arrayWrites = new Set(['push', 'pop', 'splice', 'shift', 'unshift', 'sort', 'reverse', 'fill', 'copyWithin']);
+  const bypasses = [];
+  const insideCommit = p => p.findParent(parent => parent.isFunction() &&
+    (namedFunction(parent) === 'commit' ||
+      (parent.parentPath.isCallExpression() && parent.parentPath.node.callee.name === 'commit'
+        && parent.parentPath.node.arguments[0] === parent.node)));
+  const check = p => {
+    if (!insideCommit(p) && !helpers.has(scopeName(p))) {
+      bypasses.push(scopeName(p) + ': ' + script.slice(p.node.start, p.node.end).split('\n')[0]);
+    }
+  };
+  const isState = (n, p) => {
+    if (stateRoot(n)) return true;
+    if (n?.type === 'CallExpression') return n.callee.name === 'listFor'
+      || (n.callee.type === 'MemberExpression' && memberKey(n.callee) === 'find' && isState(n.callee.object, p));
+    if (n?.type === 'MemberExpression') return isState(n.object, p);
+    if (n?.type !== 'Identifier') return false;
+    const declaration = p.scope.getBinding(n.name)?.path;
+    return declaration?.isVariableDeclarator() && declaration.node.init !== n
+      && isState(declaration.node.init, declaration);
+  };
+  traverse(ast, {
+    AssignmentExpression(p) { if (isState(p.node.left, p)) check(p); },
+    UpdateExpression(p) { if (isState(p.node.argument, p)) check(p); },
+    UnaryExpression(p) { if (p.node.operator === 'delete' && isState(p.node.argument, p)) check(p); },
+    CallExpression(p) {
+      const fn = p.node.callee;
+      if (fn.type === 'Identifier' && helpers.has(fn.name) ||
+        fn.type === 'MemberExpression' && arrayWrites.has(memberKey(fn)) && isState(fn.object, p)) check(p);
+    }
+  });
+  return bypasses;
+}
+
+function readyBypasses() {
+  // Raw access is limited to the shared lists and specific identity/mutation operations.
+  // Check each occurrence, so a new read even in an allowed function is visible.
+  const allowed = new Map(Object.entries({
+    readyStock: 1, attention: 1, listFor: 1, lotKind: 1,
+    madeSheet: 1, readySheet: 1, classifyFood: 1, eat: 2, move: 1,
+    applyTakeOut: 1, refreshTakeOut: 1, saveKitchenRecord: 1, unstockBought: 1,
+    toss: 2, keep: 1, 'mark-out': 1, 'not-anymore-confirm': 1, 'remove-expired-confirm': 1
+  }));
+  const bypasses = [];
+  const check = p => {
+    const name = scopeName(p);
+    const remaining = allowed.get(name) || 0;
+    if (remaining) allowed.set(name, remaining - 1);
+    else bypasses.push(name + ': ' + script.slice(p.node.start, p.node.end));
+  };
+  traverse(ast, {
+    MemberExpression(p) {
+      const n = p.node;
+      if (n.object.name === 'S' && (memberKey(n) === 'ready' ||
+        (n.computed && n.property.type !== 'StringLiteral'))) check(p);
+    },
+    CallExpression(p) { if (p.node.callee.name === 'listFor') check(p); }
+  });
+  return bypasses;
+}
+
+function commitHandlers() {
+  const callers = new Map();
+  let actions;
+  traverse(ast, {
+    VariableDeclarator(p) {
+      if (p.node.id.name === 'A') actions = p.node.init.properties;
+    },
+    CallExpression(p) {
+      const target = p.node.callee.name;
+      if (!target) return;
+      const caller = scopeName(p);
+      if (!callers.has(caller)) callers.set(caller, new Set());
+      callers.get(caller).add(target);
+    }
+  });
+  const commits = new Set(['commit']);
+  for (let before = 0; before !== commits.size;) {
+    before = commits.size;
+    callers.forEach((targets, caller) => {
+      if ([...targets].some(target => commits.has(target))) commits.add(caller);
+    });
+  }
+  return actions.map(p => p.key.name || p.key.value).filter(name => commits.has(name));
+}
 
 const CONFIGS = [
   { name: '390x844 light', w: 390, h: 844, scheme: 'light', shots: true },
@@ -1081,7 +1192,7 @@ function measure() {
     });
 
     await job('44 Every stock, Shop and plan mutation refreshes Shop, including Undo', 0, async () => {
-      const results = await page.evaluate(() => {
+      const results = await page.evaluate(names => {
         const input = (id, value) => { $(id).value = value; };
         const add = text => { A['add-sheet'](); input('add-lines', text); A['save-add'](); };
         const bought = id => A.bought({ id });
@@ -1124,21 +1235,48 @@ function measure() {
           'clear-shop': () => A['clear-shop'](),
           submit: () => { go('shop'); input('shop-add', 'Test item'); document.querySelector('[data-form="add-item"]').requestSubmit(); }
         };
+        const viewActions = {
+          go: () => A.go({ tab: 'shop' }),
+          mode: () => A.mode({ mode: 'all' }),
+          'all-favs': () => A['all-favs'](),
+          kseg: () => A.kseg({ seg: 'ready' }),
+          kfilter: () => A.kfilter({ v: 'soon' }),
+          ffilter: () => A.ffilter({ v: 'Chicken' }),
+          sfilter: () => A.sfilter({ v: 'Fridge batch' }),
+          'flavor-filters-clear': () => A['flavor-filters-clear'](),
+          method: () => A.method({ v: 'oven' }),
+          'fav-only': () => A['fav-only'](),
+          rf: () => A.rf({ k: 'cat', v: 'Snack' }),
+          'rf-clear': () => A['rf-clear']({ k: 'cat' }),
+          'rf-reset': () => A['rf-reset'](),
+          'rf-reset-sheet': () => A['rf-reset-sheet'](),
+          'hide-starters': () => A['hide-starters'](),
+          fav: () => A.fav({ id: 'r1' }),
+          'cook-with': () => A['cook-with']({ name: 'Tofu' }),
+          'show-picks': () => A['show-picks'](),
+          ...(A['cook-query'] && { 'cook-query': () => A['cook-query']({}, { value: 'Tofu' }) }),
+          ...(A['kitchen-query'] && { 'kitchen-query': () => A['kitchen-query']({}, { value: 'Tofu' }) }),
+          ...(A.undo && { undo: () => { A['add-shop']({ name: 'Test item' }); $('toast-undo').click(); } })
+        };
+        const fixtures = { ...actions, ...viewActions };
+        const covered = Object.keys(fixtures).filter(name => name !== 'submit').map(name => name.split(' (')[0]);
+        if (A['shop-submit']) covered.push('shop-submit');
+        for (const name of names) {
+          if (!covered.includes(name)) throw new Error('Missing mutation fixture for ' + name);
+        }
         const snapshot = rows => JSON.stringify(rows.map(({ id, ...row }) => row));
         const report = [];
         const check = action => {
           const shop = snapshot(S.shop);
-          // The fallback executes the original recompute when this test runs against 7d5cba0.
-          const expected = typeof planShopRows === 'function' ? planShopRows() : (syncPlanShop(), S.shop);
+          const expected = planShopRows();
           report.push({ action, equal: shop === snapshot(expected), state: clone(S) });
         };
-        for (const [name, action] of Object.entries(actions)) {
+        for (const [name, action] of Object.entries(fixtures)) {
           try {
             closeSheet();
             S = freshState();
             undoFn = null;
-            syncPlanShop();
-            render();
+            commit();
             action();
             check(name);
             if (undoFn) {
@@ -1150,7 +1288,7 @@ function measure() {
           }
         }
         return report;
-      });
+      }, commitHandlers());
       const stale = results.filter(x => !x.equal).map(x => x.action + (x.error ? ': ' + x.error : ''));
       if (stale.length) throw new Error('Shop differs from fresh recompute after: ' + stale.join(', '));
       const invalid = results.flatMap(x => relativeDateFields(x.state).map(field => x.action + ': ' + field));
@@ -1160,7 +1298,7 @@ function measure() {
     await job('45 Every entry point preserves preparation class, safety class and clock', 0, async () => {
       const failures = await page.evaluate(() => {
         const errors = [];
-        const resetSample = () => { closeSheet(); S = freshState(); syncPlanShop(); render(); };
+        const resetSample = () => { closeSheet(); S = freshState(); commit(); };
         const must = (condition, text) => { if (!condition) throw new Error(text); };
         const run = (label, test) => { try { resetSample(); test(); } catch (e) { errors.push(label + ': ' + e.message); } };
         const check = (name, kind, preparation, foodType, remaining, options) => {
@@ -1181,6 +1319,8 @@ function measure() {
         const purchases = [
           ['Chicken thigh', 'ing', 'raw', 'poultry', 2, 'g'],
           ['Pechay', 'ing', 'raw', undefined, 5, 'bunches'],
+          ['Pork chops', 'ing', 'raw', 'whole-cut', 3, ''],
+          ['Ground pork', 'ing', 'raw', 'ground', 2, ''],
           ['Marinated chicken', 'ing', 'prepared-raw', 'poultry', 2, 'g'],
           ['Cooked rice', 'ready', 'cooked', undefined, 3, 'cups']
         ];
@@ -1193,7 +1333,7 @@ function measure() {
               A.bought({ id: 'test-purchase' });
             } else {
               A[entry]();
-              $('add-lines').value = name + ' 2 ' + unit;
+              $('add-lines').value = name + (name === 'Ground pork' ? '' : ' 2 ' + unit);
               A['save-add']();
             }
             check(name, kind, prep, foodType, remaining);
@@ -1215,18 +1355,18 @@ function measure() {
         const custom = (name, preparation) => {
           A['custom-prep'](); $('prep-name').value = name; A['prep-name'](); A['classify-prep']({ v: preparation });
         };
-        for (const [source, type] of [['Chicken thigh', 'poultry'], ['Pechay', undefined], ['Snapper', 'seafood'], ['Ground pork', 'ground'],
+        for (const [source, type] of [['Chicken thigh', 'poultry'], ['Pechay', undefined], ['Tilapia', 'seafood'], ['Ground pork', 'ground'],
           ['Fresh sausage', 'raw-sausage'], ['Liver', 'variety'], ['Pork chops', 'whole-cut']]) {
           run('Made another prep-ahead / ' + source, () => {
-            S.ing.push({ id: 'source', name: source, foodType: type, amt: 4, unit: 'g', storage: 'Fridge', purchaseDate: localISO(-1) });
+            S.ing.push({ id: 'source', name: source, amt: 4, unit: 'g', storage: 'Fridge', purchaseDate: localISO(-1) });
             const name = 'Prepped ' + source;
             custom(name, 'prepared-raw'); A['made-source']({ id: 'source' }); A['save-made']();
-            check(name, 'ing', 'prepared-raw', type, type === 'whole-cut' ? 2 : type ? 1 : null,
+            check(name, 'ing', 'prepared-raw', type, source === 'Liver' ? 0 : type === 'whole-cut' ? 2 : type ? 1 : null,
               { preparation: 'prepared-raw', foodType: type, sourceAge: -1 });
           });
           run('Made another prep-ahead / expired ' + source, () => {
             S.ing.push({ id: 'source', name: source, amt: 4, unit: 'g', storage: 'Fridge', purchaseDate: localISO(-5),
-              foodType: source === 'Chicken thigh' ? undefined : type, useBy: type ? undefined : localISO(-2) });
+              useBy: type ? undefined : localISO(-2) });
             custom('Seasoned ' + source, 'prepared-raw');
             must(document.querySelector('.prep-source[value="source"]').disabled, 'expired source was selectable');
             A['made-source']({ id: 'source' });
@@ -1292,6 +1432,159 @@ function measure() {
         return errors;
       });
       if (failures.length) throw new Error(failures.join(' | '));
+    });
+
+    await job('47 State writes must run inside commit', 0, async () => {
+      const bypasses = mutationBypasses();
+      if (bypasses.length) throw new Error(bypasses.length + ' bypasses: ' + bypasses.slice(0, 5).join(' | '));
+    });
+
+    await job('48 Ready list surfaces must use the availability helpers', 0, async () => {
+      const bypasses = readyBypasses();
+      if (bypasses.length) throw new Error(bypasses.join(' | '));
+    });
+
+    await job('49 Open take-out sheets and raw source picker refresh across midnight', 0, async () => {
+      await page.clock.setSystemTime(testTime);
+      await page.reload();
+      const errors = [];
+      for (const surface of ['I cooked this', 'Prep-day Done', 'Raw source picker', 'Single raw source']) {
+        const control = await page.evaluate(surface => {
+          closeSheet(); S = freshState();
+          const main = S.ing.find(i => i.id === 'i1');
+          main.useBy = localISO();
+          main.printed = true;
+          if (surface === 'Raw source picker') {
+            S.ing.push({ ...main, id: 'still-good', useBy: localISO(2), purchaseDate: localISO() });
+          }
+          commit();
+          if (surface === 'I cooked this') A['cooked-sheet']({ id: 'r5' });
+          else if (surface === 'Prep-day Done') A['batch-done']({ id: 'b2' });
+          else A['made-sheet']({ id: 'p6' });
+          return surface === 'Single raw source' ? '[data-act="made-source"][data-id="i1"]'
+            : surface === 'Raw source picker' ? '.prep-source[value="i1"]' : '.used[value="i1"]';
+        }, surface);
+        const before = await sheet.locator(control).evaluate(el => {
+          if (el.type === 'checkbox') el.checked = true;
+          return !el.disabled;
+        });
+        await page.clock.fastForward(24 * 60 * 60 * 1000);
+        const expired = await sheet.locator(control).evaluate(el => {
+          const row = el.type === 'checkbox' ? el.closest('label') : el;
+          return el.disabled && !el.checked && /Expired/.test(row.textContent);
+        });
+        if (!before || !expired) errors.push(surface + ' did not disable, untick and label the expired lot');
+        if (surface === 'Raw source picker' && await sheet.locator('.prep-source[value="still-good"]').isDisabled()) {
+          errors.push('still-available lot was disabled');
+        }
+      }
+      if (errors.length) throw new Error(errors.join(' | '));
+    });
+
+    await job('50 Shop dismissals follow batches and We’re out writes before publication', 0, async () => {
+      const errors = await page.evaluate(() => {
+        const errors = [];
+        const must = (ok, message) => { if (!ok) errors.push(message); };
+        const pechay = () => S.shop.find(row => row.src === 'plan' && row.name === 'Pechay');
+        const reset = () => { closeSheet(); S = freshState(); undoFn = null; commit(); };
+        reset();
+        A.unshop({ id: pechay().id });
+        must(!pechay(), 'dismiss did not cover both current batches');
+        A.unplan({ id: 'b1' });
+        must(S.skippedPlan.length === 1 && !pechay(), 'removing one batch did not clear only its dismissal');
+        $('toast-undo').click();
+        must(S.skippedPlan.length === 2 && !pechay(), 'undo did not restore that batch and its dismissal');
+        A.unplan({ id: 'b1' });
+        A['plan-add']({ id: 'r4' });
+        must(pechay()?.amt === 1 && pechay()?.for.join() === 'Mung Bean Stew', 'new batch inherited old dismissal');
+        A.unplan({ id: 'b2' });
+        must(S.skippedPlan.length === 0, 'deleted batch left dismissals behind');
+
+        reset();
+        const shop = S.shop;
+        const arrayPush = shop.push;
+        const arraySplice = shop.splice;
+        let published = false;
+        let lateWrite = false;
+        shop.splice = function (...args) {
+          if (args.length > 2) published = true;
+          return arraySplice.apply(this, args);
+        };
+        shop.push = function (...args) {
+          lateWrite ||= published;
+          return arrayPush.apply(this, args);
+        };
+        A['mark-out']({ kind: 'ing', id: 'i10' }); // canned tuna has no plan row
+        must(published && !lateWrite && shop.some(row => row.src === 'out' && row.name === 'Canned tuna'),
+          'We’re out wrote the Shop row after publication');
+        delete shop.push;
+        delete shop.splice;
+        $('toast-undo').click();
+        must(S.ing.some(i => i.id === 'i10') && !S.shop.some(row => row.name === 'Canned tuna'), 'undo failed to restore stock and Shop');
+        return errors;
+      });
+      if (errors.length) throw new Error(errors.join(' | '));
+    });
+
+    await job('51 Made it replaces expired batches in place', 0, async () => {
+      const errors = await page.evaluate(() => {
+        const errors = [];
+        const run = (id, name, open) => {
+          closeSheet(); S = freshState();
+          const old = S.ready.find(m => m.id === id);
+          old.useBy = localISO(-1);
+          commit();
+          open();
+          if ($('sheet-title').textContent !== 'Replace ' + name + ' batch?') errors.push(name + ' did not offer Replace');
+          A['save-made']();
+          const records = S.ready.filter(m => m.name === name);
+          if (records.length !== 1 || records[0].id !== id || !readyAvailable(records[0])) {
+            errors.push(name + ' was not replaced in place');
+          }
+        };
+        run('m4', 'Cooked rice', () => A['made-sheet']({ id: 'p1' }));
+        run('m3', 'Chicken Adobo', () => {
+          A['custom-prep'](); $('prep-name').value = 'Chicken Adobo'; A['prep-name']();
+        });
+        return errors;
+      });
+      if (errors.length) throw new Error(errors.join(' | '));
+    });
+
+    await job('52 Chicken Adobo freezer life is 90 days', 0, async () => {
+      const days = await page.evaluate(() => {
+        closeSheet(); S = freshState(); commit();
+        const before = dateSignal(S.ready.find(m => m.id === 'm3'), 'ready').remaining;
+        A['cooked-sheet']({ id: 'r1' }); A['save-cooked']({ id: 'r1' });
+        const cooked = S.ready.find(m => m.rid === 'r1' && m.id !== 'm3');
+        A.move({ id: cooked.id });
+        return [before, dateSignal(cooked, 'ready').remaining];
+      });
+      if (days.join() !== '80,90') throw new Error('expected sample/new batch to have 80/90 days left, got ' + days.join('/'));
+    });
+
+    await job('53 Manual leftovers record today and freezer use-by gets the right wording', 0, async () => {
+      const observed = await page.evaluate(() => {
+        closeSheet(); S = freshState(); commit();
+        A['leftover-sheet']();
+        const hasManualDates = Boolean(document.querySelector('#sheet input[type=date]'));
+        $('lo-name').value = 'Test takeout'; A['save-leftover']();
+        const loggedToday = S.ready.find(m => m.name === 'Test takeout').cookedDate === localISO();
+        A['made-sheet']({ id: 'p1' });
+        const hasMadeDates = Boolean($('mcooked') && $('muse'));
+        closeSheet();
+        S.ready.find(m => m.id === 'm3').useBy = localISO(-1);
+        go('kitchen', { filter: 'soon' });
+        const wording = [...document.querySelectorAll('#app .row')].find(row => row.textContent.includes('Chicken Adobo'))?.textContent;
+        return { hasManualDates, loggedToday, hasMadeDates, wording };
+      });
+      const audit = fs.readFileSync(path.join(path.dirname(FILE), 'AUDIT.md'), 'utf8');
+      const docs = audit.includes('All 53 jobs pass')
+        && /Kitchen → Add leftovers\/takeout has no date inputs and records today/.test(audit);
+      if (observed.hasManualDates || !observed.loggedToday || !observed.hasMadeDates ||
+        !/past its use-by/.test(observed.wording) || !docs) {
+        throw new Error('manual form, Review wording or AUDIT differs: ' + JSON.stringify({ ...observed, docs }));
+      }
     });
 
     if (cfg.scheme === 'dark' && cfg.w === 390 && SHOTS) {

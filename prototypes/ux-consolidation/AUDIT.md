@@ -47,7 +47,7 @@ Other observations:
 ## 2. Everyday jobs: current app vs prototype
 
 Taps exclude typing. "Before" is measured or traced on `origin/main`. "After" is the prototype
-self-test (Playwright clicks by visible label, as a first-time user). All 42 jobs pass at 390×844 and
+self-test (Playwright clicks by visible label, as a first-time user). All 53 jobs pass at 390×844 and
 360×780 in light and dark, with zero console errors, network requests or horizontal overflow. See §8
 for the full results and §§9–10 for the data-semantics review.
 
@@ -184,7 +184,7 @@ never editing.
 4. **Muscle memory and deep links.** `showTab('fridge'|'planner'|'prep'|'recipes')`, the notification click (`show-attention` → `openAttentionView()`), and tests that select `.tab-btn[data-tab=…]` all assume today's ids. Keep the `data-tab` ids as internal section ids and remap the nav only, so existing specs and the service-worker route keep working.
 5. **Dark mode.** The released app is deliberately **light-only** (`color-scheme: light`; ROADMAP "Do Not Work On" lists a manual toggle). The prototype honours `prefers-color-scheme` as asked. Shipping that is a separate product decision, and Hard Rule 7 (single `:root`) still applies.
 6. **Discoverability of demoted tools.** People who use Nutrition, the Price Book or the By-day grid daily lose one tap. Mitigation: Settings rows plus contextual links (recipe sheet → nutrition, Shop ⋯ → prices, Meal prep → By day).
-7. **Matching quality.** "✓ Have everything" is only as good as ingredient matching. The prototype no longer approximates it: `ingredientNamesMatch()` and the helpers it needs (`normalizeIngredientName()`, `ingredientNameSegments()`, `ingredientAlternatives()`, `ingredientMatchWords()`, `hasIngredientIdentityModifier()`, `INGREDIENT_IDENTITY_MODIFIERS`, `WATER_INGREDIENT_LINE`, `QUANTITY_INGREDIENT_NOTE`) are **copied verbatim from `app.js` on `origin/main`**, and recipe lines are matched the way Cook Now does it (`ingredientAlternatives(line).some(n => ingredientNamesMatch(n, lot))`). The only difference is the alias table: the app builds `INGREDIENT_AVAILABILITY_ALIASES` from `INGREDIENT_DB`; the prototype has no ingredient database, so its table is **empty**, and an alias-only match the app makes would be missed here. Pairs re-run against the port (self-test job 24): "Garlic cloves"/"Garlic" **true**, "Onion, chopped"/"Onion" **true**, "Bay leaves"/"Bay leaf" **true**, "Rice"/"Sticky rice" **false** (identity modifier), "Eggs"/"Egg noodles" false, "Rice"/"Rice vinegar" false, and "Soy-Calamansi sauce"/"Soy sauce" **true**, which is an app finding (§10). Availability follows `pantryLotAvailable()`: an Out staple, a lot with amount ≤ 0, or an **expired** lot is not stock (Keep does not change that), an estimate that has passed (Check) still counts, and an untracked amount counts as "have some". The cooked-rice tub is checked first by exact name, but with the app's rice-family rule a "Cooked rice" line is also satisfied by raw Rice when there is no tub. Production must keep these read paths on the real functions. The write path (`findPantryMatch()` in `deductIngredientsForRecipe()`) is still substring-based and is the deferred red-zone task D-086 records; the prototype's "I cooked this" assumes that alignment has happened.
+7. **Matching quality.** "✓ Have everything" is only as good as ingredient matching. The prototype no longer approximates it: `ingredientNamesMatch()` and the helpers it needs (`normalizeIngredientName()`, `ingredientNameSegments()`, `ingredientAlternatives()`, `ingredientMatchWords()`, `hasIngredientIdentityModifier()`, `INGREDIENT_IDENTITY_MODIFIERS`, `WATER_INGREDIENT_LINE`, `QUANTITY_INGREDIENT_NOTE`) are **copied verbatim from `app.js` on `origin/main`**, and recipe lines are matched the way Cook Now does it (`ingredientAlternatives(line).some(n => ingredientNamesMatch(n, lot))`). The only difference is the alias table: the app builds `INGREDIENT_AVAILABILITY_ALIASES` from `INGREDIENT_DB`; the prototype leaves the recipe matcher's table **empty**, and an alias-only match the app makes would be missed here. Pairs re-run against the port (self-test job 24): "Garlic cloves"/"Garlic" **true**, "Onion, chopped"/"Onion" **true**, "Bay leaves"/"Bay leaf" **true**, "Rice"/"Sticky rice" **false** (identity modifier), "Eggs"/"Egg noodles" false, "Rice"/"Rice vinegar" false, and "Soy-Calamansi sauce"/"Soy sauce" **true**, which is an app finding (§10). Availability follows `pantryLotAvailable()`: an Out staple, a lot with amount ≤ 0, or an **expired** lot is not stock (Keep does not change that), an estimate that has passed (Check) still counts, and an untracked amount counts as "have some". The cooked-rice tub is checked first by exact name, but with the app's rice-family rule a "Cooked rice" line is also satisfied by raw Rice when there is no tub. **Food-safety source.** The prototype copies the pure D-089 fridge lookup and its dependencies verbatim from TASK-091's `shared/foodSafety.js` (`116a3a9`). The fetched `origin/main` (`89072267`) still defines the same rules inline in `app.js`. The port carries the safety-related fields from main's ingredient catalog. The adapter supplies the display category or an explicit protein category for freeform names recognized by those same rules. Prepared raw stock inherits its source's class and fridge limit. Production must keep these read paths on the real functions. The write path (`findPantryMatch()` in `deductIngredientsForRecipe()`) is still substring-based and is the deferred red-zone task D-086 records; the prototype's "I cooked this" assumes that alignment has happened.
 8. **Size of `app.js`.** Navigation is woven through about 17k lines of imperative `render*()`. A big-bang change is high risk, hence the phased plan below.
 
 ## 6. Phased production plan (smallest first)
@@ -231,7 +231,10 @@ captures them mid-flow.
 Method: [`selftest.js`](selftest.js) runs Playwright (Chromium) against the file directly with
 `isMobile` + `hasTouch`. Every non-`file:` request is logged and aborted. The everyday jobs click visible labels and accessible names (`getByRole('button', { name })`,
 `getByLabel`). The class regressions also invoke the real handlers with isolated state fixtures and
-advance the page clock. The suite runs four configurations:
+advance the page clock. Job 44 derives commit-calling handlers from the implementation's `A` table.
+Jobs 47–48 inspect the prototype script using Playwright's bundled JavaScript parser. The Ready
+allowlist covers the shared availability and attention helpers, record identity lookups for Review
+and replacement, and record writes. The suite runs four configurations:
 390×844 light, 390×844 dark, 360×780 light and 360×780 dark (`colorScheme`). After each step it
 measures every visible element across about 30 screens, sheets and toasts. Raw output:
 [`selftest-results.json`](selftest-results.json). The re-check used Playwright 1.61.
@@ -242,10 +245,10 @@ inspected Kitchen › Ready and the marinated chicken sheet at 390px.
 
 | Config | Jobs | Console errors | Network requests | Horizontal scroll |
 |---|---|---|---|---|
-| 390×844 light | 46/46 pass | 0 | 0 | none |
-| 390×844 dark | 46/46 pass | 0 | 0 | none |
-| 360×780 light | 46/46 pass | 0 | 0 | none |
-| 360×780 dark | 46/46 pass | 0 | 0 | none |
+| 390×844 light | 53/53 pass | 0 | 0 | none |
+| 390×844 dark | 53/53 pass | 0 | 0 | none |
+| 360×780 light | 53/53 pass | 0 | 0 | none |
+| 360×780 dark | 53/53 pass | 0 | 0 | none |
 
 The jobs are the 8 everyday jobs in §2, plus: (9) Flavor authoring (empty-name error, add, edit,
 delete, Undo, Freezer-friendly filter, starter prompt that never re-offers a deleted starter and
@@ -315,6 +318,27 @@ Class regressions against `7d5cba0` (§10, jobs 43–46):
 All four class jobs fail on `7d5cba0` in all four configurations. Existing jobs 25 and 37 changed
 only their fixtures for the date model. Job 25 sets today's `keptOn` to simulate a concurrent
 change, and job 37 drops its redundant `days: 0` field because it already has a printed use-by.
+
+**Re-review 4 regressions against `fb77465`**
+
+| Job | Failure on `fb77465` |
+|---|---|
+| 45 (extended) | Kitchen Add gave Pork chops and Ground pork no safety class. Custom-prep source fixtures now go through the real name lookup and expose the same gap for other raw meats. |
+| 47 | State writes ran outside the `commit()` callback. |
+| 48 | Recipe stock and prep-ahead hints accessed the raw Ready collection directly. |
+| 49 | Both take-out sheets and the single and multiple raw-source pickers left newly expired lots selectable after midnight. |
+| 50 | A fresh plan batch inherited an older batch's dismissal, and We're out wrote to Shop after publishing the derived rows. |
+| 51 | Made it created a second record for an expired batch instead of replacing it by identity. |
+| 52 | A new Chicken Adobo batch had a 60-day freezer window. |
+| 53 | The audit misstated the manual form, and Review called a freezer use-by a fridge window. |
+
+Two scratch edits verified the guards. Adding an `A` handler that called `S.plan.push()` directly
+failed job 47. Adding a render surface that called `S.ready.map()` directly failed job 48.
+The scratch edits were discarded.
+
+The separate production `npm test` run passed 903 tests. The two failures reproduced in a targeted run of
+`release-hardening.spec.js` (expiry-plan imported handler arguments) and
+`tombstone-namespace.spec.js` (Firestore tombstone round trip).
 
 Jobs 2, 3, 4, 6, 10 and 11 also gained checks for the second-review fixes: the cook sheet's deductions
 (tuna 2 → 1 can, cooked rice 3 → 2 cups, untracked Cucumber unticked and still in Kitchen afterwards,
@@ -466,9 +490,10 @@ belongs in its own reviewed app task (for example, treating a compound hyphenate
   finding that *I cooked this* offered to deduct expired Pechay.
 - *Raw clocks.* The prototype counts prepared-raw sources from their bought date. It will use
   thaw-history-aware clocks from `shared/foodSafety.js` after TASK-103.
-- *Cooked use-by.* The app's manual Ready form takes shelf-life days. Typing 4 gives a four-day
-  fridge window. The prototype's optional use-by is a calendar date. It can only shorten the
-  three-day fridge default or the 90-day freezer default. Recipe batches use their recipe's
+- *Cooked dates.* The app's manual Ready form takes shelf-life days. Typing 4 gives a four-day
+  fridge window. In the prototype, Kitchen → Add leftovers/takeout has no date inputs and records today.
+  Made it supplies the calendar inputs for cooked-on and optional use-by. The use-by can shorten
+  the three-day fridge default or the 90-day freezer default. Recipe batches use their recipe's
   storage limits and the app's four-day fridge cap.
 - *Cooked prep-ahead purchases.* The app's `stockPurchasedGroceryItem()` buys the exact name as
   pantry stock. The prototype logs a measured Cooked rice purchase in Ready as cooked today.
@@ -496,7 +521,7 @@ four configurations before the fixes.
 |---|---|---|
 | 34 | A typed use-by could give fridge Ready food ten days, and the freezer default was 60 | **Cooked on** defaults to today and accepts earlier dates. `dateSignal()` uses the 3-day fridge and 90-day freezer defaults from `shared/readyFoodContract.js`. A typed use-by can shorten either window. |
 | 35 | A prepared-raw lot with blank use-by skipped the source picker and its clock | Pick the raw lot or lots used. A batch carries the oldest bought date, the earliest limit and the strictest applicable safety class. An earlier typed use-by still applies. Saving deducts each source and rechecks that it's available. Undo restores those sources and removes the prepared lot. **Not from kitchen stock** states that it creates a new lot bought today. |
-| 36 | Eating the last Cooked rice portion left Shop stale | **Eat 1** uses the existing `syncPlanShop()` refresh after deducting the portion. Shop keeps the two rice rows distinct when both are needed. Undo restores stock and refreshes Shop through the same function. |
+| 36 | Eating the last Cooked rice portion left Shop stale | **Eat 1** deducts the portion inside `commit()`. Shop keeps the two rice rows distinct when both are needed. Undo restores stock and refreshes Shop through the same function. |
 
 **Preparation-state follow-up on `60b830f`**
 
@@ -505,7 +530,7 @@ four configurations before the fixes.
 | 37 | Prepared-raw lots inherit absolute dates. Calendar rollover updates availability, Kitchen and planned Shop rows while the page stays open. |
 | 38 | Prepared-raw protein uses the source's class or the prep-ahead's declared class. External stock starts its clock today. A typed use-by can shorten the D-089 limit. |
 | 39 | The raw picker checks the source's class or uses the same ingredient matcher as recipes against the declared input. Every eligible Chicken thigh lot appears, including a new lot from Kitchen Add. |
-| 40 | Stock mutations and their Undo refresh plan-derived Shop rows through `syncPlanShop()`. Shop keeps cooked rice and made sauces distinct from their raw or plain alternatives. |
+| 40 | Stock mutations and their Undo refresh plan-derived Shop rows through `commit()`. Shop keeps cooked rice and made sauces distinct from their raw or plain alternatives. |
 | 41 | A Shop purchase stocks the exact row identity. Cooked rice goes to Ready and its receipt leaves the raw Rice staple alone. |
 | 42 | A typed cooked use-by can only shorten the fridge default. |
 
@@ -515,14 +540,16 @@ four configurations before the fixes.
 - Stock and history store calendar dates. `dateSignal()` derives the remaining time and attention
   tier for pantry lots, sauces and Ready food. Moving a Ready batch changes storage and keeps the
   original cooked date, like `setCookedStorage()`. The midnight refresh updates the open view and
-  date-sensitive sheets. `keptOn` suppresses an Expired or Check alert for the current day.
-- Stock, plan and Shop writes and Undo finish through `commit()`. It recomputes the planned Shop
-  rows and renders the active screen. A deliberate Shop removal or Clear stores a dismissal for
-  the derived row so a refresh preserves that action. Undo restores the row.
-- `classifyFood()` uses existing prep-ahead definitions and declared stock classes. Purchases, Made
-  it and cooked batches use the same record constructor. Named and custom prepared-raw paths share
-  source validation at selection and save. Inherited dates and the oldest source bought date carry
-  through to the new lot.
+  date-sensitive sheets, including both take-out lists and the raw-source picker. Newly expired lots
+  are unticked and disabled. `keptOn` suppresses an Expired or Check alert for the current day.
+- Stock, plan and Shop writes and Undo run inside `commit()` before it publishes the planned Shop
+  rows and renders the active screen. Removing a derived row dismisses it only for the affected
+  plan entries. Removing a batch clears its dismissals. Undo restores the changes from its own action.
+- `classifyFood()` uses prep-ahead definitions for preparation and the app's D-089 lookup for raw safety
+  classes and fridge limits. Purchases, Made it and cooked batches use the same record constructor.
+  Named and custom prepared-raw paths share source validation at selection and save. Inherited dates
+  and the oldest source bought date carry through to the new lot. Made it looks up a replacement by
+  identity even when the old batch has expired.
 - `readyAvailable()` applies the Ready suggestion filter to Home, Heat & eat, Kitchen, recipe stock
   and flavor pairings. Past-window freezer batches appear in Review as Check. Ready batches past a
   fridge window or typed use-by appear in Review as Expired. Neither gets an Eat 1 action.
