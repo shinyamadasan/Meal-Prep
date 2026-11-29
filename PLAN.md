@@ -4,13 +4,52 @@
 
 ## Goal
 
+**PROP-041 Phase 2 — chat records and changes household food safely** (owner-approved; autonomous
+execution confirmed 2026-11-29). Chat can register purchases and prepared-but-raw ingredients, edit
+storage and dates with full storage history (D-094), convert raw to prepared or cooked without double
+counting, and apply several changes as one undoable request. Phase 1 is complete and held for the
+owner's release approval (`planning/PROP-041-P1-RELEASE.md`). App feature scope stays frozen (D-090).
+
+## Approach
+
+- Sequential, solo, High risk (Hard Rule 10): TASK-103 (thaw history, D-094) → TASK-100 (convert,
+  preparation state) → TASK-101 (`apply_changes`) → TASK-104 (household scenario suite, test-only).
+  Each: builder → independent STRICT review → Claude verdict in REVIEW.md → merge into `prop041-p2`
+  as `approved` (held). Done: TASK-097, TASK-098, TASK-099.
+- No new ingredient-name words (D-094 item 7); failures are fixed by declared type, preparation state,
+  structured validation and class-level tests.
+- Release gate hygiene: TASK-102 (tombstone fixture date) and TASK-105 (Sunday expiry-plan case) are
+  test-only fixes from `main`, held for the owner's merge.
+- **Owner holds:** no merge to `main`, no deploy, no production inventory change, Firebase stays on
+  Spark, no paid service.
+
+## Scope
+
+**In:** TASK-100, TASK-101, TASK-103, TASK-104 (PROP-041 P2-1..P2-6 as tasked), TASK-105.
+**Out:** app UI or features (D-090), new word lists, PROP-041 Phase 3, the UX consolidation prototype
+(kept on its own branch), production changes.
+
+## Source
+
+Owner messages 2026-11-27 (Phase 2 D1-D3, D-092), 2026-11-28 (D-093), 2026-11-29 ("Continue
+Autonomous Execution": thaw, classification, verification and boundary rules → D-094).
+
+## Status
+
+in-progress — TASK-097/098/099 `approved` (held, merged into `prop041-p2`); TASK-103 `codex`;
+TASK-100, TASK-101, TASK-104 `todo` (sequential); TASK-105 `review`.
+
+## Previous milestone — PROP-041 Phase 1 (complete; release held for owner approval)
+
+### Goal
+
 **PROP-041 Phase 1 — conversational food safety and reliability** (owner-approved 2026-11-26).
 Chat (ChatGPT via the MCP bridge) must give the same "safe to eat" answers as the app, never apply a
 write twice, never merge new food into an old or unsafe lot, and make every chat removal recoverable.
 Flexible Food System V1 is released and accepted (PR #6, 2026-11-26); application feature scope is
 frozen (D-090).
 
-## Approach
+### Approach
 
 - TASK-091 moves the app's pure safety rules into `shared/foodSafety.js` with identical behaviour
   (parity-tested in browser and Node). TASK-092..095 build the Worker side on that one source.
@@ -22,19 +61,19 @@ frozen (D-090).
   Firestore TTL setting until the owner approves.
 - Separately: TASK-096 refreshes four outdated production smoke specs (tests only).
 
-## Scope
+### Scope
 
 **In:** TASK-091..095 (PROP-041 P1-1..P1-5), TASK-096 (smoke maintenance).
 **Out:** PROP-041 Phases 2-3, any new app feature or UI (scope freeze, D-090), TASK-084/BQ-030/031,
 changes to the owner's production inventory, Firestore rules, OAuth/second member.
 
-## Source
+### Source
 
 Owner message 2026-11-26: "Accept the V1 release. Keep the application feature scope frozen.
 Approve PROP-041 Phase 1 only … Use independent QA and review. Hold deployment until approval.
 Correct the four outdated smoke tests separately as routine maintenance." · BQ-032, BQ-033 · D-090.
 
-## Status
+### Status
 
 in-progress — TASK-091 and TASK-096 at `codex`; TASK-092..095 `todo` (sequential).
 

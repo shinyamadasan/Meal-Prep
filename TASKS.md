@@ -7155,7 +7155,7 @@ status: todo
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (multi-record atomic write: consume + create)
 source: BQ-034 / PROP-041 P2-4; owner decision D2 (adopted 2026-11-27)
-depends-on: TASK-099 merged into `prop041-p2` (reuses its record builder)
+depends-on: TASK-099 merged into `prop041-p2` (reuses its record builder); TASK-103 merged (history fields)
 branch: `task-100-convert` from `prop041-p2`
 files: `src/operations/*.js`; `src/mcp.js`; Worker tests; README.md; CHANGELOG.md; TEST_REPORT.md;
   TASKS.md status.
@@ -7172,6 +7172,20 @@ acceptance:
   - [ ] `undo_request` reverses the whole conversion (restores consumed lots, removes the produced
         lot) or refuses as a whole (`changed_since`) — never partially.
   - [ ] Result states back each consumed line (before → after) and the produced item with safety.
+amendment (2026-11-29, owner rules D-094):
+  - `produce` is a raw or prepared-raw lot only (`prepared: true`); `produce.foodType` is required and
+    may not be `cooked`. Its safety class is the strictest of the declared type and every consumed
+    input (shared, name and stored-type readings). Its `purchaseDate` is the conversion day for the
+    record, but its fridge clock carries the inputs' history: `fridgeDaysUsed` = the largest days-used
+    of any consumed safety input (D-094 clock), `fridgeSince` = today (fridge) or `frozenOn` = today
+    (freezer). Preparing never restarts a clock. A consumed input that is expired → refused.
+  - `add_pantry_item` with `foodType: 'cooked'` → refused `use_ready_food` (zero writes, requestId
+    unspent; message: cooked ready-to-eat food goes to `record_ready_food`). Update tool descriptions.
+  - `record_ready_food` + `consume` may move an existing cooked pantry lot to ready food: its
+    `cookedDate` must be on or before that lot's `purchaseDate` (else `later_cooked_date`); the lot is
+    consumed in the same write. Cooking raw ingredients into a dish uses the normal `cookedDate`.
+  - Class-level tests: for every D-093 food type and every storage, produce is never looser than any
+    input; an expired input is always refused; undo restores every consumed lot and its history.
 constraints: Bridge only (`workers/conversational-bridge`): no `app.js`, `shared/`, `index.html` or
   stored-shape change beyond the fields named here (every new pantry field is one the app already
   reads — DATA_MODEL "Pantry item"). Every write goes through `requestWriteTool()` (required
@@ -7186,7 +7200,7 @@ status: todo
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (batch writes; bulk removal confirmation)
 source: BQ-034 / PROP-041 P2-6; owner decision 6 (2026-11-26)
-depends-on: TASK-098, TASK-099, TASK-100 merged into `prop041-p2`
+depends-on: TASK-098, TASK-099, TASK-100, TASK-103 merged into `prop041-p2`
 branch: `task-101-apply-changes` from `prop041-p2`
 files: `src/operations/*.js`; `src/mcp.js`; Worker tests; README.md; CHANGELOG.md; TEST_REPORT.md;
   TASKS.md status.
@@ -7205,6 +7219,11 @@ acceptance:
         or is refused `confirmation_required`. One removal needs no confirmation (owner decision 6).
   - [ ] One request record for the batch; `undo_request` reverses the whole batch or refuses.
   - [ ] Result: per-operation readback in order, plus the final revision.
+amendment (2026-11-29, D-094): operations may carry the TASK-103 thaw fields
+  (`thawMethod`, `fridgeDaysBeforeFreeze`) and are checked with each tool's own rules; a batch whose
+  operations move the same lot twice (e.g. freeze then thaw) is applied in order on the in-memory copy.
+  Class-level test: for random valid batches (seeded), the batch result equals applying the same
+  operations one by one, and undo returns the document exactly.
 constraints: Bridge only (`workers/conversational-bridge`): no `app.js`, `shared/`, `index.html` or
   stored-shape change beyond the fields named here (every new pantry field is one the app already
   reads — DATA_MODEL "Pantry item"). Every write goes through `requestWriteTool()` (required
@@ -7232,6 +7251,99 @@ acceptance:
 constraints: Test file only. Do not change `purgeOldTombstones()` or its 180-day window.
 verification: `npx playwright test tests/tombstone-namespace.spec.js --project=local`; `npm test`;
   `git diff --check`.
+
+### TASK-103 · D-094 storage history and thaw rules (chat bridge + shared safety rules)
+status: codex
+owner: Claude builder (Codex as fallback) · independent QA/review · Claude (verdict)
+risk: High (food-safety clock in the shared rules the app also loads; pantry writes)
+source: owner decisions 2026-11-29 (D-094 items 1-5, 7)
+depends-on: TASK-099 merged into `prop041-p2` (done 2026-11-29, `8f69f36`)
+branch: `task-103-thaw-history` from `prop041-p2`
+files: `shared/foodSafety.js` (additive: history-aware fridge clock); `tests/fixtures/food-safety-parity*`
+  and `tests/food-safety-parity.spec.js` (new cases only); `workers/conversational-bridge/src/operations/
+  pantryItems.js`, `inventory.js`, `src/mcp.js`; Worker tests; bridge README; CHANGELOG.md;
+  TEST_REPORT.md; TASKS.md status.
+objective: Freezing and thawing keep the lot's history: the bought date never moves, fridge days
+  already used still count after a thaw, the thaw method sets how long it keeps, and unknown history
+  is asked for or read conservatively. App and chat read the same answer.
+acceptance:
+  - [ ] Shared clock (D-094 item 3) in `shared/foodSafety.js`: complete history → days used =
+        `fridgeDaysUsed` + days since `fridgeSince`; `cold-water`/`microwave` thaw usable on
+        `fridgeSince` only; `fridgeDaysUsed` >= limit → expired with reason `unsafe-before-freeze`;
+        incomplete/invalid history → today's purchase-date clock. Records without history fields give
+        byte-identical results to before (existing parity fixture unchanged and passing).
+  - [ ] Parity: new fixture cases with history (each method, used days 0..limit+1, invalid fields,
+        freezer storage) evaluate identically in the browser (`index.html` load) and in Node.
+  - [ ] `update_pantry_item` fridge → freezer: adds the current stint to `fridgeDaysUsed` (from
+        `fridgeSince`, else `purchaseDate`), sets `frozenOn`, removes `fridgeSince`; refuses an expired
+        safety lot (`expired_cannot_freeze`) and a raw lot last thawed by `cold-water`/`microwave`
+        (`cook_before_refreezing`). `purchaseDate` unchanged.
+  - [ ] `update_pantry_item` freezer → fridge: needs `thawMethod` for a safety lot (chat asks; missing →
+        `needs_thaw_method`) and the thaw day (`thawedToday: true` or `thawedOn` YYYY-MM-DD, not in the
+        future, not before `frozenOn`); sets `fridgeSince` and `thawMethod`; never changes
+        `purchaseDate` (a `boughtDate` sent with a thaw → `bought_date_not_thaw`). A lot with no
+        `frozenOn` needs `fridgeDaysBeforeFreeze` (whole number >= 0), else `needs_storage_history`.
+        Same-day freeze then thaw is allowed. Result states the days left and why.
+  - [ ] `add_pantry_item` into the freezer: `frozenOn` = today, `fridgeDaysUsed` = 0 when bought today;
+        an earlier `boughtDate` needs `fridgeDaysBeforeFreeze` (else `needs_storage_history`).
+  - [ ] Undo restores every history field exactly; replay and `expectedRevision` unchanged.
+  - [ ] Class-level property test (seeded, >= 10,000 sequences): every D-093 safety type × random
+        move sequences (fridge, freezer, thaw by each method, day gaps 0..10) — `purchaseDate` never
+        changes; the lot is expired no later than when total fridge days reach its limit; a
+        cold-water/microwave thaw is expired the next day; the bridge read equals the shared read.
+  - [ ] README: replace the "thaw restart" text (and the old owner decision point) with D-094.
+constraints: No `app.js`, `index.html` or app UI change; `shared/` change is additive and only takes
+  effect on records carrying the history fields. Do not add ingredient-name words (D-094 item 7).
+  Every write through `requestWriteTool()`. No deploy, no production access. Push only the task
+  branch. Stop at `status: review`.
+verification: `node --check`; `npm run test:bridge`; mutation per new guard (each disabled → ≥1
+  failure); `npm test` (known failures only: `tombstone-namespace.spec.js:426` until TASK-102 merges,
+  `release-hardening.spec.js:292` until TASK-105 merges); `npm run test:ledger-contract`;
+  `git diff --check`; restore `feature-evidence/`.
+
+### TASK-104 · Household scenario suite for chat (test-only)
+status: todo
+owner: Claude builder · independent QA/review · Claude (verdict)
+risk: Medium (tests only; no product code)
+source: owner verification rules 2026-11-29 (D-094)
+depends-on: TASK-100, TASK-101, TASK-103 merged into `prop041-p2`
+branch: `task-104-household-scenarios` from `prop041-p2`
+files: `workers/conversational-bridge/test/household-scenarios.node.js` (new); TEST_REPORT.md;
+  CHANGELOG.md; TASKS.md status.
+objective: Realistic household days run end to end through the chat tools, and each step's answer
+  matches what the app would show.
+acceptance:
+  - [ ] Scenarios (in-memory store, household day advanced explicitly): weekly grocery haul with
+        `apply_changes` (dry run + confirm), staples and counted items; raw chicken bought, frozen the
+        same day, thawed in the fridge days later, marinated (prepared-raw via `convert_stock`),
+        cooked into a dish (`record_ready_food` + `consume`), portions eaten (`consume_ready_food`),
+        leftovers expire on time; cold-water thaw then next-day read (expired) and refused refreeze;
+        a cooked pantry lot moved to ready food; corrections (wrong bought date, wrong storage, wrong
+        type) refused or applied per the rules; mistakes reversed with `undo_request`; a replayed
+        `requestId` makes no second write; a stale `expectedRevision` writes nothing.
+  - [ ] After every step the document's safety reading through `shared/foodSafety.js` equals the
+        bridge's `get_inventory` / `get_ready_food` verdict (app/chat agreement).
+  - [ ] ChronaSense compatibility: `npm run test:ledger-contract` passes and `mealConsumptions` /
+        `cookedMeals` records written in the scenarios match the ledger contract shapes.
+constraints: Test files only. A scenario that exposes a product bug is recorded (failing test kept
+  as `test.todo` with the finding) and reported, not fixed in this task.
+verification: `npm run test:bridge`; `npm run test:ledger-contract`; `git diff --check`.
+
+### TASK-105 · Test-only: `release-hardening.spec.js` expiry-plan case fails on Sundays
+status: review
+owner: Claude (trivial test-fixture fix, 2026-11-29) · independent review
+risk: Low (test file only)
+source: ROADMAP Known Issue (2026-11-29); owner: resolve or document the failing tests before release
+branch: `task-105-expiry-plan-weekday` from `main`
+files: `tests/release-hardening.spec.js`; TASKS.md; CHANGELOG.md; TEST_REPORT.md; planning/ROADMAP.md.
+objective: The "review expiry-plan imported handler arguments stay literal" case passes on every day of
+  the week without weakening any assertion.
+acceptance:
+  - [ ] The fixture plans the recipe on a weekday that is never today (computed from the page's own
+        date), or the page clock is pinned to a non-Sunday; no assertion changed.
+  - [ ] The spec passes with the clock pinned to each of the seven weekdays.
+constraints: Test file only; no app change.
+verification: `npx playwright test tests/release-hardening.spec.js --project=local`; `git diff --check`.
 
 <!-- Paste new tasks above this line. Oldest/done tasks sink to the bottom. -->
 

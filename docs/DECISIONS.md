@@ -3752,3 +3752,60 @@ name clocks, taking the strictest.
 
 **Why.** Free text cannot be classified safely by enumeration; one question for an unfamiliar item
 is cheaper than raw meat on the counter. Known names keep working with no extra question.
+
+## D-094 — Storage history, thawing and preparation state; word lists frozen
+
+**Date:** 2026-11-29 · **Tasks:** TASK-103 (history + thaw), TASK-100 (preparation state), TASK-104
+(household scenarios) · **Decided by:** owner (chat, "Continue Autonomous Execution", 2026-11-29); the
+field design below is Claude's (tech lead), reversible.
+
+**Owner rules.** Do not automatically refuse food frozen and thawed on the same day. Apply safety
+rules from food type, storage history, thawing method and the relevant dates. Freezing must not erase
+earlier unsafe storage history or reset purchase dates. Unknown or conflicting safety information
+fails conservatively. Classify by explicit food type and preparation state: raw ingredients,
+prepared-but-raw ingredients and cooked ready-to-eat food. Guide cooked dishes into ready food; do not
+permanently hold confirmed cooked leftovers to raw-meat limits, but keep today's conservative
+behaviour until a safer, consistent path is independently verified. Stop growing ingredient-name word
+lists; prefer confirmed classifications, structured validation and class-level regression tests.
+
+**Decision (design).**
+1. `purchaseDate` never changes on a freeze, thaw or preparation. This replaces the TASK-099 thaw
+   restart (`thawedToday` set `purchaseDate` to today).
+2. A pantry lot may carry storage history, written by the bridge only (the app keeps unknown fields):
+   `fridgeDaysUsed` (whole fridge days already used before the current fridge stint, summed over all
+   earlier stints), `fridgeSince` (YYYY-MM-DD, start of the current fridge stint), `frozenOn`
+   (YYYY-MM-DD, start of the current freezer stint) and `thawMethod` (`fridge` | `cold-water` |
+   `microwave`, set on the latest thaw).
+3. Fridge clock with complete history (`fridgeDaysUsed` a whole number >= 0 and a valid `fridgeSince`):
+   days used = `fridgeDaysUsed` + days since `fridgeSince`, against the same D-089 limit. A
+   `cold-water` or `microwave` thaw must be cooked that day: usable on `fridgeSince` only, expired from
+   the next day, and never refrozen raw. A lot whose `fridgeDaysUsed` already reaches its limit is
+   expired ("unsafe before freezing") and stays so. Incomplete or invalid history falls back to the
+   purchase-date clock (conservative). A printed use-by still applies.
+4. Freezing: fridge -> freezer adds the current stint to `fridgeDaysUsed`, sets `frozenOn`, clears
+   `fridgeSince`; an expired safety lot cannot be frozen; a lot registered straight into the freezer
+   with an earlier bought date needs `fridgeDaysBeforeFreeze` from the user. Thawing: freezer ->
+   fridge sets `fridgeSince` to the thaw day and `thawMethod`; a lot with no recorded `frozenOn`
+   (frozen in the app, or before this change) needs the user's `fridgeDaysBeforeFreeze`
+   (0 = frozen the day it was bought), else `needs_storage_history`. Same-day freeze then thaw is
+   allowed.
+5. `shared/foodSafety.js` reads the history fields when present, so the app and chat give the same
+   answer for a chat-thawed lot. Records without these fields behave exactly as before (parity
+   fixture unchanged). No app UI or app write path changes (D-090): a freezer -> fridge move made in
+   the app still counts from purchase.
+6. Preparation state. The pantry holds raw and prepared-but-raw lots (`prepared: true`: marinated
+   chicken, minced garlic). A prepared-raw lot takes the strictest class and the most-used fridge
+   history of its raw inputs (preparing never restarts a clock). Cooked ready-to-eat food (cooked
+   dishes, cooked rice, leftovers) belongs in ready food: `add_pantry_item` with `foodType: 'cooked'`
+   is refused `use_ready_food`, pointing to `record_ready_food`. An existing cooked pantry lot keeps
+   today's conservative clock until it is moved with `record_ready_food` + `consume` (TASK-100), with
+   a cook date no later than the lot's own date; after the move the ready-food cooked rule applies.
+7. The bridge's ingredient-name word lists are frozen. New failures are fixed with declared type,
+   preparation state and structured validation, and covered by class-level tests (every food type x
+   storage x transition), not by adding names.
+
+**Why.** Each thaw used to restart the clock, so freeze-thaw cycles could extend fridge time without
+limit and hide days already used. Counting used days keeps the history; a missing history is asked
+for, never assumed. Reading the same fields in the shared rules keeps one answer for app and chat.
+Ready food already has a cooked-leftover clock, so routing cooked food there removes the raw-clock
+friction without loosening any raw lot.
