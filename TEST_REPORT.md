@@ -2125,3 +2125,48 @@ app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the 
 ledger: `npm run test:ledger-contract` 13 passed.
 untested: production Firestore, live ChatGPT, the real app writing a record that chat then thaws
   (simulated with the app's own stamp rule), wrangler dry run.
+
+## TASK-103 rework 2 (STRICT review 2) · 2026-11-29
+Builder: Claude sub-agent standing in for Codex. Branch `task-103-thaw-history`, base `ec0018d`, code
+commits `9c691ec` (MF-A), `ad23c95` (S-2), `f3822df` (S-3).
+static: `node --check` on every `src/operations/*.js`, `shared/foodSafety.js`,
+  `tests/fixtures/food-safety-parity-history-gen.js`, `storage-history.node.js`,
+  `food-safety-parity.node.js`: clean. `git diff --check`: clean. No `app.js` / `index.html` /
+  `style.css` change.
+bridge: `npm run test:bridge` 551 passed, 0 failed (547 before; +2 MF-A tests, +1 S-2 bridge test,
+  +1 S-2 parity coverage test; 3 older expectations updated for the wider range: round-3 fit check
+  4 -> 5, MF-2 stale fit 6 -> 7, bought-day fit 39 -> 40, each now asserting the stated range).
+MF-A route parity (hand-computed, chicken bought D-1, chat freeze D0 -> 1 used, out and back D0, thaw
+  D0): all-chat 2 / staleSince answer 0 -> 2 / answer 1 -> 2 / touchedFreeze answer 1 -> 2; D+1 read
+  expired (bridge and shared) on every route; touchedFreeze same day 2 refused "at most 1 day ...
+  (from 0 to 1), not 2"; overnight 2 accepted (3 used -> unsafe before freeze), 3 refused.
+property (seed 0x7A5C103, 10,000 sequences): calendar count binds every read; trip count (app-ended
+  thaw stints count every touched day, at least 1, each day once) binds every chat-recorded count.
+  427 same-day and 112 overnight app trips; 568 chat thaws where trips > calendar, all recorded >=
+  trips; 590 touched thaws asked and answered; 544 stale thaws. Bought-date edits: 410 with history
+  (all invariants held; 154 read looser than their purchase-date fallback, never below the true
+  days), 338 without history (excluded), 9 thaws refused because the edited date leaves no room for
+  the true count. Counter: 247 with history (not usable that day, +1, +5), 212 without. Save-merge
+  overwrite (S-1, excluded): 227 overwrites, 70 where a following chat thaw would ask nothing, 584 of
+  908 reads usable while past the limit by the calendar (the known exception). Freeze-path residual:
+  `tripsLostAtChatFreeze` 1 (asserted <= 1 day, only after an unrecorded app move). Other counts:
+  1479 freezes; thaws fridge 2328 / cold-water 2220 / microwave 2191; refusals needs_storage_history
+  5373, expired_cannot_freeze 11683, past_safety_limit 1937, cook_before_refreezing 514,
+  refrozen_after_quick_thaw 859; undo 249 allowed / 1674 refused (1412 late thaws); 467 same-day
+  bumps; 266 counts below recorded; app moves 4443 freeze / 2990 thaw / 2316 touch; 3292 skewed stamps.
+mutation (full bridge suite per mutant, file restored and diffed after each; failing tests / 551):
+  | mutant | fails |
+  |---|---|
+  | MF-A touched bound back to old (thaw - frozenOn) | 4 (property + 2 MF-A tests + round-3 fit test) |
+  | bought-day range back to old (thaw - bought) | 2 (property + bought-day fit test) |
+  | S-2 off in the shared read | 4 (3 history-fixture parity runs + S-2 bridge test) |
+  | S-2 off in the bridge name/type clock only | 1 (S-2 bridge test: typed Item Q1) |
+  (First mutation pass, before the property rework: MF-A old bound -> 3 fails.)
+parity: Node `test/food-safety-parity.node.js` 15 passed; browser `tests/food-safety-parity.spec.js`
+  5 passed (also in `npm test`). Fixture 523 cases (482 + 41), regenerated diff is additions only.
+app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the known
+  `tombstone-namespace.spec.js:426` and `release-hardening.spec.js:292` (Sunday 2026-11-29).
+  `feature-evidence/` restored with `git checkout`.
+ledger: `npm run test:ledger-contract` 13 passed.
+untested: production Firestore, live ChatGPT, the real app's `mergeCloudConflict()` (simulated only),
+  the app UI on a counter lot with history (app shows its existing safety label), wrangler dry run.

@@ -2813,3 +2813,54 @@ No `app.js`, `index.html`, `shared/` or fixture change; no deploy, no production
   described" (any app edit asks; lots frozen before this rule are asked once; no non-stamping app
   path found).
 → TASK-103 stays `status: review`
+
+## TASK-103 rework 2 — STRICT review 2 (REWORK) must-fix MF-A and should-fixes S-1..S-3 (branch: task-103-thaw-history)
+Builder: Claude sub-agent standing in for Codex. Base `ec0018d`; commits `9c691ec` (MF-A), `ad23c95`
+(S-2), `f3822df` (S-3), then this docs commit.
+- **MF-A (`pantryItems.js:updatePantryItem`, `touchedFreeze`).** The count of fridge days since a chat
+  freeze the app has changed since was capped at thaw day - `frozenOn`, so a same-day app trip (chat
+  freeze D1, app out and back D1, chat thaw D1) could only be answered 0 and the lot read usable on D2
+  (poultry). The range is now 0 .. (thaw day - `frozenOn` + 1): 0 = never left the freezer; a
+  non-zero answer is added as given (same-day trip 1, overnight 2). The question states the range
+  ("so from 0 to N between <frozenOn> and the thaw day <day>") and the refusal says the same ("can
+  have been in the fridge on at most N days since then (from 0 to N), not M"). The same whole-day
+  range now applies to the stale-thaw count (since a chat thaw the app refroze; added with
+  `max(1, ..)`) and to the bought-day count (lot frozen in the app; S-3 found the same gap there:
+  bought, frozen in the app, out and back and thawed on one day could only be answered 0, while the
+  same moves from chat record 1). A larger answer is only ever stricter (added, or the larger kept).
+  Tests: one physical same-day trip recorded all-chat, via `staleSince` (answers 0 and 1) and via
+  `touchedFreeze` (answer 1) ends with `fridgeDaysUsed` 2 and the same read on D+1 (expired, bridge
+  and shared); range test (same day 0..1, 2 refused with the range; 0 keeps the recorded day;
+  overnight 2 accepted, 3 refused; the app route is never looser than all-chat).
+- **S-2 (`shared/foodSafety.js`, additive; `inventory.js`).** New `pantryHasStorageHistory(p)` (a
+  whole-number `fridgeDaysUsed` or a known `thawMethod`). In `pantryDateSignal`, a fridge-safety lot
+  carrying it with storage `counter` reads expired, `safety: 'unsafe-storage'`, days left at most -1,
+  not available. Applies to every fridge-safety class including cooked leftovers (chat's
+  `unsafe_storage` refusal covers them too; the 2-hour rule applies to cooked food). Records without
+  history and unreadable history read exactly as before. Bridge `pantrySafety`: the same for names only
+  the name/type clock places; reason `unsafe-storage`, label "Kept on the counter after storage
+  history was recorded - ... do not use (<class>, <N>-day limit)". The app shows its existing
+  "Past safe fridge time - do not use" label for any `signal.safety` (no app change). Parity: 41
+  history-fixture cases (5 classes x {thawed today, thawed with an old bought date, chat-frozen,
+  used only, method only, unsafe before freeze} + 2 unreadable-history controls each, eggs control);
+  regenerated fixture 523 cases, no existing verdict changed (diff is additions only).
+- **S-3 (property test).** Two actual counts: CALENDAR (as before; binds every read) and TRIPS (a stint
+  that began with a thaw and was ended by the app counts every calendar day it touched, at least 1,
+  each day once; binds every count chat records, and reads while no unrecorded app trip exists). The
+  user's answers at a chat thaw are the trip counts. New app steps: bought date moved later (with
+  history every invariant still holds; without history excluded, counted), counter move (a history
+  lot is not usable there today, +1, +5; sequence ends), save-merge overwrite (S-1; reads counted;
+  sequence ends). Residual found and reported, not fixed: a chat FREEZE asks nothing, so when an app
+  trip ended on the day the lot went out again (chat thaw D13, app freeze D15, app thaw D15, chat
+  freeze D15) the calendar count is 1 day below what the same moves from chat would record; counted
+  (`tripsLostAtChatFreeze` 1 of 10,000) and asserted at most 1 day, only after an unrecorded app move.
+- **S-1 (README; known issue, needs app.js).** `mergeCloudConflict()` (via `unionById()`) keeps the
+  app's own pantry copy over a newer cloud copy, so an app holding an older chat freeze can save it
+  back over a later chat thaw; the record then reads as current freezer history while the lot is in
+  the fridge, and the next chat thaw asks nothing. Pre-existing for any chat write; not fixable
+  without app.js (fix: last-write-wins by `updatedAt`, as `unionByIdLWW()` does on load). README
+  sentences "No app path was found that moves a lot without stamping updatedAt" / "the two fields
+  travel together" replaced to name this exception. For the ROADMAP Known Issues (Claude).
+- **README.** Thaw section: the whole-day range for every count; S-2 counter read; fixture count 523;
+  the freeze-path residual; the S-1 exception.
+→ TASK-103 stays `status: review`
