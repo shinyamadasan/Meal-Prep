@@ -310,6 +310,10 @@ function checkInvariants() {
       const { lotKind: kind, lotId: id } = title.dataset;
       const lot = records[kind]?.get(id)?.lot;
       checkLotView(sheet, title, kind, id, !lot?.staple);
+      const printedDates = [...sheet.querySelectorAll('[data-printed-use-by]')].map(el => el.textContent);
+      const expectedPrintedDates = kind !== 'ready' && lot.printed && validCalendarDay(lot.useBy)
+        ? ['Printed use-by: ' + formatDate(lot.useBy) + '.'] : [];
+      must(same(printedDates, expectedPrintedDates), `${kind}:${id} sheet printed use-by differs from its lot`);
       const actions = [];
       if (kind === 'ready') {
         if (available(kind, id) && lot.portions > 0) actions.push(['eat', id]);
@@ -1650,7 +1654,7 @@ function measure() {
               A.bought({ id: 'test-purchase' });
             } else {
               A[entry]();
-              $('add-lines').value = name + (name === 'Ground pork' ? '' : ' 2 ' + unit);
+              $('add-lines').value = name + (unit ? ' 2 ' + unit : '');
               A['save-add']();
             }
             check(name, kind, prep, foodType, remaining);
@@ -2075,13 +2079,13 @@ function measure() {
       await expectText(row, /past its printed use-by.*Expired/s);
     });
 
-    await job('63 Kitchen Add keeps malformed dates editable and adds valid lines', 0, async () => {
+    await job('63 Kitchen Add keeps rejected dates editable and adds valid lines', 0, async () => {
       await reset();
-      const bad = 'Pechay exp:2026-02-31\nBacon exp:tomorrow\nTofu 8/8/2026\nMilk May 5 12';
+      const bad = 'Pechay exp:2026-02-31\nTofu 8/8/2026\nMilk May 5 12';
       const count = await page.evaluate(() => S.ing.length);
       await addKitchen(bad + '\nCucumber 1 pc');
       const error = sheet.getByRole('alert');
-      await expectText(error, /Invalid expiry date.*exp:YYYY-MM-DD.*Ambiguous date.*outside the expected expiry range/s);
+      await expectText(error, /invalid expiry date, not added.*is ambiguous.*outside the expected food-expiry range/s);
       if (await sheet.locator('#add-lines').inputValue() !== bad) throw new Error('Rejected lines are missing from the correction form');
       const after = await page.evaluate(() => [S.ing.length, S.ing.at(-1).name]);
       if (after[0] !== count + 1 || after[1] !== 'Cucumber') throw new Error('Bulk Add did not isolate the valid line');
@@ -2100,6 +2104,44 @@ function measure() {
       const expected = [['Cucumber', '08-08'], ['Pechay', '08-09'], ['Bacon', '08-10'], ['Tofu', '08-12']]
         .map(([name, date]) => [name, year + '-' + date, true, 1]);
       if (JSON.stringify(dated) !== JSON.stringify(expected)) throw new Error('Trailing expiry parsing differs: ' + JSON.stringify(dated));
+    });
+
+    await job('65 Kitchen Add follows Bulk Add names, quantities and expiry syntax', 0, async () => {
+      await reset();
+      const lines = ['Formula 26 exp:2026-12-15', 'Chicken thigh 1 kg exp:2026-12-15', 'cucumber', 'Bacon exp:tomorrow'];
+      const expected = await page.evaluate(lines => parseKitchenAddLines(lines).map(item =>
+        [item.status, item.name, item.qty, item.unit || '', item.expiry || null]), lines);
+      const pinned = [
+        ['parsed', 'Formula 26', null, '', '2026-12-15'],
+        ['parsed', 'Chicken thigh', 1, 'kg', '2026-12-15'],
+        ['parsed', 'cucumber', null, '', null],
+        ['parsed', 'Bacon exp:tomorrow', null, '', null]
+      ];
+      if (JSON.stringify(expected) !== JSON.stringify(pinned)) throw new Error('Bulk Add parser changed: ' + JSON.stringify(expected));
+      const count = await page.evaluate(() => S.ing.length);
+      await addKitchen(lines.join('\n'));
+      const added = await page.evaluate(count => S.ing.slice(count).map(lot =>
+        [lot.name, lot.amt, lot.unit, lot.useBy || null, lot.printed]), count);
+      const want = expected.map(([, name, qty, unit, expiry]) => [name, qty, unit, expiry, Boolean(expiry)]);
+      if (JSON.stringify(added) !== JSON.stringify(want)) throw new Error('Kitchen Add differs from Bulk Add parsing: ' + JSON.stringify(added));
+    });
+
+    await job('66 Chicken Review leads with fridge safety and detail shows the printed use-by', 0, async () => {
+      await page.clock.setFixedTime(new Date(2026, 10, 29, 12));
+      try {
+        await reload();
+        await addKitchen('Chicken thigh 1 kg exp:2026-12-15');
+        const id = await page.evaluate(() => S.ing.at(-1).id);
+        await btn(/Review ›/, false).click();
+        const row = page.locator(`[data-review-row][data-lot-id="${id}"]`);
+        await expectText(row, /2d left/);
+        await row.getByRole('button', { name: /^Chicken thigh/ }).click();
+        await expectText(sheet, /Fridge safety window ends 1 Dec 2026\./);
+        await expectText(sheet, /Printed use-by: 15 Dec 2026\./);
+      } finally {
+        await closeSheet();
+        await restoreClock();
+      }
     });
 
     if (cfg.scheme === 'dark' && cfg.w === 390 && SHOTS) {

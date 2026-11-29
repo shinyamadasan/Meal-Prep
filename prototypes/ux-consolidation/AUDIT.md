@@ -47,7 +47,7 @@ Other observations:
 ## 2. Everyday jobs: current app vs prototype
 
 Taps exclude typing. "Before" is measured or traced on `origin/main`. "After" is the prototype
-self-test (Playwright clicks by visible label, as a first-time user). All 64 jobs pass at 390×844 and
+self-test (Playwright clicks by visible label, as a first-time user). All 66 jobs pass at 390×844 and
 360×780 in light and dark, with zero console errors, network requests or horizontal overflow. See §8
 for the full results and §§9–10 for the data-semantics review.
 
@@ -178,13 +178,18 @@ never editing.
 
 ## 5. Risks
 
+Kitchen Add's `parseKitchenAddLines()` copies the line parsing from
+`confirmBulkAdd()` in `origin/main:app.js` (`f8fe25ad`) verbatim. It uses the app's
+`isRealCalendarDate()`, `parseTrailingDate()`, `expandYear()`, and `looksLikeAmbiguousDate()`
+helpers. The wrapper returns parsed fields or the app's correction message for each line.
+
 1. **Scope freeze and approval.** D-090 freezes application feature scope. This needs a new owner-approved proposal (PROP) before any task is written.
 2. **Data integrity (red zone).** "We're out of…", "I cooked this", prepped ingredients and Undo all touch `pantry` / `cookedMeals` / `preparedFlavors` and the tombstone machinery. They must reuse `correctKitchenStock()`, `markRecipeCooked()`/`_doMarkCooked()`, `savePreparedFlavor()` and `saveData()`, never new write paths. Undo must restore through the same paths, or deletions can resurrect. These tasks land `approved` (held), not auto-merged.
 3. **Prepared-ingredient model.** D-094 item 6 places prepared-raw food in pantry lots with `prepared: true` and cooked food in `cookedMeals`. Prepared sauces use `preparedFlavors` (D-074). TASK-100 is the production preparation-state work and TASK-103 defines the shared thaw and storage-history rule.
 4. **Muscle memory and deep links.** `showTab('fridge'|'planner'|'prep'|'recipes')`, the notification click (`show-attention` → `openAttentionView()`), and tests that select `.tab-btn[data-tab=…]` all assume today's ids. Keep the `data-tab` ids as internal section ids and remap the nav only, so existing specs and the service-worker route keep working.
 5. **Dark mode.** The released app is deliberately **light-only** (`color-scheme: light`; ROADMAP "Do Not Work On" lists a manual toggle). The prototype honours `prefers-color-scheme` as asked. Shipping that is a separate product decision, and Hard Rule 7 (single `:root`) still applies.
 6. **Discoverability of demoted tools.** People who use Nutrition, the Price Book or the By-day grid daily lose one tap. Mitigation: Settings rows plus contextual links (recipe sheet → nutrition, Shop ⋯ → prices, Meal prep → By day).
-7. **Matching quality.** "✓ Have everything" is only as good as ingredient matching. The prototype no longer approximates it: `ingredientNamesMatch()` and the helpers it needs (`normalizeIngredientName()`, `ingredientNameSegments()`, `ingredientAlternatives()`, `ingredientMatchWords()`, `hasIngredientIdentityModifier()`, `INGREDIENT_IDENTITY_MODIFIERS`, `WATER_INGREDIENT_LINE`, `QUANTITY_INGREDIENT_NOTE`) are **copied verbatim from `app.js` on `origin/main`**, and recipe lines are matched the way Cook Now does it (`ingredientAlternatives(line).some(n => ingredientNamesMatch(n, lot))`). The only difference is the alias table: the app builds `INGREDIENT_AVAILABILITY_ALIASES` from `INGREDIENT_DB`; the prototype leaves the recipe matcher's table **empty**, and an alias-only match the app makes would be missed here. Pairs re-run against the port (self-test job 24): "Garlic cloves"/"Garlic" **true**, "Onion, chopped"/"Onion" **true**, "Bay leaves"/"Bay leaf" **true**, "Rice"/"Sticky rice" **false** (identity modifier), "Eggs"/"Egg noodles" false, "Rice"/"Rice vinegar" false, and "Soy-Calamansi sauce"/"Soy sauce" **true**, which is an app finding (§10). Availability follows `pantryLotAvailable()`: an Out staple, a lot with amount ≤ 0, or an **expired** lot is not stock (Keep does not change that), an estimate that has passed (Check) still counts, and an untracked amount counts as "have some". The cooked-rice tub is checked first by exact name, but with the app's rice-family rule a "Cooked rice" line is also satisfied by raw Rice when there is no tub. **Food-safety source.** The prototype copies the pure D-089 fridge lookup and its dependencies verbatim from TASK-091's `shared/foodSafety.js` (`116a3a9`). The fetched `origin/main` (`89072267`) still defines the same rules inline in `app.js`. The port carries the safety-related fields from main's ingredient catalog. The adapter supplies the display category or an explicit protein category for freeform names recognized by those same rules. Prepared raw stock inherits its source's class and fridge limit. Production must keep these read paths on the real functions. The write path (`findPantryMatch()` in `deductIngredientsForRecipe()`) is still substring-based and is the deferred red-zone task D-086 records; the prototype's "I cooked this" assumes that alignment has happened.
+7. **Matching quality.** "✓ Have everything" is only as good as ingredient matching. The prototype no longer approximates it: `ingredientNamesMatch()` and the helpers it needs (`normalizeIngredientName()`, `ingredientNameSegments()`, `ingredientAlternatives()`, `ingredientMatchWords()`, `hasIngredientIdentityModifier()`, `INGREDIENT_IDENTITY_MODIFIERS`, `WATER_INGREDIENT_LINE`, `QUANTITY_INGREDIENT_NOTE`) are **copied verbatim from `app.js` on `origin/main`**, and recipe lines are matched the way Cook Now does it (`ingredientAlternatives(line).some(n => ingredientNamesMatch(n, lot))`). The only difference is the alias table: the app builds `INGREDIENT_AVAILABILITY_ALIASES` from `INGREDIENT_DB`; the prototype leaves the recipe matcher's table **empty**, and an alias-only match the app makes would be missed here. Pairs re-run against the port (self-test job 24): "Garlic cloves"/"Garlic" **true**, "Onion, chopped"/"Onion" **true**, "Bay leaves"/"Bay leaf" **true**, "Rice"/"Sticky rice" **false** (identity modifier), "Eggs"/"Egg noodles" false, "Rice"/"Rice vinegar" false, and "Soy-Calamansi sauce"/"Soy sauce" **true**, which is an app finding (§10). Availability follows `pantryLotAvailable()`: an Out staple, a lot with amount ≤ 0, or an **expired** lot is not stock (Keep does not change that), an estimate that has passed (Check) still counts, and an untracked amount counts as "have some". The cooked-rice tub is checked first by exact name, but with the app's rice-family rule a "Cooked rice" line is also satisfied by raw Rice when there is no tub. **Food-safety source.** The prototype adapts `pantryFridgeSafety()` with an injected clock, a storage lookup hook, and strict calendar-day validation. The clock and storage hooks come from TASK-091's `shared/foodSafety.js` (`116a3a9`). `stockIngredientEntry()`, `stockFoodClass()`, and `stockCalendarDay()` come from `origin/main:app.js`. The port carries the safety-related fields from main's ingredient catalog. The adapter supplies the display category or an explicit protein category for freeform names recognized by those same rules. Prepared raw stock inherits its source's class and fridge limit. Production must keep these read paths on the real functions. The write path (`findPantryMatch()` in `deductIngredientsForRecipe()`) is still substring-based and is the deferred red-zone task D-086 records; the prototype's "I cooked this" assumes that alignment has happened.
 8. **Size of `app.js`.** Navigation is woven through about 17k lines of imperative `render*()`. A big-bang change is high risk, hence the phased plan below.
 
 ## 6. Phased production plan (smallest first)
@@ -240,9 +245,10 @@ time and check the view at each deadline. The recurring midnight refresh is exer
 day advances. The invariant calls
 `classifyFood()` with each lot's name and factory inputs, compares stored Shop rows with
 `planShopRows()` (including manual rows), and checks every inventory card, Review row, and stock
-detail against the record identified on the element. It derives the expected title, date badge and
-each button's action target from the record and the shared date and availability rules. The Ready
-allowlist covers the shared availability and attention helpers, record identity lookups for Review
+detail against the record identified on the element. It derives the expected title, date badge,
+printed use-by in the item detail and each button's action target from the record and the shared
+date and availability rules. The Ready allowlist covers the shared availability and attention
+helpers, record identity lookups for Review
 and replacement, and record writes. The suite runs four configurations:
 390×844 light, 390×844 dark, 360×780 light and 360×780 dark (`colorScheme`). It measures visible
 elements at checkpoints across about 30 screens, sheets and toasts. Raw output:
@@ -255,10 +261,10 @@ inspected Kitchen › Ready and the marinated chicken sheet at 390px.
 
 | Config | Jobs | Console errors | Network requests | Horizontal scroll |
 |---|---|---|---|---|
-| 390×844 light | 64/64 pass | 0 | 0 | none |
-| 390×844 dark | 64/64 pass | 0 | 0 | none |
-| 360×780 light | 64/64 pass | 0 | 0 | none |
-| 360×780 dark | 64/64 pass | 0 | 0 | none |
+| 390×844 light | 66/66 pass | 0 | 0 | none |
+| 390×844 dark | 66/66 pass | 0 | 0 | none |
+| 360×780 light | 66/66 pass | 0 | 0 | none |
+| 360×780 dark | 66/66 pass | 0 | 0 | none |
 
 The jobs are the 8 everyday jobs in §2, plus: (9) Flavor authoring (empty-name error, add, edit,
 delete, Undo, Freezer-friendly filter, starter prompt that never re-offers a deleted starter and
@@ -372,6 +378,10 @@ The re-review 7 `npm test` attempt exited 1 before running tests because another
 serving the configured port (47813). Both local Bulk Add suites, `bulk-add-date-truth.spec.js`
 and `bulk-add-partial-retry.spec.js`, passed all 64 tests using port 47814 and a temporary config.
 
+The re-review 8 local app suite (`npm run test:local`) used free port 47813. It passed 903 tests
+and reproduced the two re-review 6 failures in `release-hardening.spec.js` and
+`tombstone-namespace.spec.js`.
+
 Jobs 2, 3, 4, 6, 10 and 11 also gained checks for the second-review fixes: the cook sheet's deductions
 (tuna 2 → 1 can, cooked rice 3 → 2 cups, untracked Cucumber unticked and still in Kitchen afterwards,
 Soy sauce listed as a staple that is not deducted); picker search, Low effort and View; the live prep-day
@@ -385,10 +395,10 @@ held to 4.5:1, with no large-text allowance):
 
 | Config | Text samples | Lowest text ratio | Text < 4.5 |
 |---|---|---|---|
-| 390×844 light | 2,878 | 4.65 (primary button text) | 0 |
-| 390×844 dark | 2,878 | 4.80 (recipe initial tile) | 0 |
-| 360×780 light | 2,827 | 4.65 | 0 |
-| 360×780 dark | 2,827 | 4.80 | 0 |
+| 390×844 light | 2,874 | 4.65 (primary button text) | 0 |
+| 390×844 dark | 2,874 | 4.80 (recipe initial tile) | 0 |
+| 360×780 light | 2,823 | 4.65 | 0 |
+| 360×780 dark | 2,823 | 4.80 | 0 |
 
 **Non-text UI contrast** (WCAG 1.4.11, held to 3:1). The self-test now measures five kinds of element.
 The **focus ring** is the `--focus` outline that sits 2px outside every visible button, input, select,
@@ -400,13 +410,13 @@ and **badge** are as before.
 
 | Kind | Samples (390 light) | Lowest, light | Lowest, dark | Before this round (light / dark) |
 |---|---|---|---|---|
-| Focus ring | 1,497 | 6.88 | 5.07 | 1.48 / 2.01 (45% alpha green) |
+| Focus ring | 1,495 | 6.88 | 5.07 | 1.48 / 2.01 (45% alpha green) |
 | Selected chip fill | 41 | 6.89 | 6.31 | 2.56 / 6.31 |
 | Control border | 65 | 3.88 (search box) | 3.76 (search box) | 1.36 / 1.94 (20% / 22% alpha) |
 | Checkbox | 15 | 6.67 | 6.92 | unchanged |
 | Nav badge | 92 | 6.61 | 5.30 | unchanged |
 
-0 UI samples are below 3:1 in any of the four configs (1,710 / 1,710 / 1,682 / 1,682 samples). The
+0 UI samples are below 3:1 in any of the four configs (1,708 / 1,708 / 1,680 / 1,680 samples). The
 360px runs give the same lowest values.
 
 Token changes behind this (prototype only; production `style.css` is untouched):
@@ -434,10 +444,10 @@ checkbox label):
 
 | Config | Targets measured | Smallest | Below 44 px |
 |---|---|---|---|
-| 390×844 light | 1,497 | 44×44 (icon buttons) | 0 |
-| 390×844 dark | 1,497 | 44×44 | 0 |
-| 360×780 light | 1,471 | 44×44 | 0 |
-| 360×780 dark | 1,471 | 44×44 | 0 |
+| 390×844 light | 1,495 | 44×44 (icon buttons) | 0 |
+| 390×844 dark | 1,495 | 44×44 | 0 |
+| 360×780 light | 1,469 | 44×44 | 0 |
+| 360×780 dark | 1,469 | 44×44 | 0 |
 
 `.btn.sm`, mode, method and flavor-filter chips, the stock-level chip (`.lvl`, min 60×44), steppers,
 hearts and ✕ buttons, the Shop checkbox (a 44×44 `.check-btn` around the 26px box) and toast Undo
@@ -636,7 +646,22 @@ or supplied use-by.
   ambiguous dates kept in the correction form, and trailing month-first, day-first and ISO dates.
   The date helpers are copied from `origin/main:app.js` (`f8fe25ad`). As in `confirmBulkAdd()`,
   a valid explicit `exp:` takes precedence over a recognized trailing date, and an impossible
-  explicit date holds the line back. The prototype also rejects malformed or repeated `exp:` tokens.
+  explicit date holds the line back. Re-review 8 supersedes the prototype-only rejection of
+  malformed or repeated `exp:` tokens.
 - The rendered-view invariant compares each stock row and detail with its own record even when
   another record would have the same date or button label. Job 59 leaves Chicken wings rendered so
   the job-end check also covers changes that run after the click and macrotask checks.
+
+**Re-review 8 of `2e2a044`**
+
+- Job 65 runs the copied Bulk Add parser and compares its results with the Kitchen records.
+  `Formula 26 exp:2026-12-15` keeps `Formula 26` intact with quantity untracked.
+  `Chicken thigh 1 kg exp:2026-12-15` records 1 kg, plain `cucumber` keeps its name and untracked
+  quantity, and `Bacon exp:tomorrow` keeps the unmatched token in the name with no printed date.
+  Job 63 checks that an impossible calendar date stays in the correction form. Job 45 submits
+  plain `Pork chops` when its fixture has no unit, since a bare trailing number belongs to the name.
+- **Deliberate difference.** For chicken bought 29 Nov 2026 with a printed use-by of 15 Dec,
+  the prototype follows D-094 and surfaces the earlier fridge safety deadline in Review as
+  **Use soon** with **2d left**. The item detail shows the 1 Dec safety deadline and the
+  entered 15 Dec printed use-by. The app's `pantryDateSignal()` assigns no attention tier yet
+  for this lot. Job 66 verifies the Review badge and both dates in the detail.

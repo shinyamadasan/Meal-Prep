@@ -2047,40 +2047,115 @@ function looksLikeAmbiguousDate(text) {
   return /[\s,]\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*$/.test(String(text || ''));
 }
 
-// Date precedence and trailing-date verdicts follow app.js confirmBulkAdd().
-function parseKitchenAddLine(line) {
-  const exp = line.match(/\bexp:(\d{4}-\d{2}-\d{2})\b/i);
-  let useBy;
-  if (exp) {
-    const ymd = exp[1].split('-');
-    if (!isRealCalendarDate(+ymd[0], +ymd[1], +ymd[2])) return { error: 'Invalid expiry date. Use exp:YYYY-MM-DD.' };
-    useBy = exp[1];
-    line = line.replace(/\s*\bexp:\d{4}-\d{2}-\d{2}\b\s*/i, ' ').trim();
-  }
-  if (/\bexp:/i.test(line)) return { error: 'Enter one expiry in the form exp:YYYY-MM-DD.' };
-  const trailing = parseTrailingDate(line);
-  if (trailing?.iso) {
-    useBy ||= trailing.iso;
-    line = trailing.rest.replace(/[\s,]+$/, '').trim();
-  } else if (trailing?.shortYear) {
-    if (!useBy) return { error: 'Year ' + trailing.shortYear + ' is outside the expected expiry range. Use ' + expandYear(trailing.shortYear) + ' if that is what you mean.' };
-  } else if (looksLikeAmbiguousDate(line)) {
-    return { error: 'Ambiguous date. Use a month name or exp:YYYY-MM-DD.' };
-  }
-  const commaSeparated = line.includes(',');
-  const [label, amount, unit] = commaSeparated ? line.split(',').map(part => part.trim())
-    : line.match(/^(.*?)(?:\s+([\d.]+)\s*([a-zA-Z]*))?$/).slice(1);
-  const name = label.replace(/^./, c => c.toUpperCase());
-  if (!name) return { error: 'Enter an item name.' };
-  const amt = amount ? (commaSeparated ? parseFloat(amount) : Number(amount)) : null;
-  if (amount && (isNaN(amt) || amt < 0)) return { error: 'Invalid quantity.' };
-  return { name, amt, unit: unit || '', useBy };
+// Line parsing copied verbatim from confirmBulkAdd() in origin/main:app.js (f8fe25ad),
+// with its isRealCalendarDate(), parseTrailingDate(), expandYear() and looksLikeAmbiguousDate() helpers above.
+// The wrapper supplies no shared expiry and returns fields for the prototype stock factory.
+function parseKitchenAddLines(lines) {
+  const bulkExpiry = '';
+  const results = [];
+  // Regex to parse "Name qty unit" when no comma is used (e.g. "Coconut cream 200ml").
+  var NO_COMMA_RE = /^(.+?)\s+(\d+(?:\.\d+)?)\s*(g|kg|ml|l|L|oz|lbs?|pcs?|pieces?|cups?|tbsp|tsp|bunch|bunches|cans?|bottles?|boxes?|bags?|packs?|head|cloves?|stalks?|slices?|liters?|litres?|ltr)\s*$/i;
+
+  lines.forEach((line, idx) => {
+    const originalLine = line;
+    let perLineExpiry = '';
+    const expiryMatch = line.match(/\bexp:(\d{4}-\d{2}-\d{2})\b/i);
+    if (expiryMatch) {
+      const ymd = expiryMatch[1].split('-');
+      // Calendar-validated, not just shape-validated: the old `new Date()` check accepted
+      // exp:2026-02-31 and silently stored a date that then rendered as "Expires Mar 3".
+      if (isRealCalendarDate(+ymd[0], +ymd[1], +ymd[2])) {
+        perLineExpiry = expiryMatch[1];
+      } else {
+        // Previously this warned and then added the item anyway, silently substituting the
+        // shared expiry for the date the user actually typed. The line is now held back so
+        // the correction lands on the record instead of beside it.
+        results.push({ line: originalLine, status: 'attention',
+                       message: `"${originalLine}" — invalid expiry date, not added` });
+        return;
+      }
+      line = line.replace(/\s*\bexp:\d{4}-\d{2}-\d{2}\b\s*/i, ' ').trim();
+    }
+
+    // Trailing natural date. ALWAYS stripped when RECOGNISED, so a date the user typed can
+    // never end up inside the item name; only USED when the line carries no explicit exp:,
+    // which outranks it. A short year outside the plausibility window is not recognised,
+    // so it is neither stripped nor used — see the branch below for what happens instead.
+    // Everything downstream stays the pre-existing qty/unit parser.
+    let naturalExpiry = '';
+    const trailing = parseTrailingDate(line);
+    if (trailing && trailing.iso) {
+      naturalExpiry = trailing.iso;
+      line = trailing.rest.replace(/[\s,]+$/, '').trim();
+    } else if (trailing && trailing.shortYear) {
+      // The grammar matched and the calendar agrees, but the two-digit year is not
+      // plausible for food. Burying "May 5 12" inside the item name is the exact silent
+      // failure D-067 exists to prevent, so by default the line is held back for
+      // correction — same treatment, and same reason, as an ambiguous slash date below.
+      //
+      // A valid explicit exp: outranks that. It is the strongest, least ambiguous expiry
+      // signal there is and the deliberate escape hatch from parser ambiguity, so a line
+      // carrying one is NOT held back. The short year is still not accepted as a date, so
+      // it is also NOT stripped: it stays part of the name and exp: is the only expiry
+      // source. Nothing was guessed, so nothing needs correcting.
+      //
+      // ONLY exp: has this authority. The shared expiry field and bought-date inference
+      // must not rescue the line — they would put a date on the record that has nothing
+      // to do with the one the user typed, which is invented freshness by a quieter door.
+      if (!perLineExpiry) {
+        results.push({ line: originalLine, status: 'attention',
+                       message: `"${originalLine}" — year "${trailing.shortYear}" is outside the ` +
+                                `expected food-expiry range. Use a four-digit year if you mean ` +
+                                `${expandYear(trailing.shortYear)}.` });
+        return;
+      }
+    } else if (looksLikeAmbiguousDate(line)) {
+      // Also previously warned and then added the item anyway — with the unparsed date
+      // still sitting inside the name. Holding it back is what makes the correction pass
+      // produce one clean record instead of a junk one plus a second copy.
+      results.push({ line: originalLine, status: 'attention',
+                     message: `"${originalLine}" — a date like 8/8/2026 is ambiguous ` +
+                              `(day or month first?). Write it as "Aug 8 2026" or exp:YYYY-MM-DD.` });
+      return;
+    }
+
+    const parts = line.split(',').map(p => p.trim());
+    let name = parts[0];
+    if (!name) {
+      results.push({ line: originalLine, status: 'attention',
+                     message: `"${originalLine}" — no item name found` });
+      return;
+    }
+
+    let qty = parts[1] ? parseFloat(parts[1]) : null;
+    let unit = parts[2] || null;
+
+    // No-comma path: try to extract trailing "qty unit" (e.g. "Coconut cream 200ml")
+    if (parts.length === 1) {
+      var m = line.match(NO_COMMA_RE);
+      if (m) { name = m[1]; qty = parseFloat(m[2]); unit = m[3]; }
+    }
+
+    if (parts[1] && (isNaN(qty) || qty < 0)) {
+      results.push({ line: originalLine, status: 'attention',
+                     message: `"${originalLine}" — invalid quantity, not added` });
+      return;
+    }
+
+    // Precedence, strongest first: explicit exp: on the line, then a recognised trailing
+    // date on the line, then the shared field. A weaker source never overwrites a stronger
+    // one; with none of them the record stays in bought-date + shelf-life mode.
+    const itemExpiry = perLineExpiry || naturalExpiry || bulkExpiry;
+    const lineQty = (qty && qty > 0) ? qty : null;
+    results.push({ line: originalLine, status: 'parsed', name, qty: lineQty, unit, expiry: itemExpiry });
+  });
+  return results;
 }
 
 function addSheet(intoKitchen) {
   openSheet(intoKitchen === 'bought' ? 'What else did you buy?' : 'Add to your kitchen', `
     <label class="lbl" for="add-lines">One item per line. Amount and date are optional.</label>
-    <textarea class="field" id="add-lines" rows="5" placeholder="Chicken thigh 1 kg&#10;Pechay&#10;Eggs 12"></textarea>
+    <textarea class="field" id="add-lines" rows="5" placeholder="Chicken thigh 1 kg&#10;Pechay&#10;Eggs 12 pcs"></textarea>
     <p class="row-meta">For a printed use-by, add exp:YYYY-MM-DD or a date like Dec 3 2026.</p>
     <p class="err" id="add-error" role="alert" hidden></p>
     <button class="btn sm" style="margin-top:6px" data-act="stub" data-msg="Voice bulk-add (startVoiceInput, Chrome/Edge) fills this box, unchanged">${icon.mic} Say it instead</button>
@@ -2099,10 +2174,12 @@ function itemSheet(kind, id, keepScroll) {
   const x = kind === 'prepped' ? S.prepped.find(p => p.id === id) : S.ing.find(i => i.id === id);
   if (!x) return;
   const { remaining: days, signal, safety, safetyDate, date } = dateSignal(x, kind);
+  const printedUseBy = x.printed && validCalendarDay(x.useBy);
+  const showDateNote = !x.staple && (!printedUseBy || date !== x.useBy || date === safetyDate || safety || days < 0);
   openSheet(x.name, `
     <div class="facts">${x.staple ? `<span class="chip">Staple · ${x.level}</span>` : lotChip(x, kind)}<span class="chip">${esc(x.storage)}</span><span class="chip">${esc(lotQty(x))}</span>${x.prepared ? '<span class="chip">Prepped</span>' : ''}</div>
     ${x.prepared && x.clockSource ? `<p class="row-meta">${clockNote(x)}</p>` : ''}
-    ${!x.staple ? `<p class="row-meta">${safety === 'unknown-date' ? 'The bought date is missing or invalid, so its fridge safety window is unknown. It does not count as stock. Remove it on its own: Remove expired never includes it.'
+    ${showDateNote ? `<p class="row-meta">${safety === 'unknown-date' ? 'The bought date is missing or invalid, so its fridge safety window is unknown. It does not count as stock. Remove it on its own: Remove expired never includes it.'
       : days == null ? 'No use-by date. You can add one under Edit details.'
       : kind === 'prepped' && days < 0 ? 'Past the use-by you entered. It no longer counts as stock.'
       : signal === 'expired' && safety ? 'Past its fridge safety limit, so it does not count as stock and is never suggested for a recipe. Remove it on its own: Remove expired never includes it.'
@@ -2110,9 +2187,10 @@ function itemSheet(kind, id, keepScroll) {
       : signal === 'check' ? (daysFromDate(x.bestBefore) < 0 ? 'Best before passed' : 'Estimated window passed') + ' — check it.' + (isKeptToday(x) ? ' You marked it still good today, so recipes no longer say "check it first". The date is unchanged.' : ' Recipes that use it say "check it first" until you mark it Still good.')
       : days < 0 ? 'Past its estimated date. Pantry and freezer estimates are a quality note only; it still counts as stock.'
       : safetyDate === date ? 'Fridge safety window ends ' + formatDate(date) + '.'
-      : days === daysFromDate(x.useBy) ? (x.printed ? 'Printed use-by in ' + days + ' days.' : 'Use by in ' + days + ' days (the date you entered).')
+      : days === daysFromDate(x.useBy) ? 'Use by in ' + days + ' days (the date you entered).'
       : days === daysFromDate(x.bestBefore) ? 'Printed best-before in ' + days + ' days.'
       : 'Best by in ' + days + ' days (estimated from when you bought it).'}</p>` : ''}
+    ${printedUseBy ? `<p class="row-meta" data-printed-use-by>Printed use-by: ${esc(formatDate(x.useBy))}.</p>` : ''}
     <button class="menu-row" data-act="mark-out" data-kind="${kind}" data-id="${x.id}"><div>We're out<small>Removes it and adds it to Shop</small></div></button>
     ${x.staple ? `<button class="menu-row" data-act="level" data-id="${x.id}" data-close="1"><div>Change stock level<small>Full → Low → Out</small></div></button>` : ''}
     ${kind === 'ing' && !x.staple && lotAvailable(x) ? `<button class="menu-row" data-act="cook-with" data-name="${esc(x.name)}"><div>Cook with it<small>Recipes that use ${esc(x.name.toLowerCase())}</small></div></button>` : ''}
@@ -2481,29 +2559,28 @@ const A = {
   'add-sheet': () => addSheet(),
   'bought-other': () => addSheet('bought'),
   'save-add': () => {
-    const lines = $('add-lines').value.split('\n').map(s => s.trim()).filter(Boolean);
-    if (!lines.length) { $('add-lines').focus(); return; }
-    const accepted = [], rejected = [];
-    for (const line of lines) {
-      const item = parseKitchenAddLine(line);
-      if (item.error) rejected.push({ line, error: item.error });
-      else accepted.push(item);
-    }
+    const input = $('add-lines');
+    const lines = input.value.split('\n').map(l => l.trim()).filter(Boolean);
+    if (!lines.length) { input.focus(); return; }
+    const results = parseKitchenAddLines(lines);
+    const accepted = results.filter(item => item.status === 'parsed');
+    const rejected = results.filter(item => item.status === 'attention');
     if (accepted.length) {
       tx();
       commit(() => {
-        for (const { name, amt, unit, useBy } of accepted) {
-          stockPurchased({ name, amt, unit }, { useBy, printed: Boolean(useBy) });
+        for (const { name, qty, unit, expiry } of accepted) {
+          stockPurchased({ name, amt: qty, unit }, { useBy: expiry || undefined, printed: Boolean(expiry) });
           const s = S.shop.find(row => sameStockName(row.name, name)); if (s) del(S.shop, s.id);
         }
       });
       done(`${accepted.length} item${accepted.length > 1 ? 's' : ''} added to Kitchen`);
     }
     if (!rejected.length) { closeSheet(); return; }
-    $('add-lines').value = rejected.map(item => item.line).join('\n');
-    $('add-error').textContent = rejected.map(item => item.line + ' — ' + item.error).join(' ');
-    $('add-error').hidden = false;
-    $('add-lines').focus();
+    input.value = rejected.map(item => item.line).join('\n');
+    const error = $('add-error');
+    error.textContent = rejected.map(item => item.message).join(' ');
+    error.hidden = false;
+    input.focus();
   },
   'leftover-sheet': () => leftoverSheet(),
   'save-leftover': () => {
