@@ -3731,3 +3731,24 @@ except raw meat, poultry and fish, where chat asks.
 
 **Why.** No paid service, no deletion job, no loss of the 30-day guarantees. D1-D3 keep every change
 explicit, visible and undoable.
+
+## D-093 — Chat-registered food the ingredient list doesn't know must declare its food type
+
+**Date:** 2026-11-28 · **Task:** TASK-099 · **Decided by:** owner (chat: "Ask what it is"), after six
+STRICT review rounds each found new raw-meat names that word lists missed ("Cream dory", "Luncheon
+meat", "Vegetarian-fed chicken thighs", "Raw chicken (jarred sauce)").
+
+**Decision.** When `add_pantry_item` gets a name that is not an exact or alias `INGREDIENT_DB` entry,
+the call must carry `foodType`, one of: `raw-meat`, `raw-poultry`, `raw-seafood`, `cured-meat`,
+`cooked`, `produce`, `dairy`, `eggs`, `bread-grain`, `pantry`, `condiment`. There is no "other" and
+no default: chat states the type when the user's words make it plain, and otherwise asks the user.
+Missing `foodType` → `needs_food_type` refusal (zero writes, requestId unspent). Safety rules follow
+the declared type; the bridge's name word lists may only make a lot STRICTER, never looser. A
+declared non-safety type whose name still reads as raw meat/fish to the bridge is refused
+(`food_type_conflict`, ask the user). The type is stored on the record as `foodType` (the app ignores
+it; its category and shelf life are set from the type so the app's own read is as close as it can be
+under the D-090 freeze). Reads apply the declared type's fridge clock together with the shared and
+name clocks, taking the strictest.
+
+**Why.** Free text cannot be classified safely by enumeration; one question for an unfamiliar item
+is cheaper than raw meat on the counter. Known names keep working with no extra question.

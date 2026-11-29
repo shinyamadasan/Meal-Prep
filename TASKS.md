@@ -7129,6 +7129,18 @@ acceptance:
   - [ ] Both tools: result states back every stored field that matters (name, quantity, unit,
         storage + source, bought date, printed date/kind, staple/level, safety). `undo_request` removes
         an added lot (tombstone) and restores an edited one (tests).
+amendment (2026-11-28, owner decision D-093, after STRICT review 6):
+  - `add_pantry_item` gains `foodType` (enum in D-093), REQUIRED when the name is not an exact or
+    alias INGREDIENT_DB entry; missing → `needs_food_type`. Declared type drives storage, bought-date,
+    counter and fridge-limit rules; name word lists can only tighten. Declared non-safety type whose
+    name reads as raw meat/fish → `food_type_conflict`. Store `foodType` on the record and set
+    `category`/`shelfLifeDays` from it. Reads (`pantrySafety`) take the strictest of shared, name and
+    declared-type clocks. `update_pantry_item` may never change a lot to a looser type
+    (`readsSaferThan`); the storage-only exception needs a known name or a stored `foodType`.
+  - This supersedes the "no stored-shape change" constraint for the one field `foodType` only. Check
+    that the app's pantry edit/save paths keep unknown fields; if any drops it, record that finding
+    (the bridge then falls back to shared + name rules) — do not change the app.
+
 constraints: Bridge only (`workers/conversational-bridge`): no `app.js`, `shared/`, `index.html` or
   stored-shape change beyond the fields named here (every new pantry field is one the app already
   reads — DATA_MODEL "Pantry item"). Every write goes through `requestWriteTool()` (required
