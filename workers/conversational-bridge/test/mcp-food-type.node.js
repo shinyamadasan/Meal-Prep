@@ -258,7 +258,7 @@ test('D-093 read: a stored foodType sets the fridge clock even when category and
   assert.equal((await safetyOf(b, 'relish')).daysLeft, 20);
 });
 
-// ── Read path: dish-word raw cuts keep the raw clock (MF-1); cooked/leftover names still yield ──
+// ── Read path: dish-word raw cuts keep the raw clock (MF-1); cooked/leftover names too (review 8 MF-B) ──
 
 const RAW_DISH_CUTS = [
   ['Chicken adobo cut', 'raw-poultry', 2], ['Chicken for curry', 'raw-poultry', 2], ['Chicken for stew', 'raw-poultry', 2],
@@ -283,24 +283,21 @@ test('MF-1 read: raw cuts named for a dish run on the raw clock (bridge-created 
   }
 });
 
-test('MF-1 read: "Cooked chicken adobo" and "Leftover pork stew" still use the shared 4-day cooked-leftover rule', async () => {
-  for (const name of ['Cooked chicken adobo', 'Leftover pork stew']) {
+// Review 8 MF-B (intended change): there is no cooked yield. A name that names raw poultry, fish or
+// meat is on that raw clock whatever cooked / leftover words it has - stricter than the app's shared
+// 4-day cooked-leftover rule (D-091). Ready-to-eat cooked food belongs in record_ready_food.
+test('MF-B read: "Cooked chicken adobo" and "Leftover pork stew" run on the raw clock (2 / 3 days), not the 4-day cooked rule', async () => {
+  for (const [name, days] of [['Cooked chicken adobo', 2], ['Leftover pork stew', 3]]) {
     for (const [category, life] of [['Protein', 3], ['', 7]]) {
+      assert.equal(FoodSafety.pantryFridgeSafety({ name, category, storage: 'fridge', purchaseDate: TODAY }, TODAY).safetyClass,
+        'cooked-leftover', 'fixture: the shared rules read ' + name + ' as a cooked leftover (4 days)');
       const lot = { id: 'cooked-' + category, name, quantity: 1, unit: 'box', category, storage: 'fridge', purchaseDate: TODAY, shelfLifeDays: life };
-      const b = bridge(seed(lot));
-      b.setDay(3);
-      const s = await safetyOf(b, lot.id);
-      assert.equal(s.usable, true, name + ' "' + category + '" D+3 usable (cooked, 4 days)');
-      b.setDay(5);
-      const late = await safetyOf(b, lot.id);
-      assert.equal(late.status, 'expired', name + ' D+5');
-      assert.equal(late.usable, false, name + ' D+5');
+      await assertFridgeClock(bridge(seed(lot)), lot.id, days, name + ' "' + category + '"');
     }
   }
-  // Chicken Curry (TASK-099 review 7 MF-1, intended change): the name names raw poultry and does not
-  // say cooked / leftover, so typed or untyped it runs on the raw 2-day poultry clock - on the read
-  // AND on the write (writes and reads agree). Ready-to-eat curry belongs in record_ready_food, or is
-  // named "Cooked chicken curry".
+  // Chicken Curry (TASK-099 review 7 MF-1, review 8 MF-B, intended change): the name names raw
+  // poultry, so typed or untyped it runs on the raw 2-day poultry clock - on the read AND on the write
+  // (writes and reads agree). Ready-to-eat curry belongs in record_ready_food.
   const curry = (id, extra) => Object.assign({ id, name: 'Chicken Curry', quantity: 1, unit: 'box', category: '', storage: 'fridge', purchaseDate: TODAY, shelfLifeDays: 4 }, extra);
   const b = bridge(seed(curry('untyped'), curry('typed', { foodType: 'cooked' })));
   b.setDay(3);

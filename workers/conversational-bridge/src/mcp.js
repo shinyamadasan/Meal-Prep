@@ -705,10 +705,12 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         'condiment) says what kind of food it is. It is REQUIRED when the ingredient list does not know the name (by name or ' +
         'alias): on needs_food_type ask the user what kind of food it is, listing the choices. Send foodType only when the ' +
         'user\'s own words make the type plain ("raw chicken thighs" -> raw-poultry, "leftover adobo" -> cooked); otherwise ask; ' +
-        'never guess, and there is no "other". Ready-to-eat food the user cooked belongs in record_ready_food, not here. A cooked ' +
-        'dish whose name names raw poultry, fish or meat ("Chicken curry", "Chicken adobo cut") is held to the raw clock (2 days ' +
-        'poultry and fish) even with foodType "cooked", unless the name itself says cooked or leftover ("Cooked chicken curry", ' +
-        '"Leftover pork stew") and does not also say raw, uncooked, marinated, fresh, cut, pack, bones or "for <dish>". ' +
+        'never guess, and there is no "other". Ready-to-eat cooked food belongs in record_ready_food, not here. Cooked dishes ' +
+        'containing meat or fish are held to the raw clock in the pantry: a name that names raw poultry, fish or meat ' +
+        '("Chicken curry", "Cooked chicken adobo", "Leftover pork stew") gets the raw fridge limit (2 days poultry and fish, 3 ' +
+        'meat) even with foodType "cooked" and whatever cooked or leftover words it has; use record_ready_food for ' +
+        'ready-to-eat cooked food. For a name the bridge does not recognise, the declared foodType governs, so ask the user ' +
+        'when unsure. ' +
         'In the fridge, a canned or shelf name the ingredient list knows whose words read as meat or fish ("Tuna flakes", ' +
         '"Corned beef", "Beef cubes") also needs foodType (an opened can is "cooked"). On unreadable_name (the name mixes ' +
         'Latin letters with Cyrillic or Greek look-alikes) ask the user to retype the name. ' +

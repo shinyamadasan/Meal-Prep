@@ -32,19 +32,34 @@
 //   - it is part of a fixed non-meat form ("lamb's lettuce", "hearts of palm", "artichoke hearts").
 //
 // Review 7 (STRICT review 7 rework):
-//   - MF-1: a declared foodType 'cooked' never removes a raw clock the name gives. Only a name that
-//     itself says cooked / leftover(s) - and not also raw, uncooked, marinated, marinade, fresh, cut(s),
-//     pack(s), bone(s) or "for <dish>" - yields to the shared cooked-leftover rule (namedCooked). The
-//     read path and every write path use the same clock (stricterNameClock / governingNameRule).
+//   - MF-1: a declared foodType 'cooked' never removes a raw clock the name gives. (Its name-based
+//     cooked yield is removed by review 8 MF-B, below.) The read path and every write path use the
+//     same clock (stricterNameClock / governingNameRule).
 //   - MF-2: bare "meat" words, and every INGREDIENT_DB raw-protein entry's name and aliases
 //     (DB_DERIVED_RULES: "karne", "baka", "baboy", ...), are name words too.
-//   - Names are normalised before matching (normalizeNameForMatch: NFKC, format characters removed,
-//     "_" and camelCase as spaces); a name mixing Latin with Cyrillic or Greek letters is refused by
-//     the write paths (isUnreadableName -> unreadable_name).
+//   - Names are normalised before matching (review 8 MF-A: several spellings, nameMatchVariants); a
+//     name mixing Latin with Cyrillic or Greek letters is refused by the write paths
+//     (isUnreadableName -> unreadable_name).
 //   - "jarred" clears only fish and seafood words, "-style" never clears, and a raw / uncooked / fresh
 //     word anywhere blocks the canned clear.
 //   - A KNOWN name with no shared fridge rule whose words read as meat or fish ("Tuna flakes", "Corned
 //     beef", "Beef cubes") needs a declared foodType in the fridge (knownNameMeatWords).
+//
+// Review 8 (STRICT review 8 rework):
+//   - MF-A: the name words are read over several spellings of the name (nameMatchVariants: as typed,
+//     invisible format characters and combining marks read as a space, format characters deleted,
+//     accents stripped then NFKC; each with and without "_" / camelCase as spaces) and the STRICTEST
+//     reading wins, so "Chicken<zero-width space>thighs" and "Chickeń" still read as poultry.
+//   - MF-B: no cooked yield. A name that reads as raw poultry, fish, meat, ground or cured meat is
+//     always on that raw clock, whatever cooked / leftover words it has and whatever its foodType
+//     (namedCooked is gone). Cooked dishes with meat or fish are held to the raw clock in the pantry;
+//     ready-to-eat cooked food belongs in record_ready_food. Chat is stricter than the app here (D-091).
+//   - "sabaw ng ..." clears only for the broths manok, baka, baboy, buto, gulay; "buko meat", "beyond
+//     meat", "meat pie crust", "siomai wrapper", "drumsticks (moringa)" and "kidney beans" are cleared.
+//
+// Residual risk (D-093): word lists will never catch every name (other scripts and languages, joined
+// compound words such as "Chickenthighs", long-tail regional names). For a name they do not catch,
+// the declared foodType governs; chat must ask the user when unsure.
 //
 // Pure: no Firestore, no clock.
 import '../../../../shared/foodSafety.js';
@@ -149,7 +164,9 @@ const NAME_ONLY_GROUND = { safetyClass: 'ground', days: 2, match: new RegExp('\\
   'giniling', 'hamburgers?', 'stew[ -]+meats?', 'mince', 'meat[ -]?balls?', '(?:burger[ -]+)?patty', 'patties',
   // Review 7 MF-2 / should-fix 3: ground meat named as such, and Filipino ground-meat products.
   '(?:ground|minced?)[ -]+meats?', 'embutido', 'siomai', 'shu[ -]?mai', 'lumpia(?:ng)?[ -]+shanghai', '(?:lumpia|shanghai)[ -]+fillings?'
-].join('|') + ')\\b', 'i') };
+].join('|') + ')\\b', 'i'),
+// Review 8 should-fix 3: a siomai / shumai / lumpia wrapper is a dough sheet, not ground meat.
+clearAfter: /^[ -]+wrappers?\b/i };
 // Meat and fish words the shared regex does not list. Sardines and anchovies are left out on purpose:
 // they are commonly canned and kept on the counter.
 const NAME_ONLY_EXTRA = [
@@ -177,15 +194,16 @@ const NAME_ONLY_EXTRA = [
     'dory', 'pangasius', 'basa', 'pompano', 'groupers?', 'talaba', 'kani',
     // Review 7 should-fix 3.
     'crab[ -]?meat', 'langoustines?', 'abalones?', 'uni', 'roe', 'ikura', 'sashimi', 'ceviche', 'lox', 'gravlax', 'surimi', 'tinapa',
-    'sapsap', 'tamban', 'dilis', 'dulong', 'espada', 'dalag', 'pampano', 'talakitok', 'bisugo', 'pescados?', 'camarones'
+    'sapsap', 'tamban', 'dilis', 'dulong', 'espada', 'dalag', 'pampano', 'talakitok', 'bisugo', 'pescados?', 'camaron(?:es)?'
   ].join('|') + ')\\b', 'i') },
   // A fillet is fish or meat (review 6 MF-4): the strictest of the two, 2 days.
   { safetyClass: 'fish-or-meat', days: 2, match: /\bfill?ets?\b/i },
   // Review 7 MF-2: bare "meat" ("Raw meat", "Mixed meat"). Cleared by "coconut meat", "imitation meat",
   // "plant-based meat" (right before), and "meat tenderizer", "meat substitute", "meat-free" (right after).
   { safetyClass: 'whole-cut', days: 3, match: /\bmeats?\b/i,
-    clearBefore: /\b(?:coconut|imitation|plant[ -]?based)[ -]+$/i,
-    clearAfter: /^(?:[ -]+(?:tenderi[sz]ers?|tenderi[sz]ing|substitutes?|alternatives?|analogues?)\b|-free\b)/i }
+    // Review 8 should-fix 3: "buko meat" (young coconut), "Beyond meat" (a plant-based brand) and "meat pie crust".
+    clearBefore: /\b(?:coconut|buko|beyond|imitation|plant[ -]?based)[ -]+$/i,
+    clearAfter: /^(?:[ -]+(?:tenderi[sz]ers?|tenderi[sz]ing|substitutes?|alternatives?|analogues?|pie[ -]+crusts?)\b|-free\b)/i }
 ];
 
 // Review 7 MF-2: every INGREDIENT_DB entry the shared rules give a raw-protein fridge class adds its
@@ -232,11 +250,15 @@ const MEAT_RULES = [NAME_ONLY_GROUND]
 // Fixed non-meat forms, removed before the meat words are looked for (the rest of the name is still
 // read: "Artichoke hearts with chicken" is raw poultry).
 // Review 7: moringa "drumstick" leaves and pods, the Carabao mango, winged beans, and "sabaw ng ..."
-// (broth of ...) are not meat.
+// (broth of ...) are not meat. Review 8: only the listed broths; kidney beans.
 const FIXED_NON_MEAT = new RegExp([
   "\\blamb'?s[ -]+lettuce\\b", '\\bhearts?[ -]+of[ -]+(?:palm|romaine|celery|lettuce)\\b', '\\b(?:artichoke|palm|celery|romaine|lettuce)[ -]+hearts?\\b',
   '\\bgooseberr(?:y|ies)\\b', '\\bdrumsticks?[ -]+(?:leaves|leaf|pods?)\\b', '\\b(?:moringa|malunggay)[ -]+drumsticks?\\b',
-  '\\bcarabao[ -]+mangoe?s?\\b', '\\bwing(?:ed)?[ -]+beans?\\b', '\\bsabaw[ -]+ng[ -]+[a-z]+\\b'
+  '\\bcarabao[ -]+mangoe?s?\\b', '\\bwing(?:ed)?[ -]+beans?\\b',
+  // Review 8 should-fix 2: only these broths ("sabaw ng isda" and "sabaw ng hipon" read as fish).
+  '\\bsabaw[ -]+ng[ -]+(?:manok|baka|baboy|buto|gulay)\\b',
+  // Review 8 should-fix 3: moringa pods named "drumsticks (moringa)", and kidney beans.
+  '\\bdrumsticks?[ -]*\\(\\s*(?:moringa|malunggay)\\s*\\)', '\\bkidney[ -]+beans?\\b'
 ].join('|'), 'gi');
 
 // A false friend must follow the meat word as one phrase: only spaces or hyphens between, with at most
@@ -304,22 +326,50 @@ function clearedOccurrence(name, start, end, word, rule) {
   return VEGGIE_BEFORE.test(before) || clearedByPreserved(name, before, after, rule);
 }
 
-// ── Name normalisation (review 7 should-fix 2) ─────────────────────────────────────────────────
-// For MATCHING only; the name is stored as given. NFKC (full-width letters read as plain ones),
-// invisible format characters removed (zero-width spaces and joiners, soft hyphens, BOM: \p{Cf}),
-// "_" and camelCase boundaries read as spaces, typographic apostrophes as plain ones, lowercased.
-const FORMAT_CHARS = /[\p{Cf}᠎]/gu;
+// ── Name normalisation (review 7 should-fix 2, review 8 MF-A) ──────────────────────────────────
+// For MATCHING only; the name is stored as given. One spelling (normalizeNameForMatch) is not
+// enough: deleting a zero-width space joins "Chicken<ZWSP>thighs" into "chickenthighs", and NFKC
+// composes "Chicken" + a combining accent into "chickeń"; neither matches a word. So the words are
+// read over every spelling below (nameMatchVariants) and the STRICTEST reading wins.
+const FORMAT_CHARS = /[\p{Cf}\u180E]/gu;
+const COMBINING_MARKS = /\p{M}/gu;
+
+// "_" always reads as a space; the camelCase split is made in one copy and not the other, so an odd
+// capital inside a word ("ChicKen") is still read as the plain word.
+function finishVariant(text, split) {
+  let t = text.replace(/_+/g, ' ');
+  if (split) t = t.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2');
+  return t.toLowerCase().replace(/[\u2018\u2019\u02BC]/g, "'").replace(/\s+/g, ' ').trim();
+}
 
 export function normalizeNameForMatch(name) {
-  return String(name || '')
-    .normalize('NFKC')
-    .replace(FORMAT_CHARS, '')
-    .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
-    .replace(/_+/g, ' ')
-    .toLowerCase()
-    .replace(/[‘’ʼ]/g, "'")
-    .replace(/\s+/g, ' ')
-    .trim();
+  return finishVariant(String(name || '').normalize('NFKC').replace(FORMAT_CHARS, ''), true);
+}
+
+// The spellings of a name the name words are read over (review 8 MF-A), each with "_" read as a space
+// and with and without camelCase boundaries read as spaces:
+//   1. as typed (lowercased);
+//   2. format characters (\p{Cf}: zero-width spaces and joiners, word joiner, soft hyphen, BOM) and
+//      combining marks read as a space ("Chicken<ZWSP>thighs" -> "chicken thighs");
+//   3. format characters deleted ("Chic<ZWSP>ken" -> "chicken"), then NFKC;
+//   4. NFKD with every combining mark removed, then NFKC ("Chícken", "Póllo", "Camarón" -> plain
+//      letters; full-width letters read as plain ones).
+export function nameMatchVariants(name) {
+  const raw = String(name || '');
+  const bases = [
+    raw,
+    raw.replace(FORMAT_CHARS, ' ').replace(COMBINING_MARKS, ' '),
+    raw.replace(FORMAT_CHARS, '').normalize('NFKC'),
+    raw.normalize('NFKD').replace(COMBINING_MARKS, '').normalize('NFKC')
+  ];
+  const variants = new Set();
+  for (const base of bases) {
+    for (const split of [false, true]) {
+      const text = finishVariant(base, split);
+      if (text) variants.add(text);
+    }
+  }
+  return [...variants];
 }
 
 // A name that mixes Latin letters with Cyrillic or Greek ones ("Сhicken" with a Cyrillic С) cannot
@@ -346,10 +396,20 @@ export function unrecognizedSafetyRule(name) {
   return nameWordRule(name);
 }
 
-// What the name's words read as, whether or not INGREDIENT_DB knows the name (null = nothing).
+// What the name's words read as, whether or not INGREDIENT_DB knows the name (null = nothing): the
+// strictest reading over every spelling of the name (review 8 MF-A).
 export function nameWordRule(name) {
-  const text = normalizeNameForMatch(name).replace(FIXED_NON_MEAT, ' ');
-  if (!text) return null;
+  let strictest = null;
+  for (const variant of nameMatchVariants(name)) {
+    const rule = variantWordRule(variant);
+    if (rule && (!strictest || rule.days < strictest.days)) strictest = rule;
+  }
+  return strictest;
+}
+
+function variantWordRule(variant) {
+  const text = variant.replace(FIXED_NON_MEAT, ' ');
+  if (!text.trim()) return null;
   let strictest = null;
   for (const rule of MEAT_RULES) {
     if (rule.exclude && rule.exclude.test(text)) continue;
@@ -383,25 +443,13 @@ export function noFridgeLimit(record, today) {
   return fridgeRuleFor(record, today) == null && foodTypeRule(record) == null;
 }
 
-// Cooked food NAMED as such (review 6 MF-1, review 7 MF-1): only these yield to the shared cooked rule.
-// The name must say cooked / leftover(s) and must not also say it is raw or a raw cut or pack (raw,
-// uncooked, marinated, marinade, fresh, cut(s), pack(s), bone(s), half- / par-cooked, "for <dish>").
-// A declared foodType 'cooked' never yields (D-093: name words only tighten).
-const COOKED_WORDS = /\b(?:cooked|leftovers?)\b/i;
-const RAW_STATE_WORDS = /\b(?:raw|uncooked|marinated|marinade|fresh|cuts?|packs?|bones?|partly|partially|half[ -]+cooked|par[ -]?cooked|semi[ -]?cooked)\b|\bfor[ -]+[a-z]/i;
-
-export function namedCooked(name) {
-  const text = normalizeNameForMatch(name);
-  return COOKED_WORDS.test(text) && !RAW_STATE_WORDS.test(text);
-}
-
-// The name-word rule that governs this lot (null = none): the name words, except that a lot the
-// shared rules read as a cooked leftover AND whose name says it is cooked yields to the shared rule.
-export function governingNameRule(record, today) {
-  const rule = unrecognizedSafetyRule(record && record.name);
-  if (!rule) return null;
-  const shared = fridgeRuleFor(record, today);
-  return shared && shared.safetyClass === 'cooked-leftover' && namedCooked(record && record.name) ? null : rule;
+// The name-word rule that governs this lot (null = none). Review 8 MF-B: there is no cooked yield.
+// A name that reads as raw poultry, fish, meat, ground or cured meat is always on that raw clock,
+// whatever cooked / leftover words it has and whatever its foodType ("Cooked chicken curry",
+// "Leftover pork stew", "Leftover salmon sashimi": 2 or 3 days, not the shared 4-day cooked rule).
+// Chat is stricter than the app here (D-091); ready-to-eat cooked food belongs in record_ready_food.
+export function governingNameRule(record) {
+  return unrecognizedSafetyRule(record && record.name);
 }
 
 // The bridge's fridge clock for this lot as if it sat in the fridge - the strictest of its name-word
@@ -411,7 +459,7 @@ export function governingNameRule(record, today) {
 // 7 MF-1: writes and reads agree). `fromName` says the name words set the clock.
 export function stricterNameClock(record, today) {
   const shared = fridgeRuleFor(record, today);
-  let rule = governingNameRule(record, today);
+  let rule = governingNameRule(record);
   let fromName = rule != null;
   const typed = foodTypeRule(record);
   if (typed && (!rule || typed.days < rule.days)) { rule = typed; fromName = false; }

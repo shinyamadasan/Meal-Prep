@@ -92,7 +92,7 @@ function fridgeLifeFor(record, today) {
   let raw = rawShelfLife(dbEntryByExactName(String(record.name || '')), record.category);
   // Never longer than the name-only fridge limit (review 4 MF-2), as on the add path (the same
   // governing rule the read uses, review 7 MF-1).
-  const nameOnly = governingNameRule(record, today);
+  const nameOnly = governingNameRule(record);
   if (nameOnly && Number.isFinite(raw)) raw = Math.min(raw, nameOnly.days);
   // Nor longer than a declared safety type's fridge limit (D-093).
   const typed = foodTypeRule(record);
@@ -149,13 +149,14 @@ function printedPastNameClock(record, printedDate, today) {
   return clock.daysLeft == null || left == null || left > clock.daysLeft;
 }
 
-// Review 7 should-fix 5: a lot typed cooked whose NAME still names raw poultry, fish or meat is held
-// to the raw clock (D-093: name words only tighten). Its refusals say so.
+// Review 7 should-fix 5, review 8 MF-B: a lot typed cooked whose NAME names raw poultry, fish or meat
+// is held to the raw clock, whatever cooked / leftover words the name has (D-093: name words only
+// tighten; there is no cooked yield). Its refusals say so and point to record_ready_food.
 function cookedTypeNote(record, clock) {
   if (!record || record.foodType !== 'cooked' || !clock || clock.fromName !== true) return '';
   return ' Its foodType is "cooked", but the name "' + record.name + '" names raw poultry, fish or meat (' + clock.safetyClass +
-    '), so it is held to the raw ' + clock.limitDays + '-day fridge clock. Ask the user whether it is cooked; if it is cooked ' +
-    'and ready to eat, record it with record_ready_food instead (or name it as cooked, for example "Cooked ...").';
+    '), and cooked dishes containing meat or fish are held to the raw ' + clock.limitDays + '-day fridge clock in the pantry. ' +
+    'Ask the user whether it is cooked; for ready-to-eat cooked food use record_ready_food instead.';
 }
 
 function printedPastClockError(name, clock, record) {
@@ -371,8 +372,8 @@ export function addPantryItem(pantry, deletionsPantry, args, { today, nowMs, ran
   let shelfLifeDays = rawShelfLife(entry, category);
   // A name the ingredient list does not know never keeps a shelf life longer than its name-only
   // fridge limit ("pork mince": 2 days, not the 3-day Protein default). The governing rule is the one
-  // the read applies (review 7 MF-1): "Cooked chicken curry" yields to the 4-day cooked rule.
-  const nameOnly = governingNameRule(probe, today);
+  // the read applies (review 8 MF-B: no cooked yield, "Cooked chicken curry" is 2 days).
+  const nameOnly = governingNameRule(probe);
   if (nameOnly) shelfLifeDays = Math.min(shelfLifeDays, nameOnly.days);
   // A declared safety type in the fridge: its fridge limit (D-093).
   if (storage === 'fridge' && isSafetyFoodType(foodType)) shelfLifeDays = Math.min(shelfLifeDays, foodTypeDays(foodType));
@@ -499,6 +500,14 @@ function pastLimitError(name, clock, when, record) {
     ' Tell the user it should not be eaten if it is raw. ' + CHECK_IN_APP, { field: 'storage', code: 'past_safety_limit' });
 }
 
+// Review 8 should-fix 1: the fridge limit of the declared type a name's raw class belongs to (poultry
+// and seafood: raw-poultry / raw-seafood, 2 days; a fish-or-meat word: 2; ground, whole cuts, variety
+// meat and raw sausage: raw-meat, 3; cured: cured-meat, 3).
+const TWO_DAY_TYPE_CLASSES = ['poultry', 'seafood', 'fish-or-meat'];
+function nameClassTypeDays(safetyClass) {
+  return TWO_DAY_TYPE_CLASSES.includes(safetyClass) ? 2 : 3;
+}
+
 // update_pantry_item: correct storage and dates of one existing lot. Never changes name, amount,
 // staple flag or level. Returns unchanged:true (no write) when the values already match.
 //
@@ -545,6 +554,22 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   if (args.foodType !== undefined) {
     const conflict = foodTypeConflict(Object.assign({}, record, { storage: effectiveStorage(next) }), args.foodType, today);
     if (conflict) throw foodTypeConflictError(name, args.foodType, conflict, 'does not match it');
+    // Review 8 should-fix 1: the new type's own fridge limit is never longer than the stored type's
+    // ("raw-poultry" -> "cooked" is refused even though the name would still hold the lot to 2 days),
+    // nor than the limit of the type the name's raw class belongs to (an untyped "Chicken Curry" never
+    // becomes "cooked" or "raw-meat"; "Pork mince", ground meat, may become "raw-meat").
+    const newDays = foodTypeDays(args.foodType);
+    const storedDays = isFoodType(record.foodType) ? foodTypeDays(record.foodType) : Infinity;
+    const nameRule = unrecognizedSafetyRule(name);
+    const nameDays = nameRule ? nameClassTypeDays(nameRule.safetyClass) : Infinity;
+    if (newDays > storedDays || newDays > nameDays) {
+      const from = newDays > storedDays
+        ? 'is recorded as foodType "' + record.foodType + '" (a ' + storedDays + '-day fridge limit)'
+        : 'reads as ' + nameRule.safetyClass + ' food (at most a ' + nameDays + '-day fridge limit for its type)';
+      throw new ValidationError('food_type_conflict: "' + name + '" ' + from + ', and foodType "' + args.foodType + '" would ' +
+        (Number.isFinite(newDays) ? 'have a ' + newDays + '-day limit' : 'have no fridge limit') + '. A food type is only changed ' +
+        'from chat to one that is the same or stricter. Ask the user to check the item in the app.', { field: 'foodType', code: 'food_type_conflict' });
+    }
     next.foodType = args.foodType;
     const before = readFridgeLimit(record, today);
     const after = readFridgeLimit(next, today);
