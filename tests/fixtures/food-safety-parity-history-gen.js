@@ -68,7 +68,51 @@ for (const lot of LOTS) {
   add(lot.key + '-no-bought-date', Object.assign({}, base, { storage: 'fridge', purchaseDate: undefined, fridgeDaysUsed: 0, fridgeSince: '@0', thawMethod: 'fridge' }), 'no bought date: conflicting');
   // A printed use-by still applies on a history lot.
   add(lot.key + '-printed-passed', Object.assign({}, base, { storage: 'fridge', fridgeDaysUsed: 0, fridgeSince: '@0', thawMethod: 'fridge', dateMode: 'expiry', expiryDate: '@-1' }), 'printed use-by passed');
+
+  // TASK-103 review 1 (D-094 addendum, S3): a bought date later than fridgeSince or frozenOn is
+  // conflicting history, read by the stricter of the history and purchase-date clocks.
+  for (const [bought, since, used] of [['@-1', '@-2', 0], ['@0', '@-1', 1], ['@-1', '@-3', 0], ['@-2', '@-3', 1]]) {
+    add(lot.key + '-conflict-since' + since.slice(1) + '-bought' + bought.slice(1) + '-used' + used,
+      Object.assign({}, base, { storage: 'fridge', purchaseDate: bought, fridgeDaysUsed: used, fridgeSince: since, thawMethod: 'fridge' }),
+      'fridgeSince before the bought date: stricter clock');
+  }
+  for (const [bought, frozen, since, used] of [['@-2', '@-5', '@0', 0], ['@-1', '@-4', '@-1', 0], ['@-3', '@-4', '@0', 1], ['@-1', '@-1', '@0', 0]]) {
+    add(lot.key + '-conflict-frozen' + frozen.slice(1) + '-bought' + bought.slice(1) + '-since' + since.slice(1) + '-used' + used,
+      Object.assign({}, base, { storage: 'fridge', purchaseDate: bought, fridgeDaysUsed: used, fridgeSince: since, frozenOn: frozen, thawMethod: 'fridge' }),
+      frozen < bought ? 'frozenOn before the bought date: stricter clock' : 'frozenOn on the bought date: not conflicting');
+  }
+  add(lot.key + '-conflict-quick', Object.assign({}, base, { storage: 'fridge', purchaseDate: '@0', fridgeDaysUsed: 0, fridgeSince: '@-1', thawMethod: 'cold-water' }), 'conflicting and quick thaw');
+
+  // TASK-103 review 1: a chat-frozen lot the app moved back to the fridge (fridgeDaysUsed and frozenOn,
+  // no fridgeSince) never reads fewer days than recorded plus the days since its recorded freeze.
+  for (const [bought, frozen, used] of [['@0', '@0', 2], ['@-1', '@-1', 1], ['@-1', '@-1', 0], ['@0', null, 1], ['@-2', '@-1', 3], ['@-3', '@-1', 1]]) {
+    const fields = { storage: 'fridge', purchaseDate: bought, fridgeDaysUsed: used };
+    if (frozen) fields.frozenOn = frozen;
+    add(lot.key + '-app-thawed-bought' + bought.slice(1) + (frozen ? '-frozen' + frozen.slice(1) : '-no-frozenOn') + '-used' + used,
+      Object.assign({}, base, fields), 'moved back to the fridge in the app: recorded days count');
+  }
+
+  // TASK-103 review 1 (MF-3): a lot refrozen (in the app) after a cold-water or microwave thaw.
+  for (const method of METHODS) {
+    for (const [key, fields] of Object.entries({
+      'no-frozenOn': { fridgeDaysUsed: 0, fridgeSince: '@-3' },
+      'no-frozenOn-thawed-today': { fridgeDaysUsed: 1, fridgeSince: '@0' },
+      'no-used': { fridgeSince: '@-3' },
+      'frozenOn-same-day': { fridgeDaysUsed: 0, fridgeSince: '@-3', frozenOn: '@-3' },
+      'frozenOn-later': { fridgeDaysUsed: 1, fridgeSince: '@-3', frozenOn: '@-2' },
+      'frozenOn-earlier': { fridgeDaysUsed: 0, fridgeSince: '@-3', frozenOn: '@-6' },
+      'since-invalid': { fridgeDaysUsed: 0, fridgeSince: '2026-02-30' },
+      'no-since': { fridgeDaysUsed: 0 }
+    })) {
+      add(lot.key + '-refrozen-' + method + '-' + key, Object.assign({}, base, { storage: 'freezer', thawMethod: method }, fields),
+        'in the freezer after a ' + method + ' thaw');
+    }
+  }
+  // Thawed again in the app (back in the fridge, old fridgeSince): the quick thaw ended long ago.
+  add(lot.key + '-refrozen-cold-water-app-thawed', Object.assign({}, base, { storage: 'fridge', thawMethod: 'cold-water', fridgeDaysUsed: 0, fridgeSince: '@-3' }), 'app thawed it again');
 }
+// Not a fridge safety lot: a quick-thaw history in the freezer changes nothing.
+add('eggs-refrozen-quick', { name: 'Eggs', category: 'Protein', storage: 'freezer', quantity: 6, unit: 'pieces', shelfLifeDays: 35, purchaseDate: '@-10', fridgeDaysUsed: 0, fridgeSince: '@-3', thawMethod: 'microwave' }, 'no fridge limit, freezer');
 // Not a fridge safety lot: history moves only the estimate's start (fridge storage), nothing else.
 add('eggs-history-fridge', { name: 'Eggs', category: 'Protein', storage: 'fridge', quantity: 6, unit: 'pieces', shelfLifeDays: 35, purchaseDate: '@-60', fridgeDaysUsed: 2, fridgeSince: '@-1', thawMethod: 'cold-water' }, 'no fridge limit');
 add('garlic-history-freezer', { name: 'Garlic (Bawang)', category: 'Vegetable', storage: 'freezer', quantity: 1, unit: 'g', shelfLifeDays: 90, purchaseDate: '@-60', fridgeDaysUsed: 9, frozenOn: '@-10' }, 'no fridge limit, freezer');

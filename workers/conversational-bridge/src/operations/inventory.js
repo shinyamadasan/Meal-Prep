@@ -11,7 +11,7 @@
 // record the shared rule cannot read (not an object, or a name/category that is not text) is
 // `invalid`: reads flag it as invalid-record and every write refuses it, never guessing.
 import { InsufficientStockError, NotFoundError, ValidationError } from '../errors.js';
-import { hasFridgeDaysUsed, stricterNameClock } from './nameSafety.js';
+import { fridgeClock, hasFridgeDaysUsed, stricterNameClock } from './nameSafety.js';
 import { convertQuantity, INVENTORY_UNITS } from './quantity.js';
 // Shared food-safety rules (TASK-091, D-090): defines globalThis.MealPrepFoodSafety, the same rules
 // the app uses. The get_inventory safety verdict (TASK-092), add_stock's merge gate (TASK-094) and
@@ -145,7 +145,8 @@ export function useSoonLabel(daysLeft) {
 // D-094 (TASK-103): every clock counts days the shared way (storage history when the lot carries a
 // complete one, else the bought date), so for a chat-thawed lot this verdict is the app's verdict
 // combined with the name / declared-type clocks, strictest wins. A lot whose fridgeDaysUsed already
-// reaches the strictest limit is expired (unsafe-before-freeze) wherever it is stored. The label of a
+// goes past the strictest limit is expired (unsafe-before-freeze) wherever it is stored, and so is a
+// raw lot refrozen after a cold-water or microwave thaw (refrozen-after-quick-thaw). The label of a
 // fridge lot with storage history says why it has the days it has.
 export function pantrySafety(record, today) {
   requireHouseholdDay(today);
@@ -163,9 +164,19 @@ export function pantrySafety(record, today) {
     if (storage === 'fridge') {
       nameClock = stricterNameClock(p, today);
       if (fridge || nameClock) history = FoodSafety.pantryFridgeHistory(p, today);
-    } else if (hasFridgeDaysUsed(p)) {
-      const asFridge = stricterNameClock(Object.assign({}, p, { storage: 'fridge' }), today);
+    } else if (hasFridgeDaysUsed(p) || FoodSafety.pantryRefrozenAfterQuickThaw(p)) {
+      const asFridgeLot = Object.assign({}, p, { storage: 'fridge' });
+      const asFridge = stricterNameClock(asFridgeLot, today);
       if (asFridge && asFridge.unsafeBeforeFreeze) nameClock = asFridge;
+      else if (FoodSafety.pantryRefrozenAfterQuickThaw(p)) {
+        // D-094 addendum (review MF-3): a raw lot refrozen after a cold-water or microwave thaw is not
+        // usable, also for a name only the bridge's name or type clock places.
+        const clock = fridgeClock(asFridgeLot, today);
+        if (clock && clock.safetyClass !== 'cooked-leftover') {
+          nameClock = Object.assign({}, clock, { refrozenAfterQuickThaw: true,
+            daysLeft: clock.daysLeft == null ? null : Math.min(clock.daysLeft, -1) });
+        }
+      }
     }
   } catch {
     // A record the shared rules cannot read is unknown, never usable; it must not hide the rest.
@@ -179,10 +190,11 @@ export function pantrySafety(record, today) {
   let daysLeft = signal.daysLeft == null ? null : signal.daysLeft;
   let kind = signal.kind;
   if (nameClock && kind !== 'unknown') {
-    if (nameClock.daysLeft == null || nameClock.daysLeft < 0 || nameClock.unsafeBeforeFreeze) {
+    if (nameClock.daysLeft == null || nameClock.daysLeft < 0 || nameClock.unsafeBeforeFreeze || nameClock.refrozenAfterQuickThaw) {
       if (kind !== 'expired' || !signal.safety) {
         signal = Object.assign({}, signal, {
-          safety: nameClock.unsafeBeforeFreeze ? 'unsafe-before-freeze' : (nameClock.daysLeft == null ? 'unknown-date' : 'past-limit'),
+          safety: nameClock.unsafeBeforeFreeze ? 'unsafe-before-freeze'
+            : (nameClock.refrozenAfterQuickThaw ? 'refrozen-after-quick-thaw' : (nameClock.daysLeft == null ? 'unknown-date' : 'past-limit')),
           limitDays: nameClock.limitDays,
           safetyClass: nameClock.safetyClass
         });
@@ -221,6 +233,9 @@ export function pantrySafety(record, today) {
     } else if (signal.safety === 'unsafe-before-freeze') {
       reason = 'unsafe-before-freeze';
       label = 'Used up its safe fridge time before it was frozen - do not use (' + signal.safetyClass + ', ' + signal.limitDays + '-day limit)';
+    } else if (signal.safety === 'refrozen-after-quick-thaw') {
+      reason = 'refrozen-after-quick-thaw';
+      label = 'Refrozen raw after a cold-water or microwave thaw - do not use (' + signal.safetyClass + ', ' + signal.limitDays + '-day limit)';
     } else if (signal.safety === 'past-limit') {
       reason = 'past-safety-limit';
       label = 'Past safe fridge time - do not use (' + signal.safetyClass + ', ' + signal.limitDays + '-day limit)';
@@ -262,7 +277,8 @@ function historyNote(history) {
       ': cook it that day, never refreeze it raw)';
   }
   return ' (in the fridge since ' + since + ' after ' + history.fridgeDaysUsed + ' fridge day' +
-    (history.fridgeDaysUsed === 1 ? '' : 's') + ' before freezing)';
+    (history.fridgeDaysUsed === 1 ? '' : 's') + ' before freezing' +
+    (history.conflict ? '; its bought date is later than its storage history, so the stricter count is used' : '') + ')';
 }
 
 // "Fridge" (any case, surrounding spaces) is the fridge for the safety verdict only; nothing else is

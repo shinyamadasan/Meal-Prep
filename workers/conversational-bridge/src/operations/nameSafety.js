@@ -455,7 +455,7 @@ export function governingNameRule(record) {
 // 7 MF-1: writes and reads agree). `fromName` says the name words set the clock.
 // D-094 (TASK-103): the days are counted by the shared clock (MealPrepFoodSafety.pantryFridgeClock):
 // storage history when the lot carries a complete one, else the bought date; a lot whose
-// fridgeDaysUsed reaches the limit is unsafe before freezing (`unsafeBeforeFreeze`, expired).
+// fridgeDaysUsed goes past the limit is unsafe before freezing (`unsafeBeforeFreeze`, expired).
 export function stricterNameClock(record, today) {
   const shared = fridgeRuleFor(record, today);
   let rule = governingNameRule(record);

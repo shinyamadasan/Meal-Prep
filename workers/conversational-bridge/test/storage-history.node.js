@@ -149,10 +149,10 @@ test('shared clock: complete history counts fridgeDaysUsed plus the days since f
   assert.equal(FoodSafety.pantryDaysLeft(p, TODAY), 0);
 });
 
-test('shared clock: fridgeDaysUsed at the limit is expired (unsafe-before-freeze) in the fridge, the freezer and with incomplete history', () => {
+test('shared clock: fridgeDaysUsed past the limit is expired (unsafe-before-freeze) in the fridge, the freezer and with incomplete history', () => {
   for (const extra of [
-    { storage: 'fridge', fridgeDaysUsed: 2, fridgeSince: TODAY, thawMethod: 'fridge' },
-    { storage: 'freezer', fridgeDaysUsed: 2, frozenOn: DAY(-3) },
+    { storage: 'fridge', fridgeDaysUsed: 3, fridgeSince: TODAY, thawMethod: 'fridge' },
+    { storage: 'freezer', fridgeDaysUsed: 3, frozenOn: DAY(-3) },
     { storage: 'fridge', fridgeDaysUsed: 3 }
   ]) {
     const p = lot('c', 'Chicken Breast', Object.assign({ purchaseDate: DAY(-1) }, extra));
@@ -164,6 +164,18 @@ test('shared clock: fridgeDaysUsed at the limit is expired (unsafe-before-freeze
   }
   // One day below the limit, frozen: not expired by history (frozen food is quality only).
   assert.equal(FoodSafety.pantryLotAvailable(lot('c', 'Chicken Breast', { storage: 'freezer', fridgeDaysUsed: 1, frozenOn: TODAY }), TODAY), true);
+  // D-094 addendum (S2): exactly the limit is not past it. Frozen on the last usable day: usable in
+  // the freezer, and 0 days left (use today) on the thaw day; expired the day after.
+  const atLimit = lot('c', 'Chicken Breast', { storage: 'freezer', purchaseDate: DAY(-10), fridgeDaysUsed: 2, frozenOn: DAY(-8) });
+  assert.equal(FoodSafety.pantryLotAvailable(atLimit, TODAY), true);
+  assert.equal(FoodSafety.pantryDateSignal(atLimit, TODAY).safety, undefined);
+  const thawedAtLimit = Object.assign({}, atLimit, { storage: 'fridge', fridgeSince: TODAY, thawMethod: 'fridge' });
+  delete thawedAtLimit.frozenOn;
+  assert.equal(FoodSafety.pantryDateSignal(thawedAtLimit, TODAY).daysLeft, 0);
+  assert.equal(FoodSafety.pantryLotAvailable(thawedAtLimit, TODAY), true);
+  assert.equal(FoodSafety.pantryDateSignal(thawedAtLimit, DAY(1)).safety, 'past-limit');
+  assert.equal(FoodSafety.pantryFridgeClock(thawedAtLimit, 2, TODAY).unsafeBeforeFreeze, false);
+  assert.equal(FoodSafety.pantryFridgeClock(Object.assign({}, thawedAtLimit, { fridgeDaysUsed: 3 }), 2, TODAY).unsafeBeforeFreeze, true);
 });
 
 test('shared clock: a cold-water or microwave thaw is usable on fridgeSince only', () => {
@@ -189,7 +201,6 @@ test('shared clock: incomplete, invalid or conflicting history falls back to the
     { fridgeDaysUsed: '0', fridgeSince: TODAY },
     { fridgeDaysUsed: 0, fridgeSince: DAY(1) },
     { fridgeDaysUsed: 0, fridgeSince: '2026-02-30' },
-    { fridgeDaysUsed: 0, fridgeSince: DAY(-11) },
     { fridgeDaysUsed: 0, fridgeSince: TODAY, thawMethod: 'sun' },
     { fridgeDaysUsed: 0 }
   ]) {
@@ -201,6 +212,25 @@ test('shared clock: incomplete, invalid or conflicting history falls back to the
   // No bought date: never a history read.
   const undated = lot('c', 'Chicken Breast', { purchaseDate: undefined, fridgeDaysUsed: 0, fridgeSince: TODAY, thawMethod: 'fridge' });
   assert.equal(FoodSafety.pantryDateSignal(undated, TODAY).safety, 'unknown-date');
+});
+
+test('shared clock (S3): a bought date later than fridgeSince or frozenOn reads the stricter of the history and bought-date clocks', () => {
+  // fridgeSince 2 days ago, bought yesterday: the history (2 days) is stricter than the bought date (1).
+  const since = lot('c', 'Chicken Breast', { purchaseDate: DAY(-1), fridgeDaysUsed: 0, fridgeSince: DAY(-2), thawMethod: 'fridge' });
+  assert.equal(FoodSafety.pantryFridgeHistory(since, TODAY).conflict, true);
+  assert.equal(FoodSafety.pantryFridgeSafety(since, TODAY).daysLeft, 0, 'not the bought-date clock\'s 1');
+  assert.equal(FoodSafety.pantryDaysLeft(since, TODAY), 0, 'the estimate counts from the earlier start too');
+  // frozenOn 5 days ago, bought 2 days ago, thawed today: the bought date (2 days) is stricter than the history (0).
+  const frozen = lot('c', 'Chicken Breast', { purchaseDate: DAY(-2), fridgeDaysUsed: 0, frozenOn: DAY(-5), fridgeSince: TODAY, thawMethod: 'fridge' });
+  assert.equal(FoodSafety.pantryFridgeHistory(frozen, TODAY).daysUsed, 2);
+  assert.equal(FoodSafety.pantryFridgeSafety(frozen, TODAY).daysLeft, 0, 'not the history\'s 2');
+  // A conflicting quick thaw is still usable on its thaw day only (it used to read 2 days by purchase).
+  const quick = lot('c', 'Chicken Breast', { purchaseDate: TODAY, fridgeDaysUsed: 0, fridgeSince: DAY(-1), thawMethod: 'cold-water' });
+  assert.equal(FoodSafety.pantryLotAvailable(quick, TODAY), false);
+  // Not conflicting: frozen on the bought day. The history clock alone.
+  const same = lot('c', 'Chicken Breast', { purchaseDate: DAY(-1), fridgeDaysUsed: 0, frozenOn: DAY(-1), fridgeSince: TODAY, thawMethod: 'fridge' });
+  assert.equal(FoodSafety.pantryFridgeHistory(same, TODAY).conflict, undefined);
+  assert.equal(FoodSafety.pantryFridgeSafety(same, TODAY).daysLeft, 2);
 });
 
 // ── add_pantry_item into the freezer (D-094 item 4) ────────────────────────────────────────
@@ -239,14 +269,22 @@ test('freeze: the fridge stint is added to fridgeDaysUsed, frozenOn is today, fr
   assert.deepEqual(first.item.storageHistory, { fridgeDaysUsed: 1, fridgeSince: null, frozenOn: TODAY, thawMethod: null });
   assert.equal(stored(b, 'c1').purchaseDate, DAY(-1));
   assert.equal(first.item.safety.usable, true);
-  // A thawed lot refrozen: 1 before + 1 since the thaw.
+  // A thawed lot refrozen: 1 before + 1 since the thaw = the 2-day limit, not past it (S2): usable.
   ok(await b.call('update_pantry_item', { ingredientId: 'c2', storage: 'freezer' }));
   const c2 = stored(b, 'c2');
   assert.equal(c2.fridgeDaysUsed, 2);
   assert.equal(c2.frozenOn, TODAY);
   assert.equal('fridgeSince' in c2, false);
   assert.equal(c2.purchaseDate, DAY(-20));
-  // It used up its 2 days before this freeze: expired in the freezer too, and after any thaw.
+  assert.equal((await safetyOf(b, 'c2')).usable, true);
+  // Thawed again today: 0 days left. Refrozen the same day: the thawed stint counts 1 day (S1), so
+  // 3 days are used: expired in the freezer too, and after any thaw.
+  b.setDay(3);
+  const thawed = ok(await b.call('update_pantry_item', { ingredientId: 'c2', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }));
+  assert.equal(thawed.item.safety.daysLeft, 0);
+  assert.equal(thawed.item.safety.usable, true);
+  ok(await b.call('update_pantry_item', { ingredientId: 'c2', storage: 'freezer' }));
+  assert.equal(stored(b, 'c2').fridgeDaysUsed, 3);
   const read = await safetyOf(b, 'c2');
   assert.equal(read.status, 'expired');
   assert.equal(read.reason, 'unsafe-before-freeze');
@@ -256,7 +294,7 @@ test('freeze: the fridge stint is added to fridgeDaysUsed, frozenOn is today, fr
 test('expired_cannot_freeze: a lot past its limit, past its use-by or unsafe before an earlier freeze is refused', async () => {
   const b = bridge(seed(lot('past', 'Chicken Breast', { purchaseDate: DAY(-3) }),
     lot('useby', 'Chicken Breast', { dateMode: 'expiry', expiryDate: DAY(-1) }),
-    lot('used', 'Chicken Breast', { purchaseDate: DAY(-10), fridgeDaysUsed: 2, fridgeSince: TODAY, thawMethod: 'fridge' }),
+    lot('used', 'Chicken Breast', { purchaseDate: DAY(-10), fridgeDaysUsed: 3, fridgeSince: TODAY, thawMethod: 'fridge' }),
     lot('typed', 'Item X2', { foodType: 'raw-poultry', purchaseDate: DAY(-3) })));
   for (const id of ['past', 'useby', 'used', 'typed']) {
     const why = await updateRefused(b, { ingredientId: id, storage: 'freezer' }, 'expired_cannot_freeze');
@@ -326,7 +364,7 @@ test('thaw: bought_date_not_thaw, a future thaw day and a thaw before frozenOn o
   await updateRefused(b2, { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }, /thaw/);
 });
 
-test('thaw: recorded freezing history is kept; a larger user count is taken (stricter), never a smaller one', async () => {
+test('thaw: recorded freezing history is kept; a larger user count is taken (stricter); a smaller one never lowers it', async () => {
   const b = bridge(seed(lot('f', 'Pork Chop', { storage: 'freezer', shelfLifeDays: 3, purchaseDate: DAY(-10), fridgeDaysUsed: 1, frozenOn: DAY(-8) }),
     lot('g', 'Pork Chop', { storage: 'freezer', shelfLifeDays: 3, purchaseDate: DAY(-10), fridgeDaysUsed: 1, frozenOn: DAY(-8) })));
   ok(await b.call('update_pantry_item', { ingredientId: 'f', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }));
@@ -354,12 +392,40 @@ test('freeze-thaw cycles never extend fridge time: total fridge days reach the l
   ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }));
   b.setDay(21);
   assert.equal((await safetyOf(b, 'c')).daysLeft, 0, 'day 2 of 2');
-  ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'freezer' }));          // 2 fridge days: used up
-  assert.equal((await safetyOf(b, 'c')).reason, 'unsafe-before-freeze');
+  ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'freezer' }));          // 2 fridge days: the limit
+  assert.equal((await safetyOf(b, 'c')).usable, true, 'at the limit, not past it (S2)');
   b.setDay(40);
   const back = ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }));
-  assert.equal(back.item.safety.status, 'expired');
-  assert.equal(back.item.safety.reason, 'unsafe-before-freeze');
+  assert.equal(back.item.safety.daysLeft, 0, 'use it today');
+  // Refrozen the same day: the thawed stint counts 1 day (S1): 3 > 2, used up.
+  ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'freezer' }));
+  assert.equal(stored(b, 'c').fridgeDaysUsed, 3);
+  assert.equal((await safetyOf(b, 'c')).reason, 'unsafe-before-freeze');
+  b.setDay(60);
+  const again = ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }));
+  assert.equal(again.item.safety.status, 'expired');
+  assert.equal(again.item.safety.reason, 'unsafe-before-freeze');
+  assert.equal(stored(b, 'c').purchaseDate, TODAY);
+});
+
+test('S1: same-day thaw -> refreeze cycles each add a day; bought and frozen the same day adds 0', async () => {
+  const b = bridge(seed(lot('c', 'Pork Chop', { shelfLifeDays: 3, purchaseDate: TODAY })));
+  ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'freezer' }));
+  assert.equal(stored(b, 'c').fridgeDaysUsed, 0, 'bought and frozen today: 0');
+  // 3-day limit: thawed after 0, 1, 2 and 3 used days it is usable (3 = the limit, 0 left); a 4th
+  // refreeze makes 4 > 3.
+  for (let cycle = 1; cycle <= 5; cycle += 1) {
+    const thawed = ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }));
+    assert.equal(thawed.item.safety.usable, cycle <= 4, 'cycle ' + cycle + ': ' + (cycle - 1) + ' days used');
+    assert.equal(thawed.item.safety.daysLeft, cycle <= 4 ? 4 - cycle : thawed.item.safety.daysLeft);
+    if (cycle === 5) {
+      assert.equal(thawed.item.safety.reason, 'unsafe-before-freeze');
+      await updateRefused(b, { ingredientId: 'c', storage: 'freezer' }, 'expired_cannot_freeze', 'cycle 5');
+      break;
+    }
+    ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'freezer' }));
+    assert.equal(stored(b, 'c').fridgeDaysUsed, cycle, 'cycle ' + cycle);
+  }
   assert.equal(stored(b, 'c').purchaseDate, TODAY);
 });
 
@@ -392,19 +458,23 @@ test('undo restores every history field exactly; a replay writes nothing; a stal
   assert.equal(c.storage, 'fridge');
 });
 
-test('freezing on the last usable fridge day uses up the limit: it reads unsafe-before-freeze, and undoing that freeze is refused', async () => {
-  // Recorded for review (README "Known edge"): fridgeDaysUsed = limit is expired (D-094 item 3), so the
-  // freezer read is stricter than the fridge read it replaced; the undo would read safer and is refused.
-  const b = bridge(seed(lot('c', 'Chicken Breast', { purchaseDate: DAY(-2) })));
+test('S2: freezing on the last usable fridge day is allowed; the lot reads 0 left on its thaw day; that freeze can be undone', async () => {
+  const b = bridge(seed(lot('c', 'Chicken Breast', { purchaseDate: DAY(-2) }), lot('d', 'Chicken Breast', { purchaseDate: DAY(-2) })));
   assert.equal((await safetyOf(b, 'c')).usable, true, 'day 2 of 2 in the fridge');
   const freezeId = nextId('freeze');
   const frozen = ok(await b.raw('update_pantry_item', { requestId: freezeId, expectedRevision: 5, ingredientId: 'c', storage: 'freezer' }));
   assert.equal(frozen.item.storageHistory.fridgeDaysUsed, 2);
-  assert.equal(frozen.item.safety.reason, 'unsafe-before-freeze');
-  const before = b.snapshot();
-  const message = await b.raw('undo_request', { requestId: freezeId, undoRequestId: nextId('undo'), expectedRevision: 6 });
-  assert.match(text(message), /^unsafe_restore: /);
-  assert.equal(b.snapshot(), before);
+  assert.equal(frozen.item.safety.usable, true);
+  ok(await b.raw('undo_request', { requestId: freezeId, undoRequestId: nextId('undo'), expectedRevision: 6 }));
+  assert.equal(stored(b, 'c').storage, 'fridge');
+  assert.equal(HISTORY_FIELDS.some((key) => key in stored(b, 'c')), false);
+  ok(await b.call('update_pantry_item', { ingredientId: 'd', storage: 'freezer' }));
+  b.setDay(9);
+  const thawed = ok(await b.call('update_pantry_item', { ingredientId: 'd', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }));
+  assert.equal(thawed.item.safety.daysLeft, 0);
+  assert.equal(thawed.item.safety.usable, true);
+  b.setDay(10);
+  assert.equal((await safetyOf(b, 'd')).reason, 'past-safety-limit');
 });
 
 test('undo of a cold-water thaw is refused (it would refreeze raw food); nothing written', async () => {
@@ -417,6 +487,128 @@ test('undo of a cold-water thaw is refused (it would refreeze raw food); nothing
   assert.equal(b.snapshot(), before);
 });
 
+// ── TASK-103 STRICT review 1 (D-094 addendum) ──────────────────────────────────────────────
+
+// An undo_request refusal: unsafe_restore, nothing written, no commit, the undoRequestId unspent.
+async function undoRefused(b, requestId, pattern) {
+  const undoRequestId = nextId('undo');
+  const before = b.snapshot();
+  const commits = b.commits();
+  const message = await b.raw('undo_request', { requestId, undoRequestId, expectedRevision: b.fake.store.fields.version });
+  assert.match(text(message), /^unsafe_restore: /);
+  if (pattern) assert.match(text(message), pattern);
+  assert.equal(b.commits(), commits, 'undo refused: no commit');
+  assert.equal(b.snapshot(), before, 'undo refused: nothing written');
+  assert.equal(b.fake.requests.has(undoRequestId), false, 'undo refused: undoRequestId unspent');
+  return text(message);
+}
+
+test('MF-1: undoing a thaw after fridge days have passed since it is refused; a same-day undo still works', async () => {
+  // Chicken Breast frozen D-20 (bought that day), thawed in the fridge on D0. Undo on D2 would put it
+  // back in the freezer with 0 days used, so a re-thaw on D2 would read usable through D4.
+  const frozen = lot('f', 'Chicken Breast', { storage: 'freezer', purchaseDate: DAY(-20), fridgeDaysUsed: 0, frozenOn: DAY(-20) });
+  const b = bridge(seed(frozen));
+  const thawId = nextId('thaw');
+  ok(await b.raw('update_pantry_item', { requestId: thawId, expectedRevision: 5, ingredientId: 'f', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }));
+  b.setDay(2);
+  const why = await undoRefused(b, thawId, /in the fridge since 2026-11-27/);
+  assert.match(why, /Ask the user where it is now/);
+  assert.match(why, /update_pantry_item storage "freezer"/);
+  // The way chat records a real refreeze: the 2 fridge days are counted.
+  ok(await b.call('update_pantry_item', { ingredientId: 'f', storage: 'freezer' }));
+  assert.equal(stored(b, 'f').fridgeDaysUsed, 2);
+
+  // A thaw recorded today with yesterday's thaw day: fridge days have passed since it, refused too.
+  const b2 = bridge(seed(frozen));
+  const lateId = nextId('thaw');
+  ok(await b2.raw('update_pantry_item', { requestId: lateId, expectedRevision: 5, ingredientId: 'f', storage: 'fridge', thawMethod: 'fridge', thawedOn: DAY(-1) }));
+  await undoRefused(b2, lateId, /since 2026-11-26/);
+
+  // Same day: the mistaken thaw is undone exactly.
+  const b3 = bridge(seed(frozen));
+  const sameId = nextId('thaw');
+  ok(await b3.raw('update_pantry_item', { requestId: sameId, expectedRevision: 5, ingredientId: 'f', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }));
+  ok(await b3.raw('undo_request', { requestId: sameId, undoRequestId: nextId('undo'), expectedRevision: 6 }));
+  assert.deepEqual(stored(b3, 'f'), Object.assign({}, frozen, { updatedAt: new Date(CLOCK_MS).toISOString() }));
+  // The unit rule itself (both sides of the boundary).
+  const current = lot('f', 'Chicken Breast', { purchaseDate: DAY(-20), fridgeDaysUsed: 0, fridgeSince: DAY(-1), thawMethod: 'fridge' });
+  assert.match(pantryItems.unsafeRestoreReason(current, frozen, TODAY), /since 2026-11-26/);
+  assert.equal(pantryItems.unsafeRestoreReason(Object.assign({}, current, { fridgeSince: TODAY }), frozen, TODAY), null);
+});
+
+test('MF-2: a chat-thawed lot refrozen in the app keeps its recorded days; the user\'s count for the unrecorded stint is added', async () => {
+  // The app refroze a chat-thawed lot: fridgeDaysUsed and fridgeSince stay, no frozenOn.
+  const appRefrozen = lot('r', 'Chicken Breast', { storage: 'freezer', purchaseDate: DAY(-10), fridgeDaysUsed: 1, fridgeSince: DAY(-5), thawMethod: 'fridge' });
+  const b = bridge(seed(appRefrozen, Object.assign({}, appRefrozen, { id: 'r2' }), Object.assign({}, appRefrozen, { id: 'r3' })));
+  const why = await updateRefused(b, { ingredientId: 'r', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }, 'needs_storage_history');
+  assert.match(why, /was thawed on 2026-11-22/);
+  assert.match(why, /went back into the freezer in the app/);
+  assert.match(why, /Ask the user how many days it was in the fridge after it was thawed on 2026-11-22 before it went back into the freezer/);
+  // The count cannot run past the thaw, nor the thaw be before the earlier thaw.
+  await updateRefused(b, { ingredientId: 'r', storage: 'fridge', thawMethod: 'fridge', thawedToday: true, fridgeDaysBeforeFreeze: 6 }, 'needs_storage_history');
+  await updateRefused(b, { ingredientId: 'r', storage: 'fridge', thawMethod: 'fridge', thawedOn: DAY(-6), fridgeDaysBeforeFreeze: 0 }, /^The thaw day 2026-11-21 is before the day it was last thawed \(2026-11-22\)/);
+  // The user says 0: the recorded day stays and the thawed stint counts at least 1 (S1): 2 used, 0 left.
+  const zero = ok(await b.call('update_pantry_item', { ingredientId: 'r', storage: 'fridge', thawMethod: 'fridge', thawedToday: true, fridgeDaysBeforeFreeze: 0 }));
+  assert.equal(stored(b, 'r').fridgeDaysUsed, 2, 'never lowered to the user\'s 0');
+  assert.equal(zero.item.safety.daysLeft, 0);
+  // The user says 2: 1 + 2 = 3 > 2, expired before freezing.
+  const two = ok(await b.call('update_pantry_item', { ingredientId: 'r2', storage: 'fridge', thawMethod: 'fridge', thawedToday: true, fridgeDaysBeforeFreeze: 2 }));
+  assert.equal(stored(b, 'r2').fridgeDaysUsed, 3);
+  assert.equal(two.item.safety.reason, 'unsafe-before-freeze');
+  assert.equal(stored(b, 'r2').purchaseDate, DAY(-10));
+  // Recorded days with neither date: the user's count is added too.
+  const bare = lot('n', 'Pork Chop', { storage: 'freezer', shelfLifeDays: 3, purchaseDate: DAY(-10), fridgeDaysUsed: 2 });
+  const b2 = bridge(seed(bare));
+  await updateRefused(b2, { ingredientId: 'n', storage: 'fridge', thawMethod: 'fridge', thawedToday: true }, 'needs_storage_history');
+  ok(await b2.call('update_pantry_item', { ingredientId: 'n', storage: 'fridge', thawMethod: 'fridge', thawedToday: true, fridgeDaysBeforeFreeze: 1 }));
+  assert.equal(stored(b2, 'n').fridgeDaysUsed, 3);
+});
+
+test('MF-3: raw food refrozen (in the app) after a cold-water or microwave thaw reads not usable and is never thawed again from chat', async () => {
+  for (const method of ['cold-water', 'microwave']) {
+    // Chat thawed it by `method` on D-3; the app put it back in the freezer the same day.
+    const raw = lot('q', 'Chicken Breast', { storage: 'freezer', purchaseDate: DAY(-20), fridgeDaysUsed: 0, fridgeSince: DAY(-3), thawMethod: method });
+    const typed = lot('t', 'Item X5', { foodType: 'raw-poultry', storage: 'freezer', purchaseDate: DAY(-20), fridgeDaysUsed: 0, fridgeSince: DAY(-3), thawMethod: method });
+    const dish = lot('d', 'Leftover Adobo', { category: '', foodType: 'cooked', shelfLifeDays: 4, storage: 'freezer', purchaseDate: DAY(-20), fridgeDaysUsed: 0, fridgeSince: DAY(-3), thawMethod: method });
+    const b = bridge(seed(raw, typed, dish));
+    for (const id of ['q', 't']) {
+      const read = await safetyOf(b, id);
+      assert.equal(read.status, 'expired', method + ' ' + id);
+      assert.equal(read.reason, 'refrozen-after-quick-thaw', method + ' ' + id);
+      assert.equal(read.usable, false, method + ' ' + id);
+      assert.match(read.label, /Refrozen raw after a cold-water or microwave thaw - do not use/);
+      // Refused before the method is asked for, and with every method.
+      for (const thawMethod of [undefined, 'fridge', 'cold-water', 'microwave']) {
+        const args = { ingredientId: id, storage: 'fridge', thawedToday: true };
+        if (thawMethod) args.thawMethod = thawMethod;
+        const why = await updateRefused(b, args, 'refrozen_after_quick_thaw', method + ' ' + id + ' ' + thawMethod);
+        assert.match(why, /never refrozen raw/);
+        assert.match(why, /Tell the user/);
+      }
+    }
+    assert.equal(FoodSafety.pantryLotAvailable(raw, TODAY), false, 'the app reads it the same way');
+    assert.equal(FoodSafety.pantryDateSignal(raw, TODAY).safety, 'refrozen-after-quick-thaw');
+    // A cooked dish may be refrozen after a quick thaw; it thaws normally.
+    assert.equal((await safetyOf(b, 'd')).usable, true, method + ' dish');
+    const dishThawed = ok(await b.call('update_pantry_item', { ingredientId: 'd', storage: 'fridge', thawMethod: 'fridge', thawedToday: true, fridgeDaysBeforeFreeze: 0 }), method + ' dish');
+    assert.equal(dishThawed.item.storageHistory.fridgeDaysUsed, 1, method + ' dish: the unrecorded thawed stint counts 1');
+  }
+  // A quick-thaw lot that chat itself froze later (a cooked dish: frozenOn after fridgeSince) is not flagged by the fields.
+  assert.equal(FoodSafety.pantryRefrozenAfterQuickThaw({ storage: 'freezer', thawMethod: 'cold-water', fridgeSince: DAY(-3), frozenOn: DAY(-2) }), false);
+  assert.equal(FoodSafety.pantryRefrozenAfterQuickThaw({ storage: 'freezer', thawMethod: 'cold-water', fridgeSince: DAY(-3), frozenOn: DAY(-3) }), true);
+  assert.equal(FoodSafety.pantryRefrozenAfterQuickThaw({ storage: 'freezer', thawMethod: 'fridge', fridgeSince: DAY(-3) }), false);
+});
+
+test('S3: freezing a lot with conflicting history counts the stricter days', async () => {
+  // Bought yesterday, but recorded in the fridge since 2 days ago: 2 days used, not 1.
+  const b = bridge(seed(lot('c', 'Pork Chop', { shelfLifeDays: 3, purchaseDate: DAY(-1), fridgeDaysUsed: 0, fridgeSince: DAY(-2), thawMethod: 'fridge' })));
+  const read = await safetyOf(b, 'c');
+  assert.equal(read.daysLeft, 1);
+  assert.match(read.label, /bought date is later than its storage history, so the stricter count is used/);
+  ok(await b.call('update_pantry_item', { ingredientId: 'c', storage: 'freezer' }));
+  assert.equal(stored(b, 'c').fridgeDaysUsed, 2);
+});
+
 // ── Reads: bridge = shared, combined with the name / type clocks ───────────────────────────
 
 test('get_inventory: a history lot reads as the shared rules read it; the name and type clocks still win when stricter', async () => {
@@ -426,7 +618,7 @@ test('get_inventory: a history lot reads as the shared rules read it; the name a
   // A typed name the shared rules do not know: the 2-day type clock, counted by history.
   const typed = lot('t', 'Item X3', { foodType: 'raw-seafood', purchaseDate: DAY(-30), fridgeDaysUsed: 0, fridgeSince: DAY(-1), thawMethod: 'fridge' });
   // Frozen, typed, used up before freezing: expired by the type clock in the freezer.
-  const frozenTyped = lot('z', 'Item X4', { foodType: 'raw-poultry', storage: 'freezer', purchaseDate: DAY(-30), fridgeDaysUsed: 2, frozenOn: DAY(-20) });
+  const frozenTyped = lot('z', 'Item X4', { foodType: 'raw-poultry', storage: 'freezer', purchaseDate: DAY(-30), fridgeDaysUsed: 3, frozenOn: DAY(-20) });
   // Moved back to the fridge in the app (no fridgeSince): the bought-date clock.
   const appThawed = lot('a', 'Chicken Breast', { purchaseDate: DAY(-30), fridgeDaysUsed: 0 });
   const b = bridge(seed(known, mince, typed, frozenTyped, appThawed));
@@ -477,156 +669,330 @@ const PROPERTY_LOTS = [
 ];
 const SEQUENCES = 10_000;
 
-test('property: ' + SEQUENCES + ' seeded freeze/thaw sequences - bought date fixed, expired by the limit, quick thaw one day, bridge = shared', () => {
+
+// TASK-103 STRICT review 1 (S7): the model also takes undo steps (undo_request's restore rule,
+// unsafeRestoreReason), app-side moves that flip storage and keep every history field (the app writes
+// no history), user counts below the recorded one, and repeated same-day stints (gap 0 about a third
+// of the time).
+//
+// Actual fridge days: every closed fridge stint by its calendar length, except a stint that began with
+// a thaw the bridge can see (a chat thaw, or the app moving a chat-frozen lot out) and was closed by a
+// chat freeze, which counts at least 1 (D-094 addendum, S1); plus the open stint (today - its start).
+// Invariants, at every step:
+//   - the bought date never changes;
+//   - the days the bridge counts (the read in the fridge; fridgeDaysUsed in the freezer after a chat
+//     freeze) are never fewer than the actual days, minus the days the bridge cannot see (below);
+//   - a lot is never usable past its limit, nor after the day of a cold-water / microwave thaw (raw),
+//     nor once a raw lot is refrozen after such a thaw;
+//   - the bridge read equals the shared read;
+//   - while only chat has moved the lot, the counts are exact (fridgeDaysUsed, days left).
+// The one stint the bridge cannot see: the app takes a chat-frozen lot out and puts it back before
+// chat thaws it. The record is then identical to one that stayed frozen (README "Known gaps"); those
+// days are tracked as `hidden` and reported in the counts.
+function codeOf(error) {
+  return String(error && error.message).split(':')[0];
+}
+
+test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, low counts, same-day stints) - counted days >= actual, never usable past the limit, bridge = shared', () => {
   const rand = mulberry32(0x7A5C103);
   const int = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
   const pick = (list) => list[Math.floor(rand() * list.length)];
-  const counts = { sequences: 0, freezes: 0, thaws: {}, refusals: {}, expiredReads: 0, usableReads: 0, unsafeBeforeFreeze: 0, appFrozen: 0 };
+  const counts = { sequences: 0, freezes: 0, thaws: {}, refusals: {}, expiredReads: 0, usableReads: 0, unsafeBeforeFreeze: 0,
+    appFrozenStart: 0, appMoves: { freeze: 0, thaw: 0 }, undo: { allowed: 0, refused: 0, refusedLateThaw: 0 }, staleThaws: 0,
+    belowRecorded: 0, sameDayBumps: 0, refrozenQuick: 0, hiddenSequences: 0, inexactChecks: 0 };
   let nowMs = CLOCK_MS;
+  const quickMethod = (method) => FoodSafety.QUICK_THAW_METHODS.includes(method);
 
   for (let s = 0; s < SEQUENCES; s += 1) {
     const spec = PROPERTY_LOTS[s % PROPERTY_LOTS.length];
+    const raw = spec.type !== 'cooked';
     const label = '#' + s + ' ' + spec.name;
     const pre = int(0, spec.limit);
     const start = pick(['fridge', 'freezer', 'app-freezer']);
     let record;
-    const model = { storage: start === 'fridge' ? 'fridge' : 'freezer', usedBefore: 0, stintStart: null, quick: false, frozenDay: 0, recorded: start !== 'app-freezer' };
+    // storage, actual closed fridge days, the open stint (start day, began with a visible thaw), the
+    // days the bridge cannot see, fridge days since the latest chat thaw (closed by the app), the
+    // latest thaw (quick? raw? day), a raw lot refrozen after a quick thaw, the day it last went into
+    // the freezer, and the exact chat-only model (counted = what the bridge records).
+    const model = { storage: start === 'fridge' ? 'fridge' : 'freezer', actualClosed: 0, openStart: null, openVisibleThaw: false,
+      hidden: 0, sinceChatThaw: 0, quick: false, quickDay: null, tainted: false, freezeDay: 0, exact: true, counted: 0,
+      recorded: start !== 'app-freezer' };
     if (start === 'app-freezer') {
-      // Frozen in the app: no storage history at all.
+      // Frozen in the app: no storage history at all. It used `truth` fridge days before.
       record = { id: 'lot-' + s, name: spec.name, category: spec.type === 'cooked' ? '' : 'Protein', storage: 'freezer', purchaseDate: DAY(-pre),
         shelfLifeDays: spec.limit, quantity: 1, unit: 'kg' };
       if (!spec.known) record.foodType = spec.type;
-      model.frozenDay = -pre;
-      counts.appFrozen += 1;
+      model.actualClosed = int(0, pre);
+      model.freezeDay = -pre + model.actualClosed;
+      counts.appFrozenStart += 1;
     } else {
       const args = { name: spec.name, storage: model.storage, boughtDate: DAY(-pre), quantity: 1, unit: 'kg' };
       if (!spec.known) args.foodType = spec.type;
       if (model.storage === 'freezer') {
-        model.usedBefore = pre > 0 ? int(0, pre) : 0;
-        if (pre > 0) args.fridgeDaysBeforeFreeze = model.usedBefore;
+        model.actualClosed = pre > 0 ? int(0, pre) : 0;
+        model.counted = model.actualClosed;
+        if (pre > 0) args.fridgeDaysBeforeFreeze = model.actualClosed;
       } else {
-        model.stintStart = -pre;
+        model.openStart = -pre;
       }
       record = pantryItems.addPantryItem([], {}, args, { today: DAY(0), nowMs, random: rand }).record;
     }
     const purchase = record.purchaseDate;
     let day = 0;
+    let undoable = null;
 
-    const modelExpired = (d) => {
-      if (model.usedBefore >= spec.limit) return true;
+    const actualNow = (d) => model.actualClosed + (model.storage === 'fridge' ? d - model.openStart : 0);
+    // The exact chat-only model (the old one, with S1 and S2).
+    const exactExpired = (d) => {
+      if (model.counted > spec.limit) return true;
       if (model.storage !== 'fridge') return false;
-      return model.usedBefore + d - model.stintStart > spec.limit || (model.quick && d > model.stintStart);
+      return model.counted + d - model.openStart > spec.limit || (model.quick && d > model.openStart);
     };
-    const modelDaysLeft = (d) => {
-      let left = spec.limit - (model.usedBefore + d - model.stintStart);
-      if (model.quick) left = Math.min(left, model.stintStart - d);
+    const exactDaysLeft = (d) => {
+      let left = spec.limit - (model.counted + d - model.openStart);
+      if (model.quick) left = Math.min(left, model.openStart - d);
       return left;
     };
+    // The days the bridge counts as used by day d (Infinity = used up before freezing; null = unknown).
+    const countedNow = (d) => {
+      if (model.storage === 'fridge') {
+        const plain = Object.assign({}, record, { storage: 'fridge' });
+        if (quickMethod(plain.thawMethod)) plain.thawMethod = 'fridge';
+        const clock = FoodSafety.pantryFridgeClock(plain, spec.limit, DAY(d));
+        if (clock.unsafeBeforeFreeze) return Infinity;
+        return clock.daysLeft == null ? null : spec.limit - clock.daysLeft;
+      }
+      if (!pantryItems.HISTORY_FIELDS.some((key) => key in record) || !isCalendarDayString(record.frozenOn)) return null;
+      return record.fridgeDaysUsed > spec.limit ? Infinity : record.fridgeDaysUsed;
+    };
+
     const check = (d) => {
       assert.equal(record.purchaseDate, purchase, label + ': the bought date never changes');
       const today = DAY(d);
       const bridgeRead = pantryItems.readBackItem(record, today).safety;
-      const expired = modelExpired(d);
-      assert.equal(bridgeRead.status === 'expired', expired, label + ' day ' + d + ': expired by the model ' + JSON.stringify({ model, bridgeRead, record }));
-      assert.equal(bridgeRead.usable, !expired, label + ' day ' + d + ': usable');
-      if (!expired && model.storage === 'fridge') assert.equal(bridgeRead.daysLeft, modelDaysLeft(d), label + ' day ' + d + ': days left');
-      if (expired) counts.expiredReads += 1; else counts.usableReads += 1;
+      const where = label + ' day ' + d + ' ' + JSON.stringify({ model, bridgeRead, record });
+      // Counted >= actual - hidden.
+      const counted = countedNow(d);
+      const actual = actualNow(d) - model.hidden;
+      if (counted != null) assert.ok(counted >= actual, where + ': counted ' + counted + ' < actual ' + actual);
+      // Never usable past the limit, after the quick-thaw day, or once refrozen raw after a quick thaw.
+      if (bridgeRead.usable) {
+        // Wherever the bridge has a count (always in the fridge; in the freezer after a chat freeze).
+        // A lot the app froze with no history is quality-only in the freezer, as in the app; its
+        // fridge days are asked for at the chat thaw (needs_storage_history).
+        if (counted != null) assert.ok(actual <= spec.limit, where + ': usable past the limit');
+        if (raw && model.quick) assert.ok(model.storage === 'fridge' && d <= model.quickDay, where + ': usable after a quick thaw');
+        // In the freezer a raw lot refrozen after a quick thaw is never usable. (Moved out by the app
+        // on the thaw day itself, the record is the thawed one again: usable that day only, above.)
+        if (model.storage === 'freezer') assert.equal(model.tainted, false, where + ': usable after a raw refreeze following a quick thaw');
+        if (model.storage === 'fridge' && bridgeRead.daysLeft != null) {
+          assert.ok(bridgeRead.daysLeft <= spec.limit - actual, where + ': more days left than the actual days allow');
+        }
+      }
+      // Exact while only chat has moved it.
+      if (model.exact) {
+        const expired = exactExpired(d);
+        assert.equal(bridgeRead.status === 'expired', expired, where + ': expired by the exact model');
+        assert.equal(bridgeRead.usable, !expired, where + ': usable (exact)');
+        if (!expired && model.storage === 'fridge') assert.equal(bridgeRead.daysLeft, exactDaysLeft(d), where + ': days left');
+        if (model.storage === 'freezer' && model.recorded) assert.equal(record.fridgeDaysUsed, model.counted, where + ': fridgeDaysUsed');
+      } else {
+        counts.inexactChecks += 1;
+      }
+      if (bridgeRead.status === 'expired') counts.expiredReads += 1; else counts.usableReads += 1;
       if (bridgeRead.reason === 'unsafe-before-freeze') counts.unsafeBeforeFreeze += 1;
+      if (bridgeRead.reason === 'refrozen-after-quick-thaw') counts.refrozenQuick += 1;
       // Bridge read = shared read: the shared module for a name it places, else the shared clock at the type limit.
       let sharedExpired;
       if (spec.known || spec.shared) {
         const signal = FoodSafety.pantryDateSignal(record, today);
         sharedExpired = signal.kind === 'expired';
-        assert.equal(FoodSafety.pantryLotAvailable(record, today) && !sharedExpired, bridgeRead.usable, label + ' day ' + d + ': shared availability');
+        assert.equal(FoodSafety.pantryLotAvailable(record, today) && !sharedExpired, bridgeRead.usable, where + ': shared availability');
       } else {
-        const clock = FoodSafety.pantryFridgeClock(record, spec.limit, today);
-        sharedExpired = clock.unsafeBeforeFreeze || (model.storage === 'fridge' && (clock.daysLeft == null || clock.daysLeft < 0));
+        const clock = FoodSafety.pantryFridgeClock(Object.assign({}, record, { storage: 'fridge' }), spec.limit, today);
+        sharedExpired = clock.unsafeBeforeFreeze || (model.storage === 'fridge' && (clock.daysLeft == null || clock.daysLeft < 0)) ||
+          (model.storage === 'freezer' && raw && FoodSafety.pantryRefrozenAfterQuickThaw(record));
       }
-      assert.equal(sharedExpired, bridgeRead.status === 'expired', label + ' day ' + d + ': bridge = shared');
+      assert.equal(sharedExpired, bridgeRead.status === 'expired', where + ': bridge = shared');
+      return bridgeRead;
     };
 
     check(day);
-    const steps = int(1, 6);
+    const steps = int(1, 8);
     for (let step = 0; step < steps; step += 1) {
-      const gap = int(0, 10);
+      const gap = rand() < 0.35 ? 0 : int(1, 10);
       day += gap;
       nowMs += 1000;
-      check(day);
+      const before = check(day);
       const opts = { today: DAY(day), nowMs };
+      const action = rand();
+
+      // ── Undo the latest chat write (only while the record is still what it left) ──
+      if (undoable && action < 0.15) {
+        const reason = pantryItems.unsafeRestoreReason(record, undoable.before, DAY(day));
+        if (undoable.kind === 'thaw') {
+          // MF-1: never once fridge days have passed since the thaw; never a quick raw thaw.
+          if (record.fridgeSince < DAY(day)) { assert.ok(reason, label + ': late thaw undo must be refused'); counts.undo.refusedLateThaw += 1; }
+          if (raw && quickMethod(record.thawMethod)) assert.ok(reason, label + ': quick thaw undo must be refused');
+        }
+        if (reason) {
+          counts.undo.refused += 1;
+        } else {
+          counts.undo.allowed += 1;
+          record = structuredClone(undoable.before);
+          Object.assign(model, structuredClone(undoable.model));
+          // An undone thaw: it never left the freezer. An undone freeze: it never left the fridge.
+        }
+        undoable = null;
+        check(day);
+        continue;
+      }
+
+      // ── An app-side move: storage flips, every history field stays ──
+      if (action < 0.30) {
+        undoable = null;
+        model.exact = false;
+        if (model.storage === 'fridge') {
+          const len = day - model.openStart;
+          model.actualClosed += len;
+          if (isCalendarDayString(record.frozenOn)) model.hidden += len;
+          if (isCalendarDayString(record.fridgeSince)) model.sinceChatThaw += len;
+          if (raw && model.quick) model.tainted = true;
+          model.storage = 'freezer';
+          model.freezeDay = day;
+          model.openStart = null;
+          record = Object.assign({}, record, { storage: 'freezer' });
+          counts.appMoves.freeze += 1;
+        } else {
+          model.storage = 'fridge';
+          model.openStart = day;
+          model.openVisibleThaw = isCalendarDayString(record.frozenOn);
+          record = Object.assign({}, record, { storage: 'fridge' });
+          counts.appMoves.thaw += 1;
+        }
+        check(day);
+        continue;
+      }
+
       if (model.storage === 'fridge') {
-        if (rand() < 0.4) continue;
-        const expect = modelExpired(day) ? 'expired_cannot_freeze' : (model.quick && spec.type !== 'cooked' ? 'cook_before_refreezing' : null);
+        // ── Chat freeze ──
+        if (rand() < 0.3) continue;
         let result;
         try {
           result = pantryItems.updatePantryItem([record], {}, { ingredientId: record.id, storage: 'freezer' }, opts);
         } catch (error) {
-          const code = String(error.message).split(':')[0];
-          assert.equal(code, expect, label + ' freeze day ' + day + ': ' + error.message);
+          const code = codeOf(error);
+          if (code === 'cook_before_refreezing') assert.ok(raw && model.quick, label + ': ' + error.message);
+          else assert.ok(['expired_cannot_freeze', 'not_usable'].includes(code) && !before.usable, label + ' freeze day ' + day + ': ' + error.message);
+          if (model.exact) assert.equal(code, exactExpired(day) ? 'expired_cannot_freeze' : 'cook_before_refreezing', label + ' freeze (exact)');
           counts.refusals[code] = (counts.refusals[code] || 0) + 1;
           continue;
         }
-        assert.equal(expect, null, label + ' freeze day ' + day + ' should be refused ' + expect);
-        record = result.record;
-        model.usedBefore += day - model.stintStart;
+        assert.ok(before.usable, label + ' freeze day ' + day + ': only a usable lot is frozen');
+        assert.ok(!(raw && model.quick), label + ': a quick-thawed raw lot is never refrozen by chat');
+        undoable = { kind: 'freeze', before: record, model: structuredClone(model) };
+        const len = day - model.openStart;
+        const bump = model.openVisibleThaw && len === 0;
+        if (bump) counts.sameDayBumps += 1;
+        model.actualClosed += model.openVisibleThaw ? Math.max(1, len) : len;
+        model.counted += model.openVisibleThaw ? Math.max(1, len) : len;
         model.storage = 'freezer';
-        model.frozenDay = day;
+        model.freezeDay = day;
+        model.openStart = null;
+        model.sinceChatThaw = 0;
+        model.recorded = true;
         model.quick = false;
-        assert.equal(record.fridgeDaysUsed, model.usedBefore, label + ': fridgeDaysUsed after the freeze');
+        record = result.record;
+        if (model.exact) assert.equal(record.fridgeDaysUsed, model.counted, label + ': fridgeDaysUsed after the freeze');
         assert.equal(record.frozenOn, DAY(day), label + ': frozenOn');
         counts.freezes += 1;
       } else {
-        if (rand() < 0.2) continue;
+        // ── Chat thaw ──
+        if (rand() < 0.15) continue;
         const method = pick(FoodSafety.THAW_METHODS);
-        const back = int(0, Math.min(gap, day - Math.max(model.frozenDay, -pre)));
+        const back = rand() < 0.6 ? 0 : int(0, Math.max(0, Math.min(gap, day - model.freezeDay)));
         const thawDay = day - back;
         const args = { ingredientId: record.id, storage: 'fridge', thawMethod: method };
         if (back === 0 && rand() < 0.5) args.thawedToday = true; else args.thawedOn = DAY(thawDay);
-        let given = null;
-        if (!model.recorded) {
-          // First without the history: needs_storage_history, nothing changed.
-          assert.throws(() => pantryItems.updatePantryItem([record], {}, args, opts), /^ValidationError: needs_storage_history: |needs_storage_history: /);
+        const recordedFreeze = isCalendarDayString(record.frozenOn) && Number.isSafeInteger(record.fridgeDaysUsed);
+        const staleSince = !recordedFreeze && Number.isSafeInteger(record.fridgeDaysUsed) && isCalendarDayString(record.fridgeSince);
+        if (!recordedFreeze && !(raw && quickMethod(record.thawMethod))) {
+          // Not recorded: needs_storage_history first, nothing changed; then the user's true count
+          // (the days since the latest chat thaw, or all the days before the app froze it).
+          assert.throws(() => pantryItems.updatePantryItem([record], {}, args, opts), /needs_storage_history: /);
           counts.refusals.needs_storage_history = (counts.refusals.needs_storage_history || 0) + 1;
-          given = int(0, Math.max(0, model.frozenDay + pre));
-          args.fridgeDaysBeforeFreeze = given;
+          args.fridgeDaysBeforeFreeze = staleSince ? model.sinceChatThaw : model.actualClosed;
+          if (staleSince) counts.staleThaws += 1;
+        } else if (recordedFreeze && rand() < 0.4) {
+          // A user count with a recorded freeze: often below the recorded one (never lowers it).
+          const given = rand() < 0.6 ? int(0, record.fridgeDaysUsed) : record.fridgeDaysUsed + int(0, 2);
+          if (dayNumberOf(purchase) + given <= dayNumberOf(DAY(thawDay))) {
+            args.fridgeDaysBeforeFreeze = given;
+            if (given < record.fridgeDaysUsed) counts.belowRecorded += 1;
+          }
         }
-        const after = { usedBefore: given != null ? given : model.usedBefore, stintStart: thawDay, quick: FoodSafety.QUICK_THAW_METHODS.includes(method) };
         let result;
         try {
           result = pantryItems.updatePantryItem([record], {}, args, opts);
         } catch (error) {
-          // Only a name the shared rules do not place is refused, and only when the thawed lot would read past its clock.
-          const code = String(error.message).split(':')[0];
-          const saved = Object.assign({}, model);
-          Object.assign(model, after, { storage: 'fridge' });
-          const expiredAfter = modelExpired(day);
-          Object.assign(model, saved);
-          assert.ok(code === 'past_safety_limit' && !spec.known && !spec.shared && expiredAfter, label + ' thaw day ' + day + ': ' + error.message);
+          const code = codeOf(error);
+          if (code === 'refrozen_after_quick_thaw') {
+            assert.ok(raw && quickMethod(record.thawMethod), label + ': ' + error.message);
+          } else {
+            // Only a name the shared rules do not place, and only when the thawed lot would read past its clock.
+            assert.ok(code === 'past_safety_limit' && !spec.known && !spec.shared, label + ' thaw day ' + day + ': ' + error.message);
+          }
           counts.refusals[code] = (counts.refusals[code] || 0) + 1;
           continue;
         }
+        assert.ok(!(raw && model.tainted), label + ': a raw lot refrozen after a quick thaw is never thawed by chat');
+        undoable = { kind: 'thaw', before: record, model: structuredClone(model) };
+        if (model.exact) {
+          model.counted = recordedFreeze ? Math.max(model.counted, args.fridgeDaysBeforeFreeze ?? 0) : args.fridgeDaysBeforeFreeze;
+          assert.equal(result.record.fridgeDaysUsed, model.counted, label + ': fridgeDaysUsed after the thaw');
+        }
+        assert.ok(result.record.fridgeDaysUsed >= (Number.isSafeInteger(record.fridgeDaysUsed) ? record.fridgeDaysUsed : 0), label + ': never lowered');
         record = result.record;
-        Object.assign(model, after, { storage: 'fridge', recorded: true });
+        model.storage = 'fridge';
+        model.openStart = thawDay;
+        model.openVisibleThaw = true;
+        model.sinceChatThaw = 0;
+        model.recorded = true;
+        model.quick = quickMethod(method);
+        model.quickDay = model.quick ? thawDay : null;
         assert.equal(record.fridgeSince, DAY(thawDay), label + ': fridgeSince');
-        assert.equal(record.fridgeDaysUsed, model.usedBefore, label + ': fridgeDaysUsed kept');
         assert.equal(record.thawMethod, method);
         assert.equal('frozenOn' in record, false);
         counts.thaws[method] = (counts.thaws[method] || 0) + 1;
       }
       check(day);
       // A cold-water / microwave thaw is expired the next day.
-      if (model.storage === 'fridge' && model.quick) {
-        assert.equal(modelExpired(Math.max(day, model.stintStart + 1)), true);
-        check(Math.max(day, model.stintStart + 1));
+      if (model.storage === 'fridge' && model.quick && raw) {
+        const next = Math.max(day, model.openStart + 1);
+        assert.equal(pantryItems.readBackItem(record, DAY(next)).safety.usable, false, label + ': quick thaw, next day');
       }
     }
+    if (model.hidden > 0) counts.hiddenSequences += 1;
     counts.sequences += 1;
   }
-  // Not vacuous: every branch was reached many times (seed 0x7A5C103 reaches about 700 freezes,
-  // 1,700-2,400 thaws per method, 70 cook_before_refreezing, 13,000 expired_cannot_freeze).
+  // Not vacuous: every branch was reached many times (the seed is fixed; the counts are reported).
+  console.log('property counts ' + JSON.stringify(counts));
   assert.equal(counts.sequences, SEQUENCES);
   assert.ok(counts.freezes > 500, JSON.stringify(counts));
   for (const method of FoodSafety.THAW_METHODS) assert.ok(counts.thaws[method] > 1000, JSON.stringify(counts));
-  for (const code of ['expired_cannot_freeze', 'needs_storage_history']) assert.ok(counts.refusals[code] > 1000, JSON.stringify(counts));
-  assert.ok(counts.refusals.cook_before_refreezing > 50, JSON.stringify(counts));
+  for (const code of ['expired_cannot_freeze', 'needs_storage_history']) assert.ok(counts.refusals[code] > 500, JSON.stringify(counts));
+  assert.ok(counts.refusals.cook_before_refreezing > 20, JSON.stringify(counts));
+  assert.ok(counts.refusals.refrozen_after_quick_thaw > 20, JSON.stringify(counts));
   assert.ok(counts.expiredReads > 1000 && counts.usableReads > 1000 && counts.unsafeBeforeFreeze > 100, JSON.stringify(counts));
+  assert.ok(counts.appMoves.freeze > 500 && counts.appMoves.thaw > 500, JSON.stringify(counts));
+  assert.ok(counts.undo.allowed > 100 && counts.undo.refused > 100 && counts.undo.refusedLateThaw > 20, JSON.stringify(counts));
+  assert.ok(counts.staleThaws > 50 && counts.belowRecorded > 100 && counts.sameDayBumps > 100 && counts.refrozenQuick > 20, JSON.stringify(counts));
 });
+
+function isCalendarDayString(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && FoodSafety.stockCalendarDay(value) != null;
+}
+
+function dayNumberOf(value) {
+  return FoodSafety.stockCalendarDay(value);
+}

@@ -791,9 +791,12 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         'raw meat, poultry or fish needs thawMethod ("fridge", "cold-water" or "microwave"; on needs_thaw_method ask the user ' +
         'how it was thawed) and the thaw day (on needs_thaw_date: thawedToday: true if it moved today, else thawedOn, the day ' +
         'it moved; never in the future or before it was frozen). Thawed in the fridge it keeps its remaining fridge days; in ' +
-        'cold water or the microwave it is usable on the thaw day only. A lot frozen in the app (no recorded freezing) also ' +
+        'cold water or the microwave it is usable on the thaw day only; raw food last thawed that way and refrozen in the app ' +
+        'is not thawed again (refrozen_after_quick_thaw). A lot frozen in the app (no recorded freezing) also ' +
         'needs fridgeDaysBeforeFreeze, the whole days it was in the fridge before it was frozen (0 = frozen the day it was ' +
-        'bought): on needs_storage_history ask the user, never guess. Never send boughtDate with a thaw ' +
+        'bought); a lot thawed from chat and refrozen in the app needs the fridge days after that thaw instead (the message ' +
+        'says which): on needs_storage_history ask the user exactly that, never guess. A user count never lowers recorded ' +
+        'days. Never send boughtDate with a thaw ' +
         '(bought_date_not_thaw). Freezing and thawing on the same day is allowed. A frozen prepared ingredient (any lot whose ' +
         'freezer shelf life is longer than its fridge life) also needs the thaw day, and its shelf life is capped at the ' +
         'fridge life from the thaw day. Tell the user the days left and the reason from the result\'s safety label. ' +
@@ -849,7 +852,8 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         'itself an undo (undo_of_undo); it changed nothing (nothing_to_undo); it recorded food that was ' +
         'eaten (undo_not_supported: eaten-meal history is permanent); putting back an update_pantry_item ' +
         'edit would make the item read safer than it is (unsafe_restore: for example a thawed item now past its ' +
-        'fridge limit going back into the freezer, or a later bought date); or its record is incomplete ' +
+        'fridge limit going back into the freezer, a thaw undone after its thaw day - ask the user where the item is ' +
+        'and record a real refreeze with update_pantry_item - or a later bought date); or its record is incomplete ' +
         '(undo_record_incomplete). Tell the user the reason and suggest fixing it in the app. Requires ' +
         'expectedRevision from a fresh read; on revision_conflict, re-read before deciding whether to retry. ' +
         'Undo one change per call.',

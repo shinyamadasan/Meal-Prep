@@ -99,6 +99,32 @@ test('TASK-103: the history fixture covers every method, used days 0..limit+1, i
   assert.ok(historyFixture.cases.every((c) => HISTORY_FIELDS.some((f) => f in c.record)), 'every case carries history');
 });
 
+test('TASK-103 review 1: the history fixture covers conflicting history, app-moved lots and refrozen quick thaws', () => {
+  const at = (id) => historyFixture.cases.find((c) => c.id === id).expected['2026-11-26'];
+  for (const key of ['poultry', 'seafood', 'whole-cut', 'cured', 'cooked']) {
+    const ids = historyFixture.cases.map((c) => c.id).filter((id) => id.startsWith(key + '-'));
+    assert.ok(ids.filter((id) => id.includes('-conflict-')).length >= 9, key + ' conflict');
+    assert.ok(ids.filter((id) => id.includes('-app-thawed-')).length >= 6, key + ' app-thawed');
+    assert.ok(ids.filter((id) => id.includes('-refrozen-')).length >= 25, key + ' refrozen');
+  }
+  // S3: stricter than either clock alone.
+  assert.equal(at('poultry-conflict-since-2-bought-1-used0').fridge.daysLeft, 0);
+  assert.equal(at('poultry-conflict-frozen-5-bought-2-since0-used0').fridge.daysLeft, 0);
+  // MF-3: raw refrozen after a quick thaw is expired; a fridge thaw or a cooked dish is not.
+  for (const method of ['cold-water', 'microwave']) {
+    assert.equal(at('poultry-refrozen-' + method + '-no-frozenOn').signal.safety, 'refrozen-after-quick-thaw');
+    assert.equal(at('poultry-refrozen-' + method + '-no-frozenOn').available, false);
+    assert.equal(at('cooked-refrozen-' + method + '-no-frozenOn').available, true);
+    assert.equal(at('poultry-refrozen-' + method + '-frozenOn-later').available, true);
+  }
+  assert.equal(at('poultry-refrozen-fridge-no-frozenOn').available, true);
+  // S2: exactly the limit used before freezing is not past it.
+  assert.equal(at('poultry-freezer-used2').available, true);
+  assert.equal(at('poultry-freezer-used3').signal.safety, 'unsafe-before-freeze');
+  // A chat-frozen lot the app moved back: recorded days plus days since the recorded freeze.
+  assert.equal(at('poultry-app-thawed-bought0-frozen0-used2').fridge.daysLeft, 0);
+});
+
 test('TASK-103: records without history fields are covered by the unchanged original fixture', () => {
   assert.ok(fixture.cases.every((c) => !c.record || HISTORY_FIELDS.every((f) => !(f in c.record))));
 });

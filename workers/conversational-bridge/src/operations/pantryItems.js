@@ -260,10 +260,10 @@ function dayNumber(day) {
   return FoodSafety.stockCalendarDay(day);
 }
 
-function needsStorageHistoryError(name, why) {
+function needsStorageHistoryError(name, why, ask) {
   return new ValidationError('needs_storage_history: "' + name + '" ' + why + ' Ask the user how many days it was in the fridge ' +
-    'before it was frozen (0 if it was frozen the day it was bought) and send fridgeDaysBeforeFreeze as a whole number; never ' +
-    'guess.', { field: 'fridgeDaysBeforeFreeze', code: 'needs_storage_history' });
+    (ask || 'before it was frozen (0 if it was frozen the day it was bought)') + ' and send fridgeDaysBeforeFreeze as a whole ' +
+    'number; never guess.', { field: 'fridgeDaysBeforeFreeze', code: 'needs_storage_history' });
 }
 
 function requireName(name) {
@@ -604,21 +604,37 @@ function cookBeforeRefreezingError(name, method) {
     'cook it first; the cooked dish can be recorded with record_ready_food.', { field: 'storage', code: 'cook_before_refreezing' });
 }
 
-// D-094 item 3: a raw lot last thawed in cold water or the microwave, leaving the fridge for the
-// freezer. Raw = any fridge safety class but a cooked leftover (no clock reads as raw).
-function refreezesQuickThaw(record, fromStorage, today) {
-  if (fromStorage !== 'fridge' || !FoodSafety.QUICK_THAW_METHODS.includes(record.thawMethod)) return false;
-  const clock = fridgeClock(record, today);
+// D-094 item 3: a raw lot whose latest thaw was cold-water or microwave. Raw = any fridge safety
+// class but a cooked leftover (no clock reads as raw). The class is read as if the lot sat in the
+// fridge, so a frozen lot is judged the same way.
+function lastThawQuickRaw(record, today) {
+  if (!FoodSafety.QUICK_THAW_METHODS.includes(record.thawMethod)) return false;
+  const clock = fridgeClock(Object.assign({}, record, { storage: 'fridge' }), today);
   return !clock || clock.safetyClass !== 'cooked-leftover';
+}
+
+// Such a lot leaving the fridge for the freezer (cook_before_refreezing).
+function refreezesQuickThaw(record, fromStorage, today) {
+  return fromStorage === 'fridge' && lastThawQuickRaw(record, today);
 }
 
 // D-094 item 4: the fridge days a lot has used by today, as the read counts them: the recorded days
 // plus the current stint from fridgeSince when the history is complete; otherwise the recorded days
 // (if any) plus every day since it was bought (the conservative purchase-date stint).
+// D-094 addendum (S1): a stint that began with a thaw (fridgeSince) counts at least 1 day, so a
+// same-day thaw -> refreeze adds 1 and freeze-thaw cycles on one day never leave fridge time
+// unbounded. A lot bought and frozen the same day (no fridgeSince) still adds 0.
 function fridgeDaysUsedNow(record, today) {
   const history = FoodSafety.pantryFridgeHistory(record, today);
-  if (history) return history.daysUsed;
-  return (hasFridgeDaysUsed(record) ? record.fridgeDaysUsed : 0) + dayNumber(today) - dayNumber(record.purchaseDate);
+  if (history) {
+    return history.sinceDay === dayNumber(today) ? Math.max(history.daysUsed, history.fridgeDaysUsed + 1) : history.daysUsed;
+  }
+  // Incomplete history: every day since it was bought (or since a recorded freeze before that), at
+  // least 1 when the lot carries a thaw or freeze marker (it came out of the freezer: S1).
+  const start = isCalendarDay(record.frozenOn) ? Math.min(dayNumber(record.purchaseDate), dayNumber(record.frozenOn)) : dayNumber(record.purchaseDate);
+  const stint = dayNumber(today) - start;
+  const thawed = isCalendarDay(record.fridgeSince) || isCalendarDay(record.frozenOn);
+  return (hasFridgeDaysUsed(record) ? record.fridgeDaysUsed : 0) + (thawed ? Math.max(1, stint) : stint);
 }
 
 // update_pantry_item: correct storage and dates of one existing lot. Never changes name, amount,
@@ -779,6 +795,17 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   }
   const frozenPrinted = leavesFreezerForFridge && printedDateOf(record) != null;
   const thawing = leavesFreezerForFridge && (safetyLot || longLife || frozenPrinted);
+  // D-094 addendum (review MF-3): raw food whose latest thaw was cold-water or microwave is never
+  // thawed again raw, even when the app put it back in the freezer (the chat freeze refuses it:
+  // cook_before_refreezing). Asked before the method, so chat does not ask the user for nothing.
+  if (thawing && safetyLot && lastThawQuickRaw(record, today)) {
+    throw new ValidationError('refrozen_after_quick_thaw: "' + name + '" was last thawed ' +
+      (record.thawMethod === 'microwave' ? 'in the microwave' : 'in cold water') +
+      (isCalendarDay(record.fridgeSince) ? ' on ' + record.fridgeSince : '') + ' and then went back into the freezer raw ' +
+      '(raw food thawed that way must be cooked that day and never refrozen raw), so it is not recorded as thawed and usable ' +
+      'from chat. Tell the user it should not be eaten as raw stock; if it was cooked before it was frozen, ask them to ' +
+      'record the cooked dish with record_ready_food. ' + CHECK_IN_APP, { field: 'storage', code: 'refrozen_after_quick_thaw' });
+  }
   // D-094 item 4: a safety lot's thaw needs the method (it sets how long it keeps), the thaw day and
   // its storage history; each missing piece is asked for, never assumed.
   if (thawing && safetyLot && args.thawMethod === undefined) {
@@ -812,8 +839,16 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
       'it was in the freezer. Once it thaws that date no longer says how long it keeps in the fridge, so the move is not made ' +
       'from chat. ' + CHECK_IN_APP, { field: 'storage', code: 'frozen_printed_date' });
   }
+  // D-094 addendum (review MF-2): a lot thawed from chat and then put back in the freezer in the app
+  // keeps its recorded fridgeDaysUsed and the fridgeSince of that thaw but has no frozenOn: the
+  // fridge stint from fridgeSince to the unknown refreeze was never recorded.
+  const recordedFreeze = isCalendarDay(record.frozenOn) && hasFridgeDaysUsed(record);
+  const staleSince = thawing && safetyLot && !recordedFreeze && hasFridgeDaysUsed(record) && isCalendarDay(record.fridgeSince)
+    ? record.fridgeSince : null;
   if (thawing) {
-    for (const [field, day, what] of [['purchaseDate', record.purchaseDate, 'it was bought'], ['frozenOn', record.frozenOn, 'it was frozen']]) {
+    const bounds = [['purchaseDate', record.purchaseDate, 'it was bought'], ['frozenOn', record.frozenOn, 'it was frozen']];
+    if (staleSince) bounds.push(['fridgeSince', staleSince, 'it was last thawed']);
+    for (const [field, day, what] of bounds) {
       if (isCalendarDay(day) && thawDay < day) {
         throw new ValidationError('The thaw day ' + thawDay + ' is before the day ' + what + ' (' + day + '). Ask the user which day "' +
           name + '" moved from the freezer to the fridge.', { field: 'thawedOn', stored: field });
@@ -821,17 +856,31 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
     }
   }
   if (thawing && safetyLot) {
-    const recorded = isCalendarDay(record.frozenOn) && hasFridgeDaysUsed(record);
     const given = args.fridgeDaysBeforeFreeze;
-    if (!recorded && given === undefined) {
+    if (!recordedFreeze && given === undefined) {
+      if (staleSince) {
+        throw needsStorageHistoryError(name, 'was thawed on ' + staleSince + ' (recorded from chat, ' + record.fridgeDaysUsed +
+          ' fridge day' + (record.fridgeDaysUsed === 1 ? '' : 's') + ' used before that) and then went back into the freezer in ' +
+          'the app, so the fridge days after that thaw are not known; they still count after it thaws again.',
+        'after it was thawed on ' + staleSince + ' before it went back into the freezer (0 if the same day; a thawed stint ' +
+          'counts at least 1 day)');
+      }
       throw needsStorageHistoryError(name, 'has no recorded freezing history (it was frozen in the app, or before chat recorded ' +
         'freezing), so the fridge days it used before it was frozen are not known, and they still count after it thaws.');
     }
-    // The stricter of the recorded days and the user's, never fewer than recorded.
-    const used = recorded ? Math.max(record.fridgeDaysUsed, given !== undefined ? given : 0) : given;
-    if (given !== undefined && isCalendarDay(record.purchaseDate) && dayNumber(record.purchaseDate) + used > dayNumber(thawDay)) {
-      throw needsStorageHistoryError(name, 'was bought on ' + record.purchaseDate + ', so it cannot have used ' + used + ' fridge ' +
-        'days before it was frozen and thawed on ' + thawDay + '.');
+    // The user's count never lowers a recorded one (D-094 addendum): with a recorded freeze it is
+    // the stricter of the two; with an unrecorded stint it is ADDED to the recorded days (a stint that
+    // began with a thaw counts at least 1 day, S1).
+    let used;
+    if (recordedFreeze) used = Math.max(record.fridgeDaysUsed, given !== undefined ? given : 0);
+    else if (staleSince) used = record.fridgeDaysUsed + Math.max(1, given);
+    else used = (hasFridgeDaysUsed(record) ? record.fridgeDaysUsed : 0) + given;
+    // The user's count must fit between the start of the stint it describes and the thaw.
+    const stintFrom = staleSince || record.purchaseDate;
+    if (given !== undefined && isCalendarDay(stintFrom) && dayNumber(stintFrom) + given > dayNumber(thawDay)) {
+      throw needsStorageHistoryError(name, (staleSince ? 'was last thawed on ' : 'was bought on ') + stintFrom + ', so it cannot ' +
+        'have used ' + given + ' fridge days ' + (staleSince ? 'after that' : 'before it was frozen') + ' and been thawed on ' +
+        thawDay + '.', staleSince ? 'after it was thawed on ' + staleSince + ' before it went back into the freezer' : undefined);
     }
     next.fridgeDaysUsed = used;
     next.fridgeSince = thawDay;
@@ -977,6 +1026,15 @@ export function unsafeRestoreReason(current, restored, today) {
     if (refreezesQuickThaw(current, from, today)) {
       return '"' + name + '" was thawed ' + (current.thawMethod === 'microwave' ? 'in the microwave' : 'in cold water') + ', and the ' +
         'undo would put it back in the freezer raw (it must be cooked first).';
+    }
+    // D-094 addendum (review MF-1): undoing a thaw once fridge days have passed since it would put the
+    // lot back in the freezer with its old history and drop the days used since the thaw. A same-day
+    // undo of a mistaken thaw is still made.
+    if (isCalendarDay(current.fridgeSince) && current.fridgeSince < today) {
+      return '"' + name + '" has been recorded in the fridge since ' + current.fridgeSince + ', and the undo would put it back ' +
+        'in the freezer without counting the fridge days since then. Ask the user where it is now: if it is back in the ' +
+        'freezer, record that with update_pantry_item storage "freezer" (that counts the fridge days since the thaw); if the ' +
+        'thaw was recorded by mistake, the user corrects it in the app.';
     }
     const nowSafety = readBackItem(current, today).safety;
     if (nowSafety.usable !== true) {

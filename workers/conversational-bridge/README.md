@@ -967,7 +967,10 @@ fish, or a food the bridge cannot classify".
   going back to a food type with a longer fridge limit, or none ("raw-poultry" back to "cooked", or
   a newly typed lot back to no type), or (D-094) raw food thawed in cold water or the microwave going
   back into the freezer, or a lot that used up its fridge limit before an earlier freeze going back
-  into the freezer. An undo to an equal limit is made. Chat tells the user to check the item in the
+  into the freezer, or (D-094 addendum) a thawed lot going back into the freezer once fridge days
+  have passed since its thaw day (`fridgeSince` before today: the undo would drop those days; chat
+  asks the user where it is and records a real refreeze with `update_pantry_item`, which counts
+  them). An undo to an equal limit is made. Chat tells the user to check the item in the
   app. A same-day undo of a mistaken fridge thaw still works and restores the storage history fields
   exactly (`frozenOn` back, `fridgeSince` / `thawMethod` removed). Undo of `add_pantry_item` (a removal) is unchanged.
 
@@ -1007,6 +1010,21 @@ fish, or a food the bridge cannot classify".
   only with `fridgeDaysBeforeFreeze` from the user (`needs_storage_history` otherwise), and the app
   still reads a thawed lot by its bought date until it is edited there. The app's thaw help text
   still says to set the bought date to the thaw day; the bridge refuses that (`bought_date_not_thaw`).
+- **An app round trip over a chat freeze is invisible** (TASK-103 review 1, found by the S7 property
+  model). If the app moves a chat-frozen lot to the fridge and back to the freezer before chat thaws
+  it, the record is identical to one that stayed frozen (the app changes only `storage`), so the
+  fridge days of that round trip are not counted at the chat thaw. While it sits in the fridge they
+  are counted (recorded days plus every day since `frozenOn`), and a chat freeze from there counts
+  them. Closing it needs an app write path (D-090 keeps app writes out of this task). The property
+  test tracks these days as `hidden` (about 660 of 10,000 sequences) and checks every other day.
+- **No chat path corrects a wrong `thawMethod`.** A thaw recorded with the wrong method stays as
+  recorded (a fridge-thawed lot recorded as cold-water stays the stricter, use-today one); a same-day
+  undo removes it, after that the user corrects it in the app. A thaw is never re-sent to change it
+  (the lot is no longer in the freezer).
+- **The app's Kitchen card shows the bought date plus shelf life as its date** for a chat-thawed lot
+  (no app change in TASK-103), while its days left, expiry state and availability come from the
+  shared clock (the same as chat). For a thawed lot that date is usually earlier than the days left
+  say: the card shows the stricter of the two, and never a later one.
 
 ## TASK-103 storage history and thaw rules (D-094, PROP-041 P2, local only — NOT deployed)
 
@@ -1027,15 +1045,23 @@ decision point.
   `fridgeSince` not after today and not before a real bought date, `thawMethod` absent or valid):
   days used = `fridgeDaysUsed` + days since `fridgeSince`, against the D-089 limit with the same day
   convention (day `limit` is the last usable day). After a `cold-water` or `microwave` thaw the lot
-  is usable on `fridgeSince` only. `fridgeDaysUsed` >= the limit is expired, safety
+  is usable on `fridgeSince` only. `fridgeDaysUsed` greater than the limit is expired, safety
   `unsafe-before-freeze` (in the fridge, in the freezer and after any thaw; `get_inventory` reason
-  `unsafe-before-freeze`). Incomplete, invalid or conflicting history falls back to the bought-date
-  clock. A record without history fields reads exactly as before (the TASK-089 parity fixture is
-  unchanged; `tests/fixtures/food-safety-parity-history.json` adds 281 history cases checked in the
-  browser and the Worker). `get_inventory` combines it with the name and type clocks; the strictest
-  wins.
+  `unsafe-before-freeze`); exactly the limit is not past it (frozen on its last usable day, the lot
+  reads 0 days left - use today - on its thaw day). Incomplete or invalid history falls back to the
+  bought-date clock, which never reads fewer days than a recorded `fridgeDaysUsed` plus every day
+  since a recorded `frozenOn` (a chat-frozen lot the app moved back to the fridge). Conflicting
+  history is read strictly: a bought date later than `fridgeSince` or `frozenOn` reads the stricter
+  of the history and bought-date clocks. A raw lot in the freezer whose latest thaw was cold-water or
+  microwave (`fridgeSince` set, no later `frozenOn`: the app refroze it) is expired, safety
+  `refrozen-after-quick-thaw` (`get_inventory` reason the same). A record without history fields
+  reads exactly as before (the TASK-089 parity fixture is unchanged;
+  `tests/fixtures/food-safety-parity-history.json` adds 482 history cases checked in the browser and
+  the Worker). `get_inventory` combines it with the name and type clocks; the strictest wins.
 - **Freeze** (`update_pantry_item` `storage: 'freezer'` from the fridge): `fridgeDaysUsed` +=
-  the current fridge stint, `frozenOn` = today, `fridgeSince` removed. Refused with
+  the current fridge stint, `frozenOn` = today, `fridgeSince` removed. A stint that began with a
+  thaw counts at least 1 day, so a same-day thaw -> refreeze adds 1 (freeze-thaw cycles on one day
+  never leave fridge time unbounded); a lot bought and frozen the same day still adds 0. Refused with
   `expired_cannot_freeze` when expired (past the limit, used up before an earlier freeze, past a
   use-by), `cook_before_refreezing` for raw food last thawed in cold water or the microwave (a
   cooked dish may be refrozen).
@@ -1043,20 +1069,28 @@ decision point.
   (`needs_thaw_method`), then the day (`thawedToday: true` or `thawedOn`, not after today, not before
   `frozenOn` or the bought date; `needs_thaw_date`). With no recorded freezing (frozen in the app or
   before TASK-103) it needs `fridgeDaysBeforeFreeze` (`needs_storage_history`; also when that count
-  cannot fit between the bought day and the thaw). A recorded count is kept; a larger user count is
-  taken, never a smaller one. Writes `fridgeSince` = the thaw day, `thawMethod`, removes `frozenOn`.
-  Same-day freeze then thaw is allowed and changes nothing about the days used. `boughtDate` with a
-  thaw is `bought_date_not_thaw`.
+  cannot fit between the bought day and the thaw). A user count never lowers a recorded one: with a
+  recorded freeze (`frozenOn` and `fridgeDaysUsed`) the larger of the two is kept; a lot thawed from
+  chat and then refrozen in the app (`fridgeDaysUsed` and `fridgeSince`, no `frozenOn`) needs the
+  user's count of the fridge days after that thaw, which is ADDED to the recorded days (at least 1:
+  that stint began with a thaw), and the new thaw cannot be before that earlier thaw. A raw lot whose
+  latest thaw was cold-water or microwave is refused `refrozen_after_quick_thaw` (it was refrozen
+  raw in the app; asked before the method). Writes `fridgeSince` = the thaw day, `thawMethod`,
+  removes `frozenOn`. Same-day freeze then thaw is allowed and changes nothing about the days used.
+  `boughtDate` with a thaw is `bought_date_not_thaw`.
 - **Add into the freezer** (`add_pantry_item` `storage: 'freezer'`, safety lot): `frozenOn` = today,
   `fridgeDaysUsed` = `fridgeDaysBeforeFreeze` (0 when bought today). Bought earlier with no count is
   `needs_storage_history`. `fridgeDaysBeforeFreeze` goes only with the freezer and never exceeds the
   days since purchase.
 - **Every refusal** writes nothing, leaves the `requestId` unspent, and tells chat what to ask the
   user. Undo restores the history fields exactly; undoing a cold-water or microwave thaw is refused
-  (`unsafe_restore`: it would refreeze raw food).
-- **Known edge** (for review): freezing on the last usable fridge day records `fridgeDaysUsed` = the
-  limit, so the lot reads `unsafe-before-freeze` at once; undoing that freeze is then refused by the
-  `readsSaferThan` rule (the restored fridge lot on its last day reads usable).
+  (`unsafe_restore`: it would refreeze raw food), and so is undoing any thaw after its thaw day
+  (`unsafe_restore`: the fridge days since then would be dropped). Only a same-day undo of a
+  mistaken thaw is made.
+- **Freezing on the last usable fridge day** (D-094 addendum) records `fridgeDaysUsed` = the limit.
+  That is not past the limit: the lot stays usable in the freezer, reads 0 days left (use today) on
+  its thaw day and is expired the day after; that freeze can be undone the same way as any other.
+  (TASK-103 review 1 replaced the earlier "Known edge", where `>=` made it expired at once.)
 
 ## TASK-098 staple stock levels and items with no amount (PROP-041 P2-3 + P2-0b, local only — NOT deployed)
 
