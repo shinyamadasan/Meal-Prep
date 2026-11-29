@@ -79,3 +79,34 @@ test('a supplied inferStorage hook is used when the lot has no storage', () => {
   assert.equal(FoodSafety.defaultInferStorage('Chicken Breast'), 'fridge');
   assert.equal(FoodSafety.defaultInferStorage('chicken'), null);
 });
+
+// TASK-103 (D-094): the storage-history cases. The browser side is the last test in
+// tests/food-safety-parity.spec.js; both must give the fixture's verdicts.
+const historyFixture = JSON.parse(readFileSync(new URL('../../../tests/fixtures/food-safety-parity-history.json', import.meta.url), 'utf8'));
+const HISTORY_FIELDS = ['fridgeDaysUsed', 'fridgeSince', 'frozenOn', 'thawMethod'];
+
+test('TASK-103: the history fixture covers every method, used days 0..limit+1, invalid fields and the freezer', () => {
+  const ids = historyFixture.cases.map((c) => c.id);
+  assert.deepEqual(historyFixture.todays, fixture.todays);
+  for (const key of ['poultry', 'seafood', 'whole-cut', 'cured', 'cooked']) {
+    for (const method of FoodSafety.THAW_METHODS) {
+      const limit = historyFixture.cases.find((c) => c.id.startsWith(key + '-' + method + '-used0')).expected['2026-11-26'].fridge.limitDays;
+      for (let used = 0; used <= limit + 1; used += 1) assert.ok(ids.includes(key + '-' + method + '-used' + used + '-since0'), key + method + used);
+    }
+    assert.ok(ids.some((id) => id.startsWith(key + '-freezer-')), key + ' freezer');
+    assert.ok(ids.filter((id) => id.startsWith(key + '-invalid-')).length >= 9, key + ' invalid');
+  }
+  assert.ok(historyFixture.cases.every((c) => HISTORY_FIELDS.some((f) => f in c.record)), 'every case carries history');
+});
+
+test('TASK-103: records without history fields are covered by the unchanged original fixture', () => {
+  assert.ok(fixture.cases.every((c) => !c.record || HISTORY_FIELDS.every((f) => !(f in c.record))));
+});
+
+for (const today of historyFixture.todays) {
+  test(`TASK-103: Node verdicts match the storage-history fixture for today = ${today}`, () => {
+    for (const testCase of historyFixture.cases) {
+      assert.deepEqual(evaluateCase(FoodSafety, testCase, today), testCase.expected[today], testCase.id);
+    }
+  });
+}

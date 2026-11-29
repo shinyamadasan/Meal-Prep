@@ -72,11 +72,13 @@ function pantryDaysLeft(p, today) {
   if (p.dateMode === 'expiry') return daysLeftFrom(p.expiryDate, 0, today);
   var shelf = (p.shelfLifeDays != null) ? p.shelfLifeDays : categoryShelfLife(p.category);
   // D-094: a fridge lot with complete storage history counts its estimate from the day its fridge
-  // time began (fridgeSince minus the fridge days used before freezing), not from purchase.
+  // time began (fridgeSince minus the fridge days used before freezing), not from purchase; after a
+  // cold-water or microwave thaw it ends on the thaw day.
   var history = p.storage === 'fridge' ? pantryFridgeHistory(p, today) : null;
   if (history) {
     if (shelf == null || isNaN(shelf)) return null;
-    return Math.round(history.startDay + Number(shelf) - stockCalendarDay(today));
+    var left = Math.round(history.startDay + Number(shelf) - stockCalendarDay(today));
+    return history.quickThaw ? Math.min(left, history.sinceDay - stockCalendarDay(today)) : left;
   }
   return daysLeftFrom(p.purchaseDate, shelf, today);
 }
