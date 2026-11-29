@@ -280,6 +280,7 @@ function addPantryItemInputSchema() {
     level: z.enum(pantryItems.STOCK_LEVELS).optional(),
     prepared: z.boolean().optional(),
     confirmNewLot: z.boolean().optional(),
+    foodType: z.enum(pantryItems.FOOD_TYPES).optional(),
     requestId: requestIdSchema(),
     expectedRevision: z.number().int().nonnegative()
   });
@@ -293,6 +294,7 @@ function updatePantryItemInputSchema() {
     printedDate: z.string().regex(CALENDAR_DAY).nullable().optional(),
     printedDateKind: z.enum(pantryItems.PRINTED_DATE_KINDS).optional(),
     thawedToday: z.literal(true).optional(),
+    foodType: z.enum(pantryItems.FOOD_TYPES).optional(),
     requestId: requestIdSchema(),
     expectedRevision: z.number().int().nonnegative()
   });
@@ -356,7 +358,7 @@ function inventoryReadItemSchema() {
 
 // TASK-099: the pantry-item tools state back the get_inventory item plus the stored shelf life.
 function pantryItemReadBackSchema() {
-  return inventoryReadItemSchema().extend({ shelfLifeDays: z.number().nullable() });
+  return inventoryReadItemSchema().extend({ shelfLifeDays: z.number().nullable(), foodType: z.enum(pantryItems.FOOD_TYPES).nullable() });
 }
 
 function readyFoodReadItemSchema() {
@@ -699,14 +701,23 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         'own Add does and never changes an existing lot (to add to an existing lot use add_stock). name is used exactly as ' +
         'given; the app\'s ingredient list (exact name) supplies shelf life, default unit and the staple flag, and the ' +
         'category (exact name or alias). ' +
+        'foodType (raw-meat, raw-poultry, raw-seafood, cured-meat, cooked, produce, dairy, eggs, bread-grain, pantry, ' +
+        'condiment) says what kind of food it is. It is REQUIRED when the ingredient list does not know the name (by name or ' +
+        'alias): on needs_food_type ask the user what kind of food it is, listing the choices. Send foodType only when the ' +
+        'user\'s own words make the type plain ("raw chicken thighs" -> raw-poultry, "leftover adobo" -> cooked); otherwise ask; ' +
+        'never guess, and there is no "other". Ready-to-eat food the user cooked belongs in record_ready_food, not here. ' +
+        'raw-meat, raw-poultry, raw-seafood, cured-meat and cooked follow the raw meat rules below and their fridge limit ' +
+        '(2 days poultry and seafood, 3 meat and cured meat, 4 cooked); the name can only make it stricter. ' +
+        'food_type_conflict means the type does not match the name (for example "pantry" for a name that reads as raw meat, ' +
+        'or "cooked" for Chicken Breast): ask the user what it is, or ask them to record it in the app. ' +
         'boughtDate defaults to today on the household calendar; a future boughtDate is refused. storage: send it when the ' +
         'user said it; otherwise it is inferred from the ingredient list and the result says storageSource "inferred": tell ' +
         'the user ("stored in the fridge - say if not"). For raw meat, poultry, fish, other foods with a fridge safety limit ' +
         'and foods the bridge cannot classify, storage and bought date are never guessed: on needs_storage or ' +
         'needs_bought_date ask the user (use today only if they said "today" or "just bought"); they are never kept on the ' +
         'counter (unsafe_storage). A fridge lot already past its fridge safety limit is refused (past_safety_limit), and so ' +
-        'is a printed date that ends after that limit (unsafe_printed_date). A name that only says canned, tinned or jarred ' +
-        'is not treated as raw meat. On unrecognized_food, unsafe_storage or unsafe_printed_date, ask for the ingredient\'s name as the app lists it, or ask the user to check ' +
+        'is a printed date that ends after that limit (unsafe_printed_date). A meat or fish word directly after canned, ' +
+        'tinned or jarred ("Canned corned beef", "Tuna (canned)") is not treated as raw meat. On unrecognized_food, unsafe_storage or unsafe_printed_date, ask for the ingredient\'s name as the app lists it, or ask the user to check ' +
         'the item in the app. A prepared ingredient needs storage (fridge or freezer); in the freezer with no printed date ' +
         'it gets the ready-food freezer life, in the fridge the ready-food fridge life, never longer than the raw ' +
         'ingredient\'s; this tool ' +
@@ -737,7 +748,7 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
     'update_pantry_item',
     {
       title: 'Correct a pantry item\'s storage or dates',
-      description: 'Correct the storage location and/or dates of ONE existing pantry lot, using ingredientId ONLY from ' +
+      description: 'Correct the storage location, dates and/or foodType of ONE existing pantry lot, using ingredientId ONLY from ' +
         'get_inventory (never guess or fuzzy-match; ask which row if several match). storage is fridge, freezer or ' +
         'counter; boughtDate is the bought day (not in the future); printedDate is the date printed on the pack (null ' +
         'clears it; a new printed date counts as use-by unless printedDateKind "best-before" is sent). Moving raw meat, ' +
@@ -755,7 +766,10 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         'later or made a best-before, nor moved past the fridge limit), unsafe_edit (no edit makes a lot that is not ' +
         'usable, or has a warning, read as usable or clean; a lot whose only warning is an unrecorded storage may be ' +
         'given its storage alone, with no date fields, when it reads with no warning there). On any of these, tell the user and ' +
-        'ask them to check the item in the app; never retry with a different date to get past it. Name, ' +
+        'ask them to check the item in the app; never retry with a different date to get past it. foodType (same choices ' +
+        'as add_pantry_item, only from the user\'s words) can be set or changed only to a type that is the same or stricter ' +
+        '(food_type_conflict otherwise: a lot is never made to read as having more fridge time). A lot with no recorded ' +
+        'storage whose name the ingredient list does not know can only be given its storage once it has a foodType. Name, ' +
         'amount, staple flag and level are not changed here. unchanged: true means nothing needed changing. On ' +
         'invalid_record, ask the user to check the item in the app. Tell the user the new safety label from the result. ' +
         'Requires expectedRevision; on revision_conflict, re-read before deciding whether to retry.' + REQUEST_ID_TEXT,

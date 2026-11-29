@@ -106,6 +106,34 @@ function stored(b, id) {
   return b.fake.store.fields.pantry.find((p) => String(p.id) === id);
 }
 
+// D-093: a name the ingredient list does not know (by name or alias) must declare its foodType.
+function isKnownName(name) {
+  return FoodSafety.stockIngredientEntry(String(name).trim().toLowerCase()) != null;
+}
+
+function typed(name, foodType = 'raw-meat') {
+  return isKnownName(name) ? {} : { foodType };
+}
+
+// The name word lists' job after D-093: an unknown name that reads as raw meat, poultry, fish or
+// cured meat is refused with no type (needs_food_type) and with a non-safety type
+// (food_type_conflict) - both with zero writes.
+async function assertNeedsSafetyType(b, name) {
+  if (isKnownName(name)) return;
+  await refused(b, b.call('add_pantry_item', { name, storage: 'freezer', boughtDate: TODAY }), 'needs_food_type');
+  for (const foodType of ['pantry', 'produce']) {
+    await refused(b, b.call('add_pantry_item', { name, foodType, storage: 'freezer', boughtDate: TODAY }), 'food_type_conflict');
+  }
+}
+
+// ...and a name the bridge does not read as meat takes a non-safety type (no conflict).
+async function assertTakesNonSafetyType(name, storage = 'fridge', foodType = 'condiment') {
+  const b = bridge();
+  const result = ok(await b.call('add_pantry_item', { name, foodType, storage }), name);
+  assert.equal(result.item.storage, storage, name);
+  return stored(b, NEW_ID);
+}
+
 async function inventoryItem(b, id) {
   const read = ok(await b.raw('get_inventory', {}), 'get_inventory');
   return read.items.find((item) => item.ingredientId === id);
@@ -118,11 +146,19 @@ test('tools/list: add_pantry_item and update_pantry_item have strict schemas, wr
   const tools = (await messageOf(response)).result.tools;
   const add = tools.find((t) => t.name === 'add_pantry_item');
   const update = tools.find((t) => t.name === 'update_pantry_item');
-  assert.deepEqual(Object.keys(add.inputSchema.properties).sort(), ['boughtDate', 'confirmNewLot', 'expectedRevision', 'level', 'name',
+  assert.deepEqual(Object.keys(add.inputSchema.properties).sort(), ['boughtDate', 'confirmNewLot', 'expectedRevision', 'foodType', 'level', 'name',
     'prepared', 'printedDate', 'printedDateKind', 'quantity', 'requestId', 'staple', 'storage', 'unit']);
   assert.deepEqual(add.inputSchema.required.slice().sort(), ['expectedRevision', 'name', 'requestId']);
-  assert.deepEqual(Object.keys(update.inputSchema.properties).sort(), ['boughtDate', 'expectedRevision', 'ingredientId', 'printedDate',
+  assert.deepEqual(Object.keys(update.inputSchema.properties).sort(), ['boughtDate', 'expectedRevision', 'foodType', 'ingredientId', 'printedDate',
     'printedDateKind', 'requestId', 'storage', 'thawedToday']);
+  const FOOD_TYPES = ['raw-meat', 'raw-poultry', 'raw-seafood', 'cured-meat', 'cooked', 'produce', 'dairy', 'eggs', 'bread-grain', 'pantry', 'condiment'];
+  assert.deepEqual(add.inputSchema.properties.foodType.enum, FOOD_TYPES);
+  assert.deepEqual(update.inputSchema.properties.foodType.enum, FOOD_TYPES);
+  assert.match(add.description, /needs_food_type/);
+  assert.match(add.description, /food_type_conflict/);
+  assert.match(add.description, /never guess/);
+  assert.match(add.description, /record_ready_food/);
+  assert.match(update.description, /food_type_conflict/);
   assert.deepEqual(update.inputSchema.required.slice().sort(), ['expectedRevision', 'ingredientId', 'requestId']);
   for (const tool of [add, update]) {
     assert.equal(tool.inputSchema.additionalProperties, false, tool.name);
@@ -198,23 +234,27 @@ test('a known grocery item gets the app Add record shape, inferred storage state
   assert.equal(result.storageSource, 'inferred');
   assert.equal(result.prepared, false);
   const read = await inventoryItem(b, NEW_ID);
-  assert.deepEqual(result.item, Object.assign({}, read, { shelfLifeDays: entry.shelfLifeDays }), 'same item and safety as get_inventory');
+  assert.deepEqual(result.item, Object.assign({}, read, { shelfLifeDays: entry.shelfLifeDays, foodType: null }), 'same item and safety as get_inventory');
+  assert.equal('foodType' in stored(b, NEW_ID), false, 'a known name needs no foodType and stores none');
   assert.equal(result.item.safety.usable, true);
   assert.equal(result.item.purchaseDate, TODAY);
 });
 
-test('a name the ingredient list does not know gets category "", the category shelf life, and asks for storage', async () => {
+test('D-093: a name the ingredient list does not know needs foodType, then gets the type category and shelf life, and asks for storage', async () => {
   const b = bridge();
-  const why = await refused(b, b.call('add_pantry_item', { name: 'Grandma Jam' }), 'needs_storage');
+  const needs = await refused(b, b.call('add_pantry_item', { name: 'Grandma Jam', storage: 'counter' }), 'needs_food_type');
+  assert.match(needs, /Ask the user what kind of food it is/);
+  assert.match(needs, /raw-meat, raw-poultry, raw-seafood, cured-meat, cooked, produce, dairy, eggs, bread-grain, pantry, condiment/);
+  const why = await refused(b, b.call('add_pantry_item', { name: 'Grandma Jam', foodType: 'condiment' }), 'needs_storage');
   assert.match(why, /fridge, the freezer or on the counter/);
-  const result = ok(await b.call('add_pantry_item', { name: 'Grandma Jam', storage: 'counter', unit: 'jar', quantity: 1 }));
+  const result = ok(await b.call('add_pantry_item', { name: 'Grandma Jam', foodType: 'condiment', storage: 'counter', unit: 'jar', quantity: 1 }));
   assert.deepEqual(stored(b, NEW_ID), {
-    id: NEW_ID, name: 'Grandma Jam', category: '', purchaseDate: TODAY, shelfLifeDays: FoodSafety.categoryShelfLife(''),
-    storage: 'counter', quantity: 1, unit: 'jar', updatedAt: CLOCK_ISO
+    id: NEW_ID, name: 'Grandma Jam', category: 'Pantry', purchaseDate: TODAY, shelfLifeDays: FoodSafety.categoryShelfLife('Pantry'),
+    storage: 'counter', quantity: 1, unit: 'jar', foodType: 'condiment', staple: false, updatedAt: CLOCK_ISO
   });
-  assert.equal('staple' in stored(b, NEW_ID), false, 'no INGREDIENT_DB entry -> staple left unset (app: undefined)');
   assert.equal(result.storageSource, 'given');
-  assert.equal(result.item.tracking, 'quantity');
+  assert.equal(result.item.tracking, 'quantity', 'category Pantry with staple:false stays counted');
+  assert.equal(result.item.foodType, 'condiment');
 });
 
 test('staples: the DB flag or an explicit staple sets stockLevel; level without a staple is refused', async () => {
@@ -226,13 +266,13 @@ test('staples: the DB flag or an explicit staple sets stockLevel; level without 
   assert.equal(stored(b, NEW_ID).staple, true);
 
   const b2 = bridge();
-  const jam = ok(await b2.call('add_pantry_item', { name: 'House Chili Oil', storage: 'counter', staple: true, level: 'low' }));
+  const jam = ok(await b2.call('add_pantry_item', { name: 'House Chili Oil', foodType: 'condiment', storage: 'counter', staple: true, level: 'low' }));
   assert.equal(jam.item.stockLevel, 'low');
   assert.equal(stored(b2, NEW_ID).staple, true);
 
   const b3 = bridge();
   const before = b3.snapshot();
-  const levelOnly = await b3.call('add_pantry_item', { name: 'Grandma Jam', storage: 'counter', level: 'low' });
+  const levelOnly = await b3.call('add_pantry_item', { name: 'Grandma Jam', foodType: 'condiment', storage: 'counter', level: 'low' });
   assert.equal(levelOnly.result.isError, true);
   assert.match(text(levelOnly), /^level is only for staples/);
   assert.equal(b3.snapshot(), before);
@@ -240,14 +280,14 @@ test('staples: the DB flag or an explicit staple sets stockLevel; level without 
 
 test('printed dates: best-before is stored, use-by is the default and stores no kind', async () => {
   const b = bridge();
-  ok(await b.call('add_pantry_item', { name: 'Grandma Jam', storage: 'counter', printedDate: '2027-01-31', printedDateKind: 'best-before' }));
+  ok(await b.call('add_pantry_item', { name: 'Grandma Jam', foodType: 'condiment', storage: 'counter', printedDate: '2027-01-31', printedDateKind: 'best-before' }));
   const jam = stored(b, NEW_ID);
   assert.equal(jam.expiryDate, '2027-01-31');
   assert.equal(jam.dateMode, 'expiry');
   assert.equal(jam.printedDateKind, 'best-before');
 
   const b2 = bridge();
-  const milk = ok(await b2.call('add_pantry_item', { name: 'Oat Milk', storage: 'fridge', printedDate: '2026-12-02', printedDateKind: 'use-by' }));
+  const milk = ok(await b2.call('add_pantry_item', { name: 'Oat Milk', foodType: 'dairy', storage: 'fridge', printedDate: '2026-12-02', printedDateKind: 'use-by' }));
   assert.equal(stored(b2, NEW_ID).dateMode, 'expiry');
   assert.equal('printedDateKind' in stored(b2, NEW_ID), false);
   assert.equal(milk.item.expiryDate, '2026-12-02');
@@ -279,16 +319,23 @@ test('a fridge lot already past its fridge safety limit is refused; the same lot
 
 test('a meat or fish name the ingredient list does not know is not given the 7-day default in the fridge', async () => {
   const b = bridge();
-  await refused(b, b.call('add_pantry_item', { name: 'Cod fillet' }), 'needs_storage');
-  // No shared fridge limit for "cod", even as Protein: refused in the fridge.
-  await refused(b, b.call('add_pantry_item', { name: 'Cod fillet', storage: 'fridge', boughtDate: TODAY }), 'unrecognized_food');
-  // Known by alias: the shared rules apply the poultry limit, so it is accepted.
+  await refused(b, b.call('add_pantry_item', { name: 'Cod fillet', storage: 'fridge', boughtDate: TODAY }), 'needs_food_type');
+  await refused(b, b.call('add_pantry_item', { name: 'Cod fillet', foodType: 'raw-seafood' }), 'needs_storage');
+  await refused(b, b.call('add_pantry_item', { name: 'Cod fillet', foodType: 'pantry', storage: 'counter' }), 'food_type_conflict');
+  // D-093 (behaviour change): with a declared raw-seafood type the fridge has a limit (2 days), so the
+  // lot is recorded (before D-093: unrecognized_food). The bridge read applies the type clock.
+  const cod = ok(await b.call('add_pantry_item', { name: 'Cod fillet', foodType: 'raw-seafood', storage: 'fridge', boughtDate: TODAY }));
+  assert.equal(stored(b, NEW_ID).category, 'Protein');
+  assert.equal(stored(b, NEW_ID).shelfLifeDays, 2);
+  assert.equal(stored(b, NEW_ID).foodType, 'raw-seafood');
+  assert.equal(cod.item.safety.daysLeft, 2);
+  // Known by alias: the shared rules apply the poultry limit, so it is accepted with no foodType.
   ok(await b.call('add_pantry_item', { name: 'chicken fillet', storage: 'fridge', boughtDate: TODAY }));
   // Freezer: no fridge clock is at stake.
-  ok(await b.call('add_pantry_item', { name: 'Cod fillet', storage: 'freezer', boughtDate: TODAY }));
+  ok(await b.call('add_pantry_item', { name: 'Cod fillet', foodType: 'raw-seafood', storage: 'freezer', boughtDate: TODAY }));
   // SF2: an unknown name the shared rule places once it is Protein is stored, with the 3-day limit.
   const b2 = bridge();
-  const venison = ok(await b2.call('add_pantry_item', { name: 'Venison Steak', storage: 'fridge', boughtDate: TODAY }));
+  const venison = ok(await b2.call('add_pantry_item', { name: 'Venison Steak', foodType: 'raw-meat', storage: 'fridge', boughtDate: TODAY }));
   assert.equal(stored(b2, NEW_ID).category, 'Protein');
   assert.equal(venison.item.safety.daysLeft, 3);
 });
@@ -298,7 +345,7 @@ test('a meat or fish name the ingredient list does not know is not given the 7-d
 test('prepared ingredients: the freezer keeps the ready-food freezer life; the fridge never exceeds the raw item; nothing is deducted', async () => {
   const b = bridge();
   const pantryBefore = structuredClone(b.fake.store.fields.pantry);
-  const paste = ok(await b.call('add_pantry_item', { name: 'Frozen Minced Garlic', storage: 'freezer', quantity: 200, unit: 'g', prepared: true }));
+  const paste = ok(await b.call('add_pantry_item', { name: 'Frozen Minced Garlic', foodType: 'produce', storage: 'freezer', quantity: 200, unit: 'g', prepared: true }));
   assert.equal(paste.prepared, true);
   assert.equal(paste.item.name, 'Frozen Minced Garlic', 'name used as given');
   assert.equal(stored(b, NEW_ID).shelfLifeDays, READY.defaultFreezerLife, 'frozen prepared food: ready-food freezer life, not the raw 7-day cap');
@@ -309,11 +356,11 @@ test('prepared ingredients: the freezer keeps the ready-food freezer life; the f
   assert.equal(stored(b2, NEW_ID).shelfLifeDays, READY.defaultFreezerLife);
   // A printed date drives the verdict, and the stored life stays the prepared 90-day signature (review 3 MF-B).
   const b5 = bridge();
-  ok(await b5.call('add_pantry_item', { name: 'Frozen Minced Garlic', storage: 'freezer', prepared: true, printedDate: '2027-03-01' }));
+  ok(await b5.call('add_pantry_item', { name: 'Frozen Minced Garlic', foodType: 'produce', storage: 'freezer', prepared: true, printedDate: '2027-03-01' }));
   assert.equal(stored(b5, NEW_ID).shelfLifeDays, READY.defaultFreezerLife);
 
   const b3 = bridge();
-  ok(await b3.call('add_pantry_item', { name: 'Chopped Onions', storage: 'fridge', prepared: true }));
+  ok(await b3.call('add_pantry_item', { name: 'Chopped Onions', foodType: 'produce', storage: 'fridge', prepared: true }));
   assert.equal(stored(b3, NEW_ID).shelfLifeDays, READY.defaultFridgeLife);
 
   const b4 = bridge();
@@ -368,7 +415,7 @@ test('update_pantry_item corrects storage and dates and states back the recomput
   assert.equal(moved.storageSource, 'given');
   assert.equal(moved.thawed, false);
   assert.deepEqual(stored(b, 'eggs-1'), Object.assign({}, EGGS, { storage: 'counter', purchaseDate: '2026-11-25', updatedAt: CLOCK_ISO }));
-  assert.deepEqual(moved.item, Object.assign({}, await inventoryItem(b, 'eggs-1'), { shelfLifeDays: 35 }));
+  assert.deepEqual(moved.item, Object.assign({}, await inventoryItem(b, 'eggs-1'), { shelfLifeDays: 35, foodType: null }));
 
   const dated = ok(await b.call('update_pantry_item', { ingredientId: 'eggs-1', printedDate: '2026-12-10', printedDateKind: 'best-before' }));
   assert.equal(dated.storageSource, 'recorded');
@@ -458,12 +505,18 @@ function seedWith(...extra) {
 }
 
 test('M1: unknown raw protein never enters the fridge by an edit (freezer -> fridge, counter -> fridge)', async () => {
-  // A freezer lot of a meat name the shared rules cannot place.
-  const b = bridge();
-  ok(await b.call('add_pantry_item', { name: 'Cod fillet', storage: 'freezer', boughtDate: '2026-11-01' }));
-  const why = await refused(b, b.call('update_pantry_item', { ingredientId: NEW_ID, storage: 'fridge', thawedToday: true }), 'unrecognized_food');
+  // A freezer lot of a meat name the shared rules cannot place, stored with no foodType (app-created).
+  const codLegacy = { id: 'cod-1', name: 'Cod fillet', quantity: 1, unit: 'kg', category: 'Protein', storage: 'freezer', purchaseDate: '2026-11-01', shelfLifeDays: 3 };
+  const b = bridge(seedWith(codLegacy));
+  const why = await refused(b, b.call('update_pantry_item', { ingredientId: 'cod-1', storage: 'fridge', thawedToday: true }), 'unrecognized_food');
   assert.match(why, /check the item in the app/);
-  await refused(b, b.call('update_pantry_item', { ingredientId: NEW_ID, storage: 'fridge', boughtDate: TODAY }), 'unrecognized_food');
+  await refused(b, b.call('update_pantry_item', { ingredientId: 'cod-1', storage: 'fridge', boughtDate: TODAY }), 'unrecognized_food');
+  // D-093 (behaviour change): the same lot with a declared raw-seafood type has a fridge limit, so the
+  // thaw is made and the read carries the 2-day type clock.
+  const typed = ok(await b.call('update_pantry_item', { ingredientId: 'cod-1', storage: 'fridge', thawedToday: true, foodType: 'raw-seafood' }));
+  assert.equal(typed.item.safety.daysLeft, 2);
+  assert.equal(stored(b, 'cod-1').foodType, 'raw-seafood');
+  assert.equal(stored(b, 'cod-1').shelfLifeDays, 2);
 
   // The reviewer's repro on a lot stored the old way (category ''): refused.
   const legacy = { id: 'thighs-1', name: 'Chicken Thighs', quantity: 1, unit: 'kg', category: '', storage: 'freezer', purchaseDate: '2026-11-01', shelfLifeDays: 7 };
@@ -478,7 +531,7 @@ test('M1: unknown raw protein never enters the fridge by an edit (freezer -> fri
   // The same repro through add_pantry_item now stores Protein (a name that reads as raw meat,
   // poultry or fish), so the thawed lot carries the 2-day poultry limit, never 7 days.
   const b4 = bridge();
-  ok(await b4.call('add_pantry_item', { name: 'Chicken Thighs', storage: 'freezer', boughtDate: '2026-11-01' }));
+  ok(await b4.call('add_pantry_item', { name: 'Chicken Thighs', foodType: 'raw-poultry', storage: 'freezer', boughtDate: '2026-11-01' }));
   assert.equal(stored(b4, NEW_ID).category, 'Protein');
   const thawed = ok(await b4.call('update_pantry_item', { ingredientId: NEW_ID, storage: 'fridge', thawedToday: true }));
   assert.equal(thawed.item.safety.daysLeft, 2);
@@ -491,7 +544,8 @@ test('M2a: raw meat, poultry, fish and unknown protein are never stored on the c
     { name: 'Chicken Breast', storage: 'counter', boughtDate: TODAY },
     { name: 'Chicken Breast', storage: 'counter', boughtDate: '2026-11-20' },
     { name: 'Salmon', storage: 'counter' },
-    { name: 'Venison Steak', storage: 'counter', boughtDate: TODAY }
+    { name: 'Venison Steak', foodType: 'raw-meat', storage: 'counter', boughtDate: TODAY },
+    { name: 'Mystery roll', foodType: 'cooked', storage: 'counter', boughtDate: TODAY }
   ]) {
     const why = await refused(b, b.call('add_pantry_item', args), 'unsafe_storage');
     assert.match(why, /check the item in the app/);
@@ -547,7 +601,7 @@ test('a refused edit leaves its requestId unspent: the same requestId then appli
 
 test('should-fix 1: a frozen prepared lot (or any long-life frozen lot) needs the thaw day and is capped at its fridge life', async () => {
   const b = bridge();
-  ok(await b.call('add_pantry_item', { name: 'Frozen Minced Garlic', storage: 'freezer', prepared: true, boughtDate: '2026-09-01' }));
+  ok(await b.call('add_pantry_item', { name: 'Frozen Minced Garlic', foodType: 'produce', storage: 'freezer', prepared: true, boughtDate: '2026-09-01' }));
   assert.equal(stored(b, NEW_ID).shelfLifeDays, READY.defaultFreezerLife);
   const why = await refused(b, b.call('update_pantry_item', { ingredientId: NEW_ID, storage: 'fridge' }), 'needs_thaw_date');
   assert.match(why, /freezer shelf life/);
@@ -555,7 +609,7 @@ test('should-fix 1: a frozen prepared lot (or any long-life frozen lot) needs th
   const requestId = 'thaw-garlic-00001';
   const thawed = ok(await b.raw('update_pantry_item', { requestId, expectedRevision: 6, ingredientId: NEW_ID, storage: 'fridge', thawedToday: true }));
   assert.equal(thawed.thawed, true);
-  assert.equal(stored(b, NEW_ID).shelfLifeDays, Math.min(READY.defaultFridgeLife, FoodSafety.categoryShelfLife('')));
+  assert.equal(stored(b, NEW_ID).shelfLifeDays, Math.min(READY.defaultFridgeLife, FoodSafety.categoryShelfLife('Vegetable')));
   assert.equal(stored(b, NEW_ID).purchaseDate, TODAY);
   assert.equal(thawed.item.safety.daysLeft, READY.defaultFridgeLife);
   // Undo restores the frozen lot exactly, shelf life included.
@@ -574,49 +628,65 @@ test('should-fix 1: a frozen prepared lot (or any long-life frozen lot) needs th
 test('should-fix 2: printed dates split lots; a same-date printed lot offers only confirmNewLot', async () => {
   const printed = { id: 'milk-1', name: 'Oat Milk', quantity: 1, unit: 'L', category: '', storage: 'fridge', purchaseDate: TODAY, shelfLifeDays: 7, dateMode: 'expiry', expiryDate: '2026-12-05' };
   const b = bridge(seedWith(printed));
-  const why = await refused(b, b.call('add_pantry_item', { name: 'oat milk', storage: 'fridge', printedDate: '2026-12-05' }), 'ambiguous');
+  const why = await refused(b, b.call('add_pantry_item', { name: 'oat milk', foodType: 'dairy', storage: 'fridge', printedDate: '2026-12-05' }), 'ambiguous');
   assert.match(why, /"milk-1"/);
   assert.match(why, /confirmNewLot: true/);
   assert.doesNotMatch(why, /add_stock with/);
-  ok(await b.call('add_pantry_item', { name: 'Oat Milk', storage: 'fridge', printedDate: '2026-12-09' }), 'different printed date = new lot');
+  ok(await b.call('add_pantry_item', { name: 'Oat Milk', foodType: 'dairy', storage: 'fridge', printedDate: '2026-12-09' }), 'different printed date = new lot');
   // SF1: a printed date missing on either side is unknown, not different: still asked, and only a
   // separate lot is offered (add_stock has no printed-date input).
   const b2 = bridge(seedWith(printed));
-  const missing = await refused(b2, b2.call('add_pantry_item', { name: 'Oat Milk', storage: 'fridge' }), 'ambiguous');
+  const missing = await refused(b2, b2.call('add_pantry_item', { name: 'Oat Milk', foodType: 'dairy', storage: 'fridge' }), 'ambiguous');
   assert.match(missing, /confirmNewLot: true/);
   assert.doesNotMatch(missing, /add_stock with/);
-  ok(await b2.call('add_pantry_item', { name: 'Oat Milk', storage: 'fridge', confirmNewLot: true }));
+  ok(await b2.call('add_pantry_item', { name: 'Oat Milk', foodType: 'dairy', storage: 'fridge', confirmNewLot: true }));
   const b3 = bridge();
   const undated = await refused(b3, b3.call('add_pantry_item', { name: 'Eggs', printedDate: '2026-12-20' }), 'ambiguous');
   assert.doesNotMatch(undated, /add_stock with/);
 });
 
 test('should-fix 3: non-meat foods that contain a meat or fish word are not refused; neutral wording', async () => {
-  const names = ['Goat cheese', 'Lamb’s lettuce', "Lamb's lettuce", 'Steak sauce', 'Oyster mushrooms', 'Tuna mayo', 'Fish balls',
-    'Artichoke hearts', 'Hearts of palm'];
-  for (const name of names) {
+  // D-093: each needs a foodType; a non-safety type is not a conflict, so it is recorded with that
+  // type's category (Fish balls are typed cooked, a safety type: bought date needed).
+  const names = [['Goat cheese', 'dairy'], ['Lamb’s lettuce', 'produce'], ["Lamb's lettuce", 'produce'], ['Steak sauce', 'condiment'],
+    ['Oyster mushrooms', 'produce'], ['Tuna mayo', 'condiment'], ['Fish balls', 'cooked'], ['Artichoke hearts', 'produce'], ['Hearts of palm', 'produce']];
+  for (const [name, foodType] of names) {
     const b = bridge();
-    const result = ok(await b.call('add_pantry_item', { name, storage: 'fridge' }), name);
+    await refused(b, b.call('add_pantry_item', { name, storage: 'fridge' }), 'needs_food_type');
+    const result = ok(await b.call('add_pantry_item', { name, foodType, storage: 'fridge', boughtDate: TODAY }), name);
     assert.equal(result.item.storage, 'fridge', name);
-    assert.equal(stored(b, NEW_ID).category, '', name + ': no loose category');
+    assert.equal(stored(b, NEW_ID).category, pantryItems.FOOD_TYPE_CATEGORY[foodType], name + ': the type category');
+    assert.equal(stored(b, NEW_ID).foodType, foodType, name);
   }
   for (const name of ['Pork giniling', 'Hamburger patties', 'Stew meat', 'Giniling']) {
     const b = bridge();
-    const why = await refused(b, b.call('add_pantry_item', { name }), 'needs_storage');
+    // "Pork giniling" is an INGREDIENT_DB alias (Ground Pork): no foodType needed, a looser one refused.
+    // Its shared class is ground meat (2 days), so raw-meat (3 days) is looser: refused, and the
+    // refusal says foodType can be left out for a known name.
+    const known = FoodSafety.stockIngredientEntry(name.toLowerCase()) != null;
+    if (known) {
+      const looser = await refused(b, b.call('add_pantry_item', { name, foodType: 'raw-meat', storage: 'freezer', boughtDate: TODAY }), 'food_type_conflict');
+      assert.match(looser, /leave foodType out/);
+    } else {
+      await refused(b, b.call('add_pantry_item', { name }), 'needs_food_type');
+    }
+    await refused(b, b.call('add_pantry_item', { name, foodType: 'pantry', storage: 'freezer' }), 'food_type_conflict');
+    const typed = known ? {} : { foodType: 'raw-meat' };
+    const why = await refused(b, b.call('add_pantry_item', Object.assign({ name }, typed)), 'needs_storage');
     assert.match(why, /looks like raw meat, poultry or fish, or a food the bridge cannot classify/);
-    await refused(b, b.call('add_pantry_item', { name, storage: 'fridge' }), 'needs_bought_date');
+    await refused(b, b.call('add_pantry_item', Object.assign({ name, storage: 'fridge' }, typed)), 'needs_bought_date');
   }
-  // In the fridge: refused as unrecognized, or (when the app's loose match gives Protein) stored
-  // with the 2-day ground-meat limit — never the 7-day default.
+  // In the fridge: stored with the 2-day ground-meat limit (the name tightens raw-meat's 3 days),
+  // never the 7-day default.
   for (const name of ['Hamburger patties', 'Stew meat', 'Giniling']) {
     const b = bridge();
-    const message = await b.call('add_pantry_item', { name, storage: 'fridge', boughtDate: TODAY });
-    if (message.result.isError) assert.match(text(message), /^unrecognized_food: /, name);
-    else assert.ok(message.result.structuredContent.item.safety.daysLeft <= 2, name + ': fridge limit applied');
+    const result = ok(await b.call('add_pantry_item', { name, foodType: 'raw-meat', storage: 'fridge', boughtDate: TODAY }), name);
+    assert.equal(result.item.safety.daysLeft, 2, name + ': fridge limit applied');
+    assert.equal(stored(b, NEW_ID).shelfLifeDays, 2, name);
   }
   // "minced" alone is not a meat word.
   const b = bridge();
-  ok(await b.call('add_pantry_item', { name: 'Minced Onion', storage: 'fridge' }));
+  ok(await b.call('add_pantry_item', { name: 'Minced Onion', foodType: 'produce', storage: 'fridge' }));
 });
 
 test('should-fix 4: a name known only by an INGREDIENT_DB alias takes the alias entry category', async () => {
@@ -672,7 +742,7 @@ test('MF1: undo that would move a fridge-limited bought date later is refused', 
 
 test('MF1: undo of a prepared thaw is refused once the thawed lot is not usable (the general rule)', async () => {
   const b = bridge();
-  ok(await b.call('add_pantry_item', { name: 'Frozen Minced Garlic', storage: 'freezer', prepared: true, boughtDate: '2026-09-01' }));
+  ok(await b.call('add_pantry_item', { name: 'Frozen Minced Garlic', foodType: 'produce', storage: 'freezer', prepared: true, boughtDate: '2026-09-01' }));
   b.deps.now = () => CLOCK_MS - 7 * DAY_MS;
   const r1 = 'thaw-garlic-r1-0001';
   ok(await b.raw('update_pantry_item', { requestId: r1, expectedRevision: 6, ingredientId: NEW_ID, storage: 'fridge', thawedToday: true }));
@@ -722,7 +792,7 @@ test('MF2: a frozen prepared lot whose raw life is over 90 days still needs the 
 
 test('MF2: a printed-date lot leaving the freezer for the fridge needs the thaw day, then is refused (never invented or cleared)', async () => {
   const b = bridge();
-  ok(await b.call('add_pantry_item', { name: 'Chopped onions', prepared: true, storage: 'freezer', printedDate: '2027-02-27' }));
+  ok(await b.call('add_pantry_item', { name: 'Chopped onions', foodType: 'produce', prepared: true, storage: 'freezer', printedDate: '2027-02-27' }));
   await refused(b, b.call('update_pantry_item', { ingredientId: NEW_ID, storage: 'fridge' }), 'needs_thaw_date');
   const why = await refused(b, b.call('update_pantry_item', { ingredientId: NEW_ID, storage: 'fridge', thawedToday: true }), 'frozen_printed_date');
   assert.match(why, /check the item in the app/);
@@ -747,24 +817,26 @@ test('SF2: a raw meat, poultry or fish name the ingredient list does not know is
   for (const name of names) {
     assert.ok(FoodSafety.pantryFridgeSafety({ name, category: 'Protein', storage: 'fridge', purchaseDate: TODAY }, TODAY), name + ': shared limit');
     const b = bridge();
-    await refused(b, b.call('add_pantry_item', { name }), 'needs_storage');
-    await refused(b, b.call('add_pantry_item', { name, storage: 'counter', boughtDate: TODAY }), 'unsafe_storage');
-    await refused(b, b.call('add_pantry_item', { name, storage: 'fridge' }), 'needs_bought_date');
-    const added = ok(await b.call('add_pantry_item', { name, storage: 'fridge', boughtDate: TODAY }), name);
-    if (!FoodSafety.stockIngredientEntry(name.toLowerCase())) assert.equal(stored(b, NEW_ID).category, 'Protein', name);
+    await assertNeedsSafetyType(b, name);
+    await refused(b, b.call('add_pantry_item', Object.assign({ name }, typed(name))), 'needs_storage');
+    await refused(b, b.call('add_pantry_item', Object.assign({ name, storage: 'counter', boughtDate: TODAY }, typed(name))), 'unsafe_storage');
+    await refused(b, b.call('add_pantry_item', Object.assign({ name, storage: 'fridge' }, typed(name))), 'needs_bought_date');
+    const added = ok(await b.call('add_pantry_item', Object.assign({ name, storage: 'fridge', boughtDate: TODAY }, typed(name))), name);
+    if (!isKnownName(name)) assert.equal(stored(b, NEW_ID).category, 'Protein', name);
     assert.ok(added.item.safety.daysLeft <= 3, name + ': fridge limit applied, not the 7-day default');
     const yesterday = bridge();
-    const late = ok(await yesterday.call('add_pantry_item', { name, storage: 'fridge', boughtDate: '2026-11-26' }), name);
+    const late = ok(await yesterday.call('add_pantry_item', Object.assign({ name, storage: 'fridge', boughtDate: '2026-11-26' }, typed(name))), name);
     assert.ok(late.item.safety.daysLeft <= 2, name);
   }
-  // "Pork mince" is ground meat: the 2-day limit, not the 3-day whole-cut one.
+  // "Pork mince" is ground meat: the 2-day limit, not raw-meat's 3 days (the name tightens the type).
   const b = bridge();
-  const mince = ok(await b.call('add_pantry_item', { name: 'Pork mince', storage: 'fridge', boughtDate: TODAY }));
+  const mince = ok(await b.call('add_pantry_item', { name: 'Pork mince', foodType: 'raw-meat', storage: 'fridge', boughtDate: TODAY }));
   assert.equal(mince.item.safety.daysLeft, 2);
-  // A name with no shared limit even as Protein is still refused in the fridge, with no rename advice.
-  const why = await refused(b, b.call('add_pantry_item', { name: 'Bratwurst', storage: 'fridge', boughtDate: TODAY }), 'unrecognized_food');
-  assert.doesNotMatch(why, /name as the app lists it|for example/);
-  assert.match(why, /check the item in the app/);
+  // A name with no shared limit even as Protein: before D-093 refused in the fridge (unrecognized_food);
+  // now its declared type gives it a fridge limit, and the name tightens raw-meat to 2 days (raw sausage).
+  await assertNeedsSafetyType(b, 'Bratwurst');
+  const brat = ok(await b.call('add_pantry_item', { name: 'Bratwurst', foodType: 'raw-meat', storage: 'fridge', boughtDate: TODAY }));
+  assert.equal(brat.item.safety.daysLeft, 2);
 });
 
 test('SF3: more meat and fish words need storage, are never on the counter, and are stored as Protein; non-meat foods pass', async () => {
@@ -772,17 +844,16 @@ test('SF3: more meat and fish words need storage, are never on the counter, and 
     'Bangus', 'Galunggong', 'Tuna steak', 'Trout fillet', 'Lapu-lapu'];
   for (const name of names) {
     const b = bridge();
-    await refused(b, b.call('add_pantry_item', { name }), 'needs_storage');
-    await refused(b, b.call('add_pantry_item', { name, storage: 'counter', boughtDate: TODAY }), 'unsafe_storage');
-    await refused(b, b.call('add_pantry_item', { name, storage: 'freezer' }), 'needs_bought_date');
-    ok(await b.call('add_pantry_item', { name, storage: 'freezer', boughtDate: TODAY }), name);
+    await assertNeedsSafetyType(b, name);
+    await refused(b, b.call('add_pantry_item', Object.assign({ name }, typed(name))), 'needs_storage');
+    await refused(b, b.call('add_pantry_item', Object.assign({ name, storage: 'counter', boughtDate: TODAY }, typed(name))), 'unsafe_storage');
+    await refused(b, b.call('add_pantry_item', Object.assign({ name, storage: 'freezer' }, typed(name))), 'needs_bought_date');
+    ok(await b.call('add_pantry_item', Object.assign({ name, storage: 'freezer', boughtDate: TODAY }, typed(name))), name);
     assert.equal(stored(b, NEW_ID).category, 'Protein', name);
   }
   for (const name of ['Goat cheese', 'Steak sauce', 'Oyster mushrooms', 'Hamburger buns', 'Fish balls', 'Tuna mayo', 'Chicken stock',
     'Beef broth', 'Veggie burger patties']) {
-    const b = bridge();
-    ok(await b.call('add_pantry_item', { name, storage: 'fridge' }), name);
-    assert.notEqual(stored(b, NEW_ID).category, 'Protein', name);
+    assert.notEqual((await assertTakesNonSafetyType(name)).category, 'Protein', name);
   }
 });
 
@@ -876,7 +947,7 @@ test('MF-A: an edit that would make a lot that is not usable, or carries a warni
 
 test('MF-B: a frozen prepared lot keeps its 90-day signature through a printed date, so clearing it then thawing needs the thaw day', async () => {
   const b = bridge();
-  ok(await b.call('add_pantry_item', { name: 'Minced garlic', storage: 'freezer', prepared: true, printedDate: '2027-03-01' }));
+  ok(await b.call('add_pantry_item', { name: 'Minced garlic', foodType: 'produce', storage: 'freezer', prepared: true, printedDate: '2027-03-01' }));
   assert.equal(stored(b, NEW_ID).shelfLifeDays, READY.defaultFreezerLife);
   ok(await b.call('update_pantry_item', { ingredientId: NEW_ID, printedDate: null }), 'clear the printed date');
   const requestId = nextId('r3-thaw');
@@ -894,26 +965,25 @@ test('MF-B: a frozen prepared lot keeps its 90-day signature through a printed d
 test('SF-2: tocino, tapa, pata, gizzards, oxtail, rabbit, quail, eel and herring follow the name-only raw meat and fish rules', async () => {
   for (const name of ['Tocino', 'Beef tapa', 'Pata', 'Gizzards', 'Gizzard', 'Oxtail', 'Rabbit', 'Quail', 'Eel', 'Smoked herring']) {
     const b = bridge();
-    await refused(b, b.call('add_pantry_item', { name }), 'needs_storage');
-    await refused(b, b.call('add_pantry_item', { name, storage: 'counter', boughtDate: TODAY }), 'unsafe_storage');
-    const why = await refused(b, b.call('add_pantry_item', { name, storage: 'freezer' }), 'needs_bought_date');
+    await assertNeedsSafetyType(b, name);
+    await refused(b, b.call('add_pantry_item', Object.assign({ name }, typed(name))), 'needs_storage');
+    await refused(b, b.call('add_pantry_item', Object.assign({ name, storage: 'counter', boughtDate: TODAY }, typed(name))), 'unsafe_storage');
+    const why = await refused(b, b.call('add_pantry_item', Object.assign({ name, storage: 'freezer' }, typed(name))), 'needs_bought_date');
     assert.match(why, /has a fridge safety limit \(raw meat, poultry, fish or a cooked leftover\)/);
-    if (!FoodSafety.pantryFridgeSafety({ name, category: 'Protein', storage: 'fridge', purchaseDate: TODAY }, TODAY)) {
-      await refused(b, b.call('add_pantry_item', { name, storage: 'fridge', boughtDate: TODAY }), 'unrecognized_food');
-    }
-    ok(await b.call('add_pantry_item', { name, storage: 'freezer', boughtDate: TODAY }), name);
+    // D-093: the declared type gives a fridge limit even where the shared rules have none (before:
+    // unrecognized_food), and the name can only tighten it.
+    const fridge = ok(await b.call('add_pantry_item', Object.assign({ name, storage: 'fridge', boughtDate: TODAY }, typed(name))), name);
+    assert.ok(fridge.item.safety.daysLeft <= 3, name);
+    ok(await b.call('add_pantry_item', Object.assign({ name, storage: 'freezer', boughtDate: TODAY }, typed(name))), name);
     assert.equal(stored(b, NEW_ID).category, 'Protein', name);
   }
   for (const name of ['Goat cheese', 'Steak sauce', 'Oyster mushrooms', 'Hamburger buns', 'Fish balls', 'Tuna mayo', 'Chicken stock',
     'Beef broth', 'Veggie burger patties', 'Vegan tocino', 'Meatless tapa', 'Eel sauce', 'Quail eggs']) {
-    const b = bridge();
-    ok(await b.call('add_pantry_item', { name, storage: 'fridge' }), name);
-    assert.notEqual(stored(b, NEW_ID).category, 'Protein', name);
+    assert.notEqual((await assertTakesNonSafetyType(name)).category, 'Protein', name);
   }
   // Sardines and anchovies are left out of the name-only words: commonly canned and kept on the counter.
   for (const name of ['Sardines', 'Anchovies', 'Canned sardines']) {
-    const b = bridge();
-    ok(await b.call('add_pantry_item', { name, storage: 'counter' }), name);
+    await assertTakesNonSafetyType(name, 'counter', 'pantry');
   }
 });
 
@@ -931,27 +1001,21 @@ const T_MINUS = (days) => new Date(Date.parse(TODAY + 'T00:00:00Z') - days * DAY
 
 // Raw protein by name: stated storage and bought date, never the counter, and the fridge only within its limit
 // (or not at all when the shared rules give the name no fridge limit to read it by).
+// D-093: with no type (needs_food_type) or a non-safety type (food_type_conflict) it is refused; with
+// raw-meat (3 days) the name's own limit still applies when it is stricter.
 async function assertRawProteinByName(name, limitDays) {
   const b = bridge();
-  await refused(b, b.call('add_pantry_item', { name }), 'needs_storage');
-  await refused(b, b.call('add_pantry_item', { name, storage: 'counter', boughtDate: TODAY }), 'unsafe_storage');
-  await refused(b, b.call('add_pantry_item', { name, storage: 'freezer' }), 'needs_bought_date');
-  await refused(b, b.call('add_pantry_item', { name, storage: 'fridge' }), 'needs_bought_date');
-  const late = await b.call('add_pantry_item', { name, storage: 'fridge', boughtDate: T_MINUS(limitDays + 1) });
-  assert.equal(late.result.isError, true, name + ': past its ' + limitDays + '-day limit in the fridge');
-  assert.match(text(late), /^(?:past_safety_limit|unrecognized_food): /, name);
-  const shared = FoodSafety.pantryFridgeSafety({ name, category: 'Protein', storage: 'fridge', purchaseDate: TODAY }, TODAY);
-  if (shared) {
-    const fresh = ok(await b.call('add_pantry_item', { name, storage: 'fridge', boughtDate: TODAY }), name);
-    assert.ok(fresh.item.safety.daysLeft <= limitDays, name + ': fridge limit applied');
-    assert.equal(stored(b, NEW_ID).category, 'Protein', name);
-  } else {
-    // No shared fridge limit can read this name in the fridge (e.g. the shared rules call it a condiment).
-    await refused(b, b.call('add_pantry_item', { name, storage: 'fridge', boughtDate: TODAY }), 'unrecognized_food');
-    const frozen = bridge();
-    ok(await frozen.call('add_pantry_item', { name, storage: 'freezer', boughtDate: TODAY }), name);
-    assert.equal(stored(frozen, NEW_ID).category, 'Protein', name);
-  }
+  await assertNeedsSafetyType(b, name);
+  const t = typed(name);
+  await refused(b, b.call('add_pantry_item', Object.assign({ name }, t)), 'needs_storage');
+  await refused(b, b.call('add_pantry_item', Object.assign({ name, storage: 'counter', boughtDate: TODAY }, t)), 'unsafe_storage');
+  await refused(b, b.call('add_pantry_item', Object.assign({ name, storage: 'freezer' }, t)), 'needs_bought_date');
+  await refused(b, b.call('add_pantry_item', Object.assign({ name, storage: 'fridge' }, t)), 'needs_bought_date');
+  await refused(b, b.call('add_pantry_item', Object.assign({ name, storage: 'fridge', boughtDate: T_MINUS(limitDays + 1) }, t)), 'past_safety_limit');
+  const fresh = ok(await b.call('add_pantry_item', Object.assign({ name, storage: 'fridge', boughtDate: TODAY }, t)), name);
+  assert.equal(fresh.item.safety.daysLeft, limitDays, name + ': fridge limit applied');
+  assert.equal(stored(b, NEW_ID).category, 'Protein', name);
+  assert.equal(stored(b, NEW_ID).shelfLifeDays <= limitDays, true, name);
 }
 
 test('R4 MF-1: raw meat named with a sauce or seasoning word is still raw protein', async () => {
@@ -963,9 +1027,7 @@ test('R4 MF-1: raw meat named with a sauce or seasoning word is still raw protei
   for (const name of ['Goat cheese', 'Steak sauce', 'Oyster mushrooms', 'Hamburger buns', 'Fish balls', 'Tuna mayo', 'Chicken stock',
     'Beef broth', 'Veggie burger patties', 'Vegan tocino', 'Meatless tapa', 'Eel sauce', 'Quail eggs', 'Fish balls in sauce',
     'Goat cheese and crackers', 'Canned tuna in oil', 'Black bean sauce', 'Bread and butter pickles']) {
-    const b = bridge();
-    ok(await b.call('add_pantry_item', { name, storage: 'fridge' }), name);
-    assert.notEqual(stored(b, NEW_ID).category, 'Protein', name);
+    assert.notEqual((await assertTakesNonSafetyType(name)).category, 'Protein', name);
   }
 });
 
@@ -975,9 +1037,7 @@ test('R4 SF: mutton, goose, venison, crayfish, crawfish, carabao and pheasant ar
     await assertRawProteinByName(name, days);
   }
   for (const name of ['Gooseberries', 'Gooseberry jam', 'Mutton curry paste', 'Crayfish sauce']) {
-    const b = bridge();
-    ok(await b.call('add_pantry_item', { name, storage: 'fridge' }), name);
-    assert.notEqual(stored(b, NEW_ID).category, 'Protein', name);
+    assert.notEqual((await assertTakesNonSafetyType(name)).category, 'Protein', name);
   }
 });
 
@@ -986,9 +1046,9 @@ test('R4 MF-2: minced meat keeps the stricter 2-day limit where the shared rule 
     assert.equal(FoodSafety.pantryFridgeSafety({ name, category: 'Protein', storage: 'fridge', purchaseDate: TODAY }, TODAY).limitDays, 3,
       name + ': fixture, the shared rule says 3 days');
     const b = bridge();
-    const why = await refused(b, b.call('add_pantry_item', { name, storage: 'fridge', boughtDate: T_MINUS(3) }), 'past_safety_limit');
+    const why = await refused(b, b.call('add_pantry_item', { name, foodType: 'raw-meat', storage: 'fridge', boughtDate: T_MINUS(3) }), 'past_safety_limit');
     assert.match(why, /2-day fridge safety limit \(ground\)/, name);
-    const last = ok(await b.call('add_pantry_item', { name, storage: 'fridge', boughtDate: T_MINUS(2) }), name + ': last day');
+    const last = ok(await b.call('add_pantry_item', { name, foodType: 'raw-meat', storage: 'fridge', boughtDate: T_MINUS(2) }), name + ': last day');
     assert.equal(last.item.safety.daysLeft, 0, name);
     assert.equal(stored(b, NEW_ID).shelfLifeDays, 2, name);
 
@@ -1064,7 +1124,7 @@ test('R4 SF: a frozen safety lot\'s printed date is not cleared, so clear-then-t
   await updateRefused(b, { ingredientId: 'frozen-dated-1', storage: 'fridge', thawedToday: true }, 'frozen_printed_date');
   assert.deepEqual(stored(b, 'frozen-dated-1'), frozen);
   // A non-safety frozen prepared lot may still clear its printed date (MF-B); its 90-day signature keeps the thaw rule.
-  ok(await b.call('add_pantry_item', { name: 'Minced garlic', storage: 'freezer', prepared: true, printedDate: '2027-03-01' }));
+  ok(await b.call('add_pantry_item', { name: 'Minced garlic', foodType: 'produce', storage: 'freezer', prepared: true, printedDate: '2027-03-01' }));
   ok(await b.call('update_pantry_item', { ingredientId: NEW_ID, printedDate: null }), 'prepared clear');
 });
 
@@ -1075,11 +1135,20 @@ test('R4 SF: a storage-only change places a lot whose only warning is its unknow
     wings('w-nodate', { purchaseDate: undefined }), wings('w-useby', { dateMode: 'expiry', expiryDate: T_MINUS(1) })));
   assert.equal((await inventoryItem(b, 'w-fridge')).safety.reason, 'unknown-storage', 'fixture');
   await updateRefused(b, { ingredientId: 'w-counter', storage: 'counter' }, 'unsafe_storage');
-  const fridge = ok(await b.call('update_pantry_item', { ingredientId: 'w-fridge', storage: 'fridge' }), 'fridge');
+  await updateRefused(b, { ingredientId: 'w-counter', storage: 'counter', foodType: 'raw-poultry' }, 'unsafe_storage');
+  // D-093: "Chicken wings" is not in the ingredient list, so with no stored foodType the storage-only
+  // exception does not place it (unsafe_edit, requestId unspent); with the type in the same call it does.
+  await updateRefused(b, { ingredientId: 'w-fridge', storage: 'fridge' }, 'unsafe_edit');
+  await updateRefused(b, { ingredientId: 'w-freezer', storage: 'freezer' }, 'unsafe_edit');
+  const fridge = ok(await b.call('update_pantry_item', { ingredientId: 'w-fridge', storage: 'fridge', foodType: 'raw-poultry' }), 'fridge');
   assert.equal(fridge.item.safety.usable, true);
   assert.ok(fridge.item.safety.daysLeft <= 2, 'the fridge clock applies');
-  const freezer = ok(await b.call('update_pantry_item', { ingredientId: 'w-freezer', storage: 'freezer' }), 'freezer');
+  assert.equal(stored(b, 'w-fridge').foodType, 'raw-poultry');
+  const freezer = ok(await b.call('update_pantry_item', { ingredientId: 'w-freezer', storage: 'freezer', foodType: 'raw-poultry' }), 'freezer');
   assert.equal(freezer.item.storage, 'freezer');
+  // A lot that already carries its foodType is placed by storage alone.
+  const b0 = bridge(seedWith(wings('w-typed', { foodType: 'raw-poultry' })));
+  ok(await b0.call('update_pantry_item', { ingredientId: 'w-typed', storage: 'freezer' }), 'stored foodType: placed');
   await updateRefused(b, { ingredientId: 'w-old', storage: 'freezer' }, 'past_safety_limit');
   await updateRefused(b, { ingredientId: 'w-nodate', storage: 'freezer' }, 'unknown_bought_date');
   await updateRefused(b, { ingredientId: 'w-nodate', storage: 'counter' }, 'unsafe_storage');
@@ -1103,14 +1172,22 @@ test('R4 SF: a storage-only change places a lot whose only warning is its unknow
 
   // Not a safety lot: placed on the counter, in the fridge or in the freezer when that read is clean; a lot also past its
   // estimate stays refused (its other warning would be hidden).
-  const relish = (id, bought) => ({ id, name: 'Mystery Relish', quantity: 1, unit: '', category: '', purchaseDate: bought, shelfLifeDays: 7 });
-  const b4 = bridge(seedWith(relish('rel-c', T_MINUS(2)), relish('rel-f', T_MINUS(2)), relish('rel-z', T_MINUS(2)), relish('rel-old', T_MINUS(20))));
+  // D-093: only with a stored foodType (an unknown name with no type is never placed).
+  const relish = (id, bought, extra) => Object.assign({ id, name: 'Mystery Relish', quantity: 1, unit: '', category: '', purchaseDate: bought, shelfLifeDays: 7, foodType: 'condiment' }, extra);
+  const b4 = bridge(seedWith(relish('rel-c', T_MINUS(2)), relish('rel-f', T_MINUS(2)), relish('rel-z', T_MINUS(2)), relish('rel-old', T_MINUS(20)),
+    relish('rel-untyped', T_MINUS(2), { foodType: undefined })));
   for (const [id, storage] of [['rel-c', 'counter'], ['rel-f', 'fridge'], ['rel-z', 'freezer']]) {
     const placed = ok(await b4.call('update_pantry_item', { ingredientId: id, storage }), storage);
     assert.equal(placed.item.storage, storage);
     assert.equal(placed.item.safety.usable, true);
   }
   for (const storage of ['counter', 'fridge', 'freezer']) await updateRefused(b4, { ingredientId: 'rel-old', storage }, 'unsafe_edit');
+  for (const storage of ['counter', 'fridge', 'freezer']) await updateRefused(b4, { ingredientId: 'rel-untyped', storage }, 'unsafe_edit');
+  const typedNow = ok(await b4.call('update_pantry_item', { ingredientId: 'rel-untyped', storage: 'counter', foodType: 'condiment' }), 'typed in the same call');
+  assert.equal(typedNow.item.safety.usable, true);
+  // A known name needs no foodType to be placed ("Eggs" with no storage).
+  const bEggs = bridge(seedWith({ id: 'eggs-u', name: 'Eggs', quantity: 6, unit: 'pieces', category: 'Protein', staple: false, purchaseDate: TODAY, shelfLifeDays: 35, storage: '' }));
+  ok(await bEggs.call('update_pantry_item', { ingredientId: 'eggs-u', storage: 'fridge' }), 'known name placed');
 });
 
 // ── STRICT review 5 ─────────────────────────────────────────────────────────────────────────
@@ -1133,12 +1210,26 @@ const R5_BYPASS_FORMS = [
 ];
 
 test('R5 MF-A: a meat word anywhere in an unknown name is raw protein, whatever joins it to a sauce or seasoning word', async () => {
+  // D-093: none of these 16 forms is in the ingredient list, so each now needs a foodType first; a
+  // non-safety type is a food_type_conflict (the word lists still read the meat word); with the safety
+  // type the D3 refusals follow. Every refusal: zero writes, requestId unspent.
   for (const [name, days] of R5_BYPASS_FORMS) {
     const b = bridge();
-    await addRefused(b, { name, storage: 'counter', boughtDate: TODAY }, 'unsafe_storage');
-    await addRefused(b, { name, storage: 'freezer' }, 'needs_bought_date');
-    await addRefused(b, { name, storage: 'fridge' }, 'needs_bought_date');
-    await addRefused(b, { name }, 'needs_storage');
+    const foodType = name.toLowerCase().includes('chicken') ? 'raw-poultry' : (days === 2 ? 'raw-seafood' : 'raw-meat');
+    for (const args of [{ storage: 'counter', boughtDate: TODAY }, { storage: 'freezer' }, { storage: 'fridge', boughtDate: TODAY }, {}]) {
+      await addRefused(b, Object.assign({ name }, args), 'needs_food_type');
+    }
+    for (const other of ['produce', 'dairy', 'eggs', 'bread-grain', 'pantry', 'condiment']) {
+      await addRefused(b, { name, foodType: other, storage: 'counter', boughtDate: TODAY }, 'food_type_conflict');
+    }
+    await addRefused(b, { name, foodType, storage: 'counter', boughtDate: TODAY }, 'unsafe_storage');
+    await addRefused(b, { name, foodType, storage: 'freezer' }, 'needs_bought_date');
+    await addRefused(b, { name, foodType, storage: 'fridge' }, 'needs_bought_date');
+    await addRefused(b, { name, foodType }, 'needs_storage');
+    await refused(b, b.call('add_pantry_item', { name, foodType, storage: 'fridge', boughtDate: T_MINUS(days + 1) }), 'past_safety_limit');
+    const added = ok(await b.call('add_pantry_item', { name, foodType, storage: 'fridge', boughtDate: TODAY }), name);
+    assert.equal(added.item.safety.daysLeft, days, name);
+    assert.equal(added.item.foodType, foodType, name);
     await assertRawProteinByName(name, days);
   }
 });
@@ -1163,10 +1254,10 @@ test('R5 MF-A: false friends right after the meat word, veggie words right befor
     'Meatless meatballs', 'Vegetarian sausages', 'Shrimp paste', 'Beef bouillon cubes', 'Mutton curry paste', 'Dried Fish (Tuyo)', 'Dried squid',
     'Canned tuna', 'Tinned mackerel', 'Jarred anchovies', 'Canned mackerel in tomato sauce', 'Canned pork and beans', 'Canned Vienna sausage',
     'Jarred liver spread']) {
-    const b = bridge();
-    ok(await b.call('add_pantry_item', { name, storage: 'counter' }), name + ' on the counter');
+    // D-093: a non-safety type is no conflict for these names.
+    const record = await assertTakesNonSafetyType(name, 'counter', 'pantry');
     // A name INGREDIENT_DB knows ("Canned tuna") keeps its own category.
-    if (!FoodSafety.stockIngredientEntry(name.toLowerCase())) assert.notEqual(stored(b, NEW_ID).category, 'Protein', name);
+    if (!isKnownName(name)) assert.equal(record.category, 'Pantry', name);
   }
   // ...but only for the meat word they belong to.
   for (const [name, days] of [['Chicken wings with vegan dip', 2], ['Artichoke hearts with chicken', 2], ['Chicken wings with dried herbs', 2],
@@ -1178,12 +1269,15 @@ test('R5 MF-A: false friends right after the meat word, veggie words right befor
 test('R5 should-fix: accepted friction - preserved meat or fish named without canned/tinned/jarred is refused on the counter', async () => {
   for (const name of ['Mackerel in tomato sauce', 'Pork and beans', 'Vienna sausage', 'Liver spread']) {
     const b = bridge();
-    await addRefused(b, { name, storage: 'counter', boughtDate: TODAY }, 'unsafe_storage');
-    // The workaround the README documents: say canned (or tinned, jarred) in the name.
-    ok(await b.call('add_pantry_item', { name: 'Canned ' + name.toLowerCase(), storage: 'counter' }), 'canned ' + name);
+    await addRefused(b, { name, storage: 'counter', boughtDate: TODAY }, 'needs_food_type');
+    await addRefused(b, { name, foodType: 'pantry', storage: 'counter', boughtDate: TODAY }, 'food_type_conflict');
+    await addRefused(b, { name, foodType: 'cured-meat', storage: 'counter', boughtDate: TODAY }, 'unsafe_storage');
+    // The workaround the README documents: say canned (or tinned, jarred) right before the meat word.
+    ok(await b.call('add_pantry_item', { name: 'Canned ' + name.toLowerCase(), foodType: 'pantry', storage: 'counter' }), 'canned ' + name);
   }
-  // An unrecognised fish in the fridge stays refused by design (no shared fridge limit to read it by).
-  await addRefused(bridge(), { name: 'Cod fillet', storage: 'fridge', boughtDate: TODAY }, 'unrecognized_food');
+  // D-093: an unrecognised fish needs its type; with raw-seafood it is recorded in the fridge (2 days).
+  await addRefused(bridge(), { name: 'Cod fillet', storage: 'fridge', boughtDate: TODAY }, 'needs_food_type');
+  ok(await bridge().call('add_pantry_item', { name: 'Cod fillet', foodType: 'raw-seafood', storage: 'fridge', boughtDate: TODAY }));
 });
 
 test('R5 MF-B: a new printed date never runs past the bridge fridge clock where the shared rule is null or looser', async () => {
@@ -1209,8 +1303,8 @@ test('R5 MF-B: a new printed date never runs past the bridge fridge clock where 
   await updateRefused(b2, { ingredientId: 'mince-p', printedDate: T_PLUS(30), printedDateKind: 'best-before' }, 'unsafe_printed_date');
   ok(await b2.call('update_pantry_item', { ingredientId: 'mince-p', printedDate: T_PLUS(1) }), 'pork mince within the limit');
   const b3 = bridge();
-  await addRefused(b3, { name: 'Pork mince', storage: 'fridge', boughtDate: TODAY, printedDate: T_PLUS(30) }, 'unsafe_printed_date');
-  ok(await b3.call('add_pantry_item', { name: 'Pork mince', storage: 'fridge', boughtDate: TODAY, printedDate: T_PLUS(2) }), 'add within the limit');
+  await addRefused(b3, { name: 'Pork mince', foodType: 'raw-meat', storage: 'fridge', boughtDate: TODAY, printedDate: T_PLUS(30) }, 'unsafe_printed_date');
+  ok(await b3.call('add_pantry_item', { name: 'Pork mince', foodType: 'raw-meat', storage: 'fridge', boughtDate: TODAY, printedDate: T_PLUS(2) }), 'add within the limit');
   // A shared-rule lot is unchanged: the shared read already caps it.
   const breast = Object.assign({}, OLD_CHICKEN, { id: 'breast-p', purchaseDate: TODAY });
   ok(await bridge(seedWith(breast)).call('update_pantry_item', { ingredientId: 'breast-p', printedDate: T_PLUS(30) }), 'shared-rule lot');

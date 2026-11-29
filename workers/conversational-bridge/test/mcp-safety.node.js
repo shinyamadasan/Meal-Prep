@@ -8,6 +8,7 @@ import { routeRequest } from '../src/index.js';
 import { MCP_ISSUER, MCP_RESOURCE, MCP_SCOPE } from '../src/mcpAuth.js';
 import { testEnv } from './support/fixtures.js';
 import { listReadyFoodWithSafety } from '../src/operations/readyFood.js';
+import { stricterNameClock } from '../src/operations/nameSafety.js';
 import '../../../tests/fixtures/food-safety-parity-eval.js';
 
 const FoodSafety = globalThis.MealPrepFoodSafety;
@@ -138,6 +139,17 @@ for (const today of safetyFixture.todays) {
       }
       // Past its estimate (no printed date): the app shows "Estimated window passed" -> check.
       if (kind == null && daysLeft != null && daysLeft < 0 && !signal.printed) kind = 'check';
+      // TASK-099 review 6 MF-1 (intended change): dish words alone (curry, adobo, stew, soup) no longer
+      // make the bridge yield to the shared cooked-leftover rule, so "Chicken Curry" (no foodType, no
+      // "cooked"/"leftover" word) runs on the raw poultry clock and reads STRICTER than the shared
+      // verdict. It is the only fixture case the bridge clock changes; status and usable are the same.
+      const bridgeClock = record.storage === 'fridge' ? stricterNameClock(record, today, { yieldToCooked: true }) : null;
+      assert.equal(bridgeClock != null, testCase.id === 'chicken-curry-past-cooked-limit', label + ' bridge clock');
+      if (bridgeClock) {
+        assert.equal(kind, 'expired', label);
+        assert.ok(bridgeClock.daysLeft < daysLeft, label + ' stricter');
+        daysLeft = bridgeClock.daysLeft;
+      }
       assert.equal(item.ingredientId, testCase.id, label);
       assertSafetyShape(item.safety, label);
       assert.equal(item.safety.status, statusFromKind(kind), label);

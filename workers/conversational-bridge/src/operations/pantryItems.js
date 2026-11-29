@@ -22,7 +22,10 @@
 // Pure: no Firestore, no clock (callers pass the household day, the time and a random source).
 import { AmbiguousError, NotFoundError, ValidationError } from '../errors.js';
 import { isCalendarDay, isStoredRecord, listInventoryWithSafety, readableId, requireHouseholdDay, validateBoughtDate } from './inventory.js';
-import { fridgeClock, fridgeRuleFor, stricterNameClock, unrecognizedSafetyFood, unrecognizedSafetyRule } from './nameSafety.js';
+import {
+  FOOD_TYPES, FOOD_TYPE_CATEGORY, foodTypeConflict, foodTypeDays, foodTypeRule, fridgeClock, isFoodType, isSafetyFoodType,
+  knownIngredient, noFridgeLimit, readFridgeLimit, stricterNameClock, unrecognizedSafetyFood, unrecognizedSafetyRule
+} from './nameSafety.js';
 import '../../../../shared/foodSafety.js';
 import '../../../../shared/readyFoodContract.js';
 
@@ -35,6 +38,7 @@ export const STOCK_LEVELS = Object.freeze(['full', 'ok', 'low', 'empty']);
 export const PRINTED_DATE_KINDS = Object.freeze(['use-by', 'best-before']);
 export const MAX_NAME_LENGTH = 200;
 export const MAX_UNIT_LENGTH = 40;
+export { FOOD_TYPES, FOOD_TYPE_CATEGORY };
 
 function dbEntryByExactName(name) {
   const n = name.toLowerCase().trim();
@@ -57,16 +61,24 @@ function readyFoodLife(storage) {
 // is stored as Protein (review SF2): the shared fridge limits apply only to category Protein, so
 // "Chicken wings" or "Steak" then get their 2-3 day limit in the app and here. Any other unknown
 // name gets '' (the app's manual Add with no match).
-function categoryFor(name) {
-  const entry = FoodSafety.stockIngredientEntry(name.toLowerCase().trim());
+//
+// D-093: a declared foodType sets the category of a name the ingredient list does not know
+// (FOOD_TYPE_CATEGORY), and of a known name when the type is a safety type (only allowed when it is
+// not looser than the name's shared class, foodTypeConflict), so the app's own read is as close to
+// the declared type as it can be. A known name with no type or a non-safety type keeps its DB category.
+function categoryFor(name, foodType) {
+  const entry = knownIngredient(name);
+  if (entry && !isSafetyFoodType(foodType)) return entry.category || '';
+  if (isFoodType(foodType)) return FOOD_TYPE_CATEGORY[foodType];
   if (entry) return entry.category || '';
   return unrecognizedSafetyRule(name) ? 'Protein' : '';
 }
 
 // Raw meat, poultry, fish (and the other shared fridge safety classes, plus a meat or fish name the
 // ingredient list does not know): storage and bought date must be stated, and never the counter.
+// A declared safety foodType (D-093) is one too.
 function needsStatedStorage(record, today) {
-  return fridgeRuleFor(record, today) != null || unrecognizedSafetyFood(record.name) != null;
+  return !noFridgeLimit(record, today) || unrecognizedSafetyFood(record.name) != null;
 }
 
 // The fridge shelf life of a lot leaving the freezer. A bridge-prepared frozen lot carries the
@@ -80,6 +92,9 @@ function fridgeLifeFor(record) {
   // Never longer than the name-only fridge limit (review 4 MF-2), as on the add path.
   const nameOnly = unrecognizedSafetyRule(record.name);
   if (nameOnly && Number.isFinite(raw)) raw = Math.min(raw, nameOnly.days);
+  // Nor longer than a declared safety type's fridge limit (D-093).
+  const typed = foodTypeRule(record);
+  if (typed && Number.isFinite(raw)) raw = Math.min(raw, typed.days);
   if (record.shelfLifeDays === READY_FOOD_CONTRACT.defaultFreezerLife) {
     return Math.min(READY_FOOD_CONTRACT.defaultFridgeLife, raw);
   }
@@ -150,6 +165,26 @@ function unrecognizedFoodError(name, unknownFood) {
     'the freezer. ' + CHECK_IN_APP, { field: 'name', code: 'unrecognized_food' });
 }
 
+const FOOD_TYPE_CHOICES = 'raw-meat, raw-poultry, raw-seafood, cured-meat, cooked, produce, dairy, eggs, bread-grain, pantry, condiment';
+
+function needsFoodTypeError(name) {
+  return new ValidationError('needs_food_type: the app\'s ingredient list does not know "' + name + '", so chat must say what kind ' +
+    'of food it is. Ask the user what kind of food it is - one of: ' + FOOD_TYPE_CHOICES + ' - and send foodType. Send it ' +
+    'without asking only when the user\'s own words make it plain; never guess.', { field: 'foodType', code: 'needs_food_type' });
+}
+
+function foodTypeConflictError(name, foodType, conflict, why) {
+  return new ValidationError('food_type_conflict: "' + name + '" reads as ' + conflict.reads + ' food (a ' + conflict.limitDays +
+    '-day fridge limit), so foodType "' + foodType + '" ' + why + '. Ask the user what kind of food it is; if the bridge has it ' +
+    'wrong, ask the user to record or check the item in the app.', { field: 'foodType', code: 'food_type_conflict' });
+}
+
+function requireFoodType(value) {
+  if (value !== undefined && !isFoodType(value)) {
+    throw new ValidationError('foodType must be one of: ' + FOOD_TYPE_CHOICES + '.', { field: 'foodType' });
+  }
+}
+
 function sameText(a, b) {
   return typeof a === 'string' && typeof b === 'string' && a.trim().toLowerCase() === b.trim().toLowerCase();
 }
@@ -164,7 +199,8 @@ function effectiveStorage(p) {
 export function readBackItem(record, today) {
   const [item] = listInventoryWithSafety([record], today);
   return Object.assign(item, {
-    shelfLifeDays: typeof record.shelfLifeDays === 'number' && Number.isFinite(record.shelfLifeDays) ? record.shelfLifeDays : null
+    shelfLifeDays: typeof record.shelfLifeDays === 'number' && Number.isFinite(record.shelfLifeDays) ? record.shelfLifeDays : null,
+    foodType: isFoodType(record.foodType) ? record.foodType : null
   });
 }
 
@@ -216,6 +252,17 @@ export function validateAddPantryItemArgs(args, today) {
   requireOneOf(args.level, STOCK_LEVELS, 'level');
   requireBoolean(args.prepared, 'prepared');
   requireBoolean(args.confirmNewLot, 'confirmNewLot');
+  // D-093: a name the ingredient list does not know (name or alias) must say what kind of food it is,
+  // and a declared type never reads looser than the name.
+  requireFoodType(args.foodType);
+  const entry = knownIngredient(name);
+  if (!entry && args.foodType === undefined) throw needsFoodTypeError(name);
+  const conflict = foodTypeConflict({ name, category: entry ? (entry.category || '') : '' }, args.foodType, today);
+  if (conflict) {
+    throw foodTypeConflictError(name, args.foodType, conflict, entry
+      ? 'would give it a longer fridge time than the app\'s ingredient list allows (the list knows this name: leave foodType out)'
+      : 'does not match it');
+  }
   if (args.prepared === true) {
     if (args.storage === undefined) {
       throw new ValidationError('needs_storage: a prepared ingredient ("' + name + '") must say where it is kept (fridge or freezer). ' +
@@ -243,9 +290,11 @@ export function addPantryItem(pantry, deletionsPantry, args, { today, nowMs, ran
   const name = validateAddPantryItemArgs(args, today);
   if (typeof nowMs !== 'number' || !Number.isFinite(nowMs)) throw new Error('A finite clock is required.');
   const entry = dbEntryByExactName(name);
-  const category = categoryFor(name);
+  const foodType = args.foodType;
+  const category = categoryFor(name, foodType);
   const purchaseDate = args.boughtDate !== undefined ? args.boughtDate : today;
   const probe = { name, category, purchaseDate };
+  if (foodType !== undefined) probe.foodType = foodType;
   const safetyLot = needsStatedStorage(probe, today);
 
   let storage = args.storage;
@@ -273,7 +322,7 @@ export function addPantryItem(pantry, deletionsPantry, args, { today, nowMs, ran
 
   if (storage === 'fridge') {
     const unknownFood = unrecognizedSafetyFood(name);
-    if (unknownFood && fridgeRuleFor(probe, today) == null) throw unrecognizedFoodError(name, unknownFood);
+    if (unknownFood && noFridgeLimit(probe, today)) throw unrecognizedFoodError(name, unknownFood);
     const fridge = fridgeClock(probe, today);
     if (fridge && fridge.daysLeft != null && fridge.daysLeft < 0) {
       throw new ValidationError('past_safety_limit: "' + name + '" bought on ' + purchaseDate + ' is past its ' + fridge.limitDays +
@@ -291,6 +340,8 @@ export function addPantryItem(pantry, deletionsPantry, args, { today, nowMs, ran
   // fridge limit ("pork mince": 2 days, not the 3-day Protein default).
   const nameOnly = unrecognizedSafetyRule(name);
   if (nameOnly) shelfLifeDays = Math.min(shelfLifeDays, nameOnly.days);
+  // A declared safety type in the fridge: its fridge limit (D-093).
+  if (storage === 'fridge' && isSafetyFoodType(foodType)) shelfLifeDays = Math.min(shelfLifeDays, foodTypeDays(foodType));
   if (args.prepared === true) {
     // Frozen prepared food keeps the ready-food freezer life (freezing is what makes it last; the
     // raw item's fridge life does not apply), with or without a printed date (review 3 MF-B): the
@@ -305,6 +356,10 @@ export function addPantryItem(pantry, deletionsPantry, args, { today, nowMs, ran
   let staple;
   if (args.staple !== undefined) staple = args.staple;
   else if (entry) staple = !!entry.isStaple;
+  // An unknown name typed pantry or condiment gets category Pantry, which the app's own rule would read
+  // as a staple (isStaple) with no stock level; it stays counted as before unless the user said
+  // staple, so the flag is stored.
+  else if (category === 'Pantry') staple = false;
   if (args.level !== undefined && staple !== true) {
     throw new ValidationError('level is only for staples (tracked by stock level). Send staple: true with it, or leave level out.', { field: 'level' });
   }
@@ -321,6 +376,7 @@ export function addPantryItem(pantry, deletionsPantry, args, { today, nowMs, ran
     quantity,
     unit
   };
+  if (foodType !== undefined) record.foodType = foodType;
   if (staple !== undefined) record.staple = staple;
   if (staple === true) record.stockLevel = args.level !== undefined ? args.level : 'full';
   if (args.printedDate !== undefined) {
@@ -389,13 +445,14 @@ export function validateUpdatePantryItemArgs(args, today) {
   if (args.thawedToday === true && args.storage !== 'fridge') {
     throw new ValidationError('thawedToday goes with storage: "fridge" (moving an item out of the freezer).', { field: 'thawedToday' });
   }
-  const changes = ['storage', 'boughtDate', 'printedDate', 'printedDateKind', 'thawedToday'].filter((key) => args[key] !== undefined);
+  requireFoodType(args.foodType);
+  const changes = ['storage', 'boughtDate', 'printedDate', 'printedDateKind', 'thawedToday', 'foodType'].filter((key) => args[key] !== undefined);
   if (!changes.length) {
-    throw new ValidationError('Nothing to change: send at least one of storage, boughtDate, printedDate, printedDateKind or thawedToday.', { field: 'ingredientId' });
+    throw new ValidationError('Nothing to change: send at least one of storage, boughtDate, printedDate, printedDateKind, thawedToday or foodType.', { field: 'ingredientId' });
   }
 }
 
-const EDITED_FIELDS = ['storage', 'purchaseDate', 'expiryDate', 'dateMode', 'printedDateKind', 'shelfLifeDays'];
+const EDITED_FIELDS = ['storage', 'purchaseDate', 'expiryDate', 'dateMode', 'printedDateKind', 'shelfLifeDays', 'foodType'];
 
 function pastLimitError(name, clock, when) {
   if (clock.daysLeft == null) {
@@ -448,14 +505,32 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
 
   const next = Object.assign({}, record);
   if (args.storage !== undefined) next.storage = args.storage;
+  // D-093: a food type may be set or changed only to one that is not looser - no conflict with the
+  // name, and the bridge read's fridge limit never grows (a lot typed raw-poultry never becomes
+  // raw-meat or cooked; "Chicken adobo cut" never becomes cooked to get the 4-day cooked rule).
+  if (args.foodType !== undefined) {
+    const conflict = foodTypeConflict(record, args.foodType, today);
+    if (conflict) throw foodTypeConflictError(name, args.foodType, conflict, 'does not match it');
+    next.foodType = args.foodType;
+    const before = readFridgeLimit(record, today);
+    const after = readFridgeLimit(next, today);
+    if (after > before) {
+      throw new ValidationError('food_type_conflict: "' + name + '" is recorded with a ' + before + '-day fridge limit' +
+        (isFoodType(record.foodType) ? ' (foodType "' + record.foodType + '")' : '') + ', and foodType "' + args.foodType + '" would ' +
+        (Number.isFinite(after) ? 'give it ' + after + ' days' : 'remove that limit') + '. A food type is only changed from chat to ' +
+        'one that is the same or stricter. Ask the user to check the item in the app.', { field: 'foodType', code: 'food_type_conflict' });
+    }
+  }
   const fromStorage = effectiveStorage(record);
   const toStorage = effectiveStorage(next);
   const wasFrozen = fromStorage === 'freezer';
-  const safetyLot = needsStatedStorage(record, today);
+  // Judged both as it is and as it would be (a newly declared safety type makes it a safety lot).
+  const safetyLot = needsStatedStorage(record, today) || needsStatedStorage(next, today);
   const leavesFreezerForFridge = wasFrozen && toStorage === 'fridge';
   const thawDateGiven = args.thawedToday === true || args.boughtDate !== undefined;
   // Review 4 SF (point 4): a storage-only change on a lot whose storage is not recorded places it.
   // Every destination keeps its own guard (below); only the "unknown" warning itself may go.
+  // A foodType sent with it still counts as storage only: the type is then known (D-093).
   const storageOnly = args.storage !== undefined &&
     ['boughtDate', 'printedDate', 'printedDateKind', 'thawedToday'].every((key) => args[key] === undefined);
   const placingStorage = storageOnly && fromStorage == null;
@@ -468,7 +543,7 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
 
   // Unknown raw meat, poultry or fish never enters the fridge without its limit (same as add).
   const unknownFood = unrecognizedSafetyFood(name);
-  if (toStorage === 'fridge' && fromStorage !== 'fridge' && unknownFood && fridgeRuleFor(next, today) == null) {
+  if (toStorage === 'fridge' && fromStorage !== 'fridge' && unknownFood && noFridgeLimit(next, today)) {
     throw unrecognizedFoodError(name, unknownFood);
   }
   if (safetyLot && toStorage === 'counter') throw unsafeCounterError(name);
@@ -532,6 +607,13 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
       'from chat. ' + CHECK_IN_APP, { field: 'storage', code: 'frozen_printed_date' });
   }
   if (leavesFreezerForFridge && longLife) next.shelfLifeDays = fridgeLife;
+  // A declared safety type in the fridge never keeps a shelf life longer than its fridge limit (set
+  // when the type is declared here or the lot moves into the fridge).
+  const typed = foodTypeRule(next);
+  if (typed && toStorage === 'fridge' && (args.foodType !== undefined || fromStorage !== 'fridge') &&
+      !(Number.isFinite(next.shelfLifeDays) && next.shelfLifeDays <= typed.days)) {
+    next.shelfLifeDays = typed.days;
+  }
 
   // Nor is a frozen safety lot's printed date cleared from chat (review 4 SF): clear-then-thaw would
   // otherwise get around the refusal above.
@@ -602,7 +684,10 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   const thawRestart = thawing && thawDateGiven && nowWarning && nowWarning.status === 'check' && nowWarning.reason === 'estimate-passed';
   // Placing a lot whose only warning is its unknown storage: allowed only when the read in the new
   // place carries no warning of its own (a lot also past its estimate or use-by stays refused).
+  // D-093: only for a name the ingredient list knows, or a lot with a stored (or just declared)
+  // foodType - an untyped unknown name is never placed by a storage-only edit.
   const placed = placingStorage && nowWarning && nowWarning.reason === 'unknown-storage' &&
+    (knownIngredient(name) != null || isFoodType(next.foodType)) &&
     !WARNING_STATUSES.includes(readBackItem(next, today).safety.status);
   if (nowWarning && !thawRestart && !placed) {
     throw new ValidationError('unsafe_edit: "' + name + '" is not safe to use as it is now (' + nowWarning.label + '), and this ' +
@@ -663,7 +748,7 @@ export function unsafeRestoreReason(current, restored, today) {
   }
   // A name the shared rules cannot place never moves into the fridge without its limit.
   const unknownFood = unrecognizedSafetyFood(name);
-  if (to === 'fridge' && from !== 'fridge' && unknownFood && fridgeRuleFor(restored, today) == null) {
+  if (to === 'fridge' && from !== 'fridge' && unknownFood && noFridgeLimit(restored, today)) {
     return '"' + name + '" looks like ' + unknownFood + ' food with no shared fridge safety limit, and the undo would move it into the fridge.';
   }
   // The stricter fridge limit the shared read cannot show (review 4 MF-2).
@@ -671,6 +756,13 @@ export function unsafeRestoreReason(current, restored, today) {
     const clock = fridgeClock(restored, today);
     return '"' + name + '" is past its ' + clock.limitDays + '-day fridge safety limit (' + clock.safetyClass + '), and the undo ' +
       'would leave it in the fridge reading as usable.';
+  }
+  // D-093: an undo never gives the lot a food type with a longer fridge limit (or none).
+  const limitNow = readFridgeLimit(current, today);
+  const limitAfter = readFridgeLimit(restored, today);
+  if (limitAfter > limitNow) {
+    return '"' + name + '" would go back to a food type with ' + (Number.isFinite(limitAfter) ? 'a ' + limitAfter + '-day' : 'no') +
+      ' fridge limit instead of ' + limitNow + ' days.';
   }
   // Any other route: a lot that is not usable now never becomes usable by an undo, and a lot with a
   // warning now (expired, unknown, past its estimate) never loses it (a frozen prepared lot thawed a
