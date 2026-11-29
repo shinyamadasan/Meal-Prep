@@ -58,19 +58,21 @@
       "PASS 54 Purchased ingredients use app shelf life and storage",
       "PASS 55 Cooked names use Ready clocks at every entry point",
       "PASS 56 Only the stock factory creates pantry, Ready and sauce records",
-      "PASS 57 Made it replacement shows the actual recipe clock and expiry reason"
+      "PASS 57 Made it replacement shows the actual recipe clock and expiry reason",
+      "PASS 58 Legacy cooked pantry lots with invalid bought dates are expired and unavailable",
+      "PASS 59 Free-typed Chicken wings get the poultry fridge limit"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2903,
+    "textSamples": 2905,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat 1\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1721,
+    "uiSamples": 1722,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -89,7 +91,7 @@
         }
       },
       "focus": {
-        "samples": 1508,
+        "samples": 1509,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -125,7 +127,7 @@
         }
       }
     },
-    "tapSamples": 1508,
+    "tapSamples": 1509,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -193,19 +195,21 @@
       "PASS 54 Purchased ingredients use app shelf life and storage",
       "PASS 55 Cooked names use Ready clocks at every entry point",
       "PASS 56 Only the stock factory creates pantry, Ready and sauce records",
-      "PASS 57 Made it replacement shows the actual recipe clock and expiry reason"
+      "PASS 57 Made it replacement shows the actual recipe clock and expiry reason",
+      "PASS 58 Legacy cooked pantry lots with invalid bought dates are expired and unavailable",
+      "PASS 59 Free-typed Chicken wings get the poultry fridge limit"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2903,
+    "textSamples": 2905,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
       "ratio": 4.8,
       "at": "home"
     },
-    "uiSamples": 1721,
+    "uiSamples": 1722,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -224,7 +228,7 @@
         }
       },
       "focus": {
-        "samples": 1508,
+        "samples": 1509,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -260,7 +264,7 @@
         }
       }
     },
-    "tapSamples": 1508,
+    "tapSamples": 1509,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -328,19 +332,21 @@
       "PASS 54 Purchased ingredients use app shelf life and storage",
       "PASS 55 Cooked names use Ready clocks at every entry point",
       "PASS 56 Only the stock factory creates pantry, Ready and sauce records",
-      "PASS 57 Made it replacement shows the actual recipe clock and expiry reason"
+      "PASS 57 Made it replacement shows the actual recipe clock and expiry reason",
+      "PASS 58 Legacy cooked pantry lots with invalid bought dates are expired and unavailable",
+      "PASS 59 Free-typed Chicken wings get the poultry fridge limit"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2852,
+    "textSamples": 2854,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat 1\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1693,
+    "uiSamples": 1694,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -359,7 +365,7 @@
         }
       },
       "focus": {
-        "samples": 1482,
+        "samples": 1483,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -395,7 +401,7 @@
         }
       }
     },
-    "tapSamples": 1482,
+    "tapSamples": 1483,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -463,19 +469,21 @@
       "PASS 54 Purchased ingredients use app shelf life and storage",
       "PASS 55 Cooked names use Ready clocks at every entry point",
       "PASS 56 Only the stock factory creates pantry, Ready and sauce records",
-      "PASS 57 Made it replacement shows the actual recipe clock and expiry reason"
+      "PASS 57 Made it replacement shows the actual recipe clock and expiry reason",
+      "PASS 58 Legacy cooked pantry lots with invalid bought dates are expired and unavailable",
+      "PASS 59 Free-typed Chicken wings get the poultry fridge limit"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2852,
+    "textSamples": 2854,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
       "ratio": 4.8,
       "at": "home"
     },
-    "uiSamples": 1693,
+    "uiSamples": 1694,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -494,7 +502,7 @@
         }
       },
       "focus": {
-        "samples": 1482,
+        "samples": 1483,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -530,7 +538,7 @@
         }
       }
     },
-    "tapSamples": 1482,
+    "tapSamples": 1483,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",

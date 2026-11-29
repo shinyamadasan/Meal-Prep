@@ -47,7 +47,7 @@ Other observations:
 ## 2. Everyday jobs: current app vs prototype
 
 Taps exclude typing. "Before" is measured or traced on `origin/main`. "After" is the prototype
-self-test (Playwright clicks by visible label, as a first-time user). All 57 jobs pass at 390×844 and
+self-test (Playwright clicks by visible label, as a first-time user). All 59 jobs pass at 390×844 and
 360×780 in light and dark, with zero console errors, network requests or horizontal overflow. See §8
 for the full results and §§9–10 for the data-semantics review.
 
@@ -233,11 +233,15 @@ Method: [`selftest.js`](selftest.js) runs Playwright (Chromium) against the file
 `getByLabel`). The class regressions also invoke the real handlers with isolated state fixtures and
 advance the page clock. Job 44 derives commit-calling handlers from the implementation's `A` table,
 including calls through `A['action']()` and `A.action()`. Jobs 47–48 and 56 inspect the prototype
-script using Playwright's bundled JavaScript parser. The Ready
+script using Playwright's bundled JavaScript parser. `checkInvariants()` runs after each runtime
+handler invocation, including Undo, after a macrotask, and at the end of every job. It calls
+`classifyFood()` with each lot's name and factory inputs, compares stored Shop rows with
+`planShopRows()` (including manual rows), and compares the rendered dates and availability cues
+with `dateSignal()` and the shared availability functions. The Ready
 allowlist covers the shared availability and attention helpers, record identity lookups for Review
 and replacement, and record writes. The suite runs four configurations:
-390×844 light, 390×844 dark, 360×780 light and 360×780 dark (`colorScheme`). After each step it
-measures every visible element across about 30 screens, sheets and toasts. Raw output:
+390×844 light, 390×844 dark, 360×780 light and 360×780 dark (`colorScheme`). It measures visible
+elements at checkpoints across about 30 screens, sheets and toasts. Raw output:
 [`selftest-results.json`](selftest-results.json). The re-check used Playwright 1.61.
 Run from the repository root with
 `node prototypes/ux-consolidation/selftest.js prototypes/ux-consolidation/index.html`.
@@ -247,10 +251,10 @@ inspected Kitchen › Ready and the marinated chicken sheet at 390px.
 
 | Config | Jobs | Console errors | Network requests | Horizontal scroll |
 |---|---|---|---|---|
-| 390×844 light | 57/57 pass | 0 | 0 | none |
-| 390×844 dark | 57/57 pass | 0 | 0 | none |
-| 360×780 light | 57/57 pass | 0 | 0 | none |
-| 360×780 dark | 57/57 pass | 0 | 0 | none |
+| 390×844 light | 59/59 pass | 0 | 0 | none |
+| 390×844 dark | 59/59 pass | 0 | 0 | none |
+| 360×780 light | 59/59 pass | 0 | 0 | none |
+| 360×780 dark | 59/59 pass | 0 | 0 | none |
 
 The jobs are the 8 everyday jobs in §2, plus: (9) Flavor authoring (empty-name error, add, edit,
 delete, Undo, Freezer-friendly filter, starter prompt that never re-offers a deleted starter and
@@ -338,6 +342,17 @@ Two scratch edits verified the guards. Adding an `A` handler that called `S.plan
 failed job 47. Adding a render surface that called `S.ready.map()` directly failed job 48.
 The scratch edits were discarded.
 
+**Re-review 6 regressions against `2cfc967`.** Job 58 covers a legacy cooked pantry lot with an
+invalid or missing bought date. Job 59 pins the poultry limit for free-typed Chicken wings (§10).
+Three scratch copies ran the static guards and Job 1 (*What can I eat now*) at 390×844 light.
+All three passed the static guards and failed the runtime check.
+
+| Scratch mutation | Job that failed | Exit |
+|---|---|---|
+| Inside `commit()`, rename a `structuredClone(S.ing[0])` to Chicken stew and append it with `Object.assign(S.ing, { [S.ing.length]: dup })`. | 1 · `ing:i1 Chicken stew belongs in ready` | 1 |
+| Computed `['review-' + 'refresh']` handler calls `commit(() => queueMicrotask(() => push(S.plan, batch)))`. | 1 · `review-refresh after macrotask: Shop differs from planShopRows() plus manual rows` | 1 |
+| Set the first rendered date badge's `'text' + 'Content'` to `99d left` via `Reflect.set()` after Eat 1. | 1 · `ready:m4 date badge shows [99d left], expected [2d left]` | 1 |
+
 The separate production `npm test` run passed 903 tests. The two failures reproduced in a targeted run of
 `release-hardening.spec.js` (expiry-plan imported handler arguments) and
 `tombstone-namespace.spec.js` (Firestore tombstone round trip).
@@ -355,10 +370,10 @@ held to 4.5:1, with no large-text allowance):
 
 | Config | Text samples | Lowest text ratio | Text < 4.5 |
 |---|---|---|---|
-| 390×844 light | 2,903 | 4.65 (primary button text) | 0 |
-| 390×844 dark | 2,903 | 4.80 (recipe initial tile) | 0 |
-| 360×780 light | 2,852 | 4.65 | 0 |
-| 360×780 dark | 2,852 | 4.80 | 0 |
+| 390×844 light | 2,905 | 4.65 (primary button text) | 0 |
+| 390×844 dark | 2,905 | 4.80 (recipe initial tile) | 0 |
+| 360×780 light | 2,854 | 4.65 | 0 |
+| 360×780 dark | 2,854 | 4.80 | 0 |
 
 **Non-text UI contrast** (WCAG 1.4.11, held to 3:1). The self-test now measures five kinds of element.
 The **focus ring** is the `--focus` outline that sits 2px outside every visible button, input, select,
@@ -370,13 +385,13 @@ and **badge** are as before.
 
 | Kind | Samples (390 light) | Lowest, light | Lowest, dark | Before this round (light / dark) |
 |---|---|---|---|---|
-| Focus ring | 1,508 | 6.88 | 5.07 | 1.48 / 2.01 (45% alpha green) |
+| Focus ring | 1,509 | 6.88 | 5.07 | 1.48 / 2.01 (45% alpha green) |
 | Selected chip fill | 41 | 6.89 | 6.31 | 2.56 / 6.31 |
 | Control border | 65 | 3.88 (search box) | 3.76 (search box) | 1.36 / 1.94 (20% / 22% alpha) |
 | Checkbox | 15 | 6.67 | 6.92 | unchanged |
 | Nav badge | 92 | 6.61 | 5.30 | unchanged |
 
-0 UI samples are below 3:1 in any of the four configs (1,721 / 1,721 / 1,693 / 1,693 samples). The
+0 UI samples are below 3:1 in any of the four configs (1,722 / 1,722 / 1,694 / 1,694 samples). The
 360px runs give the same lowest values.
 
 Token changes behind this (prototype only; production `style.css` is untouched):
@@ -404,10 +419,10 @@ checkbox label):
 
 | Config | Targets measured | Smallest | Below 44 px |
 |---|---|---|---|
-| 390×844 light | 1,508 | 44×44 (icon buttons) | 0 |
-| 390×844 dark | 1,508 | 44×44 | 0 |
-| 360×780 light | 1,482 | 44×44 | 0 |
-| 360×780 dark | 1,482 | 44×44 | 0 |
+| 390×844 light | 1,509 | 44×44 (icon buttons) | 0 |
+| 390×844 dark | 1,509 | 44×44 | 0 |
+| 360×780 light | 1,483 | 44×44 | 0 |
+| 360×780 dark | 1,483 | 44×44 | 0 |
 
 `.btn.sm`, mode, method and flavor-filter chips, the stock-level chip (`.lvl`, min 60×44), steppers,
 hearts and ✕ buttons, the Shop checkbox (a 44×44 `.check-btn` around the 26px box) and toast Undo
@@ -576,3 +591,20 @@ Kitchen's existing staples. Ready-food routing follows D-094, while the app's pa
 stores cooked names as pantry lots. Prepared-raw lots made from kitchen stock retain the source
 clock. External prepared-raw lots start with today's bought date and any applicable safety limit
 or supplied use-by.
+
+**Re-review 6 of `2cfc967`**
+
+- A legacy cooked pantry lot in the fridge with an invalid `purchaseDate` is Expired with
+  `unknown-date` and unavailable, following the app's `pantryFridgeSafety()` and
+  `pantryDateSignal()`. Job 58 covers `unknown`, the impossible calendar day `2026-11-31`,
+  an empty string and a missing date. Review explains the unknown fridge window and excludes
+  the lot from bulk removal.
+- **Deliberate difference:** the prototype applies a stricter two-day poultry fridge limit to
+  free-typed Chicken wings under D-093/D-094 (job 59). The app's `pantryFridgeSafety()` requires
+  `category === 'protein'` for its poultry, seafood and whole-cut rules. An uncatalogued name
+  without a category skips that limit in the app. This app safety gap is recorded in
+  `origin/main:planning/ROADMAP.md` under Known Issues.
+- The runtime audit checks classifications, derived Shop rows, and rendered date and availability
+  cues throughout the suite. Sauce **Use 1** and Review **Cook** follow the shared availability
+  gates. The static mutation guard drops its obsolete allowance for `saveKitchenRecord`.
+  See §8 for the scratch results.
