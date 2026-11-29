@@ -860,6 +860,13 @@ test('MF-A: an edit that would make a lot that is not usable, or carries a warni
   await updateRefused(b, { ingredientId: 'old-sauce-1', printedDate: null }, 'unsafe_edit');
   // An in-date lot still takes the same change.
   ok(await b.call('update_pantry_item', { ingredientId: 'sauce-1', printedDate: '2027-07-01' }), 'in-date sauce');
+  // A lot whose storage is not recorded (unknown, not usable) is not given a storage from chat: that would read it clean.
+  const mystery = { id: 'mystery-1', name: 'Mystery Relish', quantity: 1, unit: '', category: '', purchaseDate: '2026-11-20', shelfLifeDays: 7, updatedAt: '2026-11-20T00:00:00.000Z' };
+  const b3 = bridge(seedWith(mystery));
+  assert.equal((await inventoryItem(b3, 'mystery-1')).safety.status, 'unknown', 'fixture: storage not recorded');
+  await updateRefused(b3, { ingredientId: 'mystery-1', storage: 'counter' }, 'unsafe_edit');
+  await updateRefused(b3, { ingredientId: 'mystery-1', storage: 'fridge' }, 'unsafe_edit');
+  assert.equal(Object.hasOwn(stored(b3, 'mystery-1'), 'storage'), false, 'storage still unset');
   // A frozen lot past only its quality estimate still thaws onto a fresh fridge clock.
   const thawed = ok(await b.call('update_pantry_item', { ingredientId: 'chicken-1', storage: 'fridge', thawedToday: true }), 'thaw');
   assert.equal(thawed.item.safety.usable, true);

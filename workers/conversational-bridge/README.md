@@ -694,7 +694,10 @@ poultry or fish, or a food the bridge cannot classify".
     on an in-date fridge lot is made: the fridge limit then governs.)
   - `unsafe_edit` (review 3 MF-A): any lot (safety lot or not) that is not usable, or carries a
     warning (expired, unknown, past its estimate or best-before), is never edited into a usable or
-    clean read. This is the same helper (`readsSaferThan`) undo uses for `unsafe_restore`. The one
+    clean read. This is the same helper (`readsSaferThan`) undo uses for `unsafe_restore`. So a lot
+    whose storage is not recorded (`unknown`), or a lot past its estimate or best-before (`check`),
+    is not given a storage or a printed date from chat that would read it clean; the user sets it in
+    the app. The one
     exception is the thaw restart: a frozen lot past only its quality estimate (`estimate-passed`;
     frozen food stays safe) leaving the freezer with the thaw day starts a fresh fridge clock.
 - **Results** state back `item` = the `get_inventory` item for the stored record (same `safety`
