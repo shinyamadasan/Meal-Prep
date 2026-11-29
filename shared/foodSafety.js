@@ -71,7 +71,79 @@ function daysLeftFrom(startDateStr, shelfLifeDays, today) {
 function pantryDaysLeft(p, today) {
   if (p.dateMode === 'expiry') return daysLeftFrom(p.expiryDate, 0, today);
   var shelf = (p.shelfLifeDays != null) ? p.shelfLifeDays : categoryShelfLife(p.category);
+  // D-094: a fridge lot with complete storage history counts its estimate from the day its fridge
+  // time began (fridgeSince minus the fridge days used before freezing), not from purchase.
+  var history = p.storage === 'fridge' ? pantryFridgeHistory(p, today) : null;
+  if (history) {
+    if (shelf == null || isNaN(shelf)) return null;
+    return Math.round(history.startDay + Number(shelf) - stockCalendarDay(today));
+  }
   return daysLeftFrom(p.purchaseDate, shelf, today);
+}
+
+// ── Storage history (D-094, TASK-103) ────────────────────────────────────────
+// A pantry lot may carry storage history, written only by the chat bridge (the app keeps unknown
+// fields): fridgeDaysUsed (whole fridge days used before the current fridge stint), fridgeSince
+// (YYYY-MM-DD, start of the current fridge stint), frozenOn (start of the current freezer stint)
+// and thawMethod (fridge | cold-water | microwave, the latest thaw). purchaseDate never moves.
+// Every rule below reads only these fields, so a record without them is read exactly as before.
+var THAW_METHODS = ['fridge', 'cold-water', 'microwave'];
+var QUICK_THAW_METHODS = ['cold-water', 'microwave'];
+
+// fridgeDaysUsed when it is a whole number >= 0, else null.
+function historyUsedDays(p) {
+  var used = p ? p.fridgeDaysUsed : undefined;
+  return typeof used === 'number' && Number.isSafeInteger(used) && used >= 0 ? used : null;
+}
+
+// The current fridge stint's complete history, or null: fridgeDaysUsed a whole number >= 0, a real
+// fridgeSince day not after today and not before a real purchaseDate, and thawMethod absent or one
+// of THAW_METHODS. Anything incomplete or conflicting is null, so the caller falls back to the
+// purchase-date clock (conservative). startDay is the calendar day the lot's fridge time is counted
+// from (fridgeSince minus the days already used).
+function pantryFridgeHistory(p, today) {
+  requireToday(today);
+  var used = historyUsedDays(p);
+  if (used == null) return null;
+  if (typeof p.fridgeSince !== 'string' || !DATE_ONLY.test(p.fridgeSince)) return null;
+  var sinceDay = stockCalendarDay(p.fridgeSince);
+  var todayDay = stockCalendarDay(today);
+  if (sinceDay == null || sinceDay > todayDay) return null;
+  var boughtDay = typeof p.purchaseDate === 'string' && DATE_ONLY.test(p.purchaseDate) ? stockCalendarDay(p.purchaseDate) : null;
+  if (boughtDay == null || sinceDay < boughtDay) return null;
+  var method = p.thawMethod == null ? null : p.thawMethod;
+  if (method != null && THAW_METHODS.indexOf(method) === -1) return null;
+  return {
+    fridgeDaysUsed: used,
+    sinceDay: sinceDay,
+    startDay: sinceDay - used,
+    daysUsed: used + todayDay - sinceDay,
+    thawMethod: method,
+    quickThaw: QUICK_THAW_METHODS.indexOf(method) !== -1
+  };
+}
+
+// The fridge clock of one lot against a fridge limit (days). Complete history: days used =
+// fridgeDaysUsed + days since fridgeSince; a cold-water or microwave thaw is usable on fridgeSince
+// only. Otherwise the purchase-date clock (D-089). A lot whose fridgeDaysUsed already reaches the
+// limit is unsafe before freezing: expired whatever else it says (daysLeft at most -1, or null when
+// the bought date is unknown). daysLeft null = no bought date.
+function pantryFridgeClock(p, limitDays, today) {
+  requireToday(today);
+  var todayDay = stockCalendarDay(today);
+  var history = pantryFridgeHistory(p, today);
+  var daysLeft;
+  if (history) {
+    daysLeft = limitDays - history.daysUsed;
+    if (history.quickThaw) daysLeft = Math.min(daysLeft, history.sinceDay - todayDay);
+  } else {
+    var boughtDay = /^\d{4}-\d{2}-\d{2}$/.test(p.purchaseDate) ? stockCalendarDay(p.purchaseDate) : null;
+    daysLeft = boughtDay == null ? null : boughtDay + limitDays - todayDay;
+  }
+  var used = historyUsedDays(p);
+  var unsafeBeforeFreeze = used != null && used >= limitDays;
+  if (unsafeBeforeFreeze && daysLeft != null) daysLeft = Math.min(daysLeft, -1);
+  return { daysLeft: daysLeft, unsafeBeforeFreeze: unsafeBeforeFreeze, history: history };
 }
 
 // FDA Refrigerator & Freezer Storage Chart (40°F / 4°C): https://www.fda.gov/media/74435/download
@@ -114,9 +186,11 @@ function pantryFridgeSafety(p, today, inferStorage) {
   }
   if (!rule) return null;
   var limitDays = Math.min(rule.days, entry?.fridgeDays ?? rule.days);
-  var boughtDay = /^\d{4}-\d{2}-\d{2}$/.test(p.purchaseDate) ? stockCalendarDay(p.purchaseDate) : null;
-  var daysLeft = boughtDay == null ? null : boughtDay + limitDays - stockCalendarDay(today);
-  return { daysLeft, limitDays, safetyClass: rule.safetyClass };
+  // D-094: the storage-history clock when the lot carries one, else the purchase-date clock.
+  var clock = pantryFridgeClock(p, limitDays, today);
+  var result = { daysLeft: clock.daysLeft, limitDays, safetyClass: rule.safetyClass };
+  if (clock.unsafeBeforeFreeze) result.unsafeBeforeFreeze = true;
+  return result;
 }
 
 function pantryDateSignal(p, today, inferStorage) {
@@ -138,8 +212,14 @@ function pantryDateSignal(p, today, inferStorage) {
       safety: 'unknown-storage' };
   }
   var fridge = pantryFridgeSafety(p, today, infer);
-  if (fridge && (fridge.daysLeft == null || fridge.daysLeft < 0)) {
-    var safety = fridge.daysLeft == null ? 'unknown-date' : 'past-limit';
+  // D-094: a lot that used up its fridge time before it was frozen stays expired out of the fridge
+  // too (only a record carrying fridgeDaysUsed can reach this).
+  if (!fridge && storage !== 'fridge' && historyUsedDays(p) != null) {
+    var asFridge = pantryFridgeSafety(Object.assign({}, p, { storage: 'fridge' }), today, infer);
+    if (asFridge && asFridge.unsafeBeforeFreeze) fridge = asFridge;
+  }
+  if (fridge && (fridge.daysLeft == null || fridge.daysLeft < 0 || fridge.unsafeBeforeFreeze)) {
+    var safety = fridge.unsafeBeforeFreeze ? 'unsafe-before-freeze' : (fridge.daysLeft == null ? 'unknown-date' : 'past-limit');
     if (printed && daysLeft < 0) daysLeft = Math.min(daysLeft, fridge.daysLeft ?? Infinity);
     else daysLeft = fridge.daysLeft;
     return { kind: 'expired', daysLeft, printed, bestBefore, safety,
@@ -487,6 +567,10 @@ root.MealPrepFoodSafety = Object.freeze({
   stockCalendarDay: stockCalendarDay,
   daysLeftFrom: daysLeftFrom,
   pantryDaysLeft: pantryDaysLeft,
+  THAW_METHODS: Object.freeze(THAW_METHODS.slice()),
+  QUICK_THAW_METHODS: Object.freeze(QUICK_THAW_METHODS.slice()),
+  pantryFridgeHistory: pantryFridgeHistory,
+  pantryFridgeClock: pantryFridgeClock,
   pantryFridgeSafety: pantryFridgeSafety,
   pantryDateSignal: pantryDateSignal,
   pantryLotAvailable: pantryLotAvailable,
