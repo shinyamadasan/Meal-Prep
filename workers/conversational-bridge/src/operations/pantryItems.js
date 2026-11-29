@@ -268,6 +268,13 @@ function needsStorageHistoryError(name, why, ask) {
     'number; never guess.', { field: 'fridgeDaysBeforeFreeze', code: 'needs_storage_history' });
 }
 
+// The fridge days before a thaw, counted from the bought day: the question with its range (both the
+// bought day and the thaw day can count, a day partly in the fridge counting as a whole day).
+function boughtAsk(bought, thawDay) {
+  return 'before it was frozen (0 if it was frozen the day it was bought; a day partly in the fridge counts as a whole day, ' +
+    'from 0 to ' + (dayNumber(thawDay) - dayNumber(bought) + 1) + ' between ' + bought + ' and the thaw day ' + thawDay + ')';
+}
+
 function requireName(name) {
   if (typeof name !== 'string' || !name.trim() || name.trim().length > MAX_NAME_LENGTH) {
     throw new ValidationError('name must be a non-blank string of ' + MAX_NAME_LENGTH + ' characters or fewer.', { field: 'name' });
@@ -884,7 +891,8 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
           (dayNumber(thawDay) - dayNumber(staleSince) + 1) + ')');
       }
       throw needsStorageHistoryError(name, 'has no recorded freezing history (it was frozen in the app, or before chat recorded ' +
-        'freezing), so the fridge days it used before it was frozen are not known, and they still count after it thaws.');
+        'freezing), so the fridge days it used before it was frozen are not known, and they still count after it thaws.',
+      isCalendarDay(record.purchaseDate) ? boughtAsk(record.purchaseDate, thawDay) : undefined);
     }
     // The user's count never lowers a recorded one (D-094 addendum): with a recorded freeze chat can
     // trust it is the stricter of the two; with an unrecorded stint (or fridge days since a freeze the
@@ -899,13 +907,15 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
     // since a recorded freeze or a recorded thaw are counted as the question asks: every day partly in
     // the fridge counts as a whole day, so the first day and the thaw day both can (review 2 MF-A: a
     // trip out and back on the freeze day, thawed that day, is 1; out one day and back the next is 2).
-    // The answer is added (a stale stint at least 1), so a larger one only reads stricter.
+    // The same for the days since it was bought (review 2 S-3: bought, frozen in the app, out and back
+    // and thawed all on one day is 1, as the same moves made from chat record). Every answer is added
+    // (a stale stint at least 1) or taken when larger, so a larger one only reads stricter.
     const stintFrom = touchedFreeze || staleSince || record.purchaseDate;
-    const maxGiven = isCalendarDay(stintFrom) ? dayNumber(thawDay) - dayNumber(stintFrom) + (touchedFreeze || staleSince ? 1 : 0) : null;
+    const maxGiven = isCalendarDay(stintFrom) ? dayNumber(thawDay) - dayNumber(stintFrom) + 1 : null;
     if (given !== undefined && maxGiven != null && given > maxGiven) {
-      let what = 'was bought on ' + stintFrom + ', so it cannot have used ' + given + ' fridge days before it was frozen and been ' +
-        'thawed on ' + thawDay + '.';
-      let ask;
+      let what = 'was bought on ' + stintFrom + ' and is being thawed on ' + thawDay + ', so it can have been in the fridge on at ' +
+        'most ' + maxGiven + ' day' + (maxGiven === 1 ? '' : 's') + ' before that (from 0 to ' + maxGiven + '), not ' + given + '.';
+      let ask = boughtAsk(stintFrom, thawDay);
       if (touchedFreeze) {
         what = 'was frozen on ' + stintFrom + ' and is being thawed on ' + thawDay + ', so it can have been in the fridge on at most ' +
           maxGiven + ' day' + (maxGiven === 1 ? '' : 's') + ' since then (from 0 to ' + maxGiven + '), not ' + given + '.';
