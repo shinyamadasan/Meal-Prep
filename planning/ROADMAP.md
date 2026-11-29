@@ -106,6 +106,10 @@ needed to unblock. Resolve, then re-add to the top of the Task Queue.
 Bugs, gaps, and dead code. Fixing one = delete it here (note it in the git commit).
 
 ### Bugs / broken
+- **`release-hardening.spec.js` "review expiry-plan imported handler arguments stay literal" fails on Sundays
+  (found in TASK-099 round 7 gates, 2026-11-29)** — the fixture plans its recipe for Sunday dinner; on a Sunday
+  that slot is today, so the expiry-plan button the test clicks is not rendered. Test-date bug only, same
+  class as TASK-102. Fix as routine test maintenance (pick a day relative to today).
 - **Shared fridge-safety rule misses "mince" (found in TASK-099 review 5, 2026-11-28)** — the `ground`
   rule in `FRIDGE_SAFETY_LIMITS` (`shared/foodSafety.js` on `prop041-p1`) matches "minced" but not
   "mince", so "Pork mince" falls to the 3-day whole-cut rule in the app (FDA: 1-2 days for ground). The
