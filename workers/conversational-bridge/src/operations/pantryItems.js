@@ -23,9 +23,9 @@
 import { AmbiguousError, NotFoundError, ValidationError } from '../errors.js';
 import { isCalendarDay, isStoredRecord, listInventoryWithSafety, readableId, requireHouseholdDay, validateBoughtDate } from './inventory.js';
 import {
-  FOOD_TYPES, FOOD_TYPE_CATEGORY, foodTypeConflict, foodTypeDays, foodTypeRule, fridgeClock, governingNameRule, isFoodType,
-  isSafetyFoodType, isUnreadableName, knownIngredient, knownNameMeatWords, noFridgeLimit, readFridgeLimit, stricterNameClock,
-  unrecognizedSafetyFood, unrecognizedSafetyRule
+  FOOD_TYPES, FOOD_TYPE_CATEGORY, foodTypeConflict, foodTypeDays, foodTypeRule, fridgeClock, governingNameRule, hasFridgeDaysUsed,
+  isFoodType, isSafetyFoodType, isUnreadableName, knownIngredient, knownNameMeatWords, noFridgeLimit, readFridgeLimit,
+  stricterNameClock, unrecognizedSafetyFood, unrecognizedSafetyRule
 } from './nameSafety.js';
 import '../../../../shared/foodSafety.js';
 import '../../../../shared/readyFoodContract.js';
@@ -37,6 +37,12 @@ export const PANTRY_STORAGE = Object.freeze(['fridge', 'freezer', 'counter']);
 export const PREPARED_STORAGE = Object.freeze(['fridge', 'freezer']);
 export const STOCK_LEVELS = Object.freeze(['full', 'ok', 'low', 'empty']);
 export const PRINTED_DATE_KINDS = Object.freeze(['use-by', 'best-before']);
+// D-094 (TASK-103): how a lot leaving the freezer was thawed. A cold-water or microwave thaw is usable
+// on the thaw day only and is never refrozen raw.
+export const THAW_METHODS = FoodSafety.THAW_METHODS;
+export const MAX_FRIDGE_DAYS_BEFORE_FREEZE = 3650;
+// The storage-history fields (D-094 item 2), written only here.
+export const HISTORY_FIELDS = Object.freeze(['fridgeDaysUsed', 'fridgeSince', 'frozenOn', 'thawMethod']);
 export const MAX_NAME_LENGTH = 200;
 export const MAX_UNIT_LENGTH = 40;
 export { FOOD_TYPES, FOOD_TYPE_CATEGORY };
@@ -226,8 +232,38 @@ export function readBackItem(record, today) {
   const [item] = listInventoryWithSafety([record], today);
   return Object.assign(item, {
     shelfLifeDays: typeof record.shelfLifeDays === 'number' && Number.isFinite(record.shelfLifeDays) ? record.shelfLifeDays : null,
-    foodType: isFoodType(record.foodType) ? record.foodType : null
+    foodType: isFoodType(record.foodType) ? record.foodType : null,
+    storageHistory: storageHistoryOf(record)
   });
+}
+
+// D-094: the stored storage history as the write results state it back (null = the lot has none).
+// Only well-formed values are stated back; anything else reads as null.
+function storageHistoryOf(record) {
+  if (!HISTORY_FIELDS.some((key) => Object.hasOwn(record, key))) return null;
+  return {
+    fridgeDaysUsed: hasFridgeDaysUsed(record) ? record.fridgeDaysUsed : null,
+    fridgeSince: isCalendarDay(record.fridgeSince) ? record.fridgeSince : null,
+    frozenOn: isCalendarDay(record.frozenOn) ? record.frozenOn : null,
+    thawMethod: THAW_METHODS.includes(record.thawMethod) ? record.thawMethod : null
+  };
+}
+
+function requireFridgeDaysBeforeFreeze(value) {
+  if (value !== undefined && (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value > MAX_FRIDGE_DAYS_BEFORE_FREEZE)) {
+    throw new ValidationError('fridgeDaysBeforeFreeze must be a whole number of days from 0 to ' + MAX_FRIDGE_DAYS_BEFORE_FREEZE +
+      ' (0 = frozen the day it was bought).', { field: 'fridgeDaysBeforeFreeze' });
+  }
+}
+
+function dayNumber(day) {
+  return FoodSafety.stockCalendarDay(day);
+}
+
+function needsStorageHistoryError(name, why) {
+  return new ValidationError('needs_storage_history: "' + name + '" ' + why + ' Ask the user how many days it was in the fridge ' +
+    'before it was frozen (0 if it was frozen the day it was bought) and send fridgeDaysBeforeFreeze as a whole number; never ' +
+    'guess.', { field: 'fridgeDaysBeforeFreeze', code: 'needs_storage_history' });
 }
 
 function requireName(name) {
@@ -280,6 +316,19 @@ export function validateAddPantryItemArgs(args, today) {
   requireOneOf(args.level, STOCK_LEVELS, 'level');
   requireBoolean(args.prepared, 'prepared');
   requireBoolean(args.confirmNewLot, 'confirmNewLot');
+  // D-094: the fridge days a lot used before it went into the freezer, only for a freezer lot, and
+  // never more days than it has had since it was bought.
+  requireFridgeDaysBeforeFreeze(args.fridgeDaysBeforeFreeze);
+  if (args.fridgeDaysBeforeFreeze !== undefined) {
+    if (args.storage !== 'freezer') {
+      throw new ValidationError('fridgeDaysBeforeFreeze goes with storage: "freezer" (the fridge days it used before it was frozen).', { field: 'fridgeDaysBeforeFreeze' });
+    }
+    const bought = args.boughtDate !== undefined ? args.boughtDate : today;
+    if (args.fridgeDaysBeforeFreeze > dayNumber(today) - dayNumber(bought)) {
+      throw new ValidationError('fridgeDaysBeforeFreeze (' + args.fridgeDaysBeforeFreeze + ') is more days than have passed since it was ' +
+        'bought (' + bought + '). Ask the user again how many days it was in the fridge before it was frozen.', { field: 'fridgeDaysBeforeFreeze' });
+    }
+  }
   // D-093: a name the ingredient list does not know (name or alias) must say what kind of food it is,
   // and a declared type never reads looser than the name.
   requireFoodType(args.foodType);
@@ -360,7 +409,8 @@ export function addPantryItem(pantry, deletionsPantry, args, { today, nowMs, ran
     if (fridge && fridge.daysLeft != null && fridge.daysLeft < 0) {
       throw new ValidationError('past_safety_limit: "' + name + '" bought on ' + purchaseDate + ' is past its ' + fridge.limitDays +
         '-day fridge safety limit (' + fridge.safetyClass + ') today, so it is not recorded as fridge stock.' + cookedTypeNote(probe, fridge) +
-        ' Tell the user it should not be eaten if it is raw; if it was frozen in time, record it with storage freezer.',
+        ' Tell the user it should not be eaten if it is raw; if it was frozen in time, record it with storage freezer and ' +
+        'fridgeDaysBeforeFreeze (the days it was in the fridge before freezing).',
       { field: 'boughtDate', code: 'past_safety_limit' });
     }
     // Review 5 MF-B: a printed date never runs past the bridge's stricter fridge clock.
@@ -421,6 +471,17 @@ export function addPantryItem(pantry, deletionsPantry, args, { today, nowMs, ran
   }
   record.updatedAt = new Date(nowMs).toISOString();
 
+  // D-094: a safety lot registered straight into the freezer starts its freezer stint today with the
+  // fridge days it used before freezing: 0 when bought today, else the user's fridgeDaysBeforeFreeze.
+  if (storage === 'freezer' && safetyLot) {
+    if (purchaseDate !== today && args.fridgeDaysBeforeFreeze === undefined) {
+      throw needsStorageHistoryError(name, 'was bought on ' + purchaseDate + ' and is being recorded in the freezer, so the fridge ' +
+        'days it used before freezing still count once it thaws.');
+    }
+    record.fridgeDaysUsed = args.fridgeDaysBeforeFreeze !== undefined ? args.fridgeDaysBeforeFreeze : 0;
+    record.frozenOn = today;
+  }
+
   if (args.confirmNewLot !== true) {
     // Only two different printed dates, both present, make a different lot. A printed date missing
     // on either side is unknown, not different (review SF1), so it is still asked about. A lot with a
@@ -474,20 +535,44 @@ export function validateUpdatePantryItemArgs(args, today) {
   if (args.thawedToday !== undefined && args.thawedToday !== true) {
     throw new ValidationError('thawedToday is only sent as true (the item was moved from the freezer to the fridge today).', { field: 'thawedToday' });
   }
-  if (args.thawedToday === true && args.boughtDate !== undefined) {
-    throw new ValidationError('Send thawedToday or boughtDate, not both.', { field: 'thawedToday' });
+  // D-094: the thaw day is thawedToday or thawedOn (a real day, not in the future); the method is one
+  // of THAW_METHODS. A thaw never moves the bought date (bought_date_not_thaw).
+  if (args.thawedOn !== undefined) {
+    if (!isCalendarDay(args.thawedOn)) {
+      throw new ValidationError('thawedOn must be a real calendar day in YYYY-MM-DD form (the day it moved from the freezer to the fridge).', { field: 'thawedOn' });
+    }
+    if (args.thawedOn > today) {
+      throw new ValidationError('thawedOn ' + args.thawedOn + ' is after today (' + today + ' in the household time zone). Ask the user which day ' +
+        'it moved from the freezer to the fridge.', { field: 'thawedOn' });
+    }
+    if (args.thawedToday !== undefined) {
+      throw new ValidationError('Send thawedToday or thawedOn, not both.', { field: 'thawedOn' });
+    }
   }
-  if (args.thawedToday === true && args.storage !== 'fridge') {
-    throw new ValidationError('thawedToday goes with storage: "fridge" (moving an item out of the freezer).', { field: 'thawedToday' });
+  requireOneOf(args.thawMethod, THAW_METHODS, 'thawMethod');
+  requireFridgeDaysBeforeFreeze(args.fridgeDaysBeforeFreeze);
+  const thawKeys = ['thawedToday', 'thawedOn', 'thawMethod', 'fridgeDaysBeforeFreeze'].filter((key) => args[key] !== undefined);
+  if (thawKeys.length && args.storage !== 'fridge') {
+    throw new ValidationError(thawKeys[0] + ' goes with storage: "fridge" (moving an item out of the freezer).', { field: thawKeys[0] });
   }
+  if (thawKeys.length && args.boughtDate !== undefined) throw boughtDateNotThawError();
   requireFoodType(args.foodType);
-  const changes = ['storage', 'boughtDate', 'printedDate', 'printedDateKind', 'thawedToday', 'foodType'].filter((key) => args[key] !== undefined);
+  const changes = ['storage', 'boughtDate', 'printedDate', 'printedDateKind', 'foodType'].concat(thawKeys).filter((key) => args[key] !== undefined);
   if (!changes.length) {
-    throw new ValidationError('Nothing to change: send at least one of storage, boughtDate, printedDate, printedDateKind, thawedToday or foodType.', { field: 'ingredientId' });
+    throw new ValidationError('Nothing to change: send at least one of storage, boughtDate, printedDate, printedDateKind, thawedToday, ' +
+      'thawedOn, thawMethod or foodType.', { field: 'ingredientId' });
   }
 }
 
-const EDITED_FIELDS = ['storage', 'purchaseDate', 'expiryDate', 'dateMode', 'printedDateKind', 'shelfLifeDays', 'foodType'];
+function boughtDateNotThawError(name) {
+  return new ValidationError('bought_date_not_thaw: ' + (name ? '"' + name + '" is moving from the freezer to the fridge, and ' : '') +
+    'a thaw never changes the bought date (fridge time used before freezing still counts). Send the day it moved to the fridge as ' +
+    'thawedOn (or thawedToday: true) and leave boughtDate out. If the bought date itself is wrong, correct it in a separate call ' +
+    '(only to an earlier day) or ask the user to check the item in the app.',
+  { field: 'boughtDate', code: 'bought_date_not_thaw' });
+}
+
+const EDITED_FIELDS = ['storage', 'purchaseDate', 'expiryDate', 'dateMode', 'printedDateKind', 'shelfLifeDays', 'foodType'].concat(HISTORY_FIELDS);
 
 function pastLimitError(name, clock, when, record) {
   if (clock.daysLeft == null) {
@@ -506,6 +591,34 @@ function pastLimitError(name, clock, when, record) {
 const TWO_DAY_TYPE_CLASSES = ['poultry', 'seafood', 'fish-or-meat'];
 function nameClassTypeDays(safetyClass) {
   return TWO_DAY_TYPE_CLASSES.includes(safetyClass) ? 2 : 3;
+}
+
+function expiredCannotFreezeError(name, why, note) {
+  return new ValidationError('expired_cannot_freeze: "' + name + '" cannot be frozen: ' + why + '. Freezing does not make it safe ' +
+    'again.' + note + ' Tell the user it should not be eaten if it is raw. ' + CHECK_IN_APP, { field: 'storage', code: 'expired_cannot_freeze' });
+}
+
+function cookBeforeRefreezingError(name, method) {
+  return new ValidationError('cook_before_refreezing: "' + name + '" was thawed ' + (method === 'microwave' ? 'in the microwave' : 'in cold water') +
+    ', so it must be cooked before it goes back in the freezer (raw food thawed that way is never refrozen). Tell the user to ' +
+    'cook it first; the cooked dish can be recorded with record_ready_food.', { field: 'storage', code: 'cook_before_refreezing' });
+}
+
+// D-094 item 3: a raw lot last thawed in cold water or the microwave, leaving the fridge for the
+// freezer. Raw = any fridge safety class but a cooked leftover (no clock reads as raw).
+function refreezesQuickThaw(record, fromStorage, today) {
+  if (fromStorage !== 'fridge' || !FoodSafety.QUICK_THAW_METHODS.includes(record.thawMethod)) return false;
+  const clock = fridgeClock(record, today);
+  return !clock || clock.safetyClass !== 'cooked-leftover';
+}
+
+// D-094 item 4: the fridge days a lot has used by today, as the read counts them: the recorded days
+// plus the current stint from fridgeSince when the history is complete; otherwise the recorded days
+// (if any) plus every day since it was bought (the conservative purchase-date stint).
+function fridgeDaysUsedNow(record, today) {
+  const history = FoodSafety.pantryFridgeHistory(record, today);
+  if (history) return history.daysUsed;
+  return (hasFridgeDaysUsed(record) ? record.fridgeDaysUsed : 0) + dayNumber(today) - dayNumber(record.purchaseDate);
 }
 
 // update_pantry_item: correct storage and dates of one existing lot. Never changes name, amount,
@@ -586,18 +699,21 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   // Judged both as it is and as it would be (a newly declared safety type makes it a safety lot).
   const safetyLot = needsStatedStorage(record, today) || needsStatedStorage(next, today);
   const leavesFreezerForFridge = wasFrozen && toStorage === 'fridge';
-  const thawDateGiven = args.thawedToday === true || args.boughtDate !== undefined;
+  // D-094: the day it moved from the freezer to the fridge (undefined = not given).
+  const thawDay = args.thawedToday === true ? today : args.thawedOn;
+  const thawKeys = ['thawedToday', 'thawedOn', 'thawMethod', 'fridgeDaysBeforeFreeze'].filter((key) => args[key] !== undefined);
   // Review 4 SF (point 4): a storage-only change on a lot whose storage is not recorded places it.
   // Every destination keeps its own guard (below); only the "unknown" warning itself may go.
   // A foodType sent with it still counts as storage only: the type is then known (D-093).
-  const storageOnly = args.storage !== undefined &&
-    ['boughtDate', 'printedDate', 'printedDateKind', 'thawedToday'].every((key) => args[key] === undefined);
+  const storageOnly = args.storage !== undefined && !thawKeys.length &&
+    ['boughtDate', 'printedDate', 'printedDateKind'].every((key) => args[key] === undefined);
   const placingStorage = storageOnly && fromStorage == null;
 
-  if (args.thawedToday === true && !wasFrozen) {
-    throw new ValidationError('thawedToday is only for an item that was in the freezer; "' + name + '" is not recorded in the freezer.', { field: 'thawedToday' });
+  if (thawKeys.length && !wasFrozen) {
+    throw new ValidationError(thawKeys[0] + ' is only for an item that was in the freezer; "' + name + '" is not recorded in the freezer.', { field: thawKeys[0] });
   }
-  if (args.thawedToday === true) next.purchaseDate = today;
+  // D-094 item 1: a thaw never moves the bought date.
+  if (leavesFreezerForFridge && args.boughtDate !== undefined) throw boughtDateNotThawError(name);
   if (args.boughtDate !== undefined) next.purchaseDate = args.boughtDate;
 
   // Unknown raw meat, poultry or fish never enters the fridge without its limit (same as add).
@@ -612,34 +728,44 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   if (knownWords) throw knownNameNeedsFoodTypeError(name, knownWords);
 
   // Leaving the fridge (or the counter, or an unknown place) for the freezer: freezing does not make
-  // past-limit food safe again, and an unknown bought date cannot show it is within its limit.
-  if (safetyLot && toStorage === 'freezer' && fromStorage !== 'freezer') {
+  // expired food safe again (expired_cannot_freeze, D-094), and an unknown bought date cannot show it
+  // is within its limit (unknown_bought_date).
+  const freezing = safetyLot && toStorage === 'freezer' && fromStorage !== 'freezer';
+  if (freezing) {
     for (const lot of [record, next]) {
       const clock = fridgeClock(lot, today);
-      if (clock && (clock.daysLeft == null || clock.daysLeft < 0)) throw pastLimitError(name, clock, 'moving it to the freezer', lot);
+      if (clock && clock.daysLeft == null) throw pastLimitError(name, clock, 'moving it to the freezer', lot);
+      if (clock && (clock.daysLeft < 0 || clock.unsafeBeforeFreeze)) {
+        throw expiredCannotFreezeError(name, clock.unsafeBeforeFreeze
+          ? 'it used up its ' + clock.limitDays + '-day fridge safety limit (' + clock.safetyClass + ') before it was frozen'
+          : 'it is past its ' + clock.limitDays + '-day fridge safety limit (' + clock.safetyClass + ')', cookedTypeNote(lot, clock));
+      }
     }
     // Not usable for any other reason (a passed use-by, an unknown storage): freezing it would hide
     // that, because the freezer read has no fridge limit (review 3 MF-A). A lot with no recorded
     // storage being placed (storage only, review 4 SF) is judged as if it were in the fridge, the
-    // strictest place it could have been.
+    // strictest place it could have been. An expired lot is expired_cannot_freeze (D-094).
     const nowSafety = readBackItem(placingStorage ? Object.assign({}, record, { storage: 'fridge' }) : record, today).safety;
+    if (nowSafety.status === 'expired') throw expiredCannotFreezeError(name, 'it is expired (' + nowSafety.label + ')', '');
     if (nowSafety.usable !== true) {
       throw new ValidationError('not_usable: "' + name + '" is not safe to use as it is now (' + nowSafety.label + '), so moving it ' +
         'to the freezer is refused: freezing does not make it safe again. ' + CHECK_IN_APP, { field: 'storage', code: 'not_usable' });
     }
+    // D-094 item 3: raw food thawed in cold water or the microwave is cooked, never refrozen raw.
+    if (refreezesQuickThaw(record, fromStorage, today)) throw cookBeforeRefreezingError(name, record.thawMethod);
   }
 
   // A fridge-safety lot's bought date only moves earlier (a later date would hide used-up fridge
-  // time), except the thaw restart when it leaves the freezer for the fridge.
-  if (safetyLot && next.purchaseDate !== record.purchaseDate && !(leavesFreezerForFridge && thawDateGiven)) {
+  // time). A thaw never moves it (D-094; bought_date_not_thaw above).
+  if (safetyLot && next.purchaseDate !== record.purchaseDate) {
     if (!isCalendarDay(record.purchaseDate)) {
       throw pastLimitError(name, { daysLeft: null }, 'setting its bought date');
     }
     if (next.purchaseDate > record.purchaseDate) {
       throw new ValidationError('later_bought_date: "' + name + '" looks like raw meat, poultry or fish, or a food the bridge cannot ' +
         'classify; its bought date (' + record.purchaseDate + ') can only be corrected to an earlier day from chat, because a later ' +
-        'day would hide fridge time it already used. The only exception is thawing: moving it from the freezer to the fridge with ' +
-        'thawedToday or the day it moved. ' + CHECK_IN_APP, { field: 'boughtDate', code: 'later_bought_date' });
+        'day would hide fridge time it already used. A thaw does not change it either: send the thaw day as thawedOn or ' +
+        'thawedToday with the move to the fridge. ' + CHECK_IN_APP, { field: 'boughtDate', code: 'later_bought_date' });
     }
   }
 
@@ -653,14 +779,31 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   }
   const frozenPrinted = leavesFreezerForFridge && printedDateOf(record) != null;
   const thawing = leavesFreezerForFridge && (safetyLot || longLife || frozenPrinted);
-  if (thawing && !thawDateGiven) {
+  // D-094 item 4: a safety lot's thaw needs the method (it sets how long it keeps), the thaw day and
+  // its storage history; each missing piece is asked for, never assumed.
+  if (thawing && safetyLot && args.thawMethod === undefined) {
+    throw new ValidationError('needs_thaw_method: "' + name + '" is moving from the freezer to the fridge, and how it was thawed sets ' +
+      'how long it keeps: thawed in the fridge it keeps its remaining fridge days; thawed in cold water or the microwave it must ' +
+      'be cooked that day. Ask the user how it was thawed and send thawMethod ("fridge", "cold-water" or "microwave") with the ' +
+      'thaw day (thawedToday: true, or thawedOn); never guess.', { field: 'thawMethod', code: 'needs_thaw_method' });
+  }
+  if (thawing && thawDay === undefined) {
     let why = 'has a freezer shelf life; moved';
     if (safetyLot) why = 'looks like raw meat, poultry or fish, or a food the bridge cannot classify; moved';
     else if (frozenPrinted && !longLife) why = 'has a printed date and is moving';
     throw new ValidationError('needs_thaw_date: thaw reminder - "' + name + '" ' + why + ' from the freezer to the fridge, its ' +
-      'fridge time counts from the day it thawed, not the day it was bought or made. Ask the user: if it moved to the fridge ' +
-      'today, send thawedToday: true; otherwise send boughtDate as the day it moved.',
+      'fridge time counts again from the day it thawed (its bought date does not change). Ask the user: if it moved to the ' +
+      'fridge today, send thawedToday: true; otherwise send thawedOn as the day it moved.',
     { field: 'thawedToday', code: 'needs_thaw_date' });
+  }
+  // D-094 item 4: freezing adds the current fridge stint to the fridge days used and starts the
+  // freezer stint today; the bought date stays.
+  if (freezing) {
+    const used = fridgeDaysUsedNow(next, today);
+    if (!Number.isSafeInteger(used) || used < 0) throw pastLimitError(name, { daysLeft: null }, 'moving it to the freezer');
+    next.fridgeDaysUsed = used;
+    next.frozenOn = today;
+    delete next.fridgeSince;
   }
   // A printed date is read for the pack's own storage; out of the freezer it no longer says how long
   // the lot keeps, and the bridge never invents or silently clears it (review MF2).
@@ -669,7 +812,40 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
       'it was in the freezer. Once it thaws that date no longer says how long it keeps in the fridge, so the move is not made ' +
       'from chat. ' + CHECK_IN_APP, { field: 'storage', code: 'frozen_printed_date' });
   }
-  if (leavesFreezerForFridge && longLife) next.shelfLifeDays = fridgeLife;
+  if (thawing) {
+    for (const [field, day, what] of [['purchaseDate', record.purchaseDate, 'it was bought'], ['frozenOn', record.frozenOn, 'it was frozen']]) {
+      if (isCalendarDay(day) && thawDay < day) {
+        throw new ValidationError('The thaw day ' + thawDay + ' is before the day ' + what + ' (' + day + '). Ask the user which day "' +
+          name + '" moved from the freezer to the fridge.', { field: 'thawedOn', stored: field });
+      }
+    }
+  }
+  if (thawing && safetyLot) {
+    const recorded = isCalendarDay(record.frozenOn) && hasFridgeDaysUsed(record);
+    const given = args.fridgeDaysBeforeFreeze;
+    if (!recorded && given === undefined) {
+      throw needsStorageHistoryError(name, 'has no recorded freezing history (it was frozen in the app, or before chat recorded ' +
+        'freezing), so the fridge days it used before it was frozen are not known, and they still count after it thaws.');
+    }
+    // The stricter of the recorded days and the user's, never fewer than recorded.
+    const used = recorded ? Math.max(record.fridgeDaysUsed, given !== undefined ? given : 0) : given;
+    if (given !== undefined && isCalendarDay(record.purchaseDate) && dayNumber(record.purchaseDate) + used > dayNumber(thawDay)) {
+      throw needsStorageHistoryError(name, 'was bought on ' + record.purchaseDate + ', so it cannot have used ' + used + ' fridge ' +
+        'days before it was frozen and thawed on ' + thawDay + '.');
+    }
+    next.fridgeDaysUsed = used;
+    next.fridgeSince = thawDay;
+    next.thawMethod = args.thawMethod;
+    delete next.frozenOn;
+  }
+  if (leavesFreezerForFridge && longLife) {
+    next.shelfLifeDays = fridgeLife;
+    // A lot with no storage history (not a safety lot) keeps its bought date too: its fridge life is
+    // counted from the thaw day by adding the days from purchase to the thaw.
+    if (!safetyLot && thawDay !== undefined && isCalendarDay(record.purchaseDate)) {
+      next.shelfLifeDays = fridgeLife + Math.max(0, dayNumber(thawDay) - dayNumber(record.purchaseDate));
+    }
+  }
   // A declared safety type in the fridge never keeps a shelf life longer than its fridge limit (set
   // when the type is declared here or the lot moves into the fridge).
   const typed = foodTypeRule(next);
@@ -741,10 +917,10 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   }
 
   // Any route: an edit never makes a lot read safer than it is now (the rule undo_request uses).
-  // The one exception is the thaw restart: a frozen lot past only its quality estimate (frozen food
-  // stays safe; USDA) starts a fresh fridge clock on the thaw day.
+  // The one exception is a thaw: a frozen lot past only its quality estimate (frozen food stays safe;
+  // USDA) is read in the fridge by its storage history from the thaw day.
   const nowWarning = readsSaferThan(record, next, today);
-  const thawRestart = thawing && thawDateGiven && nowWarning && nowWarning.status === 'check' && nowWarning.reason === 'estimate-passed';
+  const thawRestart = thawing && thawDay !== undefined && nowWarning && nowWarning.status === 'check' && nowWarning.reason === 'estimate-passed';
   // Placing a lot whose only warning is its unknown storage: allowed only when the read in the new
   // place carries no warning of its own (a lot also past its estimate or use-by stays refused).
   // D-093: only for a name the ingredient list knows, or a lot with a stored (or just declared)
@@ -793,9 +969,14 @@ export function unsafeRestoreReason(current, restored, today) {
   if (safetyLot && to === 'freezer' && from !== 'freezer') {
     const clock = fridgeClock(current, today);
     if (clock && clock.daysLeft == null) return '"' + name + '" has no known bought date, and the undo would move it into the freezer.';
-    if (clock && clock.daysLeft < 0) {
+    if (clock && (clock.daysLeft < 0 || clock.unsafeBeforeFreeze)) {
       return '"' + name + '" is past its ' + clock.limitDays + '-day fridge safety limit (' + clock.safetyClass + '), and the undo ' +
         'would move it back into the freezer, where it would read as safe.';
+    }
+    // D-094: raw food thawed in cold water or the microwave never goes back in the freezer raw.
+    if (refreezesQuickThaw(current, from, today)) {
+      return '"' + name + '" was thawed ' + (current.thawMethod === 'microwave' ? 'in the microwave' : 'in cold water') + ', and the ' +
+        'undo would put it back in the freezer raw (it must be cooked first).';
     }
     const nowSafety = readBackItem(current, today).safety;
     if (nowSafety.usable !== true) {

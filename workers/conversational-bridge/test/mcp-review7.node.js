@@ -218,7 +218,8 @@ test('MF-1: update_pantry_item cannot loosen a raw-named dish by typing it cooke
   assert.equal((await safetyOf(b, 'curry')).usable, false, 'still the raw clock');
   b.setDay(0);
   // Typed cooked, bought 3 days ago, past the raw clock: freezing it is refused with the cooked note.
-  const why = await updateRefused(b, { ingredientId: 'old', storage: 'freezer' }, 'past_safety_limit');
+  // TASK-103 (D-094, changed code): expired_cannot_freeze (was past_safety_limit), still with the cooked note.
+  const why = await updateRefused(b, { ingredientId: 'old', storage: 'freezer' }, 'expired_cannot_freeze');
   assert.match(why, /foodType is "cooked", but the name "Chicken Curry" names raw poultry, fish or meat/);
   assert.match(why, /Ask the user whether it is cooked/);
 });
