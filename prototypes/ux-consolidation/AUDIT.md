@@ -47,7 +47,7 @@ Other observations:
 ## 2. Everyday jobs: current app vs prototype
 
 Taps exclude typing. "Before" is measured or traced on `origin/main`. "After" is the prototype
-self-test (Playwright clicks by visible label, as a first-time user). All 59 jobs pass at 390×844 and
+self-test (Playwright clicks by visible label, as a first-time user). All 64 jobs pass at 390×844 and
 360×780 in light and dark, with zero console errors, network requests or horizontal overflow. See §8
 for the full results and §§9–10 for the data-semantics review.
 
@@ -234,10 +234,14 @@ Method: [`selftest.js`](selftest.js) runs Playwright (Chromium) against the file
 advance the page clock. Job 44 derives commit-calling handlers from the implementation's `A` table,
 including calls through `A['action']()` and `A.action()`. Jobs 47–48 and 56 inspect the prototype
 script using Playwright's bundled JavaScript parser. `checkInvariants()` runs after each runtime
-handler invocation, including Undo, after a macrotask, and at the end of every job. It calls
+handler invocation, including Undo, after a macrotask, after every controlled clock advance, and at
+the end of every job. The runner uses Playwright's clock to drain pending timers one deadline at a
+time and check the view at each deadline. The recurring midnight refresh is exercised by explicit
+day advances. The invariant calls
 `classifyFood()` with each lot's name and factory inputs, compares stored Shop rows with
-`planShopRows()` (including manual rows), and compares the rendered dates and availability cues
-with `dateSignal()` and the shared availability functions. The Ready
+`planShopRows()` (including manual rows), and checks every inventory card, Review row, and stock
+detail against the record identified on the element. It derives the expected title, date badge and
+each button's action target from the record and the shared date and availability rules. The Ready
 allowlist covers the shared availability and attention helpers, record identity lookups for Review
 and replacement, and record writes. The suite runs four configurations:
 390×844 light, 390×844 dark, 360×780 light and 360×780 dark (`colorScheme`). It measures visible
@@ -251,10 +255,10 @@ inspected Kitchen › Ready and the marinated chicken sheet at 390px.
 
 | Config | Jobs | Console errors | Network requests | Horizontal scroll |
 |---|---|---|---|---|
-| 390×844 light | 59/59 pass | 0 | 0 | none |
-| 390×844 dark | 59/59 pass | 0 | 0 | none |
-| 360×780 light | 59/59 pass | 0 | 0 | none |
-| 360×780 dark | 59/59 pass | 0 | 0 | none |
+| 390×844 light | 64/64 pass | 0 | 0 | none |
+| 390×844 dark | 64/64 pass | 0 | 0 | none |
+| 360×780 light | 64/64 pass | 0 | 0 | none |
+| 360×780 dark | 64/64 pass | 0 | 0 | none |
 
 The jobs are the 8 everyday jobs in §2, plus: (9) Flavor authoring (empty-name error, add, edit,
 delete, Undo, Freezer-friendly filter, starter prompt that never re-offers a deleted starter and
@@ -357,6 +361,17 @@ The separate production `npm test` run passed 903 tests. The two failures reprod
 `release-hardening.spec.js` (expiry-plan imported handler arguments) and
 `tombstone-namespace.spec.js` (Firestore tombstone round trip).
 
+**Re-review 7 scratch checks at 390×844 light**
+
+| Scratch mutation | Invariant failure | Exit |
+|---|---|---|
+| Schedule a 1.5-second timeout that rewrites the Chicken wings badge to `99d left`. | Job 59, after the controlled clock advance and at job end: badge shows `99d left`, expected `2d left`. | 1 |
+| Title the Ready card `Pork chops` while its Eat 1 button still targets Cooked rice. | Job 1, after Eat 1: `ready:m4` title shows `Pork chops`, expected `Cooked rice`. | 1 |
+
+The re-review 7 `npm test` attempt exited 1 before running tests because another process was
+serving the configured port (47813). Both local Bulk Add suites, `bulk-add-date-truth.spec.js`
+and `bulk-add-partial-retry.spec.js`, passed all 64 tests using port 47814 and a temporary config.
+
 Jobs 2, 3, 4, 6, 10 and 11 also gained checks for the second-review fixes: the cook sheet's deductions
 (tuna 2 → 1 can, cooked rice 3 → 2 cups, untracked Cucumber unticked and still in Kitchen afterwards,
 Soy sauce listed as a staple that is not deducted); picker search, Low effort and View; the live prep-day
@@ -370,10 +385,10 @@ held to 4.5:1, with no large-text allowance):
 
 | Config | Text samples | Lowest text ratio | Text < 4.5 |
 |---|---|---|---|
-| 390×844 light | 2,905 | 4.65 (primary button text) | 0 |
-| 390×844 dark | 2,905 | 4.80 (recipe initial tile) | 0 |
-| 360×780 light | 2,854 | 4.65 | 0 |
-| 360×780 dark | 2,854 | 4.80 | 0 |
+| 390×844 light | 2,878 | 4.65 (primary button text) | 0 |
+| 390×844 dark | 2,878 | 4.80 (recipe initial tile) | 0 |
+| 360×780 light | 2,827 | 4.65 | 0 |
+| 360×780 dark | 2,827 | 4.80 | 0 |
 
 **Non-text UI contrast** (WCAG 1.4.11, held to 3:1). The self-test now measures five kinds of element.
 The **focus ring** is the `--focus` outline that sits 2px outside every visible button, input, select,
@@ -385,13 +400,13 @@ and **badge** are as before.
 
 | Kind | Samples (390 light) | Lowest, light | Lowest, dark | Before this round (light / dark) |
 |---|---|---|---|---|
-| Focus ring | 1,509 | 6.88 | 5.07 | 1.48 / 2.01 (45% alpha green) |
+| Focus ring | 1,497 | 6.88 | 5.07 | 1.48 / 2.01 (45% alpha green) |
 | Selected chip fill | 41 | 6.89 | 6.31 | 2.56 / 6.31 |
 | Control border | 65 | 3.88 (search box) | 3.76 (search box) | 1.36 / 1.94 (20% / 22% alpha) |
 | Checkbox | 15 | 6.67 | 6.92 | unchanged |
 | Nav badge | 92 | 6.61 | 5.30 | unchanged |
 
-0 UI samples are below 3:1 in any of the four configs (1,722 / 1,722 / 1,694 / 1,694 samples). The
+0 UI samples are below 3:1 in any of the four configs (1,710 / 1,710 / 1,682 / 1,682 samples). The
 360px runs give the same lowest values.
 
 Token changes behind this (prototype only; production `style.css` is untouched):
@@ -419,10 +434,10 @@ checkbox label):
 
 | Config | Targets measured | Smallest | Below 44 px |
 |---|---|---|---|
-| 390×844 light | 1,509 | 44×44 (icon buttons) | 0 |
-| 390×844 dark | 1,509 | 44×44 | 0 |
-| 360×780 light | 1,483 | 44×44 | 0 |
-| 360×780 dark | 1,483 | 44×44 | 0 |
+| 390×844 light | 1,497 | 44×44 (icon buttons) | 0 |
+| 390×844 dark | 1,497 | 44×44 | 0 |
+| 360×780 light | 1,471 | 44×44 | 0 |
+| 360×780 dark | 1,471 | 44×44 | 0 |
 
 `.btn.sm`, mode, method and flavor-filter chips, the stock-level chip (`.lvl`, min 60×44), steppers,
 hearts and ✕ buttons, the Shop checkbox (a 44×44 `.check-btn` around the 26px box) and toast Undo
@@ -584,9 +599,9 @@ Jobs 54–57 each failed on that revision in all four configurations.
 
 The prototype copies `categoryShelfLife()`, `ingredientShelfLife()`, `inferCategory()`,
 `inferStorage()` and `lookupPantryKnowledge()` verbatim from `origin/main:app.js` (`89072267`),
-with the catalog and pantry-knowledge fields those functions read. Kitchen Add takes a name and
-optional amount and unit. The app also accepts a printed use-by or best-before date on that form
-and fills a missing unit and staple status from its catalog. The prototype uses the sample
+with the catalog and pantry-knowledge fields those functions read. Kitchen Add takes a name,
+optional amount and unit, and an optional printed use-by (§10 re-review 7). The app also offers a
+best-before choice on its single-item form and fills a missing unit and staple status from its catalog. The prototype uses the sample
 Kitchen's existing staples. Ready-food routing follows D-094, while the app's pantry Add still
 stores cooked names as pantry lots. Prepared-raw lots made from kitchen stock retain the source
 clock. External prepared-raw lots start with today's bought date and any applicable safety limit
@@ -608,3 +623,20 @@ or supplied use-by.
   cues throughout the suite. Sauce **Use 1** and Review **Cook** follow the shared availability
   gates. The static mutation guard drops its obsolete allowance for `saveKitchenRecord`.
   See §8 for the scratch results.
+
+**Re-review 7 of `f7bca36`**
+
+- Job 1 checks that Home's **Eat 1** consumes exactly one portion from the selected Ready lot.
+- Job 60 adds Mayonnaise and Cucumber through Kitchen and advances 181 days. Mayonnaise keeps a
+  quality note in Ingredients and stays out of Review. Cucumber gets **Still good** and **Toss**.
+  The overdue-estimate condition is copied from `pantryDateSignal()` in
+  `origin/main:app.js` (`f8fe25ad`). The prototype translates its storage labels to app values
+  before applying the condition.
+- Jobs 61–64 cover a valid `exp:` with quantity, an expired `exp:2020-01-01`, invalid and
+  ambiguous dates kept in the correction form, and trailing month-first, day-first and ISO dates.
+  The date helpers are copied from `origin/main:app.js` (`f8fe25ad`). As in `confirmBulkAdd()`,
+  a valid explicit `exp:` takes precedence over a recognized trailing date, and an impossible
+  explicit date holds the line back. The prototype also rejects malformed or repeated `exp:` tokens.
+- The rendered-view invariant compares each stock row and detail with its own record even when
+  another record would have the same date or button label. Job 59 leaves Chicken wings rendered so
+  the job-end check also covers changes that run after the click and macrotask checks.

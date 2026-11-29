@@ -60,19 +60,24 @@
       "PASS 56 Only the stock factory creates pantry, Ready and sauce records",
       "PASS 57 Made it replacement shows the actual recipe clock and expiry reason",
       "PASS 58 Legacy cooked pantry lots with invalid bought dates are expired and unavailable",
-      "PASS 59 Free-typed Chicken wings get the poultry fridge limit"
+      "PASS 59 Free-typed Chicken wings get the poultry fridge limit",
+      "PASS 60 An overdue condiment stays out of Review while a perishable gets checked",
+      "PASS 61 Kitchen Add stores a valid exp date and quantity",
+      "PASS 62 Kitchen Add shows a past exp date as Expired in Review",
+      "PASS 63 Kitchen Add keeps malformed dates editable and adds valid lines",
+      "PASS 64 Kitchen Add accepts trailing Bulk Add dates and gives exp precedence"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2905,
+    "textSamples": 2878,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat 1\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1722,
+    "uiSamples": 1710,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -91,7 +96,7 @@
         }
       },
       "focus": {
-        "samples": 1509,
+        "samples": 1497,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -127,7 +132,7 @@
         }
       }
     },
-    "tapSamples": 1509,
+    "tapSamples": 1497,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -197,19 +202,24 @@
       "PASS 56 Only the stock factory creates pantry, Ready and sauce records",
       "PASS 57 Made it replacement shows the actual recipe clock and expiry reason",
       "PASS 58 Legacy cooked pantry lots with invalid bought dates are expired and unavailable",
-      "PASS 59 Free-typed Chicken wings get the poultry fridge limit"
+      "PASS 59 Free-typed Chicken wings get the poultry fridge limit",
+      "PASS 60 An overdue condiment stays out of Review while a perishable gets checked",
+      "PASS 61 Kitchen Add stores a valid exp date and quantity",
+      "PASS 62 Kitchen Add shows a past exp date as Expired in Review",
+      "PASS 63 Kitchen Add keeps malformed dates editable and adds valid lines",
+      "PASS 64 Kitchen Add accepts trailing Bulk Add dates and gives exp precedence"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2905,
+    "textSamples": 2878,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
       "ratio": 4.8,
       "at": "home"
     },
-    "uiSamples": 1722,
+    "uiSamples": 1710,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -228,7 +238,7 @@
         }
       },
       "focus": {
-        "samples": 1509,
+        "samples": 1497,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -264,7 +274,7 @@
         }
       }
     },
-    "tapSamples": 1509,
+    "tapSamples": 1497,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -334,19 +344,24 @@
       "PASS 56 Only the stock factory creates pantry, Ready and sauce records",
       "PASS 57 Made it replacement shows the actual recipe clock and expiry reason",
       "PASS 58 Legacy cooked pantry lots with invalid bought dates are expired and unavailable",
-      "PASS 59 Free-typed Chicken wings get the poultry fridge limit"
+      "PASS 59 Free-typed Chicken wings get the poultry fridge limit",
+      "PASS 60 An overdue condiment stays out of Review while a perishable gets checked",
+      "PASS 61 Kitchen Add stores a valid exp date and quantity",
+      "PASS 62 Kitchen Add shows a past exp date as Expired in Review",
+      "PASS 63 Kitchen Add keeps malformed dates editable and adds valid lines",
+      "PASS 64 Kitchen Add accepts trailing Bulk Add dates and gives exp precedence"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2854,
+    "textSamples": 2827,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat 1\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1694,
+    "uiSamples": 1682,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -365,7 +380,7 @@
         }
       },
       "focus": {
-        "samples": 1483,
+        "samples": 1471,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -401,7 +416,7 @@
         }
       }
     },
-    "tapSamples": 1483,
+    "tapSamples": 1471,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -471,19 +486,24 @@
       "PASS 56 Only the stock factory creates pantry, Ready and sauce records",
       "PASS 57 Made it replacement shows the actual recipe clock and expiry reason",
       "PASS 58 Legacy cooked pantry lots with invalid bought dates are expired and unavailable",
-      "PASS 59 Free-typed Chicken wings get the poultry fridge limit"
+      "PASS 59 Free-typed Chicken wings get the poultry fridge limit",
+      "PASS 60 An overdue condiment stays out of Review while a perishable gets checked",
+      "PASS 61 Kitchen Add stores a valid exp date and quantity",
+      "PASS 62 Kitchen Add shows a past exp date as Expired in Review",
+      "PASS 63 Kitchen Add keeps malformed dates editable and adds valid lines",
+      "PASS 64 Kitchen Add accepts trailing Bulk Add dates and gives exp precedence"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2854,
+    "textSamples": 2827,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
       "ratio": 4.8,
       "at": "home"
     },
-    "uiSamples": 1694,
+    "uiSamples": 1682,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -502,7 +522,7 @@
         }
       },
       "focus": {
-        "samples": 1483,
+        "samples": 1471,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -538,7 +558,7 @@
         }
       }
     },
-    "tapSamples": 1483,
+    "tapSamples": 1471,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",

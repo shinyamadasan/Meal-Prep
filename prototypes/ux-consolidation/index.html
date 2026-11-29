@@ -577,8 +577,9 @@ function matchRank(name, q) {
 //               fridge perishable → check · estimate past anywhere else (pantry, freezer) → nothing on Home
 //   ready food: fridge past its window → expired · freezer past its quality window → check
 const FRESHNESS_WARN_DAYS = 2; // app.js value
-// Verbatim pure food-safety rules from shared/foodSafety.js (TASK-091, 116a3a9).
-// origin/main (89072267) still has these rules inline in app.js.
+// requireToday, defaultInferStorage and storageHook come from shared/foodSafety.js (116a3a9).
+// stockIngredientEntry, stockFoodClass and stockCalendarDay are verbatim from origin/main:app.js.
+// pantryFridgeSafety is adapted with an injected clock, storage hook and calendar-date validator.
 var DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 function requireToday(today) {
@@ -994,6 +995,7 @@ function readyStorageLimit(record, storage) {
   return storage === 'Freezer' ? (source ? source.freezer : READY_FREEZER_DEFAULT)
     : Math.min(source?.fridge ?? READY_FRIDGE_DEFAULT, COOKED_FRIDGE_LIMIT);
 }
+// Reimplements app.js pantryDateSignal() for the prototype's record and date fields.
 function dateSignal(record, kind) {
   const { storage, useBy, bestBefore, estimatedBy, purchaseDate, cookedDate } = record;
   const limit = kind === 'ing' && storage === 'Fridge' ? rawFridgeLimit(record) : null;
@@ -1011,9 +1013,16 @@ function dateSignal(record, kind) {
   else if (remaining < 0) {
     if (kind === 'ready') signal = storage === 'Freezer' && !(daysFromDate(useBy) < 0) ? 'check' : 'expired';
     else if (daysFromDate(useBy) < 0) signal = 'expired';
-    else if (daysFromDate(bestBefore) < 0 || storage === 'Fridge') signal = 'check';
+    else if (daysFromDate(bestBefore) < 0 || (kind === 'ing' && overduePantryEstimateNeedsCheck(record))) signal = 'check';
   } else if (remaining != null && remaining <= FRESHNESS_WARN_DAYS) signal = 'use-soon';
   return { date, remaining, signal, safety, safetyDate };
+}
+// Overdue estimate predicate copied verbatim from pantryDateSignal() (origin/main f8fe25ad).
+function overduePantryEstimateNeedsCheck(record) {
+  const p = { ...record, category: inferCategory(record.name),
+    storage: { Fridge: 'fridge', Freezer: 'freezer', Pantry: 'counter' }[record.storage] };
+  return stockFoodClass(p) === 'perishable' &&
+               (p.storage || inferStorage(p.name, p.category)) !== 'counter';
 }
 const isKeptToday = record => record.keptOn === localISO();
 const readyAvailable = meal => Boolean(meal?.name && (meal.portions == null || meal.portions > 0)
@@ -1237,10 +1246,11 @@ $('toast-undo').addEventListener('click', () => A.undo());
    Shared row renderers
    ════════════════════════════════════════════════════════════════ */
 function tryFlavorFor(protein) { return protein ? S.flavors.find(f => f.goes.includes(protein)) : null; }
+const lotIdentity = (kind, id) => `data-lot-kind="${kind}" data-lot-id="${esc(id)}"`;
 function readyRow(m, inAttention = false) {
   const tryF = tryFlavorFor(m.protein);
   const stock = tryF && S.prepped.find(p => p.ref === tryF.id && preppedAvailable(p));
-  return `<div class="row"${inAttention ? ' data-review-row' : ''}>
+  return `<div class="row" ${lotIdentity('ready', m.id)}${inAttention ? ' data-review-row' : ''}>
     <button class="row-main" data-act="ready-sheet" data-id="${m.id}">
       <div class="row-title">${esc(m.name)}</div>
       <div class="row-meta">${inAttention ? 'Ready food · ' : ''}${m.portions == null ? 'Amount untracked' : m.portions + (m.portions === 1 ? ' portion' : ' portions')} · ${m.storage}${tryF ? ` · try with ${esc(tryF.name)}${stock ? ' (in kitchen)' : ''}` : ''}</div>
@@ -1542,7 +1552,7 @@ function attentionRow(a) {
     if (a.kind === 'ready') return readyAvailable(a) ? readyRow(a, true) : '';
     const uses = RECIPES.find(r => r.ing.some(x => nameMatch(x[0], a.name)));
     const said = uses && words(uses.name).join(' ').includes(words(a.name).join(' '));
-    return `<div class="row" data-review-row>${open}<div class="row-title">${esc(a.name)}</div>
+    return `<div class="row" ${lotIdentity(a.kind, a.id)} data-review-row>${open}<div class="row-title">${esc(a.name)}</div>
         <div class="row-meta">${kindLabel(a)} · ${uses ? 'use it in ' + esc(uses.name) : esc(a.storage)}</div></button>
       ${lotChip(a, a.kind)}
       ${uses && lotAvailable(a) ? `<button class="btn sm" data-act="recipe" data-id="${uses.id}" aria-label="Cook ${esc(uses.name)}${said ? '' : ' with ' + esc(a.name)}">Cook</button>` : ''}
@@ -1552,7 +1562,7 @@ function attentionRow(a) {
   const why = check ? (a.kind === 'ready' ? 'freezer quality window passed — check it' : daysFromDate(a.bestBefore) < 0 ? 'best before passed — check it' : 'estimated window passed — check it')
     : a.kind === 'ready' ? (readyUseByExpired(a) ? 'past its use-by' : 'past its fridge window')
     : a.safety === 'unknown-date' ? 'fridge safety window unknown' : a.safety ? 'past its fridge safety limit' : a.printed ? 'past its printed use-by' : 'past its use-by';
-  return `<div class="row" data-review-row>${open}
+  return `<div class="row" ${lotIdentity(a.kind, a.id)} data-review-row>${open}
       <div class="row-title">${esc(a.name)}</div><div class="row-meta">${kindLabel(a)} · ${why}</div>
       <div class="chips" style="margin-top:3px">${lotChip(a, a.kind)}</div></button>
     <button class="btn sm" data-act="keep" data-kind="${a.kind}" data-id="${a.id}" aria-label="${check ? esc(a.name) + ' is still good' : 'Keep ' + esc(a.name)}">${check ? 'Still good' : 'Keep'}</button>
@@ -1566,7 +1576,7 @@ function itemRow(x) {
   const right = x.staple
     ? `<button class="lvl ${x.level === 'Full' ? 'ok' : x.level === 'Low' ? 'warn' : 'bad'}" data-act="level" data-id="${x.id}" aria-label="${esc(x.name)} stock: ${x.level}. Tap to change">${x.level}</button>`
     : lotChip(x, isPrep ? 'prepped' : 'ing');
-  return `<div class="row">
+  return `<div class="row" ${lotIdentity(isPrep ? 'prepped' : 'ing', x.id)}>
     <button class="row-main" data-act="item-sheet" data-kind="${isPrep ? 'prepped' : 'ing'}" data-id="${x.id}">
       <div class="row-title">${esc(x.name)}</div><div class="row-meta">${esc(lotQty(x))}${isPrep || x.prepared ? ' · ' + esc(x.storage) + (days == null ? ' · no use-by date' : '') : ''}</div>
       ${x.prepared ? '<span class="chip">Prepped</span>' : ''}</button>
@@ -1637,12 +1647,12 @@ function renderShop() {
    Sheets
    ════════════════════════════════════════════════════════════════ */
 let lastFocus = null, refreshSheetDates = null;
-function openSheet(title, html, keepScroll, onDayChange = null) {
+function openSheet(title, html, keepScroll, onDayChange = null, lot = null) {
   refreshSheetDates = onDayChange;
   const wasOpen = $('sheet').classList.contains('open');
   if (!wasOpen) lastFocus = document.activeElement;
   const top = $('sheet').scrollTop;
-  $('sheet').innerHTML = `<div class="grab"></div><div class="sheet-head"><h2 id="sheet-title">${esc(title)}</h2><button class="icon-btn" data-act="close" aria-label="Close">${icon.close}</button></div>${html}`;
+  $('sheet').innerHTML = `<div class="grab"></div><div class="sheet-head"><h2 id="sheet-title"${lot ? ' ' + lotIdentity(lot.kind, lot.id) : ''}>${esc(title)}</h2><button class="icon-btn" data-act="close" aria-label="Close">${icon.close}</button></div>${html}`;
   $('sheet').classList.add('open'); $('scrim').classList.add('open');
   if (keepScroll && wasOpen) { $('sheet').scrollTop = top; return; }
   $('sheet').scrollTop = 0;
@@ -1919,13 +1929,160 @@ function outSheet() {
   openSheet("We're out of…", `
     <div class="search">${icon.search}<input id="out-q" type="search" placeholder="Type or pick an item" aria-label="Find the item you ran out of" autocomplete="off"></div>
     <label class="row" style="min-height:44px"><input type="checkbox" id="out-shop" checked style="width:22px;height:22px"> Also add it to Shop</label>
-    <div id="out-list">${items.map(i => `<button class="menu-row" data-act="mark-out" data-kind="${i.kind}" data-id="${i.id}" data-name="${esc(i.name)}"><div>${esc(i.name)}<small>${i.staple ? 'Staple · ' + i.level : esc(lotQty(i) + ' · ' + i.storage)}</small></div></button>`).join('')}</div>
+    <div id="out-list">${items.map(i => `<button class="menu-row" ${lotIdentity(i.kind, i.id)} data-act="mark-out" data-kind="${i.kind}" data-id="${i.id}" data-name="${esc(i.name)}"><div><span class="row-title">${esc(i.name)}</span><small>${i.staple ? 'Staple · ' + i.level : esc(lotQty(i) + ' · ' + i.storage)}</small></div></button>`).join('')}</div>
     <div id="out-none" hidden class="empty"></div>`);
 }
+// Bulk Add date helpers copied verbatim from origin/main:app.js (f8fe25ad).
+// True only for a date the calendar actually has. `new Date()` silently ROLLS OVER —
+// new Date('2026-02-31') is March 3, not an error — so a round-trip is the only honest
+// check. Used by both bulk-add date paths so neither can invent a day.
+function isRealCalendarDate(y, m, d) {
+  if (!(y >= 1000 && y <= 9999) || !(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return false;
+  var dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === (m - 1) && dt.getDate() === d;
+}
+
+function toISODate(y, m, d) {
+  return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
+
+// A two-digit year expands deterministically: 00-99 means 2000-2099, no sliding window.
+// The expansion says nothing about whether the result is BELIEVABLE; shortYearPlausible()
+// decides that separately, so the two questions never get tangled together.
+function expandYear(raw) {
+  var n = Number(raw);
+  return String(raw).length === 2 ? 2000 + n : n;
+}
+
+// How far a two-digit year is allowed to land from today before Bulk Add stops believing
+// it. Food does not keep for decades and is not bought long after it expired, so a short
+// year outside this window is far more likely to be part of a product name — or a typo —
+// than a date. Deliberately NOT a general expiry-age restriction: it gates the two-digit
+// SPELLING only. An explicitly typed "May 5 2012" is still stored as 2012.
+var SHORT_YEAR_BACK = 1;     // last year's stock can still be sitting in the freezer
+var SHORT_YEAR_AHEAD = 10;   // covers tinned goods and long-life staples with room to spare
+
+function shortYearPlausible(y) {
+  var now = new Date().getFullYear();
+  return y >= (now - SHORT_YEAR_BACK) && y <= (now + SHORT_YEAR_AHEAD);
+}
+
+var MONTH_WORDS = {
+  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+  may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8,
+  sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11,
+  dec: 12, december: 12
+};
+
+// Shared verdict for both month-word shapes, so the two branches cannot drift apart.
+// Order matters and is deliberate: a day the calendar does not have is not a date at
+// ALL, whatever its year, and keeps D-067's original leave-the-text-alone behaviour.
+// Only an otherwise-valid date can be rejected for an implausible short year.
+function trailingDateVerdict(mon, yearRaw, day, rest) {
+  if (!mon) return null;
+  var y = expandYear(yearRaw);
+  if (!isRealCalendarDate(y, mon, day)) return null;
+  if (String(yearRaw).length === 2 && !shortYearPlausible(y)) return { shortYear: yearRaw };
+  return { iso: toISODate(y, mon, day), rest: rest };
+}
+
+// Deliberately NOT a natural-language date parser. It recognises exactly three shapes,
+// and only as a TRAILING segment preceded by whitespace or a comma:
+//
+//   <month> <day> <year>   "aug 8 2026", "August 8th, 2026", "Aug 8 26"
+//   <day> <month> <year>   "8 aug 2026", "8 Aug 26"
+//   <year>-<mm>-<dd>       "2026-08-08"          (four-digit year only)
+//
+// Anything else is left ALONE rather than guessed. 8/8/2026 in particular is day-first in
+// half the world and month-first in the other half; guessing it wrong moves an expiry by
+// months, which is the exact class of invented freshness D-066 exists to prevent.
+//
+// The month-word shapes take a four-digit year OR a two-digit one. Groceries are printed
+// with "Aug 8 26" and typed that way, and forcing "2026" every time is a tax the user pays
+// for the parser's convenience. But a two-digit year is only believed inside the
+// shortYearPlausible() window (last year through ten years out): "Juice May 5 12" is a far
+// better description of a product name than of milk that expired in 2012. Outside the
+// window the grammar still MATCHED, so the text is not quietly buried in the item name —
+// the caller is told, and holds the line back for correction.
+//
+// What keeps product names intact is the COMPLETE grammar, not the year's width: a month
+// WORD (or a full ISO date) AND a day AND a year. "7 Up", "Heinz 57 Sauce", "Formula 1
+// Protein", "Vitamin B12", "12 Grain Bread", "Formula 26" and "Protein 8 26" all fail
+// every pattern for want of a month word; "Sauce Aug 26" and "Vitamin May 26" have a
+// month word but only one number where the grammar needs two, so they fail too. A
+// two-digit number is never a year on its own — only as the last token of a full date.
+//
+// Returns exactly one of three things:
+//   { iso, rest }        a date, with the date text removed from `rest`
+//   { shortYear: 'nn' }  the grammar matched and the calendar agrees, but the two-digit
+//                        year is not plausible for food — hold the line back, do not add
+//   null                 not a date; leave the text completely alone
+function parseTrailingDate(text) {
+  var s = String(text || ''), m;
+
+  // <month> <day> <year>
+  m = s.match(/^(.*\S)[\s,]+([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4}|\d{2})\s*$/);
+  if (m) {
+    // looked like a date but is not one -> null, and do not fall through and guess
+    return trailingDateVerdict(MONTH_WORDS[m[2].toLowerCase()], m[4], +m[3], m[1]);
+  }
+
+  // <day> <month> <year>
+  m = s.match(/^(.*\S)[\s,]+(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4}|\d{2})\s*$/);
+  if (m) {
+    return trailingDateVerdict(MONTH_WORDS[m[3].toLowerCase()], m[4], +m[2], m[1]);
+  }
+
+  // <year>-<mm>-<dd> — the app's own format, already unambiguous
+  m = s.match(/^(.*\S)[\s,]+(\d{4})-(\d{2})-(\d{2})\s*$/);
+  if (m && isRealCalendarDate(+m[2], +m[3], +m[4])) {
+    return { iso: toISODate(+m[2], +m[3], +m[4]), rest: m[1] };
+  }
+  return null;
+}
+
+// A trailing all-numeric date with separators — 8/8/2026, 8.8.26. Recognised ONLY so the
+// user can be told it is ambiguous; never parsed.
+function looksLikeAmbiguousDate(text) {
+  return /[\s,]\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*$/.test(String(text || ''));
+}
+
+// Date precedence and trailing-date verdicts follow app.js confirmBulkAdd().
+function parseKitchenAddLine(line) {
+  const exp = line.match(/\bexp:(\d{4}-\d{2}-\d{2})\b/i);
+  let useBy;
+  if (exp) {
+    const ymd = exp[1].split('-');
+    if (!isRealCalendarDate(+ymd[0], +ymd[1], +ymd[2])) return { error: 'Invalid expiry date. Use exp:YYYY-MM-DD.' };
+    useBy = exp[1];
+    line = line.replace(/\s*\bexp:\d{4}-\d{2}-\d{2}\b\s*/i, ' ').trim();
+  }
+  if (/\bexp:/i.test(line)) return { error: 'Enter one expiry in the form exp:YYYY-MM-DD.' };
+  const trailing = parseTrailingDate(line);
+  if (trailing?.iso) {
+    useBy ||= trailing.iso;
+    line = trailing.rest.replace(/[\s,]+$/, '').trim();
+  } else if (trailing?.shortYear) {
+    if (!useBy) return { error: 'Year ' + trailing.shortYear + ' is outside the expected expiry range. Use ' + expandYear(trailing.shortYear) + ' if that is what you mean.' };
+  } else if (looksLikeAmbiguousDate(line)) {
+    return { error: 'Ambiguous date. Use a month name or exp:YYYY-MM-DD.' };
+  }
+  const commaSeparated = line.includes(',');
+  const [label, amount, unit] = commaSeparated ? line.split(',').map(part => part.trim())
+    : line.match(/^(.*?)(?:\s+([\d.]+)\s*([a-zA-Z]*))?$/).slice(1);
+  const name = label.replace(/^./, c => c.toUpperCase());
+  if (!name) return { error: 'Enter an item name.' };
+  const amt = amount ? (commaSeparated ? parseFloat(amount) : Number(amount)) : null;
+  if (amount && (isNaN(amt) || amt < 0)) return { error: 'Invalid quantity.' };
+  return { name, amt, unit: unit || '', useBy };
+}
+
 function addSheet(intoKitchen) {
   openSheet(intoKitchen === 'bought' ? 'What else did you buy?' : 'Add to your kitchen', `
     <label class="lbl" for="add-lines">One item per line. Amount and date are optional.</label>
     <textarea class="field" id="add-lines" rows="5" placeholder="Chicken thigh 1 kg&#10;Pechay&#10;Eggs 12"></textarea>
+    <p class="row-meta">For a printed use-by, add exp:YYYY-MM-DD or a date like Dec 3 2026.</p>
+    <p class="err" id="add-error" role="alert" hidden></p>
     <button class="btn sm" style="margin-top:6px" data-act="stub" data-msg="Voice bulk-add (startVoiceInput, Chrome/Edge) fills this box, unchanged">${icon.mic} Say it instead</button>
     <p class="row-meta">Where it's stored and how long it keeps are filled in for you. You can change them later.</p>
     <div class="sticky-actions"><button class="btn primary" data-act="save-add">Add to Kitchen</button></div>`);
@@ -1960,7 +2117,7 @@ function itemSheet(kind, id, keepScroll) {
     ${x.staple ? `<button class="menu-row" data-act="level" data-id="${x.id}" data-close="1"><div>Change stock level<small>Full → Low → Out</small></div></button>` : ''}
     ${kind === 'ing' && !x.staple && lotAvailable(x) ? `<button class="menu-row" data-act="cook-with" data-name="${esc(x.name)}"><div>Cook with it<small>Recipes that use ${esc(x.name.toLowerCase())}</small></div></button>` : ''}
     <button class="menu-row" data-act="toss" data-kind="${kind}" data-id="${x.id}"><div>Toss it<small>Spoiled or thrown away</small></div></button>
-    <details class="fold"><summary>Edit details</summary><p class="row-meta">Quantity, unit, printed date, storage and bought date: the existing inline editor, unchanged.</p></details>`, keepScroll, () => itemSheet(kind, id, true));
+    <details class="fold"><summary>Edit details</summary><p class="row-meta">Quantity, unit, printed date, storage and bought date: the existing inline editor, unchanged.</p></details>`, keepScroll, () => itemSheet(kind, id, true), { kind, id });
 }
 function readySheet(id, keepScroll) {
   const m = S.ready.find(x => x.id === id);
@@ -1971,7 +2128,7 @@ function readySheet(id, keepScroll) {
     ${readyAvailable(m) && m.portions > 0 ? `<button class="menu-row" data-act="eat" data-id="${m.id}" data-close="1"><div>Eat 1 portion</div></button>` : ''}
     <button class="menu-row" data-act="move" data-id="${m.id}"><div>Move to ${m.storage === 'Fridge' ? 'freezer' : 'fridge'}<small>${m.storage === 'Fridge' ? 'Keeps much longer' : 'Thaw for this week'}</small></div></button>
     <button class="menu-row" data-act="toss" data-kind="ready" data-id="${m.id}"><div>Toss it</div></button>
-    <details class="fold"><summary>Edit details</summary><p class="row-meta">Cooked date, protein and portions: the existing editor, unchanged.</p></details>`, keepScroll, () => readySheet(id, true));
+    <details class="fold"><summary>Edit details</summary><p class="row-meta">Cooked date, protein and portions: the existing editor, unchanged.</p></details>`, keepScroll, () => readySheet(id, true), { kind: 'ready', id });
 }
 // D-078 batch picker: every recipe, no query needed; search and Low effort are optional narrowing; each row can be viewed.
 const LOW_EFFORT = ['Assembly', 'Very low', 'Low'];
@@ -2123,7 +2280,7 @@ function kitchenRecord(name, options = {}, old) {
     sourceName: declaredSource, fridgeLimit: declaredLimit } = options;
   const classificationInputs = { sauce, preparation: declaredPreparation, foodType: declaredType,
     sourceType, sourceName: declaredSource, fridgeLimit: declaredLimit };
-  const base = { name, ref, storage, useBy, classificationInputs };
+  const base = { name, ref, storage, useBy, printed: options.printed, classificationInputs };
   let record;
   if (kind === 'ready') {
     record = { ...base, id: options.id || nid('m'), rid, cookedDate, portions: amt, init, portionUnit: unit || known?.portionUnit, protein };
@@ -2131,9 +2288,9 @@ function kitchenRecord(name, options = {}, old) {
     record = { ...base, id: options.id || nid('x'), type: 'sauce', qty: amt, init, unit };
   } else {
     const prepared = preparation === 'prepared-raw';
-    const estimatedBy = options.estimatedBy ?? (options.purchase && !prepared ? shiftDate(purchaseDate, shelfLifeDays) : undefined);
+    const estimatedBy = options.estimatedBy ?? (options.purchase && !prepared && !useBy ? shiftDate(purchaseDate, shelfLifeDays) : undefined);
     record = { ...base, id: options.id || nid('i'), amt, unit: unit || known?.unit || '', prepared, purchaseDate,
-      foodType, sourceName, fridgeLimit, estimatedBy, bestBefore: options.bestBefore, printed: options.printed, clockSource: options.clockSource, staple, level };
+      foodType, sourceName, fridgeLimit, estimatedBy, bestBefore: options.bestBefore, clockSource: options.clockSource, staple, level };
   }
   if (options.seed) return record;
   if (!old) return push(listFor(kind), record);
@@ -2145,7 +2302,7 @@ function kitchenRecord(name, options = {}, old) {
 // Buy the exact row identity. Each receipt reverses the actual write.
 function stockPurchased(row, options = {}, merge = false) {
   const { kind, preparation } = classifyFood(row.name, options);
-  if (kind === 'ing' && preparation === 'raw') {
+  if (kind === 'ing' && preparation === 'raw' && !options.useBy) {
     const staple = S.ing.find(i => i.staple && sameStockName(i.name, row.name));
     if (staple) { const prev = staple.level; set(staple, 'level', 'Full'); return { mode: 'staple', kind, id: staple.id, name: staple.name, prev }; }
   }
@@ -2326,15 +2483,27 @@ const A = {
   'save-add': () => {
     const lines = $('add-lines').value.split('\n').map(s => s.trim()).filter(Boolean);
     if (!lines.length) { $('add-lines').focus(); return; }
-    tx();
-    commit(() => {
-      lines.forEach(l => {
-        const m = l.match(/^(.*?)(?:\s+([\d.]+)\s*([a-zA-Z]*))?$/);
-        const name = m[1].replace(/^./, c => c.toUpperCase());
-        stockPurchased({ name, amt: m[2] ? +m[2] : null, unit: m[3] || '' });
-        const s = S.shop.find(row => sameStockName(row.name, name)); if (s) del(S.shop, s.id);
+    const accepted = [], rejected = [];
+    for (const line of lines) {
+      const item = parseKitchenAddLine(line);
+      if (item.error) rejected.push({ line, error: item.error });
+      else accepted.push(item);
+    }
+    if (accepted.length) {
+      tx();
+      commit(() => {
+        for (const { name, amt, unit, useBy } of accepted) {
+          stockPurchased({ name, amt, unit }, { useBy, printed: Boolean(useBy) });
+          const s = S.shop.find(row => sameStockName(row.name, name)); if (s) del(S.shop, s.id);
+        }
       });
-    }); closeSheet(); done(`${lines.length} item${lines.length > 1 ? 's' : ''} added to Kitchen`);
+      done(`${accepted.length} item${accepted.length > 1 ? 's' : ''} added to Kitchen`);
+    }
+    if (!rejected.length) { closeSheet(); return; }
+    $('add-lines').value = rejected.map(item => item.line).join('\n');
+    $('add-error').textContent = rejected.map(item => item.line + ' — ' + item.error).join(' ');
+    $('add-error').hidden = false;
+    $('add-lines').focus();
   },
   'leftover-sheet': () => leftoverSheet(),
   'save-leftover': () => {
@@ -2551,7 +2720,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('sheet')
 function scheduleDayRefresh() {
   const now = new Date(), midnight = new Date(now);
   midnight.setHours(24, 0, 0, 0);
-  setTimeout(() => { commit(); refreshSheetDates?.(); scheduleDayRefresh(); }, midnight - now);
+  setTimeout(function refreshAtMidnight() {
+    commit(); refreshSheetDates?.(); scheduleDayRefresh();
+  }, midnight - now);
 }
 let S = freshState();
 commit();

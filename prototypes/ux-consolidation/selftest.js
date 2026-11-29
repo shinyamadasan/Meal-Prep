@@ -249,42 +249,78 @@ function checkInvariants() {
     must(mark.classList.contains(hasStock ? 'have' : 'miss') && mark.textContent === (hasStock ? '✓' : '•'),
       `${name} ingredient marker differs from available stock`);
   }
-  for (const el of query('.row-main[data-act="ready-sheet"], .row-main[data-act="item-sheet"]')) {
-    const kind = el.dataset.kind || 'ready', id = el.dataset.id;
-    const row = el.closest('.row');
-    const lot = records[kind].get(id)?.lot;
-    must(lot, `Stock row refers to missing ${kind}:${id}`);
+  const lotRows = '.row:has(.row-main:is([data-act="ready-sheet"], [data-act="item-sheet"])), .row[data-lot-id], [data-review-row]';
+  const actionTargets = (container, expected, label) => {
+    const shown = [...container.querySelectorAll('button[data-act]:not([data-act="close"])')].map(button => {
+      const { act, id, kind, name } = button.dataset;
+      return [act, id, kind, name];
+    });
+    const targets = expected.map(([act, id, kind, name]) => [act, id, kind, name]);
+    must(same(shown, targets), `${label} action targets ${JSON.stringify(shown)}, expected ${JSON.stringify(targets)}`);
+  };
+  const checkLotView = (container, title, kind, id, hasDate) => {
+    const label = `${kind}:${id}`;
+    const entry = records[kind]?.get(id);
+    must(entry, `Rendered inventory view refers to missing ${label}`);
+    must(title?.textContent === entry.lot.name, `${label} title shows "${title?.textContent}", expected "${entry.lot.name}"`);
+    const slots = [...container.querySelectorAll('[data-date-id]')];
+    must(slots.length === Number(hasDate) && slots.every(el => el.dataset.dateKind === kind && el.dataset.dateId === id),
+      `${label} date slot targets the wrong record or is missing`);
+  };
+  for (const row of query(lotRows)) {
+    const { lotKind: kind, lotId: id } = row.dataset;
+    const entry = records[kind]?.get(id);
     const inReview = row.hasAttribute('data-review-row');
-    const { signal } = records[kind].get(id).clock;
-    must(Boolean(row.querySelector('[data-date-id]')) === (!lot.staple || inReview), `${kind}:${id} date slot differs from record`);
+    checkLotView(row, row.querySelector('.row-title'), kind, id, !entry?.lot.staple || inReview);
+    const { lot, clock: { signal } } = entry;
+    const canUse = available(kind, id);
+    const actions = [[kind === 'ready' ? 'ready-sheet' : 'item-sheet', id,
+      kind === 'ready' && (!inReview || signal === 'use-soon') ? undefined : kind]];
     if (inReview) {
       must(expectedAttention.some(([k, key]) => k === kind && key === id), `${kind}:${id} shown in Review without a date signal`);
-      const keep = row.querySelector('[data-act="keep"]');
-      const want = signal === 'expired' ? 'Keep' : signal === 'check' ? 'Still good' : undefined;
-      must(keep?.textContent === want, `${kind}:${id} Review action differs from its date signal`);
+      if (signal === 'expired' || signal === 'check') {
+        const keep = row.querySelector('[data-act="keep"]');
+        must(keep?.textContent === (signal === 'expired' ? 'Keep' : 'Still good'), `${kind}:${id} Review action differs from its date signal`);
+        actions.push(['keep', id, kind], ['toss', id, kind]);
+      } else if (kind === 'ing' && canUse) {
+        const recipe = RECIPES.find(r => r.ing.some(([name]) => nameMatch(name, lot.name)));
+        if (recipe) actions.push(['recipe', recipe.id]);
+      }
     }
     if (kind === 'ready') {
-      must(inReview || available(kind, id), `Unavailable Ready record ${id} shown outside Review`);
-      must(Boolean(row.querySelector('[data-act="eat"]')) === (available(kind, id) && lot.portions > 0),
-        `${kind}:${id} Eat action differs from Ready availability`);
-    } else if (kind === 'prepped') {
-      must(Boolean(row.querySelector('[data-act="use-prepped"]')) === available(kind, id),
-        `${kind}:${id} Use action differs from sauce availability`);
-    } else if (inReview && row.querySelector('[data-act="recipe"]')) {
-      must(available(kind, id), `${kind}:${id} Cook action shown for unavailable stock`);
+      must(inReview || canUse, `Unavailable Ready record ${id} shown outside Review`);
+      if (canUse && lot.portions > 0) actions.push(['eat', id]);
+    } else if (kind === 'prepped' && canUse) {
+      actions.push(['use-prepped', id]);
+    } else if (lot.staple && !inReview) {
+      actions.push(['level', id]);
     }
+    actionTargets(row, actions, `${kind}:${id}`);
+  }
+  for (const row of query('#out-list .menu-row:not([hidden])')) {
+    const { lotKind: kind, lotId: id, act } = row.dataset;
+    checkLotView(row, row.querySelector('.row-title'), kind, id, false);
+    must(act === 'mark-out' && row.dataset.id === id && row.dataset.kind === kind &&
+      row.dataset.name === records[kind].get(id).lot.name, `${kind}:${id} We're out action targets the wrong record`);
   }
   const sheet = $('sheet');
   if (sheet.classList.contains('open')) {
-    const item = sheet.querySelector('[data-act="toss"][data-kind][data-id]');
-    if (item) {
-      const { kind, id } = item.dataset;
-      const lot = records[kind].get(id).lot;
+    const title = $('sheet-title');
+    if (title.hasAttribute('data-lot-id') || sheet.querySelector('[data-act="toss"]')) {
+      const { lotKind: kind, lotId: id } = title.dataset;
+      const lot = records[kind]?.get(id)?.lot;
+      checkLotView(sheet, title, kind, id, !lot?.staple);
+      const actions = [];
       if (kind === 'ready') {
-        must(Boolean(sheet.querySelector('[data-act="eat"]')) === (available(kind, id) && lot.portions > 0), 'Ready sheet Eat action differs from availability');
-      } else if (kind === 'ing') {
-        must(Boolean(sheet.querySelector('[data-act="cook-with"]')) === (!lot.staple && available(kind, id)), 'Ingredient sheet Cook action differs from availability');
+        if (available(kind, id) && lot.portions > 0) actions.push(['eat', id]);
+        actions.push(['move', id]);
+      } else {
+        actions.push(['mark-out', id, kind]);
+        if (lot.staple) actions.push(['level', id]);
+        if (kind === 'ing' && !lot.staple && available(kind, id)) actions.push(['cook-with', undefined, undefined, lot.name]);
       }
+      actions.push(['toss', id, kind]);
+      actionTargets(sheet, actions, `${kind}:${id} sheet`);
     }
     const sauce = sheet.querySelector('.facts [data-date-kind="prepped"]');
     if (sauce && sheet.querySelector('[data-act="made-sheet"][data-kind="sauce"]')) {
@@ -338,6 +374,10 @@ function installInvariantChecks() {
     document.addEventListener(type, () => observe(type));
   }
   window.settleInvariantChecks = () => new Promise(resolve => afterMacrotask(resolve));
+  window.observeInvariants = async label => {
+    observe(label);
+    await window.settleInvariantChecks();
+  };
   window.finishInvariantJob = async () => {
     await window.settleInvariantChecks();
     check('end of job');
@@ -439,10 +479,39 @@ function measure() {
       if (r.scrollW > r.clientW) overflow.push(label + ' ' + r.scrollW + '>' + r.clientW);
     };
     const closeSheet = async () => { if (await sheet.evaluate(s => s.classList.contains('open'))) { await sheet.getByRole('button', { name: 'Close', exact: true }).click(); } };
+    const checkAfterClock = label => page.evaluate(label => window.observeInvariants(label), label);
+    const advanceClock = async (milliseconds, method = 'fastForward') => {
+      await page.clock[method](milliseconds);
+      await checkAfterClock('after controlled clock advance');
+    };
+    const restoreClock = async () => {
+      await page.clock.setFixedTime(testTime);
+      await page.evaluate(() => { commit(); refreshSheetDates?.(); });
+      await checkAfterClock('after restoring the clock');
+    };
+    const flushTimers = async () => {
+      await checkAfterClock('before draining timers');
+      // Playwright 1.61 has no public pending-timer enumeration. Read its installed
+      // clock's deadlines and use runFor to execute callbacks at each deadline.
+      // The recurring midnight refresh is exercised by the explicit day advances.
+      for (let i = 0; i < 100; i++) {
+        const wait = await page.evaluate(() => {
+          const clock = window.__pwClock.controller;
+          const timers = [...clock._timers.values()].filter(timer => timer.func?.name !== 'refreshAtMidnight');
+          if (!timers.length) return null;
+          return Math.max(0, Math.ceil(Math.min(...timers.map(timer => timer.callAt)) - clock._now.ticks));
+        });
+        if (wait === null) return;
+        await advanceClock(wait, 'runFor');
+      }
+      throw new Error('Page timers did not settle');
+    };
     const job = async (name, taps, fn) => {
       let failure;
       try { await fn(); }
       catch (error) { failure = String(error).split('\n').slice(0, 3).join(' '); }
+      try { await flushTimers(); }
+      catch (error) { failure = [failure, String(error)].filter(Boolean).join(' | '); }
       const invariantErrors = await page.evaluate(() => window.finishInvariantJob());
       if (failure || invariantErrors.length) {
         const msg = [failure, ...invariantErrors.slice(0, 4)].filter(Boolean).join(' | ');
@@ -461,8 +530,13 @@ function measure() {
     await snap('home'); await shot('proto-01-home');
 
     await job('1 What can I eat now', 1, async () => {
-      await page.locator('#eat-now').getByRole('button', { name: 'Eat 1', exact: false }).first().click();
+      const eat = page.locator('#eat-now').getByRole('button', { name: 'Eat 1', exact: false }).first();
+      const id = await eat.getAttribute('data-id');
+      const portions = () => page.evaluate(id => S.ready.find(lot => lot.id === id)?.portions ?? 0, id);
+      const before = await portions();
+      await eat.click();
       await expectText(page.locator('#toast-msg'), /Enjoy!/);
+      if (before <= 0 || await portions() !== before - 1) throw new Error('Home Eat 1 did not consume exactly one portion');
       await snap('home+toast');
     });
 
@@ -1175,7 +1249,7 @@ function measure() {
       await nav('Kitchen').click(); await btn(/^Prepped/, false).click();
       await expectText(kitchenRow('Chopped onions'), /Today/);
       try {
-        await page.clock.fastForward(864e5);
+        await advanceClock(864e5);
         const { available, useBy } = await page.evaluate(() => ({
           available: haveLot('Chopped onions')?.name === 'Chopped onions',
           useBy: S.ing.find(i => i.name === 'Chopped onions').useBy
@@ -1184,8 +1258,7 @@ function measure() {
         await expectText(kitchenRow('Chopped onions'), /Expired/);
         await snap('inherited-use-by-next-day');
       } finally {
-        await page.clock.setFixedTime(testTime);
-        await page.evaluate(() => commit());
+        await restoreClock();
       }
     });
 
@@ -1410,7 +1483,7 @@ function measure() {
       const hidden = await kept();
       if (hidden.visible !== 0 || hidden.dates.some(date => date !== today)) throw new Error('Keep did not save today and hide both tiers');
       try {
-        await page.clock.fastForward(2 * 864e5);
+        await advanceClock(2 * 864e5);
         const after = await clocks();
         for (const [id, clock] of Object.entries(before)) {
           const expected = clock.remaining == null ? null : clock.remaining - 2;
@@ -1423,8 +1496,7 @@ function measure() {
         if (await sheet.locator('[data-act="eat"]').count()) throw new Error('open Ready sheet still offers Eat 1');
         await closeSheet();
       } finally {
-        await page.clock.setFixedTime(testTime);
-        await page.evaluate(() => commit());
+        await restoreClock();
       }
     });
 
@@ -1713,7 +1785,7 @@ function measure() {
           if (el.type === 'checkbox') el.checked = true;
           return !el.disabled;
         });
-        await page.clock.fastForward(24 * 60 * 60 * 1000);
+        await advanceClock(864e5);
         const expired = await sheet.locator(control).evaluate(el => {
           const row = el.type === 'checkbox' ? el.closest('label') : el;
           return el.disabled && !el.checked && /Expired/.test(row.textContent);
@@ -1948,6 +2020,8 @@ function measure() {
     await job('59 Free-typed Chicken wings get the poultry fridge limit', 0, async () => {
       await closeSheet(); await reset();
       await addKitchen('Chicken wings');
+      await btn(/^Ingredients/, false).click();
+      await expectText(kitchenRow('Chicken wings'), /2d left/);
       const observed = await page.evaluate(() => {
         const lot = S.ing.find(i => i.name === 'Chicken wings');
         if (!lot) return null;
@@ -1960,6 +2034,72 @@ function measure() {
           !observed.available || observed.agedSafety !== 'past-limit' || observed.agedAvailable) {
         throw new Error(JSON.stringify(observed));
       }
+    });
+
+    await job('60 An overdue condiment stays out of Review while a perishable gets checked', 0, async () => {
+      await page.clock.install({ time: testTime });
+      await reload();
+      await addKitchen('Mayonnaise\nCucumber 1 pc');
+      const cucumberId = await page.evaluate(() => S.ing.at(-1).id);
+      await btn(/^Ingredients/, false).click();
+      await advanceClock(181 * 864e5, 'runFor');
+      await expectText(kitchenRow('Mayonnaise'), /Past its estimate/);
+      await btn(/Review ›/, false).click();
+      if (await kitchenRow('Mayonnaise').count()) throw new Error('Mayonnaise entered Review on an overdue estimate');
+      const control = page.locator(`[data-review-row][data-lot-id="${cucumberId}"]`);
+      await expectText(control, /Check it/);
+      if (!(await control.getByRole('button', { name: 'Cucumber is still good' }).count()) ||
+          !(await control.getByRole('button', { name: 'Toss Cucumber' }).count())) throw new Error('Perishable has no Still good or Toss action');
+    });
+
+    await job('61 Kitchen Add stores a valid exp date and quantity', 0, async () => {
+      await reset();
+      const useBy = await localDate(1);
+      await addKitchen('Chicken thigh 1 kg exp:' + useBy);
+      const added = await page.evaluate(() => S.ing.at(-1));
+      if (added.name !== 'Chicken thigh' || added.amt !== 1 || added.unit !== 'kg' ||
+          added.useBy !== useBy || !added.printed) throw new Error('Explicit use-by or quantity was lost');
+      await btn(/^Ingredients/, false).click();
+      await expectText(page.locator(`[data-lot-id="${added.id}"]`), /1d left/);
+    });
+
+    await job('62 Kitchen Add shows a past exp date as Expired in Review', 0, async () => {
+      await reset();
+      await addKitchen('Chicken thigh 1 kg exp:2020-01-01');
+      const added = await page.evaluate(() => S.ing.at(-1));
+      if (added.name !== 'Chicken thigh' || added.useBy !== '2020-01-01' || !added.printed) {
+        throw new Error('Past use-by was not stored on the Chicken thigh lot');
+      }
+      await btn(/Review ›/, false).click();
+      const row = page.locator(`[data-review-row][data-lot-id="${added.id}"]`);
+      await expectText(row, /past its printed use-by.*Expired/s);
+    });
+
+    await job('63 Kitchen Add keeps malformed dates editable and adds valid lines', 0, async () => {
+      await reset();
+      const bad = 'Pechay exp:2026-02-31\nBacon exp:tomorrow\nTofu 8/8/2026\nMilk May 5 12';
+      const count = await page.evaluate(() => S.ing.length);
+      await addKitchen(bad + '\nCucumber 1 pc');
+      const error = sheet.getByRole('alert');
+      await expectText(error, /Invalid expiry date.*exp:YYYY-MM-DD.*Ambiguous date.*outside the expected expiry range/s);
+      if (await sheet.locator('#add-lines').inputValue() !== bad) throw new Error('Rejected lines are missing from the correction form');
+      const after = await page.evaluate(() => [S.ing.length, S.ing.at(-1).name]);
+      if (after[0] !== count + 1 || after[1] !== 'Cucumber') throw new Error('Bulk Add did not isolate the valid line');
+    });
+
+    await job('64 Kitchen Add accepts trailing Bulk Add dates and gives exp precedence', 0, async () => {
+      await closeSheet(); await reset();
+      const year = Number((await localDate(0)).slice(0, 4));
+      await addKitchen([
+        `Cucumber 1 pc August 8th, ${year}`,
+        `Pechay 1 bunch 9 Aug ${String(year).slice(-2)}`,
+        `Bacon, 1, kg, ${year}-08-10`,
+        `Tofu 1 pc Aug 11 ${year} EXP:${year}-08-12`
+      ].join('\n'));
+      const dated = await page.evaluate(() => S.ing.slice(-4).map(lot => [lot.name, lot.useBy, lot.printed, lot.amt]));
+      const expected = [['Cucumber', '08-08'], ['Pechay', '08-09'], ['Bacon', '08-10'], ['Tofu', '08-12']]
+        .map(([name, date]) => [name, year + '-' + date, true, 1]);
+      if (JSON.stringify(dated) !== JSON.stringify(expected)) throw new Error('Trailing expiry parsing differs: ' + JSON.stringify(dated));
     });
 
     if (cfg.scheme === 'dark' && cfg.w === 390 && SHOTS) {
