@@ -865,8 +865,9 @@ fish, or a food the bridge cannot classify".
   printed date on either side the choices are `add_stock` to it or `confirmNewLot: true`; when
   either side has a printed date only `confirmNewLot: true` is offered (`add_stock` has no
   printed-date input). A different day or storage, or two different printed dates, is a new lot.
-- **`update_pantry_item`** changes only `storage`, `purchaseDate` (`boughtDate`, or `thawedToday`
-  = household day), `expiryDate` / `dateMode` (`printedDate`; `null` clears both and the kind),
+- **`update_pantry_item`** changes only `storage`, `purchaseDate` (`boughtDate`; never on a thaw,
+  D-094), the storage history (`fridgeDaysUsed`, `fridgeSince`, `frozenOn`, `thawMethod`; below),
+  `expiryDate` / `dateMode` (`printedDate`; `null` clears both and the kind),
   `printedDateKind` (a new printed date is use-by unless `best-before` is sent), `foodType` (D-093)
   and, when a lot leaves the freezer for the fridge or gets a safety type in the fridge,
   `shelfLifeDays` (capped at the fridge life / the type's limit). **`foodType` only ever gets the
@@ -874,8 +875,9 @@ fish, or a food the bridge cannot classify".
   bridge read applies (`readFridgeLimit`; e.g. `raw-poultry` -> `raw-meat` / `cooked` / `pantry`, or
   any non-safety type on an untyped meat name), is `food_type_conflict` (zero writes, `requestId`
   unspent); `raw-meat` -> `cured-meat` (equal) and `raw-meat` -> `raw-poultry` (stricter) are made,
-  and an untyped name with no limit may gain a safety type. `thawedToday` is only valid
-  with `storage: 'fridge'` on a lot recorded in the freezer. Unknown / tombstoned ids are
+  and an untyped name with no limit may gain a safety type. The thaw fields (`thawedToday`,
+  `thawedOn`, `thawMethod`, `fridgeDaysBeforeFreeze`) are only valid with `storage: 'fridge'` on a
+  lot recorded in the freezer. Unknown / tombstoned ids are
   `not_found`; lots `get_inventory` flags `invalid-record` are `invalid_record`. Values already as
   asked -> `unchanged: true`, no user document write (the request record is still kept, like
   `mark_in_stock`).
@@ -885,17 +887,22 @@ fish, or a food the bridge cannot classify".
     runs the same check as the add path, so an unknown protein name never enters the fridge without
     its limit, even with a thaw date.
   - `unsafe_storage`: a safety lot is never moved to, or edited while left on, the counter.
-  - `past_safety_limit` / `unknown_bought_date`: a safety lot is not moved out of the fridge (or the
-    counter) into the freezer while it is past its fridge limit, or when its bought date is unknown —
-    checked on both the current and the corrected date. For a name the shared limits cannot place,
-    the clock uses the rule its name matches.
+  - `expired_cannot_freeze` / `unknown_bought_date` (TASK-103, D-094; was `past_safety_limit`): a
+    safety lot is not moved out of the fridge (or the counter) into the freezer while it is past its
+    fridge limit (counted with its storage history), used up its limit before an earlier freeze, past
+    a use-by or otherwise read expired, or when its bought date is unknown — checked on both the
+    current and the corrected date. For a name the shared limits cannot place, the clock uses the
+    rule its name or type matches. `cook_before_refreezing`: raw food last thawed in cold water or
+    the microwave is never refrozen raw.
   - `later_bought_date` / `unknown_bought_date`: a safety lot's `boughtDate` may only move EARLIER,
-    and is not set at all when the stored date is unknown. The one exception is leaving the freezer
-    for the fridge with `thawedToday` or an explicit thaw `boughtDate`, which restarts the fridge
-    clock.
+    and is not set at all when the stored date is unknown. There is no thaw exception any more
+    (D-094): a `boughtDate` sent with a thaw is `bought_date_not_thaw`.
   - `needs_thaw_date`: a safety lot leaving the freezer for the fridge, or ANY lot leaving the
     freezer for the fridge whose `shelfLifeDays` is longer than its fridge life, needs `thawedToday`
-    or a `boughtDate` (the thaw reminder). Its `shelfLifeDays` is then capped at the fridge life:
+    or `thawedOn` (the thaw reminder; a safety lot first needs `thawMethod`, `needs_thaw_method`).
+    The bought date never moves; a lot that is not a fridge safety lot keeps its estimate counting
+    from the thaw day by adding the days from purchase to the thaw to its `shelfLifeDays`. Its
+    fridge `shelfLifeDays` is capped at the fridge life:
     for a bridge-prepared frozen lot (`shelfLifeDays` = the ready-food freezer life, longer than the
     raw life) `min(READY_FOOD_CONTRACT.defaultFridgeLife, raw life)`; otherwise the raw life (exact-
     name DB value, else the category default). A frozen lot whose `shelfLifeDays` equals
@@ -926,11 +933,11 @@ fish, or a food the bridge cannot classify".
     clean read. This is the same helper (`readsSaferThan`) undo uses for `unsafe_restore`. So a lot
     whose storage is not recorded (`unknown`), or a lot past its estimate or best-before (`check`),
     is not given a storage or a printed date from chat that would read it clean; the user sets it in
-    the app. Two exceptions. The thaw restart: a frozen lot past only its quality estimate
-    (`estimate-passed`; frozen food stays safe) leaving the freezer with the thaw day starts a fresh
-    fridge clock. And (review 4, narrow) placing a lot whose ONLY warning is its unknown storage: a
-    call that sends `storage` and no date field (`boughtDate`, `printedDate`, `printedDateKind`,
-    `thawedToday`) may set it when the read in the new place carries no warning of its own (not
+    the app. Two exceptions. The thaw: a frozen lot past only its quality estimate
+    (`estimate-passed`; frozen food stays safe) leaving the freezer with the thaw day gets its fridge
+    estimate from the thaw day (a safety lot's fridge limit still counts its storage history). And (review 4, narrow) placing a lot whose ONLY warning is its unknown storage: a
+    call that sends `storage` and no date or thaw field (`boughtDate`, `printedDate`,
+    `printedDateKind`, `thawedToday`, `thawedOn`, `thawMethod`, `fridgeDaysBeforeFreeze`) may set it when the read in the new place carries no warning of its own (not
     expired, unknown, or past its estimate or best-before). Every destination keeps its guard: the
     counter refuses a safety lot (`unsafe_storage`); the fridge applies the full fridge clock (a raw
     lot with no bought date or past its limit is recorded but reads expired, an unplaceable meat name
@@ -958,8 +965,11 @@ fish, or a food the bridge cannot classify".
   that is not usable, or carries a warning (expired, unknown, past its estimate), coming back
   usable or clean (the `readsSaferThan` rule `update_pantry_item` also applies), or (D-093) a lot
   going back to a food type with a longer fridge limit, or none ("raw-poultry" back to "cooked", or
-  a newly typed lot back to no type). An undo to an equal limit is made. Chat tells the user to check the item in the app. A
-  same-day undo of a mistaken thaw still works. Undo of `add_pantry_item` (a removal) is unchanged.
+  a newly typed lot back to no type), or (D-094) raw food thawed in cold water or the microwave going
+  back into the freezer, or a lot that used up its fridge limit before an earlier freeze going back
+  into the freezer. An undo to an equal limit is made. Chat tells the user to check the item in the
+  app. A same-day undo of a mistaken fridge thaw still works and restores the storage history fields
+  exactly (`frozenOn` back, `fridgeSince` / `thawMethod` removed). Undo of `add_pantry_item` (a removal) is unchanged.
 
 ### Known gaps (TASK-099)
 
@@ -992,14 +1002,61 @@ fish, or a food the bridge cannot classify".
   fish name is still on its raw clock. Chat must send `foodType` only when the user's words make it
   plain and **must ask the user when unsure**; it never guesses. App-created lots carry no type, so
   an app-created raw meat name the lists miss is read by the shared rules alone.
-- **A freeze then thaw restarts the fridge clock** (review SF5, corrected in review 3 SF-1). No
-  storage history is kept, so a fridge lot moved to the freezer and back to the fridge with
-  `thawedToday` gets a fresh fridge clock from the thaw day, even if it spent most of its fridge
-  time before freezing. Repeated freeze -> thaw cycles can therefore extend the total fridge time
-  without limit: each chat thaw restarts the clock. This mirrors USDA guidance (thawed food is used
-  within its fridge window counted from thawing) and relies on the user's report of when it moved.
-  **Owner decision point:** whether to refuse a thaw restart on the same household day as a chat
-  freeze of the same lot (which would need the bridge to record when it froze a lot).
+- **Storage history needs the user's count for lots frozen in the app** (D-094). The app writes no
+  storage history (TASK-103 changes no app file), so a lot frozen in the app is thawed from chat
+  only with `fridgeDaysBeforeFreeze` from the user (`needs_storage_history` otherwise), and the app
+  still reads a thawed lot by its bought date until it is edited there. The app's thaw help text
+  still says to set the bought date to the thaw day; the bridge refuses that (`bought_date_not_thaw`).
+
+## TASK-103 storage history and thaw rules (D-094, PROP-041 P2, local only — NOT deployed)
+
+The bought date (`purchaseDate`) never changes on a freeze or a thaw. Fridge days used before
+freezing still count after a thaw; how it was thawed sets how long it keeps; unknown history is
+asked for, never guessed. This replaces the TASK-099 "thaw restart" (a chat thaw reset the fridge
+clock, so repeated freeze -> thaw cycles extended fridge time without limit) and closes its owner
+decision point.
+
+- **Fields (chat writes them on fridge safety lots only; the app keeps unknown fields).**
+  `fridgeDaysUsed` (whole fridge days used before the current fridge stint), `fridgeSince` (start of
+  the current fridge stint, `YYYY-MM-DD`), `frozenOn` (start of the current freezer stint),
+  `thawMethod` (`fridge` | `cold-water` | `microwave`, the latest thaw). Results report them as
+  `item.storageHistory` (`null` when the record has none).
+- **Shared clock** (`pantryFridgeHistory` / `pantryFridgeClock` in `shared/foodSafety.js`, used by
+  `pantryFridgeSafety`, `pantryDateSignal`, `pantryDaysLeft`, and by the bridge's
+  `stricterNameClock` for name and type clocks). Complete history (a valid `fridgeDaysUsed`, a real
+  `fridgeSince` not after today and not before a real bought date, `thawMethod` absent or valid):
+  days used = `fridgeDaysUsed` + days since `fridgeSince`, against the D-089 limit with the same day
+  convention (day `limit` is the last usable day). After a `cold-water` or `microwave` thaw the lot
+  is usable on `fridgeSince` only. `fridgeDaysUsed` >= the limit is expired, safety
+  `unsafe-before-freeze` (in the fridge, in the freezer and after any thaw; `get_inventory` reason
+  `unsafe-before-freeze`). Incomplete, invalid or conflicting history falls back to the bought-date
+  clock. A record without history fields reads exactly as before (the TASK-089 parity fixture is
+  unchanged; `tests/fixtures/food-safety-parity-history.json` adds 281 history cases checked in the
+  browser and the Worker). `get_inventory` combines it with the name and type clocks; the strictest
+  wins.
+- **Freeze** (`update_pantry_item` `storage: 'freezer'` from the fridge): `fridgeDaysUsed` +=
+  the current fridge stint, `frozenOn` = today, `fridgeSince` removed. Refused with
+  `expired_cannot_freeze` when expired (past the limit, used up before an earlier freeze, past a
+  use-by), `cook_before_refreezing` for raw food last thawed in cold water or the microwave (a
+  cooked dish may be refrozen).
+- **Thaw** (`storage: 'fridge'` from the freezer): a safety lot needs `thawMethod`
+  (`needs_thaw_method`), then the day (`thawedToday: true` or `thawedOn`, not after today, not before
+  `frozenOn` or the bought date; `needs_thaw_date`). With no recorded freezing (frozen in the app or
+  before TASK-103) it needs `fridgeDaysBeforeFreeze` (`needs_storage_history`; also when that count
+  cannot fit between the bought day and the thaw). A recorded count is kept; a larger user count is
+  taken, never a smaller one. Writes `fridgeSince` = the thaw day, `thawMethod`, removes `frozenOn`.
+  Same-day freeze then thaw is allowed and changes nothing about the days used. `boughtDate` with a
+  thaw is `bought_date_not_thaw`.
+- **Add into the freezer** (`add_pantry_item` `storage: 'freezer'`, safety lot): `frozenOn` = today,
+  `fridgeDaysUsed` = `fridgeDaysBeforeFreeze` (0 when bought today). Bought earlier with no count is
+  `needs_storage_history`. `fridgeDaysBeforeFreeze` goes only with the freezer and never exceeds the
+  days since purchase.
+- **Every refusal** writes nothing, leaves the `requestId` unspent, and tells chat what to ask the
+  user. Undo restores the history fields exactly; undoing a cold-water or microwave thaw is refused
+  (`unsafe_restore`: it would refreeze raw food).
+- **Known edge** (for review): freezing on the last usable fridge day records `fridgeDaysUsed` = the
+  limit, so the lot reads `unsafe-before-freeze` at once; undoing that freeze is then refused by the
+  `readsSaferThan` rule (the restored fridge lot on its last day reads usable).
 
 ## TASK-098 staple stock levels and items with no amount (PROP-041 P2-3 + P2-0b, local only — NOT deployed)
 

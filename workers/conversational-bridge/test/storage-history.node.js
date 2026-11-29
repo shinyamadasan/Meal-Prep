@@ -392,6 +392,21 @@ test('undo restores every history field exactly; a replay writes nothing; a stal
   assert.equal(c.storage, 'fridge');
 });
 
+test('freezing on the last usable fridge day uses up the limit: it reads unsafe-before-freeze, and undoing that freeze is refused', async () => {
+  // Recorded for review (README "Known edge"): fridgeDaysUsed = limit is expired (D-094 item 3), so the
+  // freezer read is stricter than the fridge read it replaced; the undo would read safer and is refused.
+  const b = bridge(seed(lot('c', 'Chicken Breast', { purchaseDate: DAY(-2) })));
+  assert.equal((await safetyOf(b, 'c')).usable, true, 'day 2 of 2 in the fridge');
+  const freezeId = nextId('freeze');
+  const frozen = ok(await b.raw('update_pantry_item', { requestId: freezeId, expectedRevision: 5, ingredientId: 'c', storage: 'freezer' }));
+  assert.equal(frozen.item.storageHistory.fridgeDaysUsed, 2);
+  assert.equal(frozen.item.safety.reason, 'unsafe-before-freeze');
+  const before = b.snapshot();
+  const message = await b.raw('undo_request', { requestId: freezeId, undoRequestId: nextId('undo'), expectedRevision: 6 });
+  assert.match(text(message), /^unsafe_restore: /);
+  assert.equal(b.snapshot(), before);
+});
+
 test('undo of a cold-water thaw is refused (it would refreeze raw food); nothing written', async () => {
   const b = bridge(seed(lot('f', 'Chicken Breast', { storage: 'freezer', purchaseDate: DAY(-5), fridgeDaysUsed: 0, frozenOn: DAY(-5) })));
   const thawId = nextId('thaw');
