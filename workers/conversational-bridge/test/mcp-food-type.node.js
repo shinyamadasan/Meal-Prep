@@ -297,27 +297,28 @@ test('MF-1 read: "Cooked chicken adobo" and "Leftover pork stew" still use the s
       assert.equal(late.usable, false, name + ' D+5');
     }
   }
-  // Chicken Curry (TASK-099 intended parity change): untyped it runs on the raw poultry clock;
-  // typed cooked it yields to the shared 4-day rule.
+  // Chicken Curry (TASK-099 review 7 MF-1, intended change): the name names raw poultry and does not
+  // say cooked / leftover, so typed or untyped it runs on the raw 2-day poultry clock - on the read
+  // AND on the write (writes and reads agree). Ready-to-eat curry belongs in record_ready_food, or is
+  // named "Cooked chicken curry".
   const curry = (id, extra) => Object.assign({ id, name: 'Chicken Curry', quantity: 1, unit: 'box', category: '', storage: 'fridge', purchaseDate: TODAY, shelfLifeDays: 4 }, extra);
   const b = bridge(seed(curry('untyped'), curry('typed', { foodType: 'cooked' })));
   b.setDay(3);
-  assert.equal((await safetyOf(b, 'untyped')).usable, false, 'untyped Chicken Curry: raw clock');
-  assert.equal((await safetyOf(b, 'untyped')).daysLeft, -1);
-  assert.equal((await safetyOf(b, 'typed')).usable, true, 'Chicken Curry typed cooked: 4-day rule');
-  // Through add_pantry_item: "Chicken Curry" typed cooked is accepted, and the read's safety limit is
-  // the 4-day cooked rule. The write path never yields to the cooked rule, so the stored shelf life is
-  // capped by the poultry name word (2 days): past it the lot reads "estimated window passed" (check,
-  // stricter than the app-shaped lot) until the 4-day limit expires it. Pinned as found; see the
-  // TASK-099 TEST_REPORT finding (stricter only).
+  for (const id of ['untyped', 'typed']) {
+    const s = await safetyOf(b, id);
+    assert.equal(s.usable, false, id + ' Chicken Curry: raw clock');
+    assert.equal(s.reason, 'past-safety-limit', id);
+    assert.equal(s.daysLeft, -1, id);
+  }
   const b2 = bridge();
   ok(await b2.call('add_pantry_item', { name: 'Chicken Curry', foodType: 'cooked', storage: 'fridge', boughtDate: TODAY }));
   assert.equal(stored(b2, NEW_ID).shelfLifeDays, 2);
-  b2.setDay(3);
-  assert.equal((await safetyOf(b2, NEW_ID)).status, 'check');
-  b2.setDay(5);
-  assert.equal((await safetyOf(b2, NEW_ID)).reason, 'past-safety-limit');
-  assert.equal((await safetyOf(b2, NEW_ID)).usable, false);
+  await assertFridgeClock(b2, NEW_ID, 2, 'Chicken Curry typed cooked (bridge)');
+  // The write refuses it once past the 2-day clock, and says why.
+  const why = await addRefused(bridge(), { name: 'Chicken Curry', foodType: 'cooked', storage: 'fridge', boughtDate: DAY(-3) }, 'past_safety_limit');
+  assert.match(why, /names raw poultry, fish or meat/);
+  assert.match(why, /Ask the user whether it is cooked/);
+  assert.match(why, /record_ready_food/);
 });
 
 // ── update_pantry_item: a type only ever gets the same or stricter ─────────────────────────────
@@ -473,7 +474,8 @@ test('should-fix: butter, oil, cream, milk, eggs and mushroom clear a meat word 
   for (const name of ['Fish oil', 'Chicken eggs', 'Quail eggs', 'Chicken butter', 'Chicken cream', 'Beef milk', 'Chicken mushroom', 'Oyster mushrooms and garlic']) {
     await assertCleared(name);
   }
-  for (const [name, expected] of [['Chicken butter masala', 'poultry/2'], ['Fish oil marinated tilapia', 'seafood/2'], ['Chicken eggs and liver', 'variety/2'],
+  // "liver" reads with the INGREDIENT_DB Pork Liver limit, 1 day (review 7 MF-2, DB-derived words).
+  for (const [name, expected] of [['Chicken butter masala', 'poultry/2'], ['Fish oil marinated tilapia', 'seafood/2'], ['Chicken eggs and liver', 'variety/1'],
     ['Chicken cream stew', 'poultry/2'], ['Pork milk braise', 'whole-cut/3'], ['Chicken mushroom rice', 'poultry/2'], ['Beef oil drizzle', 'whole-cut/3']]) {
     await assertReadsAsMeat(name, expected);
   }

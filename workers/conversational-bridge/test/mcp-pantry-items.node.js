@@ -1253,7 +1253,7 @@ test('R5 MF-A: false friends right after the meat word, veggie words right befor
     'Artichoke hearts', 'Quail eggs', 'Eel sauce', 'Gooseberries', 'Veggie burger patties', 'Vegan chicken nuggets', 'Plant-based ground beef',
     'Meatless meatballs', 'Vegetarian sausages', 'Shrimp paste', 'Beef bouillon cubes', 'Mutton curry paste', 'Dried Fish (Tuyo)', 'Dried squid',
     'Canned tuna', 'Tinned mackerel', 'Jarred anchovies', 'Canned mackerel in tomato sauce', 'Canned pork and beans', 'Canned Vienna sausage',
-    'Jarred liver spread']) {
+    'Canned liver spread']) {
     // D-093: a non-safety type is no conflict for these names.
     const record = await assertTakesNonSafetyType(name, 'counter', 'pantry');
     // A name INGREDIENT_DB knows ("Canned tuna") keeps its own category.

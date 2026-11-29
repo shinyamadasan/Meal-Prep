@@ -705,7 +705,13 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         'condiment) says what kind of food it is. It is REQUIRED when the ingredient list does not know the name (by name or ' +
         'alias): on needs_food_type ask the user what kind of food it is, listing the choices. Send foodType only when the ' +
         'user\'s own words make the type plain ("raw chicken thighs" -> raw-poultry, "leftover adobo" -> cooked); otherwise ask; ' +
-        'never guess, and there is no "other". Ready-to-eat food the user cooked belongs in record_ready_food, not here. ' +
+        'never guess, and there is no "other". Ready-to-eat food the user cooked belongs in record_ready_food, not here. A cooked ' +
+        'dish whose name names raw poultry, fish or meat ("Chicken curry", "Chicken adobo cut") is held to the raw clock (2 days ' +
+        'poultry and fish) even with foodType "cooked", unless the name itself says cooked or leftover ("Cooked chicken curry", ' +
+        '"Leftover pork stew") and does not also say raw, uncooked, marinated, fresh, cut, pack, bones or "for <dish>". ' +
+        'In the fridge, a canned or shelf name the ingredient list knows whose words read as meat or fish ("Tuna flakes", ' +
+        '"Corned beef", "Beef cubes") also needs foodType (an opened can is "cooked"). On unreadable_name (the name mixes ' +
+        'Latin letters with Cyrillic or Greek look-alikes) ask the user to retype the name. ' +
         'raw-meat, raw-poultry, raw-seafood, cured-meat and cooked follow the raw meat rules below and their fridge limit ' +
         '(2 days poultry and seafood, 3 meat and cured meat, 4 cooked); the name can only make it stricter. ' +
         'food_type_conflict means the type does not match the name (for example "pantry" for a name that reads as raw meat, ' +
@@ -716,8 +722,9 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         'and foods the bridge cannot classify, storage and bought date are never guessed: on needs_storage or ' +
         'needs_bought_date ask the user (use today only if they said "today" or "just bought"); they are never kept on the ' +
         'counter (unsafe_storage). A fridge lot already past its fridge safety limit is refused (past_safety_limit), and so ' +
-        'is a printed date that ends after that limit (unsafe_printed_date). A meat or fish word directly after canned, ' +
-        'tinned or jarred ("Canned corned beef", "Tuna (canned)") is not treated as raw meat. On unrecognized_food, unsafe_storage or unsafe_printed_date, ask for the ingredient\'s name as the app lists it, or ask the user to check ' +
+        'is a printed date that ends after that limit (unsafe_printed_date). A meat or fish word directly after canned or ' +
+        'tinned ("Canned corned beef", "Tuna (canned)"), or a fish word after jarred, is not treated as raw meat, unless the ' +
+        'name also says raw, uncooked or fresh. On unrecognized_food, unsafe_storage or unsafe_printed_date, ask for the ingredient\'s name as the app lists it, or ask the user to check ' +
         'the item in the app. A prepared ingredient needs storage (fridge or freezer); in the freezer with no printed date ' +
         'it gets the ready-food freezer life, in the fridge the ready-food fridge life, never longer than the raw ' +
         'ingredient\'s; this tool ' +

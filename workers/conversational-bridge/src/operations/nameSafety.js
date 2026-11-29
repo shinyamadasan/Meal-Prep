@@ -31,6 +31,21 @@
 //     chicken thighs" are raw poultry, review 6 MF-2);
 //   - it is part of a fixed non-meat form ("lamb's lettuce", "hearts of palm", "artichoke hearts").
 //
+// Review 7 (STRICT review 7 rework):
+//   - MF-1: a declared foodType 'cooked' never removes a raw clock the name gives. Only a name that
+//     itself says cooked / leftover(s) - and not also raw, uncooked, marinated, marinade, fresh, cut(s),
+//     pack(s), bone(s) or "for <dish>" - yields to the shared cooked-leftover rule (namedCooked). The
+//     read path and every write path use the same clock (stricterNameClock / governingNameRule).
+//   - MF-2: bare "meat" words, and every INGREDIENT_DB raw-protein entry's name and aliases
+//     (DB_DERIVED_RULES: "karne", "baka", "baboy", ...), are name words too.
+//   - Names are normalised before matching (normalizeNameForMatch: NFKC, format characters removed,
+//     "_" and camelCase as spaces); a name mixing Latin with Cyrillic or Greek letters is refused by
+//     the write paths (isUnreadableName -> unreadable_name).
+//   - "jarred" clears only fish and seafood words, "-style" never clears, and a raw / uncooked / fresh
+//     word anywhere blocks the canned clear.
+//   - A KNOWN name with no shared fridge rule whose words read as meat or fish ("Tuna flakes", "Corned
+//     beef", "Beef cubes") needs a declared foodType in the fridge (knownNameMeatWords).
+//
 // Pure: no Firestore, no clock.
 import '../../../../shared/foodSafety.js';
 
@@ -103,9 +118,25 @@ export function foodTypeConflict(probe, foodType, today) {
   }
   const category = probe && typeof probe.category === 'string' ? probe.category : (entry.category || '');
   const shared = fridgeRuleFor({ name, category }, today);
-  if (!shared) return null;
+  if (!shared) {
+    // Review 7 should-fix 1: a known name with no shared fridge rule whose words read as raw meat, fish
+    // or cured meat ("Tuna flakes", "Corned beef", "Beef cubes") takes only a safety type in the fridge.
+    const words = probe && probe.storage === 'fridge' ? knownNameMeatWords(name, today) : null;
+    return words && !isSafetyFoodType(foodType) ? { reads: words.safetyClass, limitDays: words.days } : null;
+  }
   const classDays = SHARED_CLASS_DAYS[shared.safetyClass] || shared.limitDays;
   return foodTypeDays(foodType) > classDays ? { reads: shared.safetyClass, limitDays: classDays } : null;
+}
+
+// Review 7 should-fix 1: a name INGREDIENT_DB knows (exact or alias) whose entry has NO shared fridge
+// rule (the canned and shelf entries, "beef cubes" for Beef Broth/Stock) but whose words read as raw
+// meat, fish or cured meat. In the fridge such a lot is registered only with a declared foodType
+// (needs_food_type), which then governs. Returns the name-word rule, or null.
+export function knownNameMeatWords(name, today) {
+  const entry = knownIngredient(name);
+  if (!entry) return null;
+  if (fridgeRuleFor({ name: String(name), category: entry.category || '' }, today)) return null;
+  return nameWordRule(name);
 }
 
 // ── Name words ───────────────────────────────────────────────────────────────────────────────────
@@ -114,7 +145,11 @@ export function foodTypeConflict(probe, foodType, today) {
 // are matched by NAME_ONLY_GROUND instead. The shared cured-processed words are included (review 6
 // MF-4).
 const NAME_ONLY_CLASSES = ['cured-processed', 'raw-sausage', 'variety', 'poultry', 'seafood', 'whole-cut'];
-const NAME_ONLY_GROUND = { safetyClass: 'ground', days: 2, match: /\b(?:giniling|hamburgers?|stew[ -]+meats?|mince|meat[ -]?balls?|(?:burger[ -]+)?patty|patties)\b/i };
+const NAME_ONLY_GROUND = { safetyClass: 'ground', days: 2, match: new RegExp('\\b(?:' + [
+  'giniling', 'hamburgers?', 'stew[ -]+meats?', 'mince', 'meat[ -]?balls?', '(?:burger[ -]+)?patty', 'patties',
+  // Review 7 MF-2 / should-fix 3: ground meat named as such, and Filipino ground-meat products.
+  '(?:ground|minced?)[ -]+meats?', 'embutido', 'siomai', 'shu[ -]?mai', 'lumpia(?:ng)?[ -]+shanghai', '(?:lumpia|shanghai)[ -]+fillings?'
+].join('|') + ')\\b', 'i') };
 // Meat and fish words the shared regex does not list. Sardines and anchovies are left out on purpose:
 // they are commonly canned and kept on the counter.
 const NAME_ONLY_EXTRA = [
@@ -125,25 +160,84 @@ const NAME_ONLY_EXTRA = [
   { safetyClass: 'variety', days: 2, match: /\bgizzards?\b/i },
   { safetyClass: 'poultry', days: 2, match: /\b(?:quails?|geese|goose|pheasants?|hens?|pato)\b/i },
   { safetyClass: 'whole-cut', days: 3, match: /\b(?:pata|oxtails?|rabbits?|mutton|venison|carabao|kambing)\b/i },
+  // Review 7 should-fix 3: cuts, bones and offal, and the Spanish / French words.
+  { safetyClass: 'whole-cut', days: 3, match: /\b(?:spare[ -]?ribs?|tenderloins?|rib[ -]?eyes?|soup[ -]+bones?|trotters?|cerdo)\b/i },
+  { safetyClass: 'variety', days: 2, match: /\b(?:bone[ -]+marrow|sisig)\b/i },
+  { safetyClass: 'poultry', days: 2, match: /\b(?:drumsticks?|wings?|thighs?|pollo|poulet)\b/i },
+  // "Breast" alone (cut words only around it) is poultry; next to a meat word, that word already reads.
+  { safetyClass: 'poultry', days: 2, match: /^(?:(?:boneless|skinless|bone[ -]+in|raw|fresh|whole|split|half)[ -]+)*breasts?(?:[ -]+(?:fillets?|halves|cutlets?|strips?|cubes?|pieces?))?$/i },
+  { safetyClass: 'seafood', days: 2, match: /\bfrog[ -]+legs?\b/i },
+  { safetyClass: 'cured-processed', days: 2, match: /\bhamonado\b/i },
+  // Raw fish or meat dishes and processed fish-or-meat rolls: the strictest of the two, 2 days.
+  { safetyClass: 'fish-or-meat', days: 2, match: /\b(?:kikiam|tartare|carpaccio)\b/i },
   { safetyClass: 'seafood', days: 2, match: new RegExp('\\b(?:' + [
     'cod', 'mackerel', 'trout', 'halibut', 'haddock', 'pollock', 'snapper', 'sea[ -]?bass', 'catfish', 'hito', 'tanigue',
     'lapu[ -]?lapu', 'maya[ -]?maya', 'milkfish', 'dalagang[ -]+bukid', 'hasa[ -]?hasa', 'tulingan', 'swordfish', 'mahi[ -]?mahi',
     'lobsters?', 'octopus', 'cuttlefish', 'eels?', 'herrings?', 'crayfish', 'crawfish',
-    'dory', 'pangasius', 'basa', 'pompano', 'groupers?', 'talaba', 'kani'
+    'dory', 'pangasius', 'basa', 'pompano', 'groupers?', 'talaba', 'kani',
+    // Review 7 should-fix 3.
+    'crab[ -]?meat', 'langoustines?', 'abalones?', 'uni', 'roe', 'ikura', 'sashimi', 'ceviche', 'lox', 'gravlax', 'surimi', 'tinapa',
+    'sapsap', 'tamban', 'dilis', 'dulong', 'espada', 'dalag', 'pampano', 'talakitok', 'bisugo', 'pescados?', 'camarones'
   ].join('|') + ')\\b', 'i') },
   // A fillet is fish or meat (review 6 MF-4): the strictest of the two, 2 days.
-  { safetyClass: 'fish-or-meat', days: 2, match: /\bfill?ets?\b/i }
+  { safetyClass: 'fish-or-meat', days: 2, match: /\bfill?ets?\b/i },
+  // Review 7 MF-2: bare "meat" ("Raw meat", "Mixed meat"). Cleared by "coconut meat", "imitation meat",
+  // "plant-based meat" (right before), and "meat tenderizer", "meat substitute", "meat-free" (right after).
+  { safetyClass: 'whole-cut', days: 3, match: /\bmeats?\b/i,
+    clearBefore: /\b(?:coconut|imitation|plant[ -]?based)[ -]+$/i,
+    clearAfter: /^(?:[ -]+(?:tenderi[sz]ers?|tenderi[sz]ing|substitutes?|alternatives?|analogues?)\b|-free\b)/i }
 ];
+
+// Review 7 MF-2: every INGREDIENT_DB entry the shared rules give a raw-protein fridge class adds its
+// name and aliases (lowercased, word-bounded, optional plural s) to the name words, with that entry's
+// class and fridge limit ("karne", "baka", "baboy", "isda", "sugpo", "calamares"). Built once at
+// module load from the same INGREDIENT_DB the bridge reads; the hand-written lists above stay.
+const RAW_PROTEIN_CLASSES = ['poultry', 'seafood', 'ground', 'whole-cut', 'raw-sausage', 'variety', 'cured-processed'];
+const REFERENCE_DAY = '2000-01-01';
+
+function escapePhrase(phrase) {
+  return phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '[ -]+');
+}
+
+export const DB_DERIVED_RULES = (() => {
+  const groups = new Map();
+  for (const entry of FoodSafety.INGREDIENT_DB) {
+    const rule = FoodSafety.pantryFridgeSafety({ name: entry.name, category: entry.category, storage: 'fridge', purchaseDate: REFERENCE_DAY }, REFERENCE_DAY);
+    if (!rule || !RAW_PROTEIN_CLASSES.includes(rule.safetyClass)) continue;
+    const key = rule.safetyClass + '/' + rule.limitDays;
+    if (!groups.has(key)) groups.set(key, { safetyClass: rule.safetyClass, days: rule.limitDays, phrases: new Set() });
+    for (const value of [entry.name, ...(entry.aliases || [])]) {
+      // "Pork Belly (Liempo)" gives "pork belly" and "liempo".
+      for (const part of String(value).toLowerCase().split(/[()/]/)) {
+        const phrase = part.trim().replace(/\s+/g, ' ');
+        if (phrase) groups.get(key).phrases.add(phrase);
+      }
+    }
+  }
+  return Object.freeze([...groups.values()].map((group) => Object.freeze({
+    safetyClass: group.safetyClass,
+    days: group.days,
+    match: new RegExp('(?<![a-z0-9])(?:' + [...group.phrases].sort((a, b) => b.length - a.length).map(escapePhrase).join('|') +
+      ')s?(?![a-z0-9])', 'i')
+  })));
+})();
 
 // Ground meat first: "pork mince" is ground (2 days), not only a whole cut (3 days).
 const MEAT_RULES = [NAME_ONLY_GROUND]
   .concat(FoodSafety.FRIDGE_SAFETY_LIMITS.filter((rule) => NAME_ONLY_CLASSES.includes(rule.safetyClass)))
   .concat(NAME_ONLY_EXTRA)
+  .concat(DB_DERIVED_RULES)
   .map((rule) => Object.assign({}, rule, { all: new RegExp(rule.match.source, 'gi') }));
 
 // Fixed non-meat forms, removed before the meat words are looked for (the rest of the name is still
 // read: "Artichoke hearts with chicken" is raw poultry).
-const FIXED_NON_MEAT = /\blamb'?s[ -]+lettuce\b|\bhearts?[ -]+of[ -]+(?:palm|romaine|celery|lettuce)\b|\b(?:artichoke|palm|celery|romaine|lettuce)[ -]+hearts?\b|\bgooseberr(?:y|ies)\b/gi;
+// Review 7: moringa "drumstick" leaves and pods, the Carabao mango, winged beans, and "sabaw ng ..."
+// (broth of ...) are not meat.
+const FIXED_NON_MEAT = new RegExp([
+  "\\blamb'?s[ -]+lettuce\\b", '\\bhearts?[ -]+of[ -]+(?:palm|romaine|celery|lettuce)\\b', '\\b(?:artichoke|palm|celery|romaine|lettuce)[ -]+hearts?\\b',
+  '\\bgooseberr(?:y|ies)\\b', '\\bdrumsticks?[ -]+(?:leaves|leaf|pods?)\\b', '\\b(?:moringa|malunggay)[ -]+drumsticks?\\b',
+  '\\bcarabao[ -]+mangoe?s?\\b', '\\bwing(?:ed)?[ -]+beans?\\b', '\\bsabaw[ -]+ng[ -]+[a-z]+\\b'
+].join('|'), 'gi');
 
 // A false friend must follow the meat word as one phrase: only spaces or hyphens between, with at most
 // sauce-style words in between ("mutton curry paste", "chicken bbq sauce").
@@ -151,7 +245,7 @@ const PHRASE_LEAD = '^(?:[ -]+(?:curry|bbq|barbecue|teriyaki|satay))*[ -]+';
 const STRONG_FRIENDS = [
   'sauces?', 'stocks?', 'broths?', 'bouillon', 'powders?', 'granules', 'gravy', 'cheeses?', 'mayo', 'mayonnaise',
   'flavou?r(?:ed|ing|s)?', 'buns?', 'seasonings?', 'rubs?', 'marinades?', 'dressings?', 'pastes?', 'ketchup', 'chips?',
-  'crackers?', 'crisps?', 'noodles?', 'ramen', 'yogh?urts?'
+  'crackers?', 'crisps?', 'noodles?', 'ramen', 'yogh?urts?', 'bagoong', 'patis'
 ];
 const FALSE_FRIEND_AFTER = new RegExp(PHRASE_LEAD + '(?:' + STRONG_FRIENDS.join('|') + ')\\b', 'i');
 // Vague false friends clear only at the very end of the name ("Fish oil", "Chicken eggs").
@@ -166,32 +260,76 @@ const VEGGIE_BEFORE = /\b(?:veggie|vegan|vegetarian|meatless|meat[ -]?free|plant
 // Dried fish or seafood named as such ("dried fish", "dried squid") - fish and seafood only.
 const DRIED_BEFORE = /\b(?:dried|dehydrated)[ -]+$/i;
 const DRIED_CLASSES = ['seafood'];
+// Fermented shrimp and fish pastes ("bagoong hipon", "fermented shrimp"): seafood words only.
+const FERMENTED_BEFORE = /\b(?:bagoong|fermented)[ -]+$/i;
 // Canned / tinned / jarred right before the meat word, or right after it as "(canned)" / "in can": at
-// most two plain words between (no joining word, no sauce-style word) on either side (review 6 MF-2).
-const PRESERVED_BEFORE = /\b(?:canned|tinned|jarred)((?:[ -]+[a-z']+){0,2})[ -]+$/i;
-const PRESERVED_AFTER = /^((?:[ -]+[a-z']+){0,2})(?:\s*\(\s*(?:canned|tinned|jarred)\s*\)|[ -]+in[ -]+(?:a[ -]+)?(?:cans?|tins?|jars?)\b)/i;
+// most two plain words between (no joining word, no sauce-style word, no "style") on either side
+// (review 6 MF-2). Review 7 should-fix 4: "jarred" / "in a jar" clears only fish and seafood words
+// (jarred chicken or meat is not a shelf-stable form the household buys), "-style" never clears
+// ("Canned-style chicken"), and a raw / uncooked / fresh word anywhere in the name blocks the clear.
+const PRESERVED_BEFORE = /\b(canned|tinned|jarred)((?:[ -]+[a-z']+){0,2})[ -]+$/i;
+const PRESERVED_AFTER = /^((?:[ -]+[a-z']+){0,2})(?:\s*\(\s*(canned|tinned|jarred)\s*\)|[ -]+in[ -]+(?:a[ -]+)?(cans?|tins?|jars?)\b)/i;
+const JAR_FORM = /^(?:jarred|jars?)$/i;
+const JAR_CLASSES = ['seafood'];
+const RAW_WORD_ANYWHERE = /\b(?:raw|uncooked|fresh)\b/i;
 const JOINING_WORDS = /^(?:and|with|w|in|on|plus|n|or|the|a|of|over|under|for|to|from|into|inside)$/i;
 const SAUCE_WORDS = new RegExp('^(?:' + STRONG_FRIENDS.join('|') + '|butter|oils?|creams?|milk)$', 'i');
+const STYLE_WORDS = /^(?:style|styled)$/i;
 
 function plainWords(between) {
-  return between.split(/[ -]+/).filter(Boolean).every((word) => !JOINING_WORDS.test(word) && !SAUCE_WORDS.test(word));
+  return between.split(/[ -]+/).filter(Boolean).every((word) => !JOINING_WORDS.test(word) && !SAUCE_WORDS.test(word) && !STYLE_WORDS.test(word));
 }
 
-function clearedByPreserved(before, after) {
+function preservedFormClears(form, rule) {
+  return !JAR_FORM.test(form) || JAR_CLASSES.includes(rule.safetyClass);
+}
+
+function clearedByPreserved(name, before, after, rule) {
+  if (RAW_WORD_ANYWHERE.test(name)) return false;
   const a = PRESERVED_AFTER.exec(after);
-  if (a && plainWords(a[1])) return true;
+  if (a && plainWords(a[1]) && preservedFormClears(a[2] || a[3], rule)) return true;
   const m = PRESERVED_BEFORE.exec(before);
-  return m != null && plainWords(m[1]);
+  return m != null && plainWords(m[2]) && preservedFormClears(m[1], rule);
 }
 
 function clearedOccurrence(name, start, end, word, rule) {
   const after = name.slice(end);
   const before = name.slice(0, start);
+  if (rule.clearBefore && rule.clearBefore.test(before)) return true;
+  if (rule.clearAfter && rule.clearAfter.test(after)) return true;
   if (FALSE_FRIEND_AFTER.test(after) || VAGUE_FRIEND_AT_END.test(after)) return true;
   if (/^oysters?$/i.test(word) && OYSTER_MUSHROOM.test(after)) return true;
   if (BALLS_MEAT.test(word) && BALLS_AFTER.test(after)) return true;
-  if (DRIED_CLASSES.includes(rule.safetyClass) && DRIED_BEFORE.test(before)) return true;
-  return VEGGIE_BEFORE.test(before) || clearedByPreserved(before, after);
+  if (DRIED_CLASSES.includes(rule.safetyClass) && (DRIED_BEFORE.test(before) || FERMENTED_BEFORE.test(before))) return true;
+  return VEGGIE_BEFORE.test(before) || clearedByPreserved(name, before, after, rule);
+}
+
+// ── Name normalisation (review 7 should-fix 2) ─────────────────────────────────────────────────
+// For MATCHING only; the name is stored as given. NFKC (full-width letters read as plain ones),
+// invisible format characters removed (zero-width spaces and joiners, soft hyphens, BOM: \p{Cf}),
+// "_" and camelCase boundaries read as spaces, typographic apostrophes as plain ones, lowercased.
+const FORMAT_CHARS = /[\p{Cf}᠎]/gu;
+
+export function normalizeNameForMatch(name) {
+  return String(name || '')
+    .normalize('NFKC')
+    .replace(FORMAT_CHARS, '')
+    .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
+    .replace(/_+/g, ' ')
+    .toLowerCase()
+    .replace(/[‘’ʼ]/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// A name that mixes Latin letters with Cyrillic or Greek ones ("Сhicken" with a Cyrillic С) cannot
+// be read safely: the words would not match. Refused as unreadable_name (ask the user to retype it).
+const LATIN_LETTER = /\p{Script=Latin}/u;
+const LOOKALIKE_LETTER = /[\p{Script=Cyrillic}\p{Script=Greek}]/u;
+
+export function isUnreadableName(name) {
+  const text = String(name || '').normalize('NFKC');
+  return LATIN_LETTER.test(text) && LOOKALIKE_LETTER.test(text);
 }
 
 function isCalendarDay(value) {
@@ -199,12 +337,19 @@ function isCalendarDay(value) {
 }
 
 // The raw meat, poultry, fish or cured meat rule a name INGREDIENT_DB does not know (by name or alias)
-// reads as (the shortest limit over every meat word that is not cleared), or null.
+// reads as (the shortest limit over every meat word that is not cleared), or null. The known-name
+// check uses the name exactly as the shared rules read it (trimmed, lowercased), so "Chicken_Breast"
+// is NOT the known Chicken Breast (the shared read would not see "chicken" in it) and is read here.
 export function unrecognizedSafetyRule(name) {
   const n = String(name || '').trim().toLowerCase();
   if (!n || FoodSafety.stockIngredientEntry(n)) return null;
-  // Typographic apostrophes ("Lamb’s lettuce") read as plain ones.
-  const text = n.replace(/[‘’ʼ]/g, "'").replace(FIXED_NON_MEAT, ' ');
+  return nameWordRule(name);
+}
+
+// What the name's words read as, whether or not INGREDIENT_DB knows the name (null = nothing).
+export function nameWordRule(name) {
+  const text = normalizeNameForMatch(name).replace(FIXED_NON_MEAT, ' ');
+  if (!text) return null;
   let strictest = null;
   for (const rule of MEAT_RULES) {
     if (rule.exclude && rule.exclude.test(text)) continue;
@@ -238,35 +383,46 @@ export function noFridgeLimit(record, today) {
   return fridgeRuleFor(record, today) == null && foodTypeRule(record) == null;
 }
 
-// Cooked food named or typed as such (review 6 MF-1): only these yield to the shared cooked rule.
+// Cooked food NAMED as such (review 6 MF-1, review 7 MF-1): only these yield to the shared cooked rule.
+// The name must say cooked / leftover(s) and must not also say it is raw or a raw cut or pack (raw,
+// uncooked, marinated, marinade, fresh, cut(s), pack(s), bone(s), half- / par-cooked, "for <dish>").
+// A declared foodType 'cooked' never yields (D-093: name words only tighten).
 const COOKED_WORDS = /\b(?:cooked|leftovers?)\b/i;
+const RAW_STATE_WORDS = /\b(?:raw|uncooked|marinated|marinade|fresh|cuts?|packs?|bones?|partly|partially|half[ -]+cooked|par[ -]?cooked|semi[ -]?cooked)\b|\bfor[ -]+[a-z]/i;
 
-function namedOrTypedCooked(record) {
-  return COOKED_WORDS.test(String((record && record.name) || '')) || (record && record.foodType === 'cooked');
+export function namedCooked(name) {
+  const text = normalizeNameForMatch(name);
+  return COOKED_WORDS.test(text) && !RAW_STATE_WORDS.test(text);
+}
+
+// The name-word rule that governs this lot (null = none): the name words, except that a lot the
+// shared rules read as a cooked leftover AND whose name says it is cooked yields to the shared rule.
+export function governingNameRule(record, today) {
+  const rule = unrecognizedSafetyRule(record && record.name);
+  if (!rule) return null;
+  const shared = fridgeRuleFor(record, today);
+  return shared && shared.safetyClass === 'cooked-leftover' && namedCooked(record && record.name) ? null : rule;
 }
 
 // The bridge's fridge clock for this lot as if it sat in the fridge - the strictest of its name-word
-// rule and its declared-type rule - ONLY when it is stricter than the shared rule (the shared rule is
-// null, or has a longer limit); else null. daysLeft null = the bought date is unknown.
-//
-// `yieldToCooked` (the read path only): when the shared rules read the lot as a cooked leftover AND
-// the name says "cooked" / "leftover(s)" or the stored foodType is `cooked`, the NAME words yield to
-// the shared 4-day rule ("Cooked chicken", parity with the app). A declared type never yields. Dish
-// words alone (adobo, curry, stew, soup) no longer yield (review 6 MF-1): "Chicken adobo cut" keeps
-// the raw poultry clock. The write paths never yield.
-export function stricterNameClock(record, today, { yieldToCooked = false } = {}) {
+// rule (governingNameRule) and its declared-type rule - ONLY when it is stricter than the shared rule
+// (the shared rule is null, or has a longer limit); else null. daysLeft null = the bought date is
+// unknown. The read path (inventory.js pantrySafety) and every write path use this same clock (review
+// 7 MF-1: writes and reads agree). `fromName` says the name words set the clock.
+export function stricterNameClock(record, today) {
   const shared = fridgeRuleFor(record, today);
-  let rule = unrecognizedSafetyRule(record && record.name);
-  if (rule && yieldToCooked && shared && shared.safetyClass === 'cooked-leftover' && namedOrTypedCooked(record)) rule = null;
+  let rule = governingNameRule(record, today);
+  let fromName = rule != null;
   const typed = foodTypeRule(record);
-  if (typed && (!rule || typed.days < rule.days)) rule = typed;
+  if (typed && (!rule || typed.days < rule.days)) { rule = typed; fromName = false; }
   if (!rule) return null;
   if (shared && shared.limitDays <= rule.days) return null;
   const bought = isCalendarDay(record.purchaseDate) ? FoodSafety.stockCalendarDay(record.purchaseDate) : null;
   return {
     daysLeft: bought == null ? null : bought + rule.days - FoodSafety.stockCalendarDay(today),
     limitDays: rule.days,
-    safetyClass: rule.safetyClass
+    safetyClass: rule.safetyClass,
+    fromName
   };
 }
 
@@ -280,6 +436,6 @@ export function fridgeClock(record, today) {
 // none). update_pantry_item and undo_request never let a food-type change raise it.
 export function readFridgeLimit(record, today) {
   const p = Object.assign({}, record, { storage: 'fridge' });
-  const clock = stricterNameClock(p, today, { yieldToCooked: true }) || fridgeRuleFor(p, today);
+  const clock = stricterNameClock(p, today) || fridgeRuleFor(p, today);
   return clock ? clock.limitDays : Infinity;
 }

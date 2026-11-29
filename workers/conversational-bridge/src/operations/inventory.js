@@ -136,7 +136,8 @@ export function useSoonLabel(daysLeft) {
 // paths use) also applies where the shared rule is missing or looser ("Pork mince": 2-day ground, not
 // the shared 3-day whole cut). Past it the lot is expired (past-safety-limit) and not usable; with no
 // bought date it is expired (no-bought-date); otherwise daysLeft is the sooner of the two clocks. A
-// lot the shared rules read as a cooked leftover keeps the shared verdict (parity with the app). A
+// lot the shared rules read as a cooked leftover keeps the shared verdict only when its NAME says
+// cooked / leftover and nothing raw (review 7 MF-1: a stored foodType 'cooked' never yields). A
 // stored storage that only differs in case ("Fridge") is read as the fridge for this verdict, so the
 // fridge limits apply. Both can only make the answer stricter; for every lot the shared rules already
 // place, the answer is the shared one.
@@ -151,7 +152,7 @@ export function pantrySafety(record, today) {
     signal = FoodSafety.pantryDateSignal(p, today);
     available = FoodSafety.pantryLotAvailable(p, today);
     fridge = FoodSafety.pantryFridgeSafety(p, today);
-    if ((p.storage || FoodSafety.defaultInferStorage(p.name)) === 'fridge') nameClock = stricterNameClock(p, today, { yieldToCooked: true });
+    if ((p.storage || FoodSafety.defaultInferStorage(p.name)) === 'fridge') nameClock = stricterNameClock(p, today);
   } catch {
     // A record the shared rules cannot read is unknown, never usable; it must not hide the rest.
     return { status: 'unknown', reason: 'unreadable-record', label: 'Record could not be checked - check it in the app before use', daysLeft: null, usable: false };

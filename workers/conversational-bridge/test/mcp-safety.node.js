@@ -143,9 +143,17 @@ for (const today of safetyFixture.todays) {
       // make the bridge yield to the shared cooked-leftover rule, so "Chicken Curry" (no foodType, no
       // "cooked"/"leftover" word) runs on the raw poultry clock and reads STRICTER than the shared
       // verdict. It is the only fixture case the bridge clock changes; status and usable are the same.
-      const bridgeClock = record.storage === 'fridge' ? stricterNameClock(record, today, { yieldToCooked: true }) : null;
-      assert.equal(bridgeClock != null, testCase.id === 'chicken-curry-past-cooked-limit', label + ' bridge clock');
-      if (bridgeClock) {
+      // TASK-099 review 7 MF-2 (intended change): the INGREDIENT_DB-derived name words include the
+      // Hotdog alias "sausage" (cured-processed, 7 days), so "Smoked Sausage" - which the shared rules
+      // exclude from raw sausage and give no limit - gets a 7-day cured clock. It is stricter only, and
+      // at the fixture days it is still later than the shared estimate, so the verdict is unchanged.
+      const bridgeClock = record.storage === 'fridge' ? stricterNameClock(record, today) : null;
+      const changed = ['chicken-curry-past-cooked-limit', 'smoked-sausage-excluded-from-raw-sausage'];
+      assert.equal(bridgeClock != null, changed.includes(testCase.id), label + ' bridge clock');
+      if (testCase.id === 'smoked-sausage-excluded-from-raw-sausage') {
+        assert.equal(bridgeClock.safetyClass + '/' + bridgeClock.limitDays, 'cured-processed/7', label);
+        assert.ok(bridgeClock.daysLeft >= 0 && bridgeClock.daysLeft > daysLeft, label + ' later than the estimate here');
+      } else if (bridgeClock) {
         assert.equal(kind, 'expired', label);
         assert.ok(bridgeClock.daysLeft < daysLeft, label + ' stricter');
         daysLeft = bridgeClock.daysLeft;
