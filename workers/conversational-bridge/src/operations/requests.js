@@ -15,6 +15,7 @@
 // Pure apart from Web Crypto's SHA-256 digest: no Firestore, no clock (callers pass `nowMs`).
 import { ValidationError } from '../errors.js';
 import { readableId } from './inventory.js';
+import { stampWrite } from './historyStamp.js';
 
 export const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;
 export const REQUEST_ID_MESSAGE = 'requestId must be 8-128 characters using only A-Z, a-z, 0-9, _ or -.';
@@ -307,7 +308,10 @@ export function planUndo(record, doc, requestId, nowMs) {
     before.forEach((prior) => {
       const id = String(prior.id);
       const found = at(id);
-      const restoredRecord = Object.assign({}, prior, { updatedAt: nowIso });
+      // D-094: the restored copy's storage-history marker (historyAt) follows the new updatedAt only
+      // when it was in step in that copy: the record is exactly as the request left it (checked
+      // below), or was removed by it, so nothing else has written it since.
+      const restoredRecord = stampWrite(prior, Object.assign({}, prior), nowIso);
       if (afterById.has(id)) {
         if (found.length !== 1 || !same(current[found[0]], afterById.get(id))) throw changedSince(requestId, 'The ' + field + ' record "' + id + '"');
         replace.set(found[0], restoredRecord);

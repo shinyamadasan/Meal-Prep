@@ -178,7 +178,9 @@ test('D-093: a safety foodType needs stated storage and bought date and never th
       await addRefused(b, { name: PLAIN, foodType, storage: 'fridge' }, 'needs_bought_date', foodType);
       await addRefused(b, { name: PLAIN, foodType, storage: 'freezer' }, 'needs_bought_date', foodType);
       await addRefused(b, { name: PLAIN, foodType, storage: 'fridge', boughtDate: DAY(-(days + 1)) }, 'past_safety_limit', foodType);
-      ok(await b.call('add_pantry_item', { name: PLAIN, foodType, storage: 'freezer', boughtDate: DAY(-30) }), foodType + ' freezer');
+      // TASK-103 (D-094, changed): an earlier bought day in the freezer needs the fridge days used before freezing.
+      await addRefused(b, { name: PLAIN, foodType, storage: 'freezer', boughtDate: DAY(-30) }, 'needs_storage_history', foodType);
+      ok(await b.call('add_pantry_item', { name: PLAIN, foodType, storage: 'freezer', boughtDate: DAY(-30), fridgeDaysBeforeFreeze: 1 }), foodType + ' freezer');
     } else {
       // Unknown name: no DB storage to infer, so it is asked; the counter is fine and no bought date is needed.
       await addRefused(b, { name: PLAIN, foodType }, 'needs_storage', foodType);

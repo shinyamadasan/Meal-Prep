@@ -65,7 +65,6 @@
 import '../../../../shared/foodSafety.js';
 
 const FoodSafety = globalThis.MealPrepFoodSafety;
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 // ── Declared food type (D-093) ───────────────────────────────────────────────────────────────────
 export const FOOD_TYPES = Object.freeze([
@@ -383,10 +382,6 @@ export function isUnreadableName(name) {
   return LATIN_LETTER.test(text) && LOOKALIKE_LETTER.test(text);
 }
 
-function isCalendarDay(value) {
-  return typeof value === 'string' && DATE_ONLY.test(value) && FoodSafety.stockCalendarDay(value) != null;
-}
-
 // The raw meat, poultry, fish or cured meat rule a name INGREDIENT_DB does not know (by name or alias)
 // reads as (the shortest limit over every meat word that is not cleared), or null. The known-name
 // check uses the name exactly as the shared rules read it (trimmed, lowercased), so "Chicken_Breast"
@@ -458,6 +453,9 @@ export function governingNameRule(record) {
 // (the shared rule is null, or has a longer limit); else null. daysLeft null = the bought date is
 // unknown. The read path (inventory.js pantrySafety) and every write path use this same clock (review
 // 7 MF-1: writes and reads agree). `fromName` says the name words set the clock.
+// D-094 (TASK-103): the days are counted by the shared clock (MealPrepFoodSafety.pantryFridgeClock):
+// storage history when the lot carries a complete one, else the bought date; a lot whose
+// fridgeDaysUsed goes past the limit is unsafe before freezing (`unsafeBeforeFreeze`, expired).
 export function stricterNameClock(record, today) {
   const shared = fridgeRuleFor(record, today);
   let rule = governingNameRule(record);
@@ -466,13 +464,22 @@ export function stricterNameClock(record, today) {
   if (typed && (!rule || typed.days < rule.days)) { rule = typed; fromName = false; }
   if (!rule) return null;
   if (shared && shared.limitDays <= rule.days) return null;
-  const bought = isCalendarDay(record.purchaseDate) ? FoodSafety.stockCalendarDay(record.purchaseDate) : null;
-  return {
-    daysLeft: bought == null ? null : bought + rule.days - FoodSafety.stockCalendarDay(today),
+  const clock = FoodSafety.pantryFridgeClock(record, rule.days, today);
+  const result = {
+    daysLeft: clock.daysLeft,
     limitDays: rule.days,
     safetyClass: rule.safetyClass,
     fromName
   };
+  if (clock.unsafeBeforeFreeze) result.unsafeBeforeFreeze = true;
+  return result;
+}
+
+// D-094: the lot carries fridgeDaysUsed (a whole number >= 0), so its fridge time before freezing is
+// known and counts wherever it is stored.
+export function hasFridgeDaysUsed(record) {
+  const used = record ? record.fridgeDaysUsed : undefined;
+  return typeof used === 'number' && Number.isSafeInteger(used) && used >= 0;
 }
 
 // The fridge clock of a lot as if it sat in the fridge: the shared rule and the bridge rule,

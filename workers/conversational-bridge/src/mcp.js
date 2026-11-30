@@ -267,6 +267,12 @@ function addStockInputSchema() {
 // operation repeats every rule (operations/pantryItems.js) before and after the read.
 const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+// D-094 (TASK-103): the whole fridge days a lot used before it was frozen, from the user (with a thaw,
+// answering a freeze's needs_storage_history over stale history, or a bought-date correction's).
+function fridgeDaysBeforeFreezeSchema() {
+  return z.number().int().min(0).max(pantryItems.MAX_FRIDGE_DAYS_BEFORE_FREEZE).optional();
+}
+
 function addPantryItemInputSchema() {
   return z.strictObject({
     name: z.string().min(1).max(pantryItems.MAX_NAME_LENGTH).refine((value) => value.trim().length > 0),
@@ -281,6 +287,7 @@ function addPantryItemInputSchema() {
     prepared: z.boolean().optional(),
     confirmNewLot: z.boolean().optional(),
     foodType: z.enum(pantryItems.FOOD_TYPES).optional(),
+    fridgeDaysBeforeFreeze: fridgeDaysBeforeFreezeSchema(),
     requestId: requestIdSchema(),
     expectedRevision: z.number().int().nonnegative()
   });
@@ -294,6 +301,9 @@ function updatePantryItemInputSchema() {
     printedDate: z.string().regex(CALENDAR_DAY).nullable().optional(),
     printedDateKind: z.enum(pantryItems.PRINTED_DATE_KINDS).optional(),
     thawedToday: z.literal(true).optional(),
+    thawedOn: z.string().regex(CALENDAR_DAY).optional(),
+    thawMethod: z.enum(pantryItems.THAW_METHODS).optional(),
+    fridgeDaysBeforeFreeze: fridgeDaysBeforeFreezeSchema(),
     foodType: z.enum(pantryItems.FOOD_TYPES).optional(),
     requestId: requestIdSchema(),
     expectedRevision: z.number().int().nonnegative()
@@ -357,8 +367,18 @@ function inventoryReadItemSchema() {
 }
 
 // TASK-099: the pantry-item tools state back the get_inventory item plus the stored shelf life.
+// D-094 (TASK-103): plus the lot's storage history (null when it has none).
 function pantryItemReadBackSchema() {
-  return inventoryReadItemSchema().extend({ shelfLifeDays: z.number().nullable(), foodType: z.enum(pantryItems.FOOD_TYPES).nullable() });
+  return inventoryReadItemSchema().extend({
+    shelfLifeDays: z.number().nullable(),
+    foodType: z.enum(pantryItems.FOOD_TYPES).nullable(),
+    storageHistory: z.strictObject({
+      fridgeDaysUsed: z.number().int().nonnegative().nullable(),
+      fridgeSince: z.string().nullable(),
+      frozenOn: z.string().nullable(),
+      thawMethod: z.enum(pantryItems.THAW_METHODS).nullable()
+    }).nullable()
+  });
 }
 
 function readyFoodReadItemSchema() {
@@ -718,6 +738,11 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         '(2 days poultry and seafood, 3 meat and cured meat, 4 cooked); the name can only make it stricter. ' +
         'food_type_conflict means the type does not match the name (for example "pantry" for a name that reads as raw meat, ' +
         'or "cooked" for Chicken Breast): ask the user what it is, or ask them to record it in the app. ' +
+        'Storage history (D-094): raw meat, poultry, fish and other foods with a fridge safety limit recorded in the freezer ' +
+        'start their freezer time today; if bought on an earlier day, send fridgeDaysBeforeFreeze (whole days it was in the ' +
+        'fridge before it was frozen, 0 = frozen the day it was bought; a day partly in the fridge counts as a whole day, so ' +
+        'from 0 to the days since it was bought + 1): on needs_storage_history ask the user, never guess. ' +
+        'Those fridge days still count after it thaws. ' +
         'boughtDate defaults to today on the household calendar; a future boughtDate is refused. storage: send it when the ' +
         'user said it; otherwise it is inferred from the ingredient list and the result says storageSource "inferred": tell ' +
         'the user ("stored in the fridge - say if not"). For raw meat, poultry, fish, other foods with a fridge safety limit ' +
@@ -760,18 +785,38 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
       description: 'Correct the storage location, dates and/or foodType of ONE existing pantry lot, using ingredientId ONLY from ' +
         'get_inventory (never guess or fuzzy-match; ask which row if several match). storage is fridge, freezer or ' +
         'counter; boughtDate is the bought day (not in the future); printedDate is the date printed on the pack (null ' +
-        'clears it; a new printed date counts as use-by unless printedDateKind "best-before" is sent). Moving raw meat, ' +
-        'poultry or fish, or a frozen prepared ingredient (any lot whose freezer shelf life is longer than its fridge life), ' +
-        'from the freezer to the fridge needs the thaw day: on needs_thaw_date remind the user that fridge time counts from ' +
-        'thawing, then send thawedToday: true if it moved today, or boughtDate as the day it moved; a freezer shelf life is ' +
-        'capped at the fridge life. Food safety refusals (raw meat, poultry, fish or a food the bridge cannot classify): ' +
-        'unsafe_storage (never the counter), past_safety_limit or unknown_bought_date (a lot past its fridge limit, or with ' +
+        'clears it; a new printed date counts as use-by unless printedDateKind "best-before" is sent). ' +
+        'Freezing and thawing keep the lot\'s history (D-094): the bought date NEVER changes, fridge days used before freezing ' +
+        'still count after a thaw, and the thaw method sets how long it keeps. Freezing raw meat, poultry or fish (fridge -> ' +
+        'freezer) records the fridge days it used; an expired lot is refused (expired_cannot_freeze), and so is raw food last ' +
+        'thawed in cold water or the microwave (cook_before_refreezing: it must be cooked first). Thawing (freezer -> fridge) ' +
+        'raw meat, poultry or fish needs thawMethod ("fridge", "cold-water" or "microwave"; on needs_thaw_method ask the user ' +
+        'how it was thawed) and the thaw day (on needs_thaw_date: thawedToday: true if it moved today, else thawedOn, the day ' +
+        'it moved; never in the future or before it was frozen). Thawed in the fridge it keeps its remaining fridge days; in ' +
+        'cold water or the microwave it is usable on the thaw day only; raw food last thawed that way and refrozen in the app ' +
+        'is not thawed again (refrozen_after_quick_thaw). A lot frozen in the app (no recorded freezing) also ' +
+        'needs fridgeDaysBeforeFreeze, the whole days it was in the fridge before it was frozen (0 = frozen the day it was ' +
+        'bought); a lot thawed from chat and refrozen in the app needs the fridge days after that thaw instead (the message ' +
+        'says which): on needs_storage_history ask the user exactly that, never guess. A user count never lowers recorded ' +
+        'days. A freeze (fridge -> freezer) of a lot the app has changed since chat recorded its history may be refused ' +
+        'needs_storage_history too: ask the user how many days it was in the fridge since the thaw or freeze the message ' +
+        'names, counting today, and send the freeze again with fridgeDaysBeforeFreeze. A bought date corrected to an earlier ' +
+        'day on a lot with storage history adds days that history never counted: it is refused needs_storage_history; ask the ' +
+        'user how many days it was in the fridge between the two dates the message names (0 if it was frozen all that time) ' +
+        'and send the same boughtDate correction again with fridgeDaysBeforeFreeze (no storage; with a move it is ' +
+        'bought_date_with_move). If the app moved the bought date earlier, a freeze or thaw is refused the same way first: ' +
+        'send that correction with the current boughtDate the message names, then the move. Never send boughtDate with a thaw ' +
+        '(bought_date_not_thaw). Freezing and thawing on the same day is allowed. A frozen prepared ingredient (any lot whose ' +
+        'freezer shelf life is longer than its fridge life) also needs the thaw day, and its shelf life becomes the fridge ' +
+        'life counted from its bought date (a long-frozen one reads past its estimate: tell the user to check it). Tell the user the days left and the reason from the result\'s safety label. ' +
+        'Food safety refusals (raw meat, poultry, fish or a food the bridge cannot classify): ' +
+        'unsafe_storage (never the counter), expired_cannot_freeze or unknown_bought_date (a lot past its fridge limit, or with ' +
         'no known bought date, is not moved to the freezer: freezing does not make it safe again), later_bought_date (its ' +
-        'bought date may only move earlier, except the thaw day when leaving the freezer for the fridge), ' +
+        'bought date may only move earlier), past_safety_limit (a lot past its fridge limit is not recorded in the fridge), ' +
         'unrecognized_food (a meat or fish name with no shared fridge limit never moves into the fridge), ' +
         'frozen_printed_date (a lot with a printed date is not moved from the freezer to the fridge from chat, even with ' +
-        'the thaw day: its printed date no longer applies; nor is that printed date cleared while it is frozen), not_usable (a lot that is not usable now, for example past ' +
-        'its use-by, is not moved to the freezer), unsafe_printed_date (a passed printed date is never cleared, moved ' +
+        'the thaw day: its printed date no longer applies; nor is that printed date cleared while it is frozen), not_usable (a lot that is not usable now, for example ' +
+        'with no recorded storage, is not moved to the freezer), unsafe_printed_date (a passed printed date is never cleared, moved ' +
         'later or made a best-before, nor moved past the fridge limit), unsafe_edit (no edit makes a lot that is not ' +
         'usable, or has a warning, read as usable or clean; a lot whose only warning is an unrecorded storage may be ' +
         'given its storage alone, with no date fields, when it reads with no warning there). On any of these, tell the user and ' +
@@ -816,7 +861,8 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         'itself an undo (undo_of_undo); it changed nothing (nothing_to_undo); it recorded food that was ' +
         'eaten (undo_not_supported: eaten-meal history is permanent); putting back an update_pantry_item ' +
         'edit would make the item read safer than it is (unsafe_restore: for example a thawed item now past its ' +
-        'fridge limit going back into the freezer, or a later bought date); or its record is incomplete ' +
+        'fridge limit going back into the freezer, a thaw undone after its thaw day - ask the user where the item is ' +
+        'and record a real refreeze with update_pantry_item - or a later bought date); or its record is incomplete ' +
         '(undo_record_incomplete). Tell the user the reason and suggest fixing it in the app. Requires ' +
         'expectedRevision from a fresh read; on revision_conflict, re-read before deciding whether to retry. ' +
         'Undo one change per call.',

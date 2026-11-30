@@ -11,8 +11,10 @@
 // record the shared rule cannot read (not an object, or a name/category that is not text) is
 // `invalid`: reads flag it as invalid-record and every write refuses it, never guessing.
 import { InsufficientStockError, NotFoundError, ValidationError } from '../errors.js';
-import { stricterNameClock } from './nameSafety.js';
+import { fridgeClock, hasFridgeDaysUsed, stricterNameClock } from './nameSafety.js';
 import { convertQuantity, INVENTORY_UNITS } from './quantity.js';
+// D-094: every chat write keeps the storage-history marker (historyAt) in step only when it was.
+import { stampWrite } from './historyStamp.js';
 // Shared food-safety rules (TASK-091, D-090): defines globalThis.MealPrepFoodSafety, the same rules
 // the app uses. The get_inventory safety verdict (TASK-092), add_stock's merge gate (TASK-094) and
 // the staple classification (TASK-097) all read it.
@@ -141,6 +143,13 @@ export function useSoonLabel(daysLeft) {
 // stored storage that only differs in case ("Fridge") is read as the fridge for this verdict, so the
 // fridge limits apply. Both can only make the answer stricter; for every lot the shared rules already
 // place, the answer is the shared one.
+//
+// D-094 (TASK-103): every clock counts days the shared way (storage history when the lot carries a
+// complete one, else the bought date), so for a chat-thawed lot this verdict is the app's verdict
+// combined with the name / declared-type clocks, strictest wins. A lot whose fridgeDaysUsed already
+// goes past the strictest limit is expired (unsafe-before-freeze) wherever it is stored, and so is a
+// raw lot refrozen after a cold-water or microwave thaw (refrozen-after-quick-thaw). The label of a
+// fridge lot with storage history says why it has the days it has.
 export function pantrySafety(record, today) {
   requireHouseholdDay(today);
   const p = fridgeCased(record);
@@ -148,11 +157,35 @@ export function pantrySafety(record, today) {
   let available;
   let fridge;
   let nameClock = null;
+  let history = null;
   try {
     signal = FoodSafety.pantryDateSignal(p, today);
     available = FoodSafety.pantryLotAvailable(p, today);
     fridge = FoodSafety.pantryFridgeSafety(p, today);
-    if ((p.storage || FoodSafety.defaultInferStorage(p.name)) === 'fridge') nameClock = stricterNameClock(p, today);
+    const storage = p.storage || FoodSafety.defaultInferStorage(p.name);
+    if (storage === 'fridge') {
+      nameClock = stricterNameClock(p, today);
+      if (fridge || nameClock) history = FoodSafety.pantryFridgeHistory(p, today);
+    } else if (hasFridgeDaysUsed(p) || FoodSafety.pantryRefrozenAfterQuickThaw(p) || (storage === 'counter' && FoodSafety.pantryHasStorageHistory(p))) {
+      const asFridgeLot = Object.assign({}, p, { storage: 'fridge' });
+      const asFridge = stricterNameClock(asFridgeLot, today);
+      if (asFridge && asFridge.unsafeBeforeFreeze) nameClock = asFridge;
+      else if (storage === 'counter' && FoodSafety.pantryHasStorageHistory(p)) {
+        // TASK-103 review 2 (S-2): a lot with storage history the app put on the counter is not
+        // usable, also for a name only the bridge's name or type clock places (chat refuses the move).
+        const clock = fridgeClock(asFridgeLot, today);
+        if (clock) nameClock = Object.assign({}, clock, { unsafeStorage: true, daysLeft: clock.daysLeft == null ? null : Math.min(clock.daysLeft, -1) });
+      }
+      else if (FoodSafety.pantryRefrozenAfterQuickThaw(p)) {
+        // D-094 addendum (review MF-3): a raw lot refrozen after a cold-water or microwave thaw is not
+        // usable, also for a name only the bridge's name or type clock places.
+        const clock = fridgeClock(asFridgeLot, today);
+        if (clock && clock.safetyClass !== 'cooked-leftover') {
+          nameClock = Object.assign({}, clock, { refrozenAfterQuickThaw: true,
+            daysLeft: clock.daysLeft == null ? null : Math.min(clock.daysLeft, -1) });
+        }
+      }
+    }
   } catch {
     // A record the shared rules cannot read is unknown, never usable; it must not hide the rest.
     return { status: 'unknown', reason: 'unreadable-record', label: 'Record could not be checked - check it in the app before use', daysLeft: null, usable: false };
@@ -165,10 +198,12 @@ export function pantrySafety(record, today) {
   let daysLeft = signal.daysLeft == null ? null : signal.daysLeft;
   let kind = signal.kind;
   if (nameClock && kind !== 'unknown') {
-    if (nameClock.daysLeft == null || nameClock.daysLeft < 0) {
+    if (nameClock.daysLeft == null || nameClock.daysLeft < 0 || nameClock.unsafeBeforeFreeze || nameClock.refrozenAfterQuickThaw || nameClock.unsafeStorage) {
       if (kind !== 'expired' || !signal.safety) {
         signal = Object.assign({}, signal, {
-          safety: nameClock.daysLeft == null ? 'unknown-date' : 'past-limit',
+          safety: nameClock.unsafeBeforeFreeze ? 'unsafe-before-freeze'
+            : (nameClock.refrozenAfterQuickThaw ? 'refrozen-after-quick-thaw'
+              : (nameClock.unsafeStorage ? 'unsafe-storage' : (nameClock.daysLeft == null ? 'unknown-date' : 'past-limit'))),
           limitDays: nameClock.limitDays,
           safetyClass: nameClock.safetyClass
         });
@@ -204,6 +239,16 @@ export function pantrySafety(record, today) {
     if (signal.safety === 'unknown-date') {
       reason = 'no-bought-date';
       label = 'No bought date - add it before use';
+    } else if (signal.safety === 'unsafe-before-freeze') {
+      reason = 'unsafe-before-freeze';
+      label = 'Used up its safe fridge time before it was frozen - do not use (' + signal.safetyClass + ', ' + signal.limitDays + '-day limit)';
+    } else if (signal.safety === 'refrozen-after-quick-thaw') {
+      reason = 'refrozen-after-quick-thaw';
+      label = 'Refrozen raw after a cold-water or microwave thaw - do not use (' + signal.safetyClass + ', ' + signal.limitDays + '-day limit)';
+    } else if (signal.safety === 'unsafe-storage') {
+      reason = 'unsafe-storage';
+      label = 'Kept on the counter after storage history was recorded - raw meat, poultry, fish or cooked food is not safe there; do not use (' +
+        signal.safetyClass + ', ' + signal.limitDays + '-day limit)';
     } else if (signal.safety === 'past-limit') {
       reason = 'past-safety-limit';
       label = 'Past safe fridge time - do not use (' + signal.safetyClass + ', ' + signal.limitDays + '-day limit)';
@@ -225,6 +270,7 @@ export function pantrySafety(record, today) {
     label = daysLeft == null ? 'No date recorded' : daysLeft + 'd left';
   }
   const usable = available === true && status !== 'expired' && status !== 'unknown';
+  if (history && status !== 'unknown') label = label + historyNote(history);
   if (!usable && status === 'check') {
     // Past its estimate AND out of stock: keep the app's warning wording, add the stock state.
     label = label + ' (out of stock)';
@@ -234,6 +280,22 @@ export function pantrySafety(record, today) {
     label = 'Out of stock';
   }
   return { status, reason, label, daysLeft, usable };
+}
+
+// D-094: why a fridge lot with storage history has the days it has. TASK-103 review 4 (should-fix 3):
+// a read made stricter by days before the day the history counts from (its bought date was moved
+// earlier in the app) says so, as a conflicting one does.
+function historyNote(history) {
+  const since = new Date(history.sinceDay * 86400000).toISOString().slice(0, 10);
+  if (history.quickThaw) {
+    return ' (thawed by ' + (history.thawMethod === 'microwave' ? 'microwave' : 'cold water') + ' on ' + since +
+      ': cook it that day, never refreeze it raw)';
+  }
+  return ' (in the fridge since ' + since + ' after ' + history.fridgeDaysUsed + ' fridge day' +
+    (history.fridgeDaysUsed === 1 ? '' : 's') + ' before freezing' +
+    (history.conflict ? '; its bought date is later than its storage history, so the stricter count is used' : '') +
+    (history.uncountedDays > 0 ? '; its bought date was moved ' + history.uncountedDays + ' day' + (history.uncountedDays === 1 ? '' : 's') +
+      ' earlier than its storage history counts from, and those days are counted as fridge days until the user says how many were' : '') + ')';
 }
 
 // "Fridge" (any case, surrounding spaces) is the fridge for the safety verdict only; nothing else is
@@ -392,7 +454,7 @@ export function setQuantity(pantry, { ingredientId, quantity, unit }) {
   if (index === -1) throw new NotFoundError('No pantry record with ingredientId "' + ingredientId + '".');
 
   const next = pantry.slice();
-  const updated = Object.assign({}, next[index], { quantity, updatedAt: new Date().toISOString() });
+  const updated = stampWrite(next[index], Object.assign({}, next[index], { quantity }), new Date().toISOString());
   if (unit != null) updated.unit = unit;
   next[index] = updated;
   return { pantry: next, item: toInventoryItem(updated), unchanged: false };
@@ -540,7 +602,7 @@ export function setStockLevel(pantry, { ingredientId, level, makeStaple }, today
   if (!converted && record.stockLevel === level) {
     return { pantry, item: toInventoryItem(record), previousLevel, level, converted: false, unchanged: true };
   }
-  const updated = Object.assign({}, record, { stockLevel: level, updatedAt: new Date().toISOString() });
+  const updated = stampWrite(record, Object.assign({}, record, { stockLevel: level }), new Date().toISOString());
   if (converted) {
     updated.staple = true;
     // Review should-fix 3: a stray non-positive count on a presence item would read as "full with
@@ -617,7 +679,7 @@ export function markOutOfStock(pantry, deletionsPantry, { ingredientId }) {
       return { pantry, deletionsPantry, item: toInventoryItem(record), unchanged: true, removed: false };
     }
     const next = pantry.slice();
-    const updated = Object.assign({}, record, { stockLevel: 'empty', updatedAt: new Date().toISOString() });
+    const updated = stampWrite(record, Object.assign({}, record, { stockLevel: 'empty' }), new Date().toISOString());
     next[index] = updated;
     return { pantry: next, deletionsPantry, item: toInventoryItem(updated), unchanged: false, removed: false };
   }
@@ -641,7 +703,7 @@ export function markInStock(pantry, { ingredientId }) {
     return { pantry, item: toInventoryItem(record), unchanged: true };
   }
   const next = pantry.slice();
-  const updated = Object.assign({}, record, { stockLevel: 'full', updatedAt: new Date().toISOString() });
+  const updated = stampWrite(record, Object.assign({}, record, { stockLevel: 'full' }), new Date().toISOString());
   // Same as set_stock_level full (and the app's syncStapleToGrocery): a restocked staple must be
   // able to reach Shop again when it next runs low (TASK-098 re-review should-fix 1).
   delete updated.suggestDismissed;
@@ -696,10 +758,9 @@ export function consumeStock(pantry, deletionsPantry, { ingredientId, quantity, 
   }
 
   const next = pantry.slice();
-  const updated = Object.assign({}, record, {
-    quantity: record.quantity - amount,
-    updatedAt: new Date().toISOString()
-  });
+  const updated = stampWrite(record, Object.assign({}, record, {
+    quantity: record.quantity - amount
+  }), new Date().toISOString());
   next[index] = updated;
   return {
     pantry: next,
@@ -830,10 +891,9 @@ export function addStock(pantry, deletionsPantry, { ingredientId, quantity, expe
   }
 
   const next = pantry.slice();
-  const updated = Object.assign({}, record, {
-    quantity: exactTotal,
-    updatedAt: new Date().toISOString()
-  });
+  const updated = stampWrite(record, Object.assign({}, record, {
+    quantity: exactTotal
+  }), new Date().toISOString());
   if (classification === 'staple') {
     updated.stockLevel = 'full';
     delete updated.suggestDismissed;

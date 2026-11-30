@@ -10,6 +10,8 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/food-safety-parity.json'), 'utf8'));
+// TASK-103 (D-094): storage-history cases (fridgeDaysUsed / fridgeSince / frozenOn / thawMethod).
+const historyFixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/food-safety-parity-history.json'), 'utf8'));
 
 const SHARED_FUNCTIONS = ['categoryShelfLife', 'stockIngredientEntry', 'stockFoodClass', 'stockCalendarDay',
   'daysLeftFrom', 'pantryDaysLeft', 'pantryFridgeSafety', 'pantryDateSignal', 'pantryLotAvailable',
@@ -107,4 +109,28 @@ test('index.html loads the shared rules before app.js and the offline cache incl
   expect(staticList).not.toBeNull();
   const files = JSON.parse(staticList[1].replace(/'/g, '"'));
   expect(files).toEqual(expect.arrayContaining(['./shared/readyFoodContract.js', './shared/foodSafety.js', './app.js']));
+});
+
+test('TASK-103: storage-history cases give the fixture verdict through the app names and the shared module in the browser', async ({ page }) => {
+  await openApp(page);
+  for (const today of historyFixture.todays) {
+    await page.clock.setFixedTime(new Date(today + 'T12:00:00'));
+    const results = await page.evaluate(({ cases, today }) => {
+      if (todayISO() !== today) throw new Error('clock not fixed: ' + todayISO());
+      const appApi = { stockFoodClass, isStaple, pantryDaysLeft, pantryFridgeSafety, pantryDateSignal,
+        pantryLotAvailable, cookedShelfLife, cookedDateSignal, stockCalendarDay, categoryShelfLife, daysLeftFrom };
+      return cases.map((testCase) => ({
+        // The app's own global names (its todayISO() and inferStorage()), as the Kitchen card reads a chat-thawed lot.
+        app: FoodSafetyParity.evaluateCase(appApi, testCase, today),
+        // The shared module with the app's storage hook, and with none (the Worker's path).
+        appStorage: FoodSafetyParity.evaluateCase(MealPrepFoodSafety, testCase, today, inferStorage),
+        shared: FoodSafetyParity.evaluateCase(MealPrepFoodSafety, testCase, today)
+      }));
+    }, { cases: historyFixture.cases, today });
+    historyFixture.cases.forEach((testCase, i) => {
+      expect(results[i].app, `${testCase.id} @ ${today} (app names)`).toEqual(testCase.expected[today]);
+      expect(results[i].appStorage, `${testCase.id} @ ${today} (app storage)`).toEqual(testCase.expected[today]);
+      expect(results[i].shared, `${testCase.id} @ ${today} (default storage)`).toEqual(testCase.expected[today]);
+    });
+  }
 });
