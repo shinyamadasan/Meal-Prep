@@ -36,7 +36,8 @@ const isStockSeed = p => p.isCallExpression() && p.node.callee.name === 'kitchen
 function mutationBypasses() {
   // These helpers implement mutations or their inverses. Check their callers too.
   const helpers = new Set(['push', 'del', 'set', 'removeById', 'dismissShopRow', 'removePlanBatch',
-    'applyTakeOut', 'addShop', 'kitchenRecord', 'stockPurchased', 'unstockBought', 'logCooked']);
+    'applyTakeOut', 'addShop', 'kitchenRecord', 'stockPurchased', 'unstockBought', 'logCooked',
+    'saveBulkAddLine', 'applyBulkPurchase']);
   const arrayWrites = new Set(['push', 'pop', 'splice', 'shift', 'unshift', 'sort', 'reverse', 'fill', 'copyWithin']);
   const bypasses = [];
   const insideCommit = p => p.findParent(parent => parent.isFunction() &&
@@ -77,7 +78,7 @@ function readyBypasses() {
   const allowed = new Map(Object.entries({
     readyStock: 1, attention: 1, listFor: 1, lotKind: 1,
     madeSheet: 1, readySheet: 1, classifyFood: 1, eat: 2, move: 1,
-    applyTakeOut: 1, refreshTakeOut: 1, kitchenRecord: 1, unstockBought: 1,
+    applyTakeOut: 1, refreshTakeOut: 1, kitchenRecord: 1, unstockBought: 1, saveBulkAddLine: 1,
     toss: 2, keep: 1, 'mark-out': 1, 'not-anymore-confirm': 1, 'remove-expired-confirm': 1
   }));
   const bypasses = [];
@@ -190,6 +191,9 @@ function checkInvariants() {
       const expected = classifyFood(lot.name, { ...lot.classificationInputs, purchaseDate: lot.purchaseDate });
       must(expected.kind === kind, `${label} belongs in ${expected.kind}`);
       must(lot.foodType === expected.foodType, `${label} has class ${lot.foodType}, expected ${expected.foodType}`);
+      if (lot.shelfLifeDays != null) {
+        must(lot.shelfLifeDays === ingredientShelfLife(lot.name, lot.category), `${label} has the wrong bulk purchase shelf life`);
+      }
       if (kind === 'ing') {
         must(lot.prepared === (expected.preparation === 'prepared-raw'), `${label} has wrong preparation`);
         must(lot.fridgeLimit === expected.fridgeLimit && lot.sourceName === expected.sourceName, `${label} has wrong source class or limit`);
@@ -1301,10 +1305,15 @@ function measure() {
       }
     });
 
-    const addKitchen = async line => {
+    const addKitchen = async (line, { storage, expiry } = {}) => {
       await nav('Kitchen').click();
       await btn('+ Add').click();
       await page.getByLabel('One item per line. Amount and date are optional.').fill(line);
+      if (storage || expiry) {
+        await sheet.getByText('Storage and shared use-by', { exact: true }).click();
+        if (storage) await sheet.getByLabel('Storage for all lines').selectOption(storage);
+        if (expiry) await sheet.getByLabel('Printed use-by for lines without a date').fill(expiry);
+      }
       await btn('Add to Kitchen').click();
     };
     await job('39 Source picker includes Chicken thigh added through Kitchen', 0, async () => {
@@ -1447,6 +1456,8 @@ function measure() {
         if (!value || typeof value !== 'object') return;
         for (const [key, child] of Object.entries(value)) {
           const field = path + '.' + key;
+          // Bulk Add stores the catalog's fixed duration alongside its bought day.
+          if (key === 'shelfLifeDays' && /^S\.(ing|ready)\.\d+$/.test(path) && Number.isInteger(child)) continue;
           if (/days|^(ago|kept|fridgeLife|freezerLife)$/i.test(key)) found.push(field);
           walk(child, field);
         }
@@ -1914,8 +1925,11 @@ function measure() {
       const failures = await page.evaluate(async () => {
         const failures = [];
         for (const entry of ['add-sheet', 'bought-other', 'bought']) {
-          closeSheet(); S = freshState(); commit();
           const expected = [['Pechay', 'Fridge', 3], ['Bacon', 'Fridge', 7], ['Mixed Berries', 'Freezer', 365]];
+          closeSheet(); S = freshState();
+          // These checks exercise creation. An existing Pechay lot would make the bare line a skip.
+          S.ing = S.ing.filter(lot => !expected.some(([name]) => sameStockName(lot.name, name)));
+          commit();
           if (entry === 'bought') {
             for (const [name] of expected) {
               S.shop.push({ id: 'test-purchase', name, src: 'manual', amt: 1, unit: 'g' });
@@ -2108,6 +2122,7 @@ function measure() {
 
     await job('65 Kitchen Add follows Bulk Add names, quantities and expiry syntax', 0, async () => {
       await reset();
+      await page.evaluate(() => commit(() => { S.ing = []; }));
       const lines = ['Formula 26 exp:2026-12-15', 'Chicken thigh 1 kg exp:2026-12-15', 'cucumber', 'Bacon exp:tomorrow'];
       const expected = await page.evaluate(lines => parseKitchenAddLines(lines).map(item =>
         [item.status, item.name, item.qty, item.unit || '', item.expiry || null]), lines);
@@ -2122,7 +2137,8 @@ function measure() {
       await addKitchen(lines.join('\n'));
       const added = await page.evaluate(count => S.ing.slice(count).map(lot =>
         [lot.name, lot.amt, lot.unit, lot.useBy || null, lot.printed]), count);
-      const want = expected.map(([, name, qty, unit, expiry]) => [name, qty, unit, expiry, Boolean(expiry)]);
+      const want = expected.map(([, name, qty, unit, expiry]) =>
+        [name, qty, name === 'cucumber' ? 'pieces' : unit, expiry, Boolean(expiry)]);
       if (JSON.stringify(added) !== JSON.stringify(want)) throw new Error('Kitchen Add differs from Bulk Add parsing: ' + JSON.stringify(added));
     });
 
@@ -2140,6 +2156,175 @@ function measure() {
         await expectText(sheet, /Printed use-by: 15 Dec 2026\./);
       } finally {
         await closeSheet();
+        await restoreClock();
+      }
+    });
+
+    await job('67 Kitchen Add save outcomes match app Bulk Add', 0, async () => {
+      // Harvested from origin/main confirmBulkAdd() at f8fe25ad; see AUDIT §8.
+      // Columns: name, quantity, unit, storage, category, bought date, shelf life,
+      // printed date, date mode, staple and stock level (missing fields become null).
+      const cases = [
+        {
+          label: "repeat measured and quantity-less",
+          steps: [
+            "Zucchini 2 pcs",
+            {"text":"Zucchini 3 pcs","day":30},
+            "Zucchini",
+          ],
+          rows: [
+            ["Zucchini", 5, "pcs", "fridge", "", "2026-11-29", 7, null, null, null, null],
+          ],
+          messages: ["1 item added.", "1 stock item updated.", "1 already in pantry."]
+        },
+        {
+          label: "incompatible units and finding the right lot",
+          steps: ["Zucchini 500 g", "Zucchini 1 kg", "Zucchini 250 G"],
+          rows: [
+            ["Zucchini", 750, "g", "fridge", "", "2026-11-29", 7, null, null, null, null],
+            ["Zucchini", 1, "kg", "fridge", "", "2026-11-29", 7, null, null, null, null],
+          ],
+          messages: ["1 item added.", "1 item added.", "1 stock item updated."]
+        },
+        {
+          label: "different printed dates and finding an undated lot",
+          steps: [
+            "Eggs 2 pcs exp:2026-12-03",
+            "Eggs 3 pcs Dec 5 2026",
+            "Eggs 4 pcs",
+            "Eggs 1 pcs",
+            "Eggs 6 pcs exp:2026-12-10",
+          ],
+          rows: [
+            ["Eggs", 2, "pcs", "fridge", "Protein", "2026-11-29", 35, "2026-12-03", "expiry", false, null],
+            ["Eggs", 3, "pcs", "fridge", "Protein", "2026-11-29", 35, "2026-12-05", "expiry", false, null],
+            ["Eggs", 5, "pcs", "fridge", "Protein", "2026-11-29", 35, null, null, false, null],
+            ["Eggs", 6, "pcs", "fridge", "Protein", "2026-11-29", 35, "2026-12-10", "expiry", false, null],
+          ],
+          messages: ["1 item added.", "1 item added.", "1 item added.", "1 stock item updated.", "1 item added."]
+        },
+        {
+          label: "explicit storage differs but automatic storage can top up",
+          steps: [
+            {"text":"Zucchini 2 pcs","storage":"freezer"},
+            "Zucchini 3 pcs",
+            {"text":"Zucchini 4 pcs","storage":"fridge"},
+            {"text":"Zucchini 1 pcs","storage":"fridge"},
+          ],
+          rows: [
+            ["Zucchini", 5, "pcs", "freezer", "", "2026-11-29", 7, null, null, null, null],
+            ["Zucchini", 5, "pcs", "fridge", "", "2026-11-29", 7, null, null, null, null],
+          ],
+          messages: ["1 item added.", "1 stock item updated.", "1 item added.", "1 stock item updated."]
+        },
+        {
+          label: "case matches but a plural alias stays separate",
+          steps: ["Eggs 2 pcs", "eGGS 3 pcs", "Egg 1 pcs"],
+          rows: [
+            ["Eggs", 5, "pcs", "fridge", "Protein", "2026-11-29", 35, null, null, false, null],
+            ["Egg", 1, "pcs", "fridge", "Protein", "2026-11-29", 3, null, null, false, null],
+          ],
+          messages: ["1 item added.", "1 stock item updated.", "1 item added."]
+        },
+        {
+          label: "untracked existing amount stays untracked",
+          steps: ["Zucchini", "Zucchini 2 pcs", "Zucchini, 0, pcs"],
+          rows: [
+            ["Zucchini", null, "", "fridge", "", "2026-11-29", 7, null, null, null, null],
+            ["Zucchini", 2, "pcs", "fridge", "", "2026-11-29", 7, null, null, null, null],
+          ],
+          messages: ["1 item added.", "1 item added.", "1 already in pantry."]
+        },
+        {
+          label: "blank unit adopts unit and rounds the sum",
+          steps: ["Zucchini, 1.115", "Zucchini 2.444 g"],
+          rows: [
+            ["Zucchini", 3.56, "g", "fridge", "", "2026-11-29", 7, null, null, null, null],
+          ],
+          messages: ["1 item added.", "1 stock item updated."]
+        },
+        {
+          label: "old estimate remains attached to the old row",
+          steps: [
+            {"text":"Pechay 1 bunch","day":20},
+            "Pechay 2 bunch",
+          ],
+          rows: [
+            ["Pechay", 1, "bunch", "fridge", "Vegetable", "2026-11-20", 3, null, null, false, null],
+            ["Pechay", 2, "bunch", "fridge", "Vegetable", "2026-11-29", 3, null, null, false, null],
+          ],
+          messages: ["1 item added.", "1 item added."]
+        },
+        {
+          label: "shared expiry is the weakest source",
+          steps: [
+            {"text":"Pechay 1 bunch\nEggs 2 pcs Dec 5 2026\nEgg 1 pc Dec 5 2026 exp:2026-12-06","expiry":"2026-12-04"},
+          ],
+          rows: [
+            ["Pechay", 1, "bunch", "fridge", "Vegetable", "2026-11-29", 3, "2026-12-04", "expiry", false, null],
+            ["Eggs", 2, "pcs", "fridge", "Protein", "2026-11-29", 35, "2026-12-05", "expiry", false, null],
+            ["Egg", 1, "pc", "fridge", "Protein", "2026-11-29", 3, "2026-12-06", "expiry", false, null],
+          ],
+          messages: ["3 items added."]
+        },
+        {
+          label: "catalog alias sets category, unit and staple",
+          steps: ["Pork chops, 2", "itlog, 3", "Garlic", "Garlic"],
+          rows: [
+            ["Pork chops", 2, "kg", "fridge", "Protein", "2026-11-29", 3, null, null, false, null],
+            ["itlog", 3, "pieces", "fridge", "Protein", "2026-11-29", 3, null, null, false, null],
+            ["Garlic", null, "g", "counter", "Vegetable", "2026-11-29", 7, null, null, true, "full"],
+          ],
+          messages: ["1 item added.", "1 item added.", "1 item added.", "1 stock item updated."]
+        },
+        {
+          label: "earlier lines in one submission participate in merges",
+          steps: ["Zucchini 2 pcs\nZucchini 3 pcs\nZucchini"],
+          rows: [
+            ["Zucchini", 5, "pcs", "fridge", "", "2026-11-29", 7, null, null, null, null],
+          ],
+          messages: ["1 item added · 1 stock item updated · 1 already in pantry."]
+        }
+      ];
+      const snapshot = () => page.evaluate(() => S.ing.map(lot => [
+        lot.name, lot.amt, lot.unit, { Fridge: 'fridge', Freezer: 'freezer', Pantry: 'counter' }[lot.storage],
+        lot.category, lot.purchaseDate, lot.shelfLifeDays, lot.useBy, lot.printed ? 'expiry' : null,
+        lot.staple, lot.level === 'Full' ? 'full' : null
+      ]));
+      const records = () => page.evaluate(() => S.ing);
+      const setDay = day => page.clock.setFixedTime(new Date(2026, 10, day, 12));
+      try {
+        for (const { label, steps, rows, messages } of cases) {
+          await setDay(29);
+          await reset();
+          await page.evaluate(() => commit(() => { S.ing = []; }));
+          let before;
+          for (const [i, step] of steps.entries()) {
+            const { text, day = 29, ...options } = typeof step === 'string' ? { text: step } : step;
+            await setDay(day);
+            before = await records();
+            await addKitchen(text, options);
+            if (await sheet.evaluate(el => el.classList.contains('open'))) throw new Error(label + ': valid line remained open');
+            const message = await toastText();
+            if (message !== messages[i]) throw new Error(label + ': unexpected summary ' + message);
+            const after = await records();
+            if (message === '1 already in pantry.' && JSON.stringify(after) !== JSON.stringify(before)) {
+              throw new Error(label + ': skip changed a record');
+            }
+            if (message === '1 stock item updated.' && after.some((row, j) => row.id !== before[j]?.id)) {
+              throw new Error(label + ': top-up changed row identity');
+            }
+          }
+          const actual = await snapshot();
+          if (JSON.stringify(actual) !== JSON.stringify(rows)) throw new Error(label + ': ' + JSON.stringify(actual));
+          if (messages.at(-1) === '1 stock item updated.') {
+            await btn('Undo').click();
+            if (JSON.stringify(await records()) !== JSON.stringify(before)) throw new Error(label + ': Undo did not restore the row');
+          }
+        }
+      } finally {
+        await closeSheet();
+        await reset();
         await restoreClock();
       }
     });

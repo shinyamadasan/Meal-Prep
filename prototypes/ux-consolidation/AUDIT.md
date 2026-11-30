@@ -47,7 +47,7 @@ Other observations:
 ## 2. Everyday jobs: current app vs prototype
 
 Taps exclude typing. "Before" is measured or traced on `origin/main`. "After" is the prototype
-self-test (Playwright clicks by visible label, as a first-time user). All 66 jobs pass at 390×844 and
+self-test (Playwright clicks by visible label, as a first-time user). All 67 jobs pass at 390×844 and
 360×780 in light and dark, with zero console errors, network requests or horizontal overflow. See §8
 for the full results and §§9–10 for the data-semantics review.
 
@@ -178,10 +178,36 @@ never editing.
 
 ## 5. Risks
 
-Kitchen Add's `parseKitchenAddLines()` copies the line parsing from
-`confirmBulkAdd()` in `origin/main:app.js` (`f8fe25ad`) verbatim. It uses the app's
-`isRealCalendarDate()`, `parseTrailingDate()`, `expandYear()`, and `looksLikeAmbiguousDate()`
-helpers. The wrapper returns parsed fields or the app's correction message for each line.
+Kitchen Add and **Bought something else?** use the same `confirmBulkAdd()` rules from
+`origin/main:app.js` (`f8fe25ad`). `parseKitchenAddLines()` uses the app's calendar and trailing-date
+helpers and passes each parsed line to the save phase in input order. `saveBulkAddLine()` uses the
+app's catalog alias lookup, category and storage defaults, positive quantity and unit defaults,
+case-insensitive exact-name lookup, first compatible target, and added, merged and skipped outcomes.
+`buildBulkAddSummary()` and the correction notes use the app's wording. The catalog projection
+carries `unit` and `isStaple` for all 164 app entries alongside the previously copied stock fields.
+
+The prototype adapts the save path in these places.
+
+- The sheet receives shared storage and expiry in **Storage and shared use-by**. The parser returns
+  data and the save phase handles each line within `commit()`. The template uses the app's four
+  outcome counts, displays notes inline for attention cases, and keeps the prototype's Undo toast
+  for successful writes in mixed submissions.
+- `kitchenRecord()` creates the row with a prototype ID and maps storage to Pantry, Fridge or
+  Freezer, maps quantity and unit to `amt` and `unit`, and represents `dateMode: 'expiry'` with
+  `printed` and `useBy`. `localISO()` supplies the bought day. The row carries the app's category
+  and shelf-life days and the factory projects those days into `estimatedBy` for raw purchases.
+  Initial staple levels use the prototype's Out display for the app's unset level. Inferred
+  staples are materialized for the prototype's stock controls.
+- `canMergeBulkPurchaseInto()` uses the app's printed-date, unit, storage and expired-estimate gates.
+  For seed or older prototype lots the estimate can be stored directly, or reconstructed from
+  the bought day and category. Ready purchases use `portions`, `portionUnit` and `cookedDate`.
+  Candidate Ready lots are restricted to purchases that carry Bulk Add's shelf-life metadata.
+- `applyBulkPurchase()` updates quantity, unit, or the staple level in place and stamps `updatedAt`
+  through `set()` so Undo can restore the fields and preserve the original purchase date and ID.
+  The prototype represents a restocked staple as Full. `commit()` derives Shop and renders from
+  the in-memory state. The prototype's matching Shop-row cleanup runs for successful purchases
+  and preserves a Low restock row when another same-name staple remains Low or Out. The prototype
+  has no `suggestDismissed` flag or app grocery receipts to update for this path.
 
 1. **Scope freeze and approval.** D-090 freezes application feature scope. This needs a new owner-approved proposal (PROP) before any task is written.
 2. **Data integrity (red zone).** "We're out of…", "I cooked this", prepped ingredients and Undo all touch `pantry` / `cookedMeals` / `preparedFlavors` and the tombstone machinery. They must reuse `correctKitchenStock()`, `markRecipeCooked()`/`_doMarkCooked()`, `savePreparedFlavor()` and `saveData()`, never new write paths. Undo must restore through the same paths, or deletions can resurrect. These tasks land `approved` (held), not auto-merged.
@@ -259,12 +285,33 @@ The runner exits with status 1 when any job fails.
 An optional second argument gives the directory for screenshots. The preparation-state check also
 inspected Kitchen › Ready and the marinated chicken sheet at 390px.
 
+Job 67 pins 11 input sequences from a Node `vm` scratch harness against
+`f8fe25adbed7445a0f2e66c4b4ed0c26a71df628:app.js` (`origin/main`). The harness used `git show`
+and copied the top-level declarations for `confirmBulkAdd()`, `buildBulkAddSummary()`, its parsing,
+stock, date and inference helpers, `INGREDIENT_DB`, and `PANTRY_KNOWLEDGE` unchanged into the VM.
+Each sequence started with empty `AppState.pantry` and `AppState.groceryList`. The harness stubbed
+the textarea, storage, date and warnings elements via `document.getElementById`, captured
+`showSuccessMessage()`, and stubbed persistence, render and modal-close effects. A fixed local
+noon on 29 Nov 2026 (or the day in the step) controlled the app's actual `Date` calls. The harness
+called `confirmBulkAdd()` once per submission and serialized the resulting ordered pantry rows and
+summary messages. Job 67 embeds those outputs literally and compares them with actual Kitchen Add
+submissions, then checks skipped records stay intact, merges preserve identity, and Undo restores
+the previous record. The sequences cover measured repeats, missing amounts, unit compatibility,
+both directions of the printed-date gate, explicit versus inferred storage, case and plural
+names, expired estimates, shared date precedence, catalog defaults and staple restock, and
+repeated lines within one submission.
+
+The re-review 9 matrix ran the four configurations in separate Chromium processes and combined
+the runner's per-configuration JSON. Job 44 checks the catalog's fixed `shelfLifeDays` duration
+alongside the absolute bought date and still rejects stored relative countdowns. Jobs 54 and 65
+start with no matching rows so they measure fresh creation and the app's unit defaults.
+
 | Config | Jobs | Console errors | Network requests | Horizontal scroll |
 |---|---|---|---|---|
-| 390×844 light | 66/66 pass | 0 | 0 | none |
-| 390×844 dark | 66/66 pass | 0 | 0 | none |
-| 360×780 light | 66/66 pass | 0 | 0 | none |
-| 360×780 dark | 66/66 pass | 0 | 0 | none |
+| 390×844 light | 67/67 pass | 0 | 0 | none |
+| 390×844 dark | 67/67 pass | 0 | 0 | none |
+| 360×780 light | 67/67 pass | 0 | 0 | none |
+| 360×780 dark | 67/67 pass | 0 | 0 | none |
 
 The jobs are the 8 everyday jobs in §2, plus: (9) Flavor authoring (empty-name error, add, edit,
 delete, Undo, Freezer-friendly filter, starter prompt that never re-offers a deleted starter and
@@ -382,6 +429,10 @@ The re-review 8 local app suite (`npm run test:local`) used free port 47813. It 
 and reproduced the two re-review 6 failures in `release-hardening.spec.js` and
 `tombstone-namespace.spec.js`.
 
+The re-review 9 `npm test` run used free port 47813. It passed 903 tests and reproduced the same
+two failures, the imported expiry-plan handler in `release-hardening.spec.js` and the Firestore
+tombstone round trip in `tombstone-namespace.spec.js`.
+
 Jobs 2, 3, 4, 6, 10 and 11 also gained checks for the second-review fixes: the cook sheet's deductions
 (tuna 2 → 1 can, cooked rice 3 → 2 cups, untracked Cucumber unticked and still in Kitchen afterwards,
 Soy sauce listed as a staple that is not deducted); picker search, Low effort and View; the live prep-day
@@ -395,9 +446,9 @@ held to 4.5:1, with no large-text allowance):
 
 | Config | Text samples | Lowest text ratio | Text < 4.5 |
 |---|---|---|---|
-| 390×844 light | 2,874 | 4.65 (primary button text) | 0 |
-| 390×844 dark | 2,874 | 4.80 (recipe initial tile) | 0 |
-| 360×780 light | 2,823 | 4.65 | 0 |
+| 390×844 light | 2,872 | 4.65 (primary button text) | 0 |
+| 390×844 dark | 2,872 | 4.80 (recipe initial tile) | 0 |
+| 360×780 light | 2,821 | 4.65 | 0 |
 | 360×780 dark | 2,823 | 4.80 | 0 |
 
 **Non-text UI contrast** (WCAG 1.4.11, held to 3:1). The self-test now measures five kinds of element.
@@ -410,13 +461,13 @@ and **badge** are as before.
 
 | Kind | Samples (390 light) | Lowest, light | Lowest, dark | Before this round (light / dark) |
 |---|---|---|---|---|
-| Focus ring | 1,495 | 6.88 | 5.07 | 1.48 / 2.01 (45% alpha green) |
+| Focus ring | 1,494 | 6.88 | 5.07 | 1.48 / 2.01 (45% alpha green) |
 | Selected chip fill | 41 | 6.89 | 6.31 | 2.56 / 6.31 |
 | Control border | 65 | 3.88 (search box) | 3.76 (search box) | 1.36 / 1.94 (20% / 22% alpha) |
 | Checkbox | 15 | 6.67 | 6.92 | unchanged |
 | Nav badge | 92 | 6.61 | 5.30 | unchanged |
 
-0 UI samples are below 3:1 in any of the four configs (1,708 / 1,708 / 1,680 / 1,680 samples). The
+0 UI samples are below 3:1 in any of the four configs (1,707 / 1,707 / 1,679 / 1,680 samples). The
 360px runs give the same lowest values.
 
 Token changes behind this (prototype only; production `style.css` is untouched):
@@ -444,9 +495,9 @@ checkbox label):
 
 | Config | Targets measured | Smallest | Below 44 px |
 |---|---|---|---|
-| 390×844 light | 1,495 | 44×44 (icon buttons) | 0 |
-| 390×844 dark | 1,495 | 44×44 | 0 |
-| 360×780 light | 1,469 | 44×44 | 0 |
+| 390×844 light | 1,494 | 44×44 (icon buttons) | 0 |
+| 390×844 dark | 1,494 | 44×44 | 0 |
+| 360×780 light | 1,468 | 44×44 | 0 |
 | 360×780 dark | 1,469 | 44×44 | 0 |
 
 `.btn.sm`, mode, method and flavor-filter chips, the stock-level chip (`.lvl`, min 60×44), steppers,
@@ -665,3 +716,14 @@ or supplied use-by.
   **Use soon** with **2d left**. The item detail shows the 1 Dec safety deadline and the
   entered 15 Dec printed use-by. The app's `pantryDateSignal()` assigns no attention tier yet
   for this lot. Job 66 verifies the Review badge and both dates in the detail.
+
+**Re-review 9 of `b6f2919`**
+
+- **Deliberate difference.** The prototype keeps preparation classification for purchased food.
+  Cooked purchases go into Ready and prepared-raw purchases retain their classification and fridge
+  clock. The app's Bulk Add places every purchase in pantry. The prototype applies the app's
+  merge rules to its projected purchase records and keeps other Ready batches separate.
+- **Deliberate difference.** The prototype keeps Undo and the Shop shortcut. Adding or merging a
+  purchase can clear the first matching Shop row. The app leaves ordinary
+  grocery rows in place and syncs staple restock suggestions on a staple merge. The prototype also
+  offers Undo when a valid purchase succeeds alongside a line that remains in the correction form.

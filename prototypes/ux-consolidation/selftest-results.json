@@ -67,19 +67,20 @@
       "PASS 63 Kitchen Add keeps rejected dates editable and adds valid lines",
       "PASS 64 Kitchen Add accepts trailing Bulk Add dates and gives exp precedence",
       "PASS 65 Kitchen Add follows Bulk Add names, quantities and expiry syntax",
-      "PASS 66 Chicken Review leads with fridge safety and detail shows the printed use-by"
+      "PASS 66 Chicken Review leads with fridge safety and detail shows the printed use-by",
+      "PASS 67 Kitchen Add save outcomes match app Bulk Add"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2874,
+    "textSamples": 2872,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat 1\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1708,
+    "uiSamples": 1707,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -98,7 +99,7 @@
         }
       },
       "focus": {
-        "samples": 1495,
+        "samples": 1494,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -134,7 +135,7 @@
         }
       }
     },
-    "tapSamples": 1495,
+    "tapSamples": 1494,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -211,19 +212,20 @@
       "PASS 63 Kitchen Add keeps rejected dates editable and adds valid lines",
       "PASS 64 Kitchen Add accepts trailing Bulk Add dates and gives exp precedence",
       "PASS 65 Kitchen Add follows Bulk Add names, quantities and expiry syntax",
-      "PASS 66 Chicken Review leads with fridge safety and detail shows the printed use-by"
+      "PASS 66 Chicken Review leads with fridge safety and detail shows the printed use-by",
+      "PASS 67 Kitchen Add save outcomes match app Bulk Add"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2874,
+    "textSamples": 2872,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
       "ratio": 4.8,
       "at": "home"
     },
-    "uiSamples": 1708,
+    "uiSamples": 1707,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -242,7 +244,7 @@
         }
       },
       "focus": {
-        "samples": 1495,
+        "samples": 1494,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -278,7 +280,7 @@
         }
       }
     },
-    "tapSamples": 1495,
+    "tapSamples": 1494,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -355,19 +357,20 @@
       "PASS 63 Kitchen Add keeps rejected dates editable and adds valid lines",
       "PASS 64 Kitchen Add accepts trailing Bulk Add dates and gives exp precedence",
       "PASS 65 Kitchen Add follows Bulk Add names, quantities and expiry syntax",
-      "PASS 66 Chicken Review leads with fridge safety and detail shows the printed use-by"
+      "PASS 66 Chicken Review leads with fridge safety and detail shows the printed use-by",
+      "PASS 67 Kitchen Add save outcomes match app Bulk Add"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2823,
+    "textSamples": 2821,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat 1\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1680,
+    "uiSamples": 1679,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -386,7 +389,7 @@
         }
       },
       "focus": {
-        "samples": 1469,
+        "samples": 1468,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -422,7 +425,7 @@
         }
       }
     },
-    "tapSamples": 1469,
+    "tapSamples": 1468,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -499,7 +502,8 @@
       "PASS 63 Kitchen Add keeps rejected dates editable and adds valid lines",
       "PASS 64 Kitchen Add accepts trailing Bulk Add dates and gives exp precedence",
       "PASS 65 Kitchen Add follows Bulk Add names, quantities and expiry syntax",
-      "PASS 66 Chicken Review leads with fridge safety and detail shows the printed use-by"
+      "PASS 66 Chicken Review leads with fridge safety and detail shows the printed use-by",
+      "PASS 67 Kitchen Add save outcomes match app Bulk Add"
     ],
     "consoleErrors": [],
     "networkRequests": [],

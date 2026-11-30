@@ -698,172 +698,172 @@ function stockCalendarDay(value) {
   return (dateOnly ? date.getTime() : Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())) / dayMs;
 }
 
-// Stock lookup fields from INGREDIENT_DB and PANTRY_KNOWLEDGE in origin/main:app.js (89072267).
+// Stock lookup fields from INGREDIENT_DB and PANTRY_KNOWLEDGE in origin/main:app.js (f8fe25ad).
 const INGREDIENT_DB = [
-  {"name":"Chicken Breast","category":"Protein","aliases":["chicken","manok","raw chicken","chicken fillet"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2},
-  {"name":"Chicken Thigh","category":"Protein","aliases":["chicken thigh","manok","dark meat chicken"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2},
-  {"name":"Chicken Leg","category":"Protein","aliases":["chicken leg","drumstick","chicken drumstick","manok"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2},
-  {"name":"Ground Chicken","category":"Protein","aliases":["ground chicken","minced chicken","chicken giniling"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2},
-  {"name":"Whole Chicken","category":"Protein","aliases":["whole chicken","buong manok","manok"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2},
-  {"name":"Pork Belly (Liempo)","category":"Protein","aliases":["liempo","pork belly","baboy","pork"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3},
-  {"name":"Ground Pork","category":"Protein","aliases":["ground pork","minced pork","pork giniling","giniling na baboy"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2},
-  {"name":"Pork Chop","category":"Protein","aliases":["pork chop","pork chops","baboy"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3},
-  {"name":"Pork Ribs","category":"Protein","aliases":["pork ribs","ribs","baby back ribs","baboy"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3},
-  {"name":"Pork Shoulder","category":"Protein","aliases":["pork shoulder","kasim","baboy","pork kasim"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3},
-  {"name":"Pork Liver","category":"Protein","aliases":["pork liver","liver","atay","atay ng baboy"],"fridgeDays":1,"storage":"fridge","shelfLifeDays":1},
-  {"name":"Ground Beef","category":"Protein","aliases":["ground beef","minced beef","beef giniling","giniling na baka"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2},
-  {"name":"Beef","category":"Protein","aliases":["beef","baka","karne","beef steak"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3},
-  {"name":"Beef Brisket","category":"Protein","aliases":["beef brisket","brisket","baka"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3},
-  {"name":"Beef Sirloin","category":"Protein","aliases":["beef sirloin","sirloin","sirloin steak","baka"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3},
-  {"name":"Shrimp","category":"Protein","aliases":["shrimp","hipon","prawns","sugpo"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2},
-  {"name":"Bangus (Milkfish)","category":"Protein","aliases":["bangus","milkfish","isda"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2},
-  {"name":"Tilapia","category":"Protein","aliases":["tilapia","isda"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2},
-  {"name":"Salmon","category":"Protein","aliases":["salmon","salmon fillet","isda"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2},
-  {"name":"Tuna","category":"Protein","aliases":["tuna","fresh tuna","isda","yellowfin tuna"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2},
-  {"name":"Galunggong","category":"Protein","aliases":["galunggong","round scad","mackerel scad","isda"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2},
-  {"name":"Squid (Pusit)","category":"Protein","aliases":["pusit","squid","calamari","calamares"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2},
-  {"name":"Crab","category":"Protein","aliases":["crab","alimango","alimasag","blue crab"],"fridgeDays":1,"storage":"fridge","shelfLifeDays":1},
-  {"name":"Mussels (Tahong)","category":"Protein","aliases":["tahong","mussels","green mussels"],"fridgeDays":1,"storage":"fridge","shelfLifeDays":1},
-  {"name":"Clams (Halaan)","category":"Protein","aliases":["halaan","clams","tulya","manila clams"],"fridgeDays":1,"storage":"fridge","shelfLifeDays":1},
-  {"name":"Eggs","category":"Protein","aliases":["egg","itlog","eggs","chicken egg"],"fridgeDays":35,"storage":"fridge","shelfLifeDays":35},
-  {"name":"Tofu (Tokwa)","category":"Protein","aliases":["tokwa","tofu","bean curd","firm tofu"],"fridgeDays":5,"storage":"fridge","shelfLifeDays":5},
-  {"name":"Longganisa","category":"Protein","aliases":["longganisa","longanisa","Filipino sausage","sweet sausage"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7},
-  {"name":"Hotdog","category":"Protein","aliases":["hotdog","hot dog","franks","sausage"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7},
-  {"name":"Bacon","category":"Protein","aliases":["bacon","bakon","crispy bacon","streaky bacon"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7},
-  {"name":"Ham","category":"Protein","aliases":["ham","jamon","cooked ham"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7},
-  {"name":"Sardines (Canned)","category":"Protein","aliases":["sardines","canned sardines","ligo","sardinas"],"fridgeDays":null,"storage":"counter","shelfLifeDays":1095},
-  {"name":"Tuna (Canned)","category":"Protein","aliases":["canned tuna","tuna flakes","tuna in oil","tuna in water"],"fridgeDays":null,"storage":"counter","shelfLifeDays":1095},
-  {"name":"Corned Beef (Canned)","category":"Protein","aliases":["corned beef","cornbeef","karne norte","palm corned beef"],"fridgeDays":null,"storage":"counter","shelfLifeDays":1095},
-  {"name":"Garlic (Bawang)","category":"Vegetable","aliases":["bawang","garlic","garlic cloves","garlic clove","minced garlic"],"fridgeDays":14,"storage":"counter","shelfLifeDays":180},
-  {"name":"Onion (Sibuyas)","category":"Vegetable","aliases":["sibuyas","onion","onions","white onion","yellow onion"],"fridgeDays":60,"storage":"counter","shelfLifeDays":60},
-  {"name":"Red Onion","category":"Vegetable","aliases":["red onion","sibuyas pula","bombay onion"],"fridgeDays":60,"storage":"counter","shelfLifeDays":60},
-  {"name":"Shallots","category":"Vegetable","aliases":["shallots","sibuyas tagalog","echalotes","eschalots"],"fridgeDays":30,"storage":"counter","shelfLifeDays":30},
-  {"name":"Tomato (Kamatis)","category":"Vegetable","aliases":["kamatis","tomato","tomatoes","fresh tomato"],"fridgeDays":10,"storage":"counter","shelfLifeDays":5},
-  {"name":"Potato (Patatas)","category":"Vegetable","aliases":["patatas","potato","potatoes","white potato"],"fridgeDays":null,"storage":"counter","shelfLifeDays":28},
-  {"name":"Sweet Potato (Kamote)","category":"Vegetable","aliases":["kamote","sweet potato","camote","yam"],"fridgeDays":null,"storage":"counter","shelfLifeDays":21},
-  {"name":"Carrot (Karot)","category":"Vegetable","aliases":["karot","carrot","carrots"],"fridgeDays":21,"storage":"fridge","shelfLifeDays":21},
-  {"name":"Cabbage (Repolyo)","category":"Vegetable","aliases":["repolyo","cabbage","green cabbage"],"fridgeDays":14,"storage":"fridge","shelfLifeDays":14},
-  {"name":"Kangkong","category":"Vegetable","aliases":["kangkong","water spinach","swamp cabbage","morning glory"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3},
-  {"name":"Pechay","category":"Vegetable","aliases":["pechay","bok choy","Chinese cabbage","petsay"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3},
-  {"name":"Spinach","category":"Vegetable","aliases":["spinach","espinaka","baby spinach"],"fridgeDays":5,"storage":"fridge","shelfLifeDays":5},
-  {"name":"Ampalaya (Bitter Melon)","category":"Vegetable","aliases":["ampalaya","bitter melon","bitter gourd","amplaya","amargoso"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7},
-  {"name":"Talong (Eggplant)","category":"Vegetable","aliases":["talong","eggplant","aubergine","brinjal"],"fridgeDays":10,"storage":"counter","shelfLifeDays":5},
-  {"name":"Sitaw (String Beans)","category":"Vegetable","aliases":["sitaw","string beans","green beans","habichuelas","yard long beans"],"fridgeDays":5,"storage":"fridge","shelfLifeDays":5},
-  {"name":"Okra","category":"Vegetable","aliases":["okra","ladyfinger","lady finger","ladies fingers"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3},
-  {"name":"Malunggay (Moringa)","category":"Vegetable","aliases":["malunggay","moringa","drumstick leaves","malungay"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3},
-  {"name":"Kalabasa (Squash)","category":"Vegetable","aliases":["kalabasa","squash","pumpkin","kalabasa squash"],"fridgeDays":90,"storage":"counter","shelfLifeDays":28},
-  {"name":"Upo (Bottle Gourd)","category":"Vegetable","aliases":["upo","bottle gourd","calabash","opo squash"],"fridgeDays":14,"storage":"counter","shelfLifeDays":7},
-  {"name":"Patola (Sponge Gourd)","category":"Vegetable","aliases":["patola","sponge gourd","luffa","ridge gourd"],"fridgeDays":14,"storage":"counter","shelfLifeDays":7},
-  {"name":"Bell Pepper","category":"Vegetable","aliases":["bell pepper","capsicum","kampanilya","sweet pepper"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7},
-  {"name":"Green Bell Pepper","category":"Vegetable","aliases":["green bell pepper","green capsicum","green pepper"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7},
-  {"name":"Red Bell Pepper","category":"Vegetable","aliases":["red bell pepper","red capsicum","red pepper"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7},
-  {"name":"Celery (Kintsay)","category":"Vegetable","aliases":["kintsay","celery","kinchay","celery stalk"],"fridgeDays":14,"storage":"fridge","shelfLifeDays":14},
-  {"name":"Green Onion (Sibuyas Dahon)","category":"Vegetable","aliases":["sibuyas dahon","green onion","spring onion","scallion","dahon ng sibuyas"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7},
-  {"name":"Ginger (Luya)","category":"Vegetable","aliases":["luya","ginger","gengibre","fresh ginger"],"fridgeDays":30,"storage":"counter","shelfLifeDays":30},
-  {"name":"Lemongrass (Tanglad)","category":"Vegetable","aliases":["tanglad","lemongrass","salay","lemon grass"],"fridgeDays":14,"storage":"fridge","shelfLifeDays":14},
-  {"name":"Mushroom","category":"Vegetable","aliases":["mushroom","kabute","button mushroom","shiitake"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7},
-  {"name":"Corn (Mais)","category":"Vegetable","aliases":["mais","corn","maize","sweet corn","corn on the cob"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3},
-  {"name":"Cucumber","category":"Vegetable","aliases":["cucumber","pipino","English cucumber"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7},
-  {"name":"Lettuce","category":"Vegetable","aliases":["lettuce","litsugas","iceberg lettuce","romaine"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7},
-  {"name":"Broccoli","category":"Vegetable","aliases":["broccoli","brokoli","brocolli"],"fridgeDays":5,"storage":"fridge","shelfLifeDays":5},
-  {"name":"Cauliflower","category":"Vegetable","aliases":["cauliflower","coliflor","califlower"],"fridgeDays":5,"storage":"fridge","shelfLifeDays":5},
-  {"name":"Chili (Siling Labuyo)","category":"Vegetable","aliases":["siling labuyo","chili","sili","bird eye chili","labuyo","hot chili"],"fridgeDays":14,"storage":"counter","shelfLifeDays":7},
-  {"name":"Siling Haba (Long Green Chili)","category":"Vegetable","aliases":["siling haba","long chili","long green chili","sili haba","finger chili"],"fridgeDays":14,"storage":"counter","shelfLifeDays":7},
-  {"name":"Bean Sprouts (Toge)","category":"Vegetable","aliases":["toge","bean sprouts","togue","mung bean sprouts"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3},
-  {"name":"Bok Choy","category":"Vegetable","aliases":["bok choy","pechay baguio","pak choi","Chinese white cabbage"],"fridgeDays":5,"storage":"fridge","shelfLifeDays":5},
-  {"name":"Scallions","category":"Vegetable","aliases":["scallions","green onion","spring onion","dahon ng sibuyas"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7},
-  {"name":"Chayote (Sayote)","category":"Vegetable","aliases":["sayote","chayote","vegetable pear","mirliton"],"fridgeDays":28,"storage":"counter","shelfLifeDays":14},
-  {"name":"Banana (Saging)","category":"Fruit","aliases":["saging","banana","bananas","lakatan","latundan"],"fridgeDays":7,"storage":"counter","shelfLifeDays":5},
-  {"name":"Mango (Mangga)","category":"Fruit","aliases":["mangga","mango","Philippine mango","Carabao mango"],"fridgeDays":14,"storage":"counter","shelfLifeDays":5},
-  {"name":"Pineapple (Pinya)","category":"Fruit","aliases":["pinya","pineapple","pineapple chunks"],"fridgeDays":5,"storage":"counter","shelfLifeDays":3},
-  {"name":"Calamansi","category":"Fruit","aliases":["calamansi","calamondin","Philippine lime","kalamansi"],"fridgeDays":14,"storage":"counter","shelfLifeDays":7},
-  {"name":"Lemon","category":"Fruit","aliases":["lemon","limon","lemon juice"],"fridgeDays":21,"storage":"counter","shelfLifeDays":7},
-  {"name":"Lime","category":"Fruit","aliases":["lime","dayap","key lime"],"fridgeDays":21,"storage":"counter","shelfLifeDays":7},
-  {"name":"Papaya","category":"Fruit","aliases":["papaya","papaw","green papaya"],"fridgeDays":7,"storage":"counter","shelfLifeDays":3},
-  {"name":"Coconut (Niyog)","category":"Fruit","aliases":["niyog","coconut","buko","young coconut"],"fridgeDays":30,"storage":"counter","shelfLifeDays":14},
-  {"name":"Apple","category":"Fruit","aliases":["apple","mansanas","red apple","green apple"],"fridgeDays":42,"storage":"counter","shelfLifeDays":7},
-  {"name":"Avocado","category":"Fruit","aliases":["avocado","abokado","avo","butter fruit"],"fridgeDays":5,"storage":"counter","shelfLifeDays":3},
-  {"name":"Mixed Berries","category":"Fruit","aliases":["berries","mixed berries","frozen berries","blueberries","strawberries"],"fridgeDays":5,"storage":"freezer","shelfLifeDays":365},
-  {"name":"White Rice (Bigas)","category":"Grain","aliases":["bigas","rice","white rice","kanin","regular rice"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Brown Rice","category":"Grain","aliases":["brown rice","kayumanggi bigas","whole grain rice"],"fridgeDays":null,"storage":"counter","shelfLifeDays":180},
-  {"name":"Glutinous Rice (Malagkit)","category":"Grain","aliases":["malagkit","glutinous rice","sticky rice","sweet rice"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Cornstarch","category":"Grain","aliases":["cornstarch","corn starch","gawgaw","maizena","cornflour"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"All-Purpose Flour","category":"Grain","aliases":["flour","all purpose flour","harina","AP flour","plain flour"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Breadcrumbs","category":"Grain","aliases":["breadcrumbs","bread crumbs","panko","Panko breadcrumbs"],"fridgeDays":null,"storage":"counter","shelfLifeDays":180},
-  {"name":"Pasta","category":"Grain","aliases":["pasta","spaghetti","penne","macaroni","noodles"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Bihon Noodles","category":"Grain","aliases":["bihon","rice noodles","bihon noodles","thin rice noodles"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Canton Noodles","category":"Grain","aliases":["canton","canton noodles","egg noodles","miki noodles dry"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Sotanghon (Glass Noodles)","category":"Grain","aliases":["sotanghon","glass noodles","bean thread noodles","cellophane noodles","vermicelli"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Miki Noodles","category":"Grain","aliases":["miki","fresh noodles","fresh egg noodles","miki noodles"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3},
-  {"name":"Bread (Tinapay)","category":"Grain","aliases":["tinapay","bread","loaf bread","white bread","loaf"],"fridgeDays":14,"storage":"counter","shelfLifeDays":5},
-  {"name":"Pandesal","category":"Grain","aliases":["pandesal","pan de sal","bread roll","Filipino bread roll"],"fridgeDays":5,"storage":"counter","shelfLifeDays":2},
-  {"name":"Rolled Oats","category":"Grain","aliases":["oats","rolled oats","oatmeal","quick oats","old fashioned oats"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Granola","category":"Grain","aliases":["granola","muesli","granola bar"],"fridgeDays":null,"storage":"counter","shelfLifeDays":180},
-  {"name":"Milk (Gatas)","category":"Dairy","aliases":["gatas","milk","fresh milk","whole milk","dairy milk"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7},
-  {"name":"Evaporated Milk","category":"Dairy","aliases":["evap","evaporated milk","carnation","Alaska evap","evap milk"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Condensed Milk","category":"Dairy","aliases":["condensed milk","condensada","sweet condensed milk","eagle brand"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Cheese","category":"Dairy","aliases":["cheese","keso","queso","Eden cheese","Quickmelt cheese"],"fridgeDays":30,"storage":"fridge","shelfLifeDays":30},
-  {"name":"Cream","category":"Dairy","aliases":["cream","all purpose cream","whipping cream","heavy cream","nestle cream"],"fridgeDays":5,"storage":"fridge","shelfLifeDays":5},
-  {"name":"Cream Cheese","category":"Dairy","aliases":["cream cheese","kesong puti","Philadelphia cream cheese","soft cheese"],"fridgeDays":14,"storage":"fridge","shelfLifeDays":14},
-  {"name":"Butter","category":"Dairy","aliases":["butter","mantequilla","mantekilya","unsalted butter","salted butter"],"fridgeDays":30,"storage":"fridge","shelfLifeDays":30},
-  {"name":"Margarine","category":"Dairy","aliases":["margarine","mantekilya","butter spread","Magnolia margarine"],"fridgeDays":60,"storage":"counter","shelfLifeDays":60},
-  {"name":"Yogurt","category":"Dairy","aliases":["yogurt","yoghurt","Greek yogurt","plain yogurt"],"fridgeDays":14,"storage":"fridge","shelfLifeDays":14},
-  {"name":"Soy Sauce (Toyo)","category":"Pantry","aliases":["toyo","soy sauce","toyomansi","dark soy sauce","light soy sauce"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Fish Sauce (Patis)","category":"Pantry","aliases":["patis","fish sauce","fish patis","nam pla"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Vinegar (Suka)","category":"Pantry","aliases":["suka","vinegar","sukang paombong","cane vinegar","white vinegar","coconut vinegar"],"fridgeDays":null,"storage":"counter","shelfLifeDays":1825},
-  {"name":"Oyster Sauce","category":"Pantry","aliases":["oyster sauce","oyster gravy","Lee Kum Kee oyster sauce"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Coconut Milk","category":"Pantry","aliases":["coconut milk","gata","kakang gata","thin coconut milk","canned coconut milk"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Coconut Cream","category":"Pantry","aliases":["coconut cream","kakang gata","thick coconut milk","coconut cream canned"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Tomato Paste","category":"Pantry","aliases":["tomato paste","tomato puree","tomato concentrate","del Monte tomato paste"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Tomato Sauce","category":"Pantry","aliases":["tomato sauce","salsa de tomate","pasta sauce","del Monte tomato sauce"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Cooking Oil","category":"Pantry","aliases":["cooking oil","vegetable oil","mantika","palm oil","canola oil","Baguio oil"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Sesame Oil","category":"Pantry","aliases":["sesame oil","sesame seed oil","toasted sesame oil","Chinese sesame oil"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Olive Oil","category":"Pantry","aliases":["olive oil","aceite de oliva","extra virgin olive oil","EVOO"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Salt","category":"Pantry","aliases":["salt","asin","table salt","iodized salt","sea salt","rock salt"],"fridgeDays":null,"storage":"counter","shelfLifeDays":36500},
-  {"name":"Sugar","category":"Pantry","aliases":["sugar","asukal","white sugar","granulated sugar","refined sugar"],"fridgeDays":null,"storage":"counter","shelfLifeDays":36500},
-  {"name":"Brown Sugar","category":"Pantry","aliases":["brown sugar","asukal pula","muscovado","dark brown sugar"],"fridgeDays":null,"storage":"counter","shelfLifeDays":36500},
-  {"name":"Honey","category":"Pantry","aliases":["honey","pulot","natural honey","raw honey","pure honey"],"fridgeDays":null,"storage":"counter","shelfLifeDays":36500},
-  {"name":"Black Pepper","category":"Pantry","aliases":["black pepper","paminta","ground pepper","ground black pepper","freshly ground pepper"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"White Pepper","category":"Pantry","aliases":["white pepper","paminta puti","ground white pepper"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Peppercorn","category":"Pantry","aliases":["peppercorn","whole pepper","buo na paminta","whole peppercorn","black peppercorn"],"fridgeDays":null,"storage":"counter","shelfLifeDays":1095},
-  {"name":"Bay Leaves","category":"Pantry","aliases":["bay leaves","laurel","dahon ng laurel","bay leaf","dried bay leaves"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Chili Flakes","category":"Pantry","aliases":["chili flakes","red pepper flakes","dried chili","crushed chili","chilli flakes"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Paprika","category":"Pantry","aliases":["paprika","smoked paprika","sweet paprika","Spanish paprika"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Cumin","category":"Pantry","aliases":["cumin","comino","ground cumin","cumin powder","jeera"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Turmeric","category":"Pantry","aliases":["turmeric","luyang dilaw","yellow ginger","turmeric powder","kunyit"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Oregano","category":"Pantry","aliases":["oregano","dried oregano","Italian oregano"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Thyme","category":"Pantry","aliases":["thyme","timo","dried thyme"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Basil","category":"Pantry","aliases":["basil","sweet basil","dried basil","Italian basil"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Parsley","category":"Pantry","aliases":["parsley","dried parsley","Italian parsley","flat leaf parsley"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Garlic Powder","category":"Pantry","aliases":["garlic powder","bawang powder","garlic granules"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Onion Powder","category":"Pantry","aliases":["onion powder","sibuyas powder","onion granules"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Garam Masala","category":"Pantry","aliases":["garam masala","Indian spice blend","masala"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Dried Herbs","category":"Pantry","aliases":["dried herbs","mixed herbs","Italian seasoning","herbs de Provence"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Worcestershire Sauce","category":"Pantry","aliases":["worcestershire","worcestershire sauce","Lea and Perrins","HP sauce"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Ketchup","category":"Pantry","aliases":["ketchup","catsup","tomato ketchup","Jufran ketchup"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Banana Ketchup","category":"Pantry","aliases":["banana ketchup","banana catsup","Filipino ketchup","Jufran banana ketchup"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Mayonnaise","category":"Pantry","aliases":["mayo","mayonnaise","Best Foods mayo","Lady's Choice"],"fridgeDays":180,"storage":"fridge","shelfLifeDays":180},
-  {"name":"Peanut Butter","category":"Pantry","aliases":["peanut butter","peanut spread","mantikilyang mani","smooth peanut butter","crunchy peanut butter"],"fridgeDays":null,"storage":"counter","shelfLifeDays":180},
-  {"name":"Hoisin Sauce","category":"Pantry","aliases":["hoisin","hoisin sauce","Chinese barbecue sauce","Peking duck sauce"],"fridgeDays":365,"storage":"fridge","shelfLifeDays":365},
-  {"name":"Chili Sauce","category":"Pantry","aliases":["chili sauce","sweet chili sauce","sriracha","hot sauce"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Cooking Wine","category":"Pantry","aliases":["cooking wine","Shaoxing wine","rice wine","mirin","Chinese cooking wine"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Beef Broth / Stock","category":"Pantry","aliases":["beef broth","beef stock","sabaw ng baka","beef bouillon","beef cubes"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Chicken Broth / Stock","category":"Pantry","aliases":["chicken broth","chicken stock","sabaw ng manok","chicken bouillon","Knorr cubes"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Water","category":"Pantry","aliases":["water","tubig","drinking water"],"fridgeDays":null,"storage":"counter","shelfLifeDays":36500},
-  {"name":"Annatto (Atsuete)","category":"Pantry","aliases":["atsuete","annatto","annatto seeds","achuete","achiote"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Tamarind (Sampalok)","category":"Pantry","aliases":["sampalok","tamarind","sambag","raw tamarind","fresh tamarind"],"fridgeDays":null,"storage":"counter","shelfLifeDays":30},
-  {"name":"Tamarind Paste","category":"Pantry","aliases":["tamarind paste","tamarind concentrate","sinigang mix"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Bagoong","category":"Pantry","aliases":["bagoong","fermented shrimp paste","bagoong alamang","shrimp bagoong"],"fridgeDays":365,"storage":"fridge","shelfLifeDays":365},
-  {"name":"Shrimp Paste","category":"Pantry","aliases":["shrimp paste","bagoong hipon","terasi","belacan"],"fridgeDays":180,"storage":"fridge","shelfLifeDays":180},
-  {"name":"Cooking Cream","category":"Pantry","aliases":["cooking cream","heavy cream","nestle cream","all purpose cream","Nestle All Purpose Cream"],"fridgeDays":5,"storage":"fridge","shelfLifeDays":5},
-  {"name":"Baking Powder","category":"Pantry","aliases":["baking powder","raising agent","double acting baking powder"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Baking Soda","category":"Pantry","aliases":["baking soda","bicarbonate of soda","sodium bicarbonate","bicarb"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Vanilla Extract","category":"Pantry","aliases":["vanilla","vanilla extract","vanilla essence","pure vanilla"],"fridgeDays":null,"storage":"counter","shelfLifeDays":1825},
-  {"name":"Chia Seeds","category":"Pantry","aliases":["chia seeds","chia","black chia seeds"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365},
-  {"name":"Red Lentils","category":"Pantry","aliases":["red lentils","lentils","masoor dal","red dal"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730},
-  {"name":"Kimchi","category":"Pantry","aliases":["kimchi","kimchee","Korean fermented cabbage","kimchi cabbage"],"fridgeDays":180,"storage":"fridge","shelfLifeDays":180},
-  {"name":"Gochujang","category":"Pantry","aliases":["gochujang","Korean chili paste","Korean red pepper paste","gochuchang"],"fridgeDays":365,"storage":"fridge","shelfLifeDays":365},
-  {"name":"Mung Beans","category":"Grain","aliases":["mung beans","monggo","green mung beans","munggo","mung dal"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365}
+  {"name":"Chicken Breast","category":"Protein","aliases":["chicken","manok","raw chicken","chicken fillet"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2,"unit":"kg"},
+  {"name":"Chicken Thigh","category":"Protein","aliases":["chicken thigh","manok","dark meat chicken"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2,"unit":"kg"},
+  {"name":"Chicken Leg","category":"Protein","aliases":["chicken leg","drumstick","chicken drumstick","manok"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2,"unit":"kg"},
+  {"name":"Ground Chicken","category":"Protein","aliases":["ground chicken","minced chicken","chicken giniling"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2,"unit":"kg"},
+  {"name":"Whole Chicken","category":"Protein","aliases":["whole chicken","buong manok","manok"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2,"unit":"kg"},
+  {"name":"Pork Belly (Liempo)","category":"Protein","aliases":["liempo","pork belly","baboy","pork"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3,"unit":"kg"},
+  {"name":"Ground Pork","category":"Protein","aliases":["ground pork","minced pork","pork giniling","giniling na baboy"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2,"unit":"kg"},
+  {"name":"Pork Chop","category":"Protein","aliases":["pork chop","pork chops","baboy"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3,"unit":"kg"},
+  {"name":"Pork Ribs","category":"Protein","aliases":["pork ribs","ribs","baby back ribs","baboy"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3,"unit":"kg"},
+  {"name":"Pork Shoulder","category":"Protein","aliases":["pork shoulder","kasim","baboy","pork kasim"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3,"unit":"kg"},
+  {"name":"Pork Liver","category":"Protein","aliases":["pork liver","liver","atay","atay ng baboy"],"fridgeDays":1,"storage":"fridge","shelfLifeDays":1,"unit":"kg"},
+  {"name":"Ground Beef","category":"Protein","aliases":["ground beef","minced beef","beef giniling","giniling na baka"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2,"unit":"kg"},
+  {"name":"Beef","category":"Protein","aliases":["beef","baka","karne","beef steak"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3,"unit":"kg"},
+  {"name":"Beef Brisket","category":"Protein","aliases":["beef brisket","brisket","baka"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3,"unit":"kg"},
+  {"name":"Beef Sirloin","category":"Protein","aliases":["beef sirloin","sirloin","sirloin steak","baka"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3,"unit":"kg"},
+  {"name":"Shrimp","category":"Protein","aliases":["shrimp","hipon","prawns","sugpo"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2,"unit":"kg"},
+  {"name":"Bangus (Milkfish)","category":"Protein","aliases":["bangus","milkfish","isda"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2,"unit":"kg"},
+  {"name":"Tilapia","category":"Protein","aliases":["tilapia","isda"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2,"unit":"kg"},
+  {"name":"Salmon","category":"Protein","aliases":["salmon","salmon fillet","isda"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2,"unit":"kg"},
+  {"name":"Tuna","category":"Protein","aliases":["tuna","fresh tuna","isda","yellowfin tuna"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2,"unit":"kg"},
+  {"name":"Galunggong","category":"Protein","aliases":["galunggong","round scad","mackerel scad","isda"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2,"unit":"kg"},
+  {"name":"Squid (Pusit)","category":"Protein","aliases":["pusit","squid","calamari","calamares"],"fridgeDays":2,"storage":"fridge","shelfLifeDays":2,"unit":"kg"},
+  {"name":"Crab","category":"Protein","aliases":["crab","alimango","alimasag","blue crab"],"fridgeDays":1,"storage":"fridge","shelfLifeDays":1,"unit":"kg"},
+  {"name":"Mussels (Tahong)","category":"Protein","aliases":["tahong","mussels","green mussels"],"fridgeDays":1,"storage":"fridge","shelfLifeDays":1,"unit":"kg"},
+  {"name":"Clams (Halaan)","category":"Protein","aliases":["halaan","clams","tulya","manila clams"],"fridgeDays":1,"storage":"fridge","shelfLifeDays":1,"unit":"kg"},
+  {"name":"Eggs","category":"Protein","aliases":["egg","itlog","eggs","chicken egg"],"fridgeDays":35,"storage":"fridge","shelfLifeDays":35,"unit":"pieces"},
+  {"name":"Tofu (Tokwa)","category":"Protein","aliases":["tokwa","tofu","bean curd","firm tofu"],"fridgeDays":5,"storage":"fridge","shelfLifeDays":5,"unit":"g"},
+  {"name":"Longganisa","category":"Protein","aliases":["longganisa","longanisa","Filipino sausage","sweet sausage"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7,"unit":"pack"},
+  {"name":"Hotdog","category":"Protein","aliases":["hotdog","hot dog","franks","sausage"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7,"unit":"pack"},
+  {"name":"Bacon","category":"Protein","aliases":["bacon","bakon","crispy bacon","streaky bacon"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7,"unit":"g"},
+  {"name":"Ham","category":"Protein","aliases":["ham","jamon","cooked ham"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7,"unit":"kg"},
+  {"name":"Sardines (Canned)","category":"Protein","aliases":["sardines","canned sardines","ligo","sardinas"],"fridgeDays":null,"storage":"counter","shelfLifeDays":1095,"unit":"can","isStaple":true},
+  {"name":"Tuna (Canned)","category":"Protein","aliases":["canned tuna","tuna flakes","tuna in oil","tuna in water"],"fridgeDays":null,"storage":"counter","shelfLifeDays":1095,"unit":"can","isStaple":true},
+  {"name":"Corned Beef (Canned)","category":"Protein","aliases":["corned beef","cornbeef","karne norte","palm corned beef"],"fridgeDays":null,"storage":"counter","shelfLifeDays":1095,"unit":"can","isStaple":true},
+  {"name":"Garlic (Bawang)","category":"Vegetable","aliases":["bawang","garlic","garlic cloves","garlic clove","minced garlic"],"fridgeDays":14,"storage":"counter","shelfLifeDays":180,"unit":"g","isStaple":true},
+  {"name":"Onion (Sibuyas)","category":"Vegetable","aliases":["sibuyas","onion","onions","white onion","yellow onion"],"fridgeDays":60,"storage":"counter","shelfLifeDays":60,"unit":"kg","isStaple":true},
+  {"name":"Red Onion","category":"Vegetable","aliases":["red onion","sibuyas pula","bombay onion"],"fridgeDays":60,"storage":"counter","shelfLifeDays":60,"unit":"kg","isStaple":true},
+  {"name":"Shallots","category":"Vegetable","aliases":["shallots","sibuyas tagalog","echalotes","eschalots"],"fridgeDays":30,"storage":"counter","shelfLifeDays":30,"unit":"kg","isStaple":true},
+  {"name":"Tomato (Kamatis)","category":"Vegetable","aliases":["kamatis","tomato","tomatoes","fresh tomato"],"fridgeDays":10,"storage":"counter","shelfLifeDays":5,"unit":"kg"},
+  {"name":"Potato (Patatas)","category":"Vegetable","aliases":["patatas","potato","potatoes","white potato"],"fridgeDays":null,"storage":"counter","shelfLifeDays":28,"unit":"kg"},
+  {"name":"Sweet Potato (Kamote)","category":"Vegetable","aliases":["kamote","sweet potato","camote","yam"],"fridgeDays":null,"storage":"counter","shelfLifeDays":21,"unit":"kg"},
+  {"name":"Carrot (Karot)","category":"Vegetable","aliases":["karot","carrot","carrots"],"fridgeDays":21,"storage":"fridge","shelfLifeDays":21,"unit":"kg"},
+  {"name":"Cabbage (Repolyo)","category":"Vegetable","aliases":["repolyo","cabbage","green cabbage"],"fridgeDays":14,"storage":"fridge","shelfLifeDays":14,"unit":"kg"},
+  {"name":"Kangkong","category":"Vegetable","aliases":["kangkong","water spinach","swamp cabbage","morning glory"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3,"unit":"bunches"},
+  {"name":"Pechay","category":"Vegetable","aliases":["pechay","bok choy","Chinese cabbage","petsay"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3,"unit":"bunches"},
+  {"name":"Spinach","category":"Vegetable","aliases":["spinach","espinaka","baby spinach"],"fridgeDays":5,"storage":"fridge","shelfLifeDays":5,"unit":"g"},
+  {"name":"Ampalaya (Bitter Melon)","category":"Vegetable","aliases":["ampalaya","bitter melon","bitter gourd","amplaya","amargoso"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7,"unit":"pieces"},
+  {"name":"Talong (Eggplant)","category":"Vegetable","aliases":["talong","eggplant","aubergine","brinjal"],"fridgeDays":10,"storage":"counter","shelfLifeDays":5,"unit":"pieces"},
+  {"name":"Sitaw (String Beans)","category":"Vegetable","aliases":["sitaw","string beans","green beans","habichuelas","yard long beans"],"fridgeDays":5,"storage":"fridge","shelfLifeDays":5,"unit":"g"},
+  {"name":"Okra","category":"Vegetable","aliases":["okra","ladyfinger","lady finger","ladies fingers"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3,"unit":"g"},
+  {"name":"Malunggay (Moringa)","category":"Vegetable","aliases":["malunggay","moringa","drumstick leaves","malungay"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3,"unit":"bunches"},
+  {"name":"Kalabasa (Squash)","category":"Vegetable","aliases":["kalabasa","squash","pumpkin","kalabasa squash"],"fridgeDays":90,"storage":"counter","shelfLifeDays":28,"unit":"kg"},
+  {"name":"Upo (Bottle Gourd)","category":"Vegetable","aliases":["upo","bottle gourd","calabash","opo squash"],"fridgeDays":14,"storage":"counter","shelfLifeDays":7,"unit":"pieces"},
+  {"name":"Patola (Sponge Gourd)","category":"Vegetable","aliases":["patola","sponge gourd","luffa","ridge gourd"],"fridgeDays":14,"storage":"counter","shelfLifeDays":7,"unit":"pieces"},
+  {"name":"Bell Pepper","category":"Vegetable","aliases":["bell pepper","capsicum","kampanilya","sweet pepper"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7,"unit":"pieces"},
+  {"name":"Green Bell Pepper","category":"Vegetable","aliases":["green bell pepper","green capsicum","green pepper"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7,"unit":"pieces"},
+  {"name":"Red Bell Pepper","category":"Vegetable","aliases":["red bell pepper","red capsicum","red pepper"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7,"unit":"pieces"},
+  {"name":"Celery (Kintsay)","category":"Vegetable","aliases":["kintsay","celery","kinchay","celery stalk"],"fridgeDays":14,"storage":"fridge","shelfLifeDays":14,"unit":"stalks"},
+  {"name":"Green Onion (Sibuyas Dahon)","category":"Vegetable","aliases":["sibuyas dahon","green onion","spring onion","scallion","dahon ng sibuyas"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7,"unit":"stalks"},
+  {"name":"Ginger (Luya)","category":"Vegetable","aliases":["luya","ginger","gengibre","fresh ginger"],"fridgeDays":30,"storage":"counter","shelfLifeDays":30,"unit":"g","isStaple":true},
+  {"name":"Lemongrass (Tanglad)","category":"Vegetable","aliases":["tanglad","lemongrass","salay","lemon grass"],"fridgeDays":14,"storage":"fridge","shelfLifeDays":14,"unit":"stalks"},
+  {"name":"Mushroom","category":"Vegetable","aliases":["mushroom","kabute","button mushroom","shiitake"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7,"unit":"g"},
+  {"name":"Corn (Mais)","category":"Vegetable","aliases":["mais","corn","maize","sweet corn","corn on the cob"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3,"unit":"pieces"},
+  {"name":"Cucumber","category":"Vegetable","aliases":["cucumber","pipino","English cucumber"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7,"unit":"pieces"},
+  {"name":"Lettuce","category":"Vegetable","aliases":["lettuce","litsugas","iceberg lettuce","romaine"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7,"unit":"g"},
+  {"name":"Broccoli","category":"Vegetable","aliases":["broccoli","brokoli","brocolli"],"fridgeDays":5,"storage":"fridge","shelfLifeDays":5,"unit":"g"},
+  {"name":"Cauliflower","category":"Vegetable","aliases":["cauliflower","coliflor","califlower"],"fridgeDays":5,"storage":"fridge","shelfLifeDays":5,"unit":"g"},
+  {"name":"Chili (Siling Labuyo)","category":"Vegetable","aliases":["siling labuyo","chili","sili","bird eye chili","labuyo","hot chili"],"fridgeDays":14,"storage":"counter","shelfLifeDays":7,"unit":"g"},
+  {"name":"Siling Haba (Long Green Chili)","category":"Vegetable","aliases":["siling haba","long chili","long green chili","sili haba","finger chili"],"fridgeDays":14,"storage":"counter","shelfLifeDays":7,"unit":"g"},
+  {"name":"Bean Sprouts (Toge)","category":"Vegetable","aliases":["toge","bean sprouts","togue","mung bean sprouts"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3,"unit":"g"},
+  {"name":"Bok Choy","category":"Vegetable","aliases":["bok choy","pechay baguio","pak choi","Chinese white cabbage"],"fridgeDays":5,"storage":"fridge","shelfLifeDays":5,"unit":"g"},
+  {"name":"Scallions","category":"Vegetable","aliases":["scallions","green onion","spring onion","dahon ng sibuyas"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7,"unit":"kg"},
+  {"name":"Chayote (Sayote)","category":"Vegetable","aliases":["sayote","chayote","vegetable pear","mirliton"],"fridgeDays":28,"storage":"counter","shelfLifeDays":14,"unit":"kg"},
+  {"name":"Banana (Saging)","category":"Fruit","aliases":["saging","banana","bananas","lakatan","latundan"],"fridgeDays":7,"storage":"counter","shelfLifeDays":5,"unit":"kg"},
+  {"name":"Mango (Mangga)","category":"Fruit","aliases":["mangga","mango","Philippine mango","Carabao mango"],"fridgeDays":14,"storage":"counter","shelfLifeDays":5,"unit":"kg"},
+  {"name":"Pineapple (Pinya)","category":"Fruit","aliases":["pinya","pineapple","pineapple chunks"],"fridgeDays":5,"storage":"counter","shelfLifeDays":3,"unit":"pieces"},
+  {"name":"Calamansi","category":"Fruit","aliases":["calamansi","calamondin","Philippine lime","kalamansi"],"fridgeDays":14,"storage":"counter","shelfLifeDays":7,"unit":"kg"},
+  {"name":"Lemon","category":"Fruit","aliases":["lemon","limon","lemon juice"],"fridgeDays":21,"storage":"counter","shelfLifeDays":7,"unit":"pieces"},
+  {"name":"Lime","category":"Fruit","aliases":["lime","dayap","key lime"],"fridgeDays":21,"storage":"counter","shelfLifeDays":7,"unit":"pieces"},
+  {"name":"Papaya","category":"Fruit","aliases":["papaya","papaw","green papaya"],"fridgeDays":7,"storage":"counter","shelfLifeDays":3,"unit":"kg"},
+  {"name":"Coconut (Niyog)","category":"Fruit","aliases":["niyog","coconut","buko","young coconut"],"fridgeDays":30,"storage":"counter","shelfLifeDays":14,"unit":"pieces"},
+  {"name":"Apple","category":"Fruit","aliases":["apple","mansanas","red apple","green apple"],"fridgeDays":42,"storage":"counter","shelfLifeDays":7,"unit":"pieces"},
+  {"name":"Avocado","category":"Fruit","aliases":["avocado","abokado","avo","butter fruit"],"fridgeDays":5,"storage":"counter","shelfLifeDays":3,"unit":"pieces"},
+  {"name":"Mixed Berries","category":"Fruit","aliases":["berries","mixed berries","frozen berries","blueberries","strawberries"],"fridgeDays":5,"storage":"freezer","shelfLifeDays":365,"unit":"g"},
+  {"name":"White Rice (Bigas)","category":"Grain","aliases":["bigas","rice","white rice","kanin","regular rice"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"kg","isStaple":true},
+  {"name":"Brown Rice","category":"Grain","aliases":["brown rice","kayumanggi bigas","whole grain rice"],"fridgeDays":null,"storage":"counter","shelfLifeDays":180,"unit":"kg","isStaple":true},
+  {"name":"Glutinous Rice (Malagkit)","category":"Grain","aliases":["malagkit","glutinous rice","sticky rice","sweet rice"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"kg","isStaple":true},
+  {"name":"Cornstarch","category":"Grain","aliases":["cornstarch","corn starch","gawgaw","maizena","cornflour"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"All-Purpose Flour","category":"Grain","aliases":["flour","all purpose flour","harina","AP flour","plain flour"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"g","isStaple":true},
+  {"name":"Breadcrumbs","category":"Grain","aliases":["breadcrumbs","bread crumbs","panko","Panko breadcrumbs"],"fridgeDays":null,"storage":"counter","shelfLifeDays":180,"unit":"g","isStaple":true},
+  {"name":"Pasta","category":"Grain","aliases":["pasta","spaghetti","penne","macaroni","noodles"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"Bihon Noodles","category":"Grain","aliases":["bihon","rice noodles","bihon noodles","thin rice noodles"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"g","isStaple":true},
+  {"name":"Canton Noodles","category":"Grain","aliases":["canton","canton noodles","egg noodles","miki noodles dry"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"g","isStaple":true},
+  {"name":"Sotanghon (Glass Noodles)","category":"Grain","aliases":["sotanghon","glass noodles","bean thread noodles","cellophane noodles","vermicelli"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"g","isStaple":true},
+  {"name":"Miki Noodles","category":"Grain","aliases":["miki","fresh noodles","fresh egg noodles","miki noodles"],"fridgeDays":3,"storage":"fridge","shelfLifeDays":3,"unit":"g"},
+  {"name":"Bread (Tinapay)","category":"Grain","aliases":["tinapay","bread","loaf bread","white bread","loaf"],"fridgeDays":14,"storage":"counter","shelfLifeDays":5,"unit":"pieces"},
+  {"name":"Pandesal","category":"Grain","aliases":["pandesal","pan de sal","bread roll","Filipino bread roll"],"fridgeDays":5,"storage":"counter","shelfLifeDays":2,"unit":"pieces"},
+  {"name":"Rolled Oats","category":"Grain","aliases":["oats","rolled oats","oatmeal","quick oats","old fashioned oats"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"g","isStaple":true},
+  {"name":"Granola","category":"Grain","aliases":["granola","muesli","granola bar"],"fridgeDays":null,"storage":"counter","shelfLifeDays":180,"unit":"g"},
+  {"name":"Milk (Gatas)","category":"Dairy","aliases":["gatas","milk","fresh milk","whole milk","dairy milk"],"fridgeDays":7,"storage":"fridge","shelfLifeDays":7,"unit":"ml"},
+  {"name":"Evaporated Milk","category":"Dairy","aliases":["evap","evaporated milk","carnation","Alaska evap","evap milk"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"ml","isStaple":true},
+  {"name":"Condensed Milk","category":"Dairy","aliases":["condensed milk","condensada","sweet condensed milk","eagle brand"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"ml","isStaple":true},
+  {"name":"Cheese","category":"Dairy","aliases":["cheese","keso","queso","Eden cheese","Quickmelt cheese"],"fridgeDays":30,"storage":"fridge","shelfLifeDays":30,"unit":"g"},
+  {"name":"Cream","category":"Dairy","aliases":["cream","all purpose cream","whipping cream","heavy cream","nestle cream"],"fridgeDays":5,"storage":"fridge","shelfLifeDays":5,"unit":"ml"},
+  {"name":"Cream Cheese","category":"Dairy","aliases":["cream cheese","kesong puti","Philadelphia cream cheese","soft cheese"],"fridgeDays":14,"storage":"fridge","shelfLifeDays":14,"unit":"g"},
+  {"name":"Butter","category":"Dairy","aliases":["butter","mantequilla","mantekilya","unsalted butter","salted butter"],"fridgeDays":30,"storage":"fridge","shelfLifeDays":30,"unit":"g"},
+  {"name":"Margarine","category":"Dairy","aliases":["margarine","mantekilya","butter spread","Magnolia margarine"],"fridgeDays":60,"storage":"counter","shelfLifeDays":60,"unit":"g"},
+  {"name":"Yogurt","category":"Dairy","aliases":["yogurt","yoghurt","Greek yogurt","plain yogurt"],"fridgeDays":14,"storage":"fridge","shelfLifeDays":14,"unit":"ml"},
+  {"name":"Soy Sauce (Toyo)","category":"Pantry","aliases":["toyo","soy sauce","toyomansi","dark soy sauce","light soy sauce"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"ml","isStaple":true},
+  {"name":"Fish Sauce (Patis)","category":"Pantry","aliases":["patis","fish sauce","fish patis","nam pla"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"ml","isStaple":true},
+  {"name":"Vinegar (Suka)","category":"Pantry","aliases":["suka","vinegar","sukang paombong","cane vinegar","white vinegar","coconut vinegar"],"fridgeDays":null,"storage":"counter","shelfLifeDays":1825,"unit":"ml","isStaple":true},
+  {"name":"Oyster Sauce","category":"Pantry","aliases":["oyster sauce","oyster gravy","Lee Kum Kee oyster sauce"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"g","isStaple":true},
+  {"name":"Coconut Milk","category":"Pantry","aliases":["coconut milk","gata","kakang gata","thin coconut milk","canned coconut milk"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"ml","isStaple":true},
+  {"name":"Coconut Cream","category":"Pantry","aliases":["coconut cream","kakang gata","thick coconut milk","coconut cream canned"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"ml","isStaple":true},
+  {"name":"Tomato Paste","category":"Pantry","aliases":["tomato paste","tomato puree","tomato concentrate","del Monte tomato paste"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"Tomato Sauce","category":"Pantry","aliases":["tomato sauce","salsa de tomate","pasta sauce","del Monte tomato sauce"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"ml","isStaple":true},
+  {"name":"Cooking Oil","category":"Pantry","aliases":["cooking oil","vegetable oil","mantika","palm oil","canola oil","Baguio oil"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"ml","isStaple":true},
+  {"name":"Sesame Oil","category":"Pantry","aliases":["sesame oil","sesame seed oil","toasted sesame oil","Chinese sesame oil"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"ml"},
+  {"name":"Olive Oil","category":"Pantry","aliases":["olive oil","aceite de oliva","extra virgin olive oil","EVOO"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"ml","isStaple":true},
+  {"name":"Salt","category":"Pantry","aliases":["salt","asin","table salt","iodized salt","sea salt","rock salt"],"fridgeDays":null,"storage":"counter","shelfLifeDays":36500,"unit":"g","isStaple":true},
+  {"name":"Sugar","category":"Pantry","aliases":["sugar","asukal","white sugar","granulated sugar","refined sugar"],"fridgeDays":null,"storage":"counter","shelfLifeDays":36500,"unit":"g","isStaple":true},
+  {"name":"Brown Sugar","category":"Pantry","aliases":["brown sugar","asukal pula","muscovado","dark brown sugar"],"fridgeDays":null,"storage":"counter","shelfLifeDays":36500,"unit":"g","isStaple":true},
+  {"name":"Honey","category":"Pantry","aliases":["honey","pulot","natural honey","raw honey","pure honey"],"fridgeDays":null,"storage":"counter","shelfLifeDays":36500,"unit":"g","isStaple":true},
+  {"name":"Black Pepper","category":"Pantry","aliases":["black pepper","paminta","ground pepper","ground black pepper","freshly ground pepper"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"White Pepper","category":"Pantry","aliases":["white pepper","paminta puti","ground white pepper"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"Peppercorn","category":"Pantry","aliases":["peppercorn","whole pepper","buo na paminta","whole peppercorn","black peppercorn"],"fridgeDays":null,"storage":"counter","shelfLifeDays":1095,"unit":"g","isStaple":true},
+  {"name":"Bay Leaves","category":"Pantry","aliases":["bay leaves","laurel","dahon ng laurel","bay leaf","dried bay leaves"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"pieces","isStaple":true},
+  {"name":"Chili Flakes","category":"Pantry","aliases":["chili flakes","red pepper flakes","dried chili","crushed chili","chilli flakes"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"Paprika","category":"Pantry","aliases":["paprika","smoked paprika","sweet paprika","Spanish paprika"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"Cumin","category":"Pantry","aliases":["cumin","comino","ground cumin","cumin powder","jeera"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"Turmeric","category":"Pantry","aliases":["turmeric","luyang dilaw","yellow ginger","turmeric powder","kunyit"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"Oregano","category":"Pantry","aliases":["oregano","dried oregano","Italian oregano"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"Thyme","category":"Pantry","aliases":["thyme","timo","dried thyme"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"Basil","category":"Pantry","aliases":["basil","sweet basil","dried basil","Italian basil"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"Parsley","category":"Pantry","aliases":["parsley","dried parsley","Italian parsley","flat leaf parsley"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"Garlic Powder","category":"Pantry","aliases":["garlic powder","bawang powder","garlic granules"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"Onion Powder","category":"Pantry","aliases":["onion powder","sibuyas powder","onion granules"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"Garam Masala","category":"Pantry","aliases":["garam masala","Indian spice blend","masala"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"Dried Herbs","category":"Pantry","aliases":["dried herbs","mixed herbs","Italian seasoning","herbs de Provence"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"Worcestershire Sauce","category":"Pantry","aliases":["worcestershire","worcestershire sauce","Lea and Perrins","HP sauce"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"ml"},
+  {"name":"Ketchup","category":"Pantry","aliases":["ketchup","catsup","tomato ketchup","Jufran ketchup"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"g"},
+  {"name":"Banana Ketchup","category":"Pantry","aliases":["banana ketchup","banana catsup","Filipino ketchup","Jufran banana ketchup"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"g","isStaple":true},
+  {"name":"Mayonnaise","category":"Pantry","aliases":["mayo","mayonnaise","Best Foods mayo","Lady's Choice"],"fridgeDays":180,"storage":"fridge","shelfLifeDays":180,"unit":"g"},
+  {"name":"Peanut Butter","category":"Pantry","aliases":["peanut butter","peanut spread","mantikilyang mani","smooth peanut butter","crunchy peanut butter"],"fridgeDays":null,"storage":"counter","shelfLifeDays":180,"unit":"g"},
+  {"name":"Hoisin Sauce","category":"Pantry","aliases":["hoisin","hoisin sauce","Chinese barbecue sauce","Peking duck sauce"],"fridgeDays":365,"storage":"fridge","shelfLifeDays":365,"unit":"g"},
+  {"name":"Chili Sauce","category":"Pantry","aliases":["chili sauce","sweet chili sauce","sriracha","hot sauce"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"ml"},
+  {"name":"Cooking Wine","category":"Pantry","aliases":["cooking wine","Shaoxing wine","rice wine","mirin","Chinese cooking wine"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"ml"},
+  {"name":"Beef Broth / Stock","category":"Pantry","aliases":["beef broth","beef stock","sabaw ng baka","beef bouillon","beef cubes"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"ml","isStaple":true},
+  {"name":"Chicken Broth / Stock","category":"Pantry","aliases":["chicken broth","chicken stock","sabaw ng manok","chicken bouillon","Knorr cubes"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"ml","isStaple":true},
+  {"name":"Water","category":"Pantry","aliases":["water","tubig","drinking water"],"fridgeDays":null,"storage":"counter","shelfLifeDays":36500,"unit":"ml","isStaple":true},
+  {"name":"Annatto (Atsuete)","category":"Pantry","aliases":["atsuete","annatto","annatto seeds","achuete","achiote"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g"},
+  {"name":"Tamarind (Sampalok)","category":"Pantry","aliases":["sampalok","tamarind","sambag","raw tamarind","fresh tamarind"],"fridgeDays":null,"storage":"counter","shelfLifeDays":30,"unit":"g"},
+  {"name":"Tamarind Paste","category":"Pantry","aliases":["tamarind paste","tamarind concentrate","sinigang mix"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"g"},
+  {"name":"Bagoong","category":"Pantry","aliases":["bagoong","fermented shrimp paste","bagoong alamang","shrimp bagoong"],"fridgeDays":365,"storage":"fridge","shelfLifeDays":365,"unit":"g"},
+  {"name":"Shrimp Paste","category":"Pantry","aliases":["shrimp paste","bagoong hipon","terasi","belacan"],"fridgeDays":180,"storage":"fridge","shelfLifeDays":180,"unit":"g"},
+  {"name":"Cooking Cream","category":"Pantry","aliases":["cooking cream","heavy cream","nestle cream","all purpose cream","Nestle All Purpose Cream"],"fridgeDays":5,"storage":"fridge","shelfLifeDays":5,"unit":"ml"},
+  {"name":"Baking Powder","category":"Pantry","aliases":["baking powder","raising agent","double acting baking powder"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"g","isStaple":true},
+  {"name":"Baking Soda","category":"Pantry","aliases":["baking soda","bicarbonate of soda","sodium bicarbonate","bicarb"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g","isStaple":true},
+  {"name":"Vanilla Extract","category":"Pantry","aliases":["vanilla","vanilla extract","vanilla essence","pure vanilla"],"fridgeDays":null,"storage":"counter","shelfLifeDays":1825,"unit":"ml"},
+  {"name":"Chia Seeds","category":"Pantry","aliases":["chia seeds","chia","black chia seeds"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"g"},
+  {"name":"Red Lentils","category":"Pantry","aliases":["red lentils","lentils","masoor dal","red dal"],"fridgeDays":null,"storage":"counter","shelfLifeDays":730,"unit":"g"},
+  {"name":"Kimchi","category":"Pantry","aliases":["kimchi","kimchee","Korean fermented cabbage","kimchi cabbage"],"fridgeDays":180,"storage":"fridge","shelfLifeDays":180,"unit":"g"},
+  {"name":"Gochujang","category":"Pantry","aliases":["gochujang","Korean chili paste","Korean red pepper paste","gochuchang"],"fridgeDays":365,"storage":"fridge","shelfLifeDays":365,"unit":"g"},
+  {"name":"Mung Beans","category":"Grain","aliases":["mung beans","monggo","green mung beans","munggo","mung dal"],"fridgeDays":null,"storage":"counter","shelfLifeDays":365,"unit":"g"}
 ];
 
 const PANTRY_KNOWLEDGE = [
@@ -2049,14 +2049,13 @@ function looksLikeAmbiguousDate(text) {
 
 // Line parsing copied verbatim from confirmBulkAdd() in origin/main:app.js (f8fe25ad),
 // with its isRealCalendarDate(), parseTrailingDate(), expandYear() and looksLikeAmbiguousDate() helpers above.
-// The wrapper supplies no shared expiry and returns fields for the prototype stock factory.
-function parseKitchenAddLines(lines) {
-  const bulkExpiry = '';
+// The wrapper receives the shared expiry and returns parsed fields for the save phase.
+function parseKitchenAddLines(lines, bulkExpiry = '') {
   const results = [];
   // Regex to parse "Name qty unit" when no comma is used (e.g. "Coconut cream 200ml").
   var NO_COMMA_RE = /^(.+?)\s+(\d+(?:\.\d+)?)\s*(g|kg|ml|l|L|oz|lbs?|pcs?|pieces?|cups?|tbsp|tsp|bunch|bunches|cans?|bottles?|boxes?|bags?|packs?|head|cloves?|stalks?|slices?|liters?|litres?|ltr)\s*$/i;
 
-  lines.forEach((line, idx) => {
+  lines.forEach(line => {
     const originalLine = line;
     let perLineExpiry = '';
     const expiryMatch = line.match(/\bexp:(\d{4}-\d{2}-\d{2})\b/i);
@@ -2152,6 +2151,132 @@ function parseKitchenAddLines(lines) {
   return results;
 }
 
+// Bulk Add save rules from confirmBulkAdd() and its D-069 helpers (origin/main f8fe25ad).
+const BULK_STORAGE = { counter: 'Pantry', fridge: 'Fridge', freezer: 'Freezer' };
+
+function unitsMergeable(a, b) {
+  var ua = String(a == null ? '' : a).trim().toLowerCase();
+  var ub = String(b == null ? '' : b).trim().toLowerCase();
+  return !ua || !ub || ua === ub;
+}
+
+function isBulkStaple(p) {
+  if (p.staple === true) return true;
+  if (p.staple === false) return false;
+  var n = (p.name || '').toLowerCase();
+  var dbEntry = INGREDIENT_DB.find(function(i) { return i.name.toLowerCase() === n; });
+  if (dbEntry && dbEntry.isStaple != null) return !!dbEntry.isStaple;
+  return (p.category || '').toLowerCase() === 'pantry';
+}
+
+function canMergeBulkPurchaseInto(existing, purchase, unitKey) {
+  if (isBulkStaple(existing)) return true;
+  if (existing.printed) return false;
+  // Use pantryDaysLeft() semantics. Older prototype records may store an estimate
+  // directly. Ready purchases carry the bought day in cookedDate.
+  const category = existing.category ?? inferCategory(existing.name);
+  const bought = existing.purchaseDate ?? existing.cookedDate;
+  const shelf = existing.shelfLifeDays ?? categoryShelfLife(category);
+  const estimate = existing.estimatedBy ?? (validCalendarDay(bought) ? shiftDate(bought, shelf) : null);
+  if (daysFromDate(estimate) < 0) return false;
+  if (purchase.expiryDate) return false;
+  if (!unitsMergeable(existing[unitKey], purchase.unit)) return false;
+  const storage = existing.storage || BULK_STORAGE[inferStorage(existing.name, category)];
+  if (purchase.storage && BULK_STORAGE[purchase.storage] !== storage) return false;
+  return true;
+}
+
+function applyBulkPurchase(existing, pur, amount, unitKey) {
+  // set() records inverses for prototype Undo. Commit refreshes the derived Shop list.
+  if (isBulkStaple(existing)) {
+    // Older prototype lots may only identify the staple through the catalog.
+    if (!existing.staple) set(existing, 'staple', true);
+    set(existing, 'level', 'Full');
+  } else {
+    var prevQty = (existing[amount] == null || isNaN(existing[amount])) ? null : Number(existing[amount]);
+    var addQty = (pur.quantity != null && !isNaN(pur.quantity) && Number(pur.quantity) > 0)
+      ? Number(pur.quantity) : null;
+    set(existing, amount, (prevQty != null && addQty != null)
+      ? parseFloat((prevQty + addQty).toFixed(2))
+      : null);
+    // Leave the bought date alone. The oldest portion governs freshness.
+    if (!existing[unitKey] && pur.unit) set(existing, unitKey, pur.unit);
+  }
+  set(existing, 'updatedAt', new Date().toISOString());
+}
+
+function saveBulkAddLine({ line: originalLine, name, qty: lineQty, unit, expiry: itemExpiry }, defaultStorage) {
+  const dbEntry = INGREDIENT_DB.find(i =>
+    i.name.toLowerCase() === name.toLowerCase() ||
+    (i.aliases || []).some(a => a.toLowerCase() === name.toLowerCase())
+  );
+  const category = dbEntry ? dbEntry.category : inferCategory(name);
+  const storage = defaultStorage || inferStorage(name, category);
+  const lineUnit = unit || (dbEntry ? dbEntry.unit : '');
+
+  // Ready purchases are the prototype projection of bought cooked food. Other
+  // Ready batches belong to cooking or leftovers and are outside Bulk Add.
+  const kind = classifyFood(name).kind;
+  const lots = listFor(kind).filter(p => kind === 'ing' || p.shelfLifeDays != null);
+  const amount = amountKey(kind);
+  const unitKey = kind === 'ready' ? 'portionUnit' : 'unit';
+
+  // A name already in the kitchen is usually MORE of something we have, not a mistake to
+  // throw away. Skipping it lost the whole purchase — the eggs the user just carried home
+  // were simply not in inventory. See DECISIONS D-069.
+  if (lots.some(p => sameStockName(p.name, name))) {
+    const purchase = { name: name, quantity: lineQty, unit: lineUnit,
+                       expiryDate: itemExpiry || null, storage: defaultStorage || '' };
+    const target = lots.find(p => sameStockName(p.name, name) && canMergeBulkPurchaseInto(p, purchase, unitKey));
+    const stapleTarget = !!target && isBulkStaple(target);
+    // Top up only when the sum is honest: the line must say how much was bought AND the
+    // record must say how much was already there. A staple has neither — it carries a
+    // level, so buying it simply puts it back to full.
+    const canTopUp = stapleTarget ||
+      (!!target && lineQty != null && target[amount] != null && !isNaN(target[amount]));
+    if (canTopUp) {
+      const before = stapleTarget ? null : Number(target[amount]);
+      applyBulkPurchase(target, purchase, amount, unitKey);
+      return { line: originalLine, status: 'merged',
+        message: stapleTarget
+          ? `"${name}" restocked`
+          : `"${name}" — ${before} + ${lineQty} = ${target[amount]}` +
+            (target[unitKey] ? ' ' + target[unitKey] : '') };
+    }
+    if (lineQty == null) {
+      // Nothing to add, so there is nothing to record: a second quantity-less row would
+      // only repeat "we have this", and folding an unknown amount into a known one would
+      // replace a real number with "unknown". The existing record is left exactly as is.
+      return { line: originalLine, status: 'skipped',
+                     message: `"${name}" already in pantry, no quantity on the line — left as is` };
+    }
+    // A real quantity that cannot be folded in truthfully — a printed expiry on either
+    // side, expired stock, a unit or storage that does not match, or an existing record
+    // whose own quantity is untracked — becomes its OWN record below. Two honest rows
+    // beat one averaged one, and beat losing the purchase.
+  }
+
+  // The factory owns IDs, storage labels, quantity, date fields and preparation.
+  // Materialize inferred staples for the prototype's level controls. The app
+  // displays an unset staple level as empty, which is Out here.
+  const staple = dbEntry ? !!dbEntry.isStaple : isBulkStaple({ name, category }) || undefined;
+  const shelfLifeDays = ingredientShelfLife(name, category);
+  kitchenRecord(name, { category, shelfLifeDays, purchase: true,
+    purchaseDate: localISO(), storage: BULK_STORAGE[storage],
+    amt: lineQty, unit: lineUnit, useBy: itemExpiry || null, printed: Boolean(itemExpiry),
+    staple, level: isBulkStaple({ name, category, staple }) ? 'Out' : undefined });
+  return { line: originalLine, status: 'added', message: '' };
+}
+
+function buildBulkAddSummary(added, merged, skipped, attention) {
+  const parts = [];
+  if (added) parts.push(added + ' item' + (added === 1 ? '' : 's') + ' added');
+  if (merged) parts.push(merged + ' stock item' + (merged === 1 ? '' : 's') + ' updated');
+  if (skipped) parts.push(skipped + ' already in pantry');
+  if (attention) parts.push(attention + ' line' + (attention === 1 ? ' needs' : 's need') + ' attention');
+  return parts.length ? parts.join(' · ') + '.' : '';
+}
+
 function addSheet(intoKitchen) {
   openSheet(intoKitchen === 'bought' ? 'What else did you buy?' : 'Add to your kitchen', `
     <label class="lbl" for="add-lines">One item per line. Amount and date are optional.</label>
@@ -2159,7 +2284,12 @@ function addSheet(intoKitchen) {
     <p class="row-meta">For a printed use-by, add exp:YYYY-MM-DD or a date like Dec 3 2026.</p>
     <p class="err" id="add-error" role="alert" hidden></p>
     <button class="btn sm" style="margin-top:6px" data-act="stub" data-msg="Voice bulk-add (startVoiceInput, Chrome/Edge) fills this box, unchanged">${icon.mic} Say it instead</button>
-    <p class="row-meta">Where it's stored and how long it keeps are filled in for you. You can change them later.</p>
+    <details class="fold"><summary>Storage and shared use-by</summary>
+      <label class="lbl" for="add-storage">Storage for all lines</label>
+      <select class="field" id="add-storage"><option value="">Auto (infer per item)</option><option value="counter">Pantry</option><option value="fridge">Fridge</option><option value="freezer">Freezer</option></select>
+      <label class="lbl" for="add-expiry">Printed use-by for lines without a date</label>
+      <input class="field" id="add-expiry" type="date">
+    </details>
     <div class="sticky-actions"><button class="btn primary" data-act="save-add">Add to Kitchen</button></div>`);
 }
 function leftoverSheet() {
@@ -2358,16 +2488,21 @@ function kitchenRecord(name, options = {}, old) {
     sourceName: declaredSource, fridgeLimit: declaredLimit } = options;
   const classificationInputs = { sauce, preparation: declaredPreparation, foodType: declaredType,
     sourceType, sourceName: declaredSource, fridgeLimit: declaredLimit };
-  const base = { name, ref, storage, useBy, printed: options.printed, classificationInputs };
+  // Bulk Add supplies app category and shelf-life metadata, including on purchases routed to Ready.
+  const bulkFields = options.shelfLifeDays == null ? {} : { category: options.category, shelfLifeDays: options.shelfLifeDays };
+  const base = { name, ref, storage, useBy, printed: options.printed, classificationInputs, ...bulkFields };
   let record;
   if (kind === 'ready') {
-    record = { ...base, id: options.id || nid('m'), rid, cookedDate, portions: amt, init, portionUnit: unit || known?.portionUnit, protein };
+    record = { ...base, id: options.id || nid('m'), rid, cookedDate, portions: amt, init,
+      portionUnit: options.shelfLifeDays == null ? unit || known?.portionUnit : unit, protein };
   } else if (kind === 'prepped') {
     record = { ...base, id: options.id || nid('x'), type: 'sauce', qty: amt, init, unit };
   } else {
     const prepared = preparation === 'prepared-raw';
-    const estimatedBy = options.estimatedBy ?? (options.purchase && !prepared && !useBy ? shiftDate(purchaseDate, shelfLifeDays) : undefined);
-    record = { ...base, id: options.id || nid('i'), amt, unit: unit || known?.unit || '', prepared, purchaseDate,
+    const estimatedBy = options.estimatedBy ?? (options.purchase && !prepared && !useBy
+      ? shiftDate(purchaseDate, options.shelfLifeDays ?? shelfLifeDays) : undefined);
+    record = { ...base, id: options.id || nid('i'), amt,
+      unit: options.shelfLifeDays == null ? unit || known?.unit || '' : unit, prepared, purchaseDate,
       foodType, sourceName, fridgeLimit, estimatedBy, bestBefore: options.bestBefore, clockSource: options.clockSource, staple, level };
   }
   if (options.seed) return record;
@@ -2561,24 +2696,47 @@ const A = {
   'save-add': () => {
     const input = $('add-lines');
     const lines = input.value.split('\n').map(l => l.trim()).filter(Boolean);
-    if (!lines.length) { input.focus(); return; }
-    const results = parseKitchenAddLines(lines);
-    const accepted = results.filter(item => item.status === 'parsed');
-    const rejected = results.filter(item => item.status === 'attention');
-    if (accepted.length) {
+    if (!lines.length) { closeSheet(); return; }
+    const defaultStorage = $('add-storage').value;
+    const parsed = parseKitchenAddLines(lines, $('add-expiry').value);
+    let results = parsed;
+    if (parsed.some(item => item.status === 'parsed')) {
+      // The in-memory commit and Undo replace saveData() and the app's render calls.
       tx();
-      commit(() => {
-        for (const { name, qty, unit, expiry } of accepted) {
-          stockPurchased({ name, amt: qty, unit }, { useBy: expiry || undefined, printed: Boolean(expiry) });
-          const s = S.shop.find(row => sameStockName(row.name, name)); if (s) del(S.shop, s.id);
+      results = commit(() => parsed.map(item => {
+        if (item.status !== 'parsed') return item;
+        const result = saveBulkAddLine(item, defaultStorage);
+        if (result.status !== 'skipped') {
+          // Preserve the prototype's bought-item shortcut for matching Shop rows.
+          // Other Low/Out lots of the staple still own their shared restock row.
+          const row = S.shop.find(row => sameStockName(row.name, item.name) &&
+            (row.src !== 'low' || !S.ing.some(lot => isBulkStaple(lot) &&
+              sameStockName(lot.name, item.name) && ['Low', 'Out'].includes(lot.level))));
+          if (row) del(S.shop, row.id);
         }
-      });
-      done(`${accepted.length} item${accepted.length > 1 ? 's' : ''} added to Kitchen`);
+        return result;
+      }));
     }
-    if (!rejected.length) { closeSheet(); return; }
-    input.value = rejected.map(item => item.line).join('\n');
+    const addedRows = results.filter(r => r.status === 'added');
+    const mergedRows = results.filter(r => r.status === 'merged');
+    const skippedRows = results.filter(r => r.status === 'skipped');
+    const attentionRows = results.filter(r => r.status === 'attention');
+    const summary = buildBulkAddSummary(addedRows.length, mergedRows.length,
+                                        skippedRows.length, attentionRows.length);
+    const changed = addedRows.length > 0 || mergedRows.length > 0;
+    if (!changed) T = null;
+    // Finished lines drop out, even when another line needs correction.
+    input.value = attentionRows.map(item => item.line).join('\n');
+    if (!attentionRows.length) {
+      closeSheet();
+      if (changed) done(summary); else toast(summary);
+      return;
+    }
+    // Keep Undo available for successful writes in a partial submission.
+    if (changed) done(summary);
     const error = $('add-error');
-    error.textContent = rejected.map(item => item.message).join(' ');
+    const notes = mergedRows.concat(skippedRows, attentionRows);
+    error.textContent = [summary, ...notes.map(item => item.message)].join(' ');
     error.hidden = false;
     input.focus();
   },
