@@ -388,7 +388,7 @@ function freshState() {
       { id: 'h3', rid: 'r3', name: 'Eggplant Omelette', cookedDate: localISO(-4), portions: 3 }
     ],
     ready: [
-      seed('Leftover fried rice', { preparation: 'cooked', id: 'm1', amt: 1, storage: 'Fridge', cookedDate: localISO(-2), protein: '' }),
+      seed('Leftover fried rice', { preparation: 'cooked', id: 'm1', amt: 1, unit: 'portion', storage: 'Fridge', cookedDate: localISO(-2), protein: '' }),
       seed('Eggplant Omelette', { preparation: 'cooked', id: 'm2', amt: 3, storage: 'Fridge', cookedDate: localISO(), protein: 'Egg' }),
       seed('Chicken Adobo', { preparation: 'cooked', id: 'm3', rid: 'r1', amt: 4, storage: 'Freezer', cookedDate: localISO(-10), protein: 'Chicken' }),
       seed('Cooked rice', { preparation: 'cooked', id: 'm4', ref: 'p1', amt: 3, storage: 'Fridge', cookedDate: bought, init: 4, unit: 'cups', protein: '' })
@@ -1027,6 +1027,10 @@ function overduePantryEstimateNeedsCheck(record) {
 const isKeptToday = record => record.keptOn === localISO();
 const readyAvailable = meal => Boolean(meal?.name && (meal.portions == null || meal.portions > 0)
   && !(dateSignal(meal, 'ready').remaining < 0));
+const readyEatOne = meal => meal.portions >= 1 && /^(portions?|servings?)$/i.test(meal.portionUnit);
+const readyUseAction = meal => readyEatOne(meal) ? 'eat' : 'ready-amount';
+const readyQty = meal => meal.portions == null ? 'Amount untracked'
+  : String(meal.portions) + (meal.portionUnit ? ' ' + meal.portionUnit : '');
 const byDate = kind => (a, b) => (dateSignal(a, kind).remaining ?? Infinity) - (dateSignal(b, kind).remaining ?? Infinity);
 const readyStock = () => S.ready.filter(readyAvailable);
 const readySuggestions = () => readyStock().sort(byDate('ready'));
@@ -1087,7 +1091,7 @@ const unitFor = (v, u) => !u || /^(g|kg|ml|l|oz|lbs?|tbsp|tsp)$/i.test(u) ? u : 
 const amtText = (v, unit) => v == null ? '' : fmtQty(v) + (unit ? ' ' + unitFor(v, unit) : '');
 function lotQty(x) {
   if (x.staple) return 'Staple';
-  if (x.portions != null) return amtText(x.portions, x.portionUnit || 'portions');
+  if ('portions' in x) return readyQty(x);
   const v = x.amt !== undefined ? x.amt : x.qty;
   return v == null ? 'Amount not tracked' : amtText(v, x.unit);
 }
@@ -1250,13 +1254,15 @@ const lotIdentity = (kind, id) => `data-lot-kind="${kind}" data-lot-id="${esc(id
 function readyRow(m, inAttention = false) {
   const tryF = tryFlavorFor(m.protein);
   const stock = tryF && S.prepped.find(p => p.ref === tryF.id && preppedAvailable(p));
+  const eatOne = readyEatOne(m);
+  const actionLabel = eatOne ? 'Eat 1' : m.portions == null ? 'Used it up' : 'Eat some';
   return `<div class="row" ${lotIdentity('ready', m.id)}${inAttention ? ' data-review-row' : ''}>
     <button class="row-main" data-act="ready-sheet" data-id="${m.id}">
       <div class="row-title">${esc(m.name)}</div>
-      <div class="row-meta">${inAttention ? 'Ready food · ' : ''}${m.portions == null ? 'Amount untracked' : m.portions + (m.portions === 1 ? ' portion' : ' portions')} · ${m.storage}${tryF ? ` · try with ${esc(tryF.name)}${stock ? ' (in kitchen)' : ''}` : ''}</div>
+      <div class="row-meta">${inAttention ? 'Ready food · ' : ''}<span data-lot-amount>${esc(readyQty(m))}</span> · ${m.storage}${tryF ? ` · try with ${esc(tryF.name)}${stock ? ' (in kitchen)' : ''}` : ''}</div>
     </button>
     ${lotChip(m, 'ready')}
-    ${m.portions > 0 ? `<button class="btn sm primary" data-act="eat" data-id="${m.id}" aria-label="Eat 1 portion of ${esc(m.name)}">Eat 1</button>` : ''}
+    <button class="btn sm primary" data-act="${readyUseAction(m)}" data-id="${m.id}"${eatOne ? ` aria-label="Eat 1 portion of ${esc(m.name)}"` : ''}>${actionLabel}</button>
   </div>`;
 }
 function recipeRow(r, opts = {}) {
@@ -1548,7 +1554,7 @@ const readyUseByExpired = m => daysFromDate(m.useBy) < 0 && (m.storage === 'Free
 function attentionRow(a) {
   const open = `<button class="row-main" data-act="${a.kind === 'ready' ? 'ready-sheet' : 'item-sheet'}" data-kind="${a.kind}" data-id="${a.id}">`;
   if (a.sig === 'use-soon') {
-    // Ready food offers Eat 1 in attention, just as it does in the Ready list.
+    // Ready food offers the same consumption action as in the Ready list.
     if (a.kind === 'ready') return readyAvailable(a) ? readyRow(a, true) : '';
     const uses = RECIPES.find(r => r.ing.some(x => nameMatch(x[0], a.name)));
     const said = uses && words(uses.name).join(' ').includes(words(a.name).join(' '));
@@ -1563,7 +1569,7 @@ function attentionRow(a) {
     : a.kind === 'ready' ? (readyUseByExpired(a) ? 'past its use-by' : 'past its fridge window')
     : a.safety === 'unknown-date' ? 'fridge safety window unknown' : a.safety ? 'past its fridge safety limit' : a.printed ? 'past its printed use-by' : 'past its use-by';
   return `<div class="row" ${lotIdentity(a.kind, a.id)} data-review-row>${open}
-      <div class="row-title">${esc(a.name)}</div><div class="row-meta">${kindLabel(a)} · ${why}</div>
+      <div class="row-title">${esc(a.name)}</div><div class="row-meta">${kindLabel(a)}${a.kind === 'ready' ? ` · <span data-lot-amount>${esc(readyQty(a))}</span>` : ''} · ${why}</div>
       <div class="chips" style="margin-top:3px">${lotChip(a, a.kind)}</div></button>
     <button class="btn sm" data-act="keep" data-kind="${a.kind}" data-id="${a.id}" aria-label="${check ? esc(a.name) + ' is still good' : 'Keep ' + esc(a.name)}">${check ? 'Still good' : 'Keep'}</button>
     <button class="btn sm danger" data-act="toss" data-kind="${a.kind}" data-id="${a.id}" aria-label="${check ? 'Toss' : 'Remove'} ${esc(a.name)}">${check ? 'Toss' : 'Remove'}</button>
@@ -1578,7 +1584,7 @@ function itemRow(x) {
     : lotChip(x, isPrep ? 'prepped' : 'ing');
   return `<div class="row" ${lotIdentity(isPrep ? 'prepped' : 'ing', x.id)}>
     <button class="row-main" data-act="item-sheet" data-kind="${isPrep ? 'prepped' : 'ing'}" data-id="${x.id}">
-      <div class="row-title">${esc(x.name)}</div><div class="row-meta">${esc(lotQty(x))}${isPrep || x.prepared ? ' · ' + esc(x.storage) + (days == null ? ' · no use-by date' : '') : ''}</div>
+      <div class="row-title">${esc(x.name)}</div><div class="row-meta"><span data-lot-amount>${esc(lotQty(x))}</span>${isPrep || x.prepared ? ' · ' + esc(x.storage) + (days == null ? ' · no use-by date' : '') : ''}</div>
       ${x.prepared ? '<span class="chip">Prepped</span>' : ''}</button>
     ${right}
     ${isPrep && preppedAvailable(x) ? `<button class="btn sm" data-act="use-prepped" data-id="${x.id}" aria-label="Use 1 ${esc(x.unit.replace(/s$/, ''))} of ${esc(x.name)}">Use 1</button>` : ''}
@@ -2169,26 +2175,33 @@ function isBulkStaple(p) {
   return (p.category || '').toLowerCase() === 'pantry';
 }
 
-function canMergeBulkPurchaseInto(existing, purchase, unitKey) {
-  if (isBulkStaple(existing)) return true;
-  if (existing.printed) return false;
-  // Use pantryDaysLeft() semantics. Older prototype records may store an estimate
-  // directly. Ready purchases carry the bought day in cookedDate.
+// Every purchase path checks the existing lot's own clocks before considering a top-up.
+function purchaseLotCurrent(existing, kind) {
+  if (!availableByKind[kind](existing) || dateSignal(existing, kind).remaining < 0 ||
+      [existing.useBy, existing.bestBefore, existing.estimatedBy].some(date => daysFromDate(date) < 0)) return false;
+  if (kind === 'ready') return validCalendarDay(existing.cookedDate);
+  if (kind !== 'ing' || isBulkStaple(existing) || existing.printed || existing.estimatedBy) return true;
+  // Preserve the app's bought-date estimate for pantry lots without a materialized estimate.
   const category = existing.category ?? inferCategory(existing.name);
-  const bought = existing.purchaseDate ?? existing.cookedDate;
   const shelf = existing.shelfLifeDays ?? categoryShelfLife(category);
-  const estimate = existing.estimatedBy ?? (validCalendarDay(bought) ? shiftDate(bought, shelf) : null);
-  if (daysFromDate(estimate) < 0) return false;
-  if (purchase.expiryDate) return false;
+  return !validCalendarDay(existing.purchaseDate) || !(daysFromDate(shiftDate(existing.purchaseDate, shelf)) < 0);
+}
+
+function bulkPurchaseCompatible(existing, purchase, kind, unitKey) {
+  if (kind === 'ing' && isBulkStaple(existing)) return true;
+  if (existing.printed || purchase.expiryDate) return false;
+  // An amount entered without a Ready unit cannot be reinterpreted as grams, cups, etc.
+  if (kind === 'ready' && Boolean(existing[unitKey]) !== Boolean(purchase.unit)) return false;
   if (!unitsMergeable(existing[unitKey], purchase.unit)) return false;
+  const category = existing.category ?? inferCategory(existing.name);
   const storage = existing.storage || BULK_STORAGE[inferStorage(existing.name, category)];
   if (purchase.storage && BULK_STORAGE[purchase.storage] !== storage) return false;
   return true;
 }
 
-function applyBulkPurchase(existing, pur, amount, unitKey) {
+function applyBulkPurchase(existing, pur, amount, unitKey, stapleTarget) {
   // set() records inverses for prototype Undo. Commit refreshes the derived Shop list.
-  if (isBulkStaple(existing)) {
+  if (stapleTarget) {
     // Older prototype lots may only identify the staple through the catalog.
     if (!existing.staple) set(existing, 'staple', true);
     set(existing, 'level', 'Full');
@@ -2212,23 +2225,24 @@ function saveBulkAddLine({ line: originalLine, name, qty: lineQty, unit, expiry:
   );
   const category = dbEntry ? dbEntry.category : inferCategory(name);
   const storage = defaultStorage || inferStorage(name, category);
-  const lineUnit = unit || (dbEntry ? dbEntry.unit : '');
-
   // Ready purchases are the prototype projection of bought cooked food. Other
   // Ready batches belong to cooking or leftovers and are outside Bulk Add.
   const kind = classifyFood(name).kind;
-  const lots = listFor(kind).filter(p => kind === 'ing' || p.shelfLifeDays != null);
+  const lineUnit = unit || (kind === 'ing' && dbEntry ? dbEntry.unit : '');
+  const lots = listFor(kind).filter(p => sameStockName(p.name, name) &&
+    (kind === 'ing' || p.shelfLifeDays != null));
+  const current = lots.filter(p => purchaseLotCurrent(p, kind));
   const amount = amountKey(kind);
   const unitKey = kind === 'ready' ? 'portionUnit' : 'unit';
 
   // A name already in the kitchen is usually MORE of something we have, not a mistake to
   // throw away. Skipping it lost the whole purchase — the eggs the user just carried home
   // were simply not in inventory. See DECISIONS D-069.
-  if (lots.some(p => sameStockName(p.name, name))) {
+  if (current.length) {
     const purchase = { name: name, quantity: lineQty, unit: lineUnit,
                        expiryDate: itemExpiry || null, storage: defaultStorage || '' };
-    const target = lots.find(p => sameStockName(p.name, name) && canMergeBulkPurchaseInto(p, purchase, unitKey));
-    const stapleTarget = !!target && isBulkStaple(target);
+    const target = current.find(p => bulkPurchaseCompatible(p, purchase, kind, unitKey));
+    const stapleTarget = kind === 'ing' && !!target && isBulkStaple(target);
     // Top up only when the sum is honest: the line must say how much was bought AND the
     // record must say how much was already there. A staple has neither — it carries a
     // level, so buying it simply puts it back to full.
@@ -2236,7 +2250,7 @@ function saveBulkAddLine({ line: originalLine, name, qty: lineQty, unit, expiry:
       (!!target && lineQty != null && target[amount] != null && !isNaN(target[amount]));
     if (canTopUp) {
       const before = stapleTarget ? null : Number(target[amount]);
-      applyBulkPurchase(target, purchase, amount, unitKey);
+      applyBulkPurchase(target, purchase, amount, unitKey, stapleTarget);
       return { line: originalLine, status: 'merged',
         message: stapleTarget
           ? `"${name}" restocked`
@@ -2251,7 +2265,7 @@ function saveBulkAddLine({ line: originalLine, name, qty: lineQty, unit, expiry:
                      message: `"${name}" already in pantry, no quantity on the line — left as is` };
     }
     // A real quantity that cannot be folded in truthfully — a printed expiry on either
-    // side, expired stock, a unit or storage that does not match, or an existing record
+    // side, a unit or storage that does not match, or an existing record
     // whose own quantity is untracked — becomes its OWN record below. Two honest rows
     // beat one averaged one, and beat losing the purchase.
   }
@@ -2264,7 +2278,7 @@ function saveBulkAddLine({ line: originalLine, name, qty: lineQty, unit, expiry:
   kitchenRecord(name, { category, shelfLifeDays, purchase: true,
     purchaseDate: localISO(), storage: BULK_STORAGE[storage],
     amt: lineQty, unit: lineUnit, useBy: itemExpiry || null, printed: Boolean(itemExpiry),
-    staple, level: isBulkStaple({ name, category, staple }) ? 'Out' : undefined });
+    staple, level: staple ? (lots.length && !current.length ? 'Full' : 'Out') : undefined });
   return { line: originalLine, status: 'added', message: '' };
 }
 
@@ -2331,12 +2345,23 @@ function readySheet(id, keepScroll) {
   const m = S.ready.find(x => x.id === id);
   if (!m) return;
   openSheet(m.name, `
-    <div class="facts"><span class="chip">${m.portions == null ? 'Amount untracked' : m.portions + ' portions'}</span><span class="chip">${m.storage}</span>${lotChip(m, 'ready')}</div>
+    <div class="facts"><span class="chip" data-lot-amount>${esc(readyQty(m))}</span><span class="chip">${m.storage}</span>${lotChip(m, 'ready')}</div>
     ${m.cookedDate ? `<p class="row-meta">Cooked on ${esc(formatDate(m.cookedDate))}.</p>` : ''}
-    ${readyAvailable(m) && m.portions > 0 ? `<button class="menu-row" data-act="eat" data-id="${m.id}" data-close="1"><div>Eat 1 portion</div></button>` : ''}
+    ${readyAvailable(m) ? `<button class="menu-row" data-act="${readyUseAction(m)}" data-id="${m.id}" data-close="1"><div>${readyEatOne(m) ? 'Eat 1 portion' : m.portions == null ? 'Used it up' : 'Eat some'}</div></button>` : ''}
     <button class="menu-row" data-act="move" data-id="${m.id}"><div>Move to ${m.storage === 'Fridge' ? 'freezer' : 'fridge'}<small>${m.storage === 'Fridge' ? 'Keeps much longer' : 'Thaw for this week'}</small></div></button>
     <button class="menu-row" data-act="toss" data-kind="ready" data-id="${m.id}"><div>Toss it</div></button>
-    <details class="fold"><summary>Edit details</summary><p class="row-meta">Cooked date, protein and portions: the existing editor, unchanged.</p></details>`, keepScroll, () => readySheet(id, true), { kind: 'ready', id });
+    <details class="fold"><summary>Edit details</summary><p class="row-meta">Cooked date, protein and amount: the existing editor, unchanged.</p></details>`, keepScroll, () => readySheet(id, true), { kind: 'ready', id });
+}
+function readyAmountSheet(m) {
+  openSheet(m.name, `
+    <p class="row-meta">In the Kitchen: ${esc(readyQty(m))}</p>
+    ${m.portions == null ? '' : `<label class="lbl" for="ready-remaining">Amount left${m.portionUnit ? ' (' + esc(m.portionUnit) + ')' : ''}</label>
+      <input class="field" id="ready-remaining" type="number" min="0" max="${m.portions}" step="any" required>
+      <p id="ready-amount-error" class="row-meta" role="alert" hidden></p>`}
+    <div class="sticky-actions">
+      <button class="btn" data-act="save-ready-amount" data-id="${m.id}" data-used-up="1">Used it up</button>
+      ${m.portions == null ? '' : `<button class="btn primary" data-act="save-ready-amount" data-id="${m.id}">Save amount</button>`}
+    </div>`, false, () => { if (!readyAvailable(m)) readySheet(m.id, true); });
 }
 // D-078 batch picker: every recipe, no query needed; search and Low effort are optional narrowing; each row can be viewed.
 const LOW_EFFORT = ['Assembly', 'Very low', 'Low'];
@@ -2494,7 +2519,7 @@ function kitchenRecord(name, options = {}, old) {
   let record;
   if (kind === 'ready') {
     record = { ...base, id: options.id || nid('m'), rid, cookedDate, portions: amt, init,
-      portionUnit: options.shelfLifeDays == null ? unit || known?.portionUnit : unit, protein };
+      portionUnit: unit ?? (options.purchase ? '' : known?.portionUnit ?? (amt != null ? 'portions' : '')), protein };
   } else if (kind === 'prepped') {
     record = { ...base, id: options.id || nid('x'), type: 'sauce', qty: amt, init, unit };
   } else {
@@ -2515,18 +2540,22 @@ function kitchenRecord(name, options = {}, old) {
 // Buy the exact row identity. Each receipt reverses the actual write.
 function stockPurchased(row, options = {}, merge = false) {
   const { kind, preparation } = classifyFood(row.name, options);
+  let unavailableStaple;
   if (kind === 'ing' && preparation === 'raw' && !options.useBy) {
-    const staple = S.ing.find(i => i.staple && sameStockName(i.name, row.name));
+    const staples = S.ing.filter(i => i.staple && sameStockName(i.name, row.name));
+    const staple = staples.find(i => purchaseLotCurrent(i, kind));
     if (staple) { const prev = staple.level; set(staple, 'level', 'Full'); return { mode: 'staple', kind, id: staple.id, name: staple.name, prev }; }
+    unavailableStaple = staples.length > 0;
   }
   const same = merge && kind === 'ing' && S.ing.find(i => !i.staple && sameStockName(i.name, row.name)
-    && Boolean(i.prepared) === (preparation === 'prepared-raw') && lotAvailable(i) && !i.useBy && !i.bestBefore && !(dateSignal(i, 'ing').remaining < 0));
+    && Boolean(i.prepared) === (preparation === 'prepared-raw') && !i.useBy && !i.bestBefore && purchaseLotCurrent(i, kind));
   if (same) {
     const prev = same.amt, add = row.amt != null && same.amt != null ? convert(row.amt, row.unit, same.unit) : null;
     set(same, 'amt', add == null ? null : +(same.amt + add).toFixed(2));
     return { mode: 'merged', kind, id: same.id, name: same.name, prev };
   }
-  const record = kitchenRecord(row.name, { ...options, amt: row.amt ?? null, unit: row.unit, purchase: true });
+  const record = kitchenRecord(row.name, { ...options, amt: row.amt ?? null, unit: options.unit ?? row.unit, purchase: true,
+    ...(unavailableStaple && { staple: true, level: 'Full' }) });
   return { mode: 'created', kind, id: record.id };
 }
 function buyShopRow(row, options) {
@@ -2544,6 +2573,16 @@ function unstockBought(rc) {
   if (rc.mode === 'created') removeById(list, rc.id);
   else if (rc.mode === 'staple') x.level = rc.prev;
   else x.amt = rc.prev;
+}
+
+function consumeReady(meal, remaining, fromSheet) {
+  tx();
+  if (fromSheet) closeSheet();
+  commit(() => {
+    if (remaining > 0) set(meal, 'portions', remaining);
+    else del(S.ready, meal.id);
+  });
+  done(remaining > 0 ? `Enjoy! ${readyQty(meal)} left` : `Enjoy! That was the last of ${meal.name}`);
 }
 
 function logCooked(r, portions) {
@@ -2626,12 +2665,27 @@ const A = {
   'hide-starters': () => commit(() => { S.flavorPromptHidden = true; }),
   fav: d => commit(() => { const i = S.fav.indexOf(d.id); i >= 0 ? S.fav.splice(i, 1) : S.fav.push(d.id); }),
   eat: d => {
-    const m = S.ready.find(x => x.id === d.id); if (!readyAvailable(m) || !(m.portions > 0)) return;
-    tx(); if (d.close) closeSheet();
-    commit(() => {
-      set(m, 'portions', m.portions - 1);
-      if (m.portions <= 0) del(S.ready, m.id);
-    }); done(m.portions > 0 ? `Enjoy! ${m.portions} left` : `Enjoy! That was the last of ${m.name}`);
+    const m = S.ready.find(x => x.id === d.id); if (!readyAvailable(m) || !readyEatOne(m)) return;
+    consumeReady(m, m.portions - 1, d.close);
+  },
+  'ready-amount': d => {
+    const m = S.ready.find(x => x.id === d.id); if (!readyAvailable(m) || readyEatOne(m)) return;
+    readyAmountSheet(m);
+  },
+  'save-ready-amount': d => {
+    const m = S.ready.find(x => x.id === d.id); if (!readyAvailable(m) || readyEatOne(m)) return;
+    if (d.usedUp) { consumeReady(m, 0, true); return; }
+    const field = $('ready-remaining');
+    if (!field) return;
+    const remaining = field.valueAsNumber;
+    if (!field.validity.valid || remaining >= m.portions) {
+      const error = $('ready-amount-error');
+      error.textContent = 'Enter an amount from 0 up to less than ' + readyQty(m) + '.';
+      error.hidden = false;
+      field.focus();
+      return;
+    }
+    consumeReady(m, remaining, true);
   },
   'ready-sheet': d => readySheet(d.id),
   'item-sheet': d => d.kind === 'ready' ? readySheet(d.id) : itemSheet(d.kind, d.id),
@@ -2847,7 +2901,7 @@ const A = {
       $('made-error').hidden = false;
       return;
     }
-    const options = { ...src, ref: src.id, sauce, amt: qty, unit: raw || sauce ? unit : src.portionUnit, storage, useBy, cookedDate };
+    const options = { ...src, ref: src.id, sauce, amt: qty, unit: raw || sauce ? unit : src.portionUnit || 'portions', storage, useBy, cookedDate };
     if (purchase) {
       buyShopRow(purchase, options);
       return;

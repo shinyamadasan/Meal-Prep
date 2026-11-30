@@ -68,19 +68,22 @@
       "PASS 64 Kitchen Add accepts trailing Bulk Add dates and gives exp precedence",
       "PASS 65 Kitchen Add follows Bulk Add names, quantities and expiry syntax",
       "PASS 66 Chicken Review leads with fridge safety and detail shows the printed use-by",
-      "PASS 67 Kitchen Add save outcomes match app Bulk Add"
+      "PASS 67 Kitchen Add save outcomes match app Bulk Add",
+      "PASS 68 Repeat purchases obey their own clocks and preserve shown amounts",
+      "PASS 69 Ready actions preserve measured, portion and untracked amounts through Undo",
+      "PASS 70 A new purchase leaves past-use-by and unavailable lots intact"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2872,
+    "textSamples": 3010,
     "textBelow45": [],
     "minTextContrast": {
-      "el": "button.btn.sm.primary \"Eat 1\"",
+      "el": "button.btn.sm.primary \"Eat some\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1707,
+    "uiSamples": 1750,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -90,7 +93,7 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 92,
+        "samples": 94,
         "min": {
           "kind": "badge",
           "el": "#kitchen-badge \"7\"",
@@ -99,7 +102,7 @@
         }
       },
       "focus": {
-        "samples": 1494,
+        "samples": 1532,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -108,7 +111,7 @@
         }
       },
       "selected": {
-        "samples": 41,
+        "samples": 42,
         "min": {
           "kind": "selected",
           "el": "button \"Quick cook\"",
@@ -117,7 +120,7 @@
         }
       },
       "border": {
-        "samples": 65,
+        "samples": 67,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -135,7 +138,7 @@
         }
       }
     },
-    "tapSamples": 1494,
+    "tapSamples": 1532,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -213,19 +216,22 @@
       "PASS 64 Kitchen Add accepts trailing Bulk Add dates and gives exp precedence",
       "PASS 65 Kitchen Add follows Bulk Add names, quantities and expiry syntax",
       "PASS 66 Chicken Review leads with fridge safety and detail shows the printed use-by",
-      "PASS 67 Kitchen Add save outcomes match app Bulk Add"
+      "PASS 67 Kitchen Add save outcomes match app Bulk Add",
+      "PASS 68 Repeat purchases obey their own clocks and preserve shown amounts",
+      "PASS 69 Ready actions preserve measured, portion and untracked amounts through Undo",
+      "PASS 70 A new purchase leaves past-use-by and unavailable lots intact"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2872,
+    "textSamples": 3010,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
       "ratio": 4.8,
       "at": "home"
     },
-    "uiSamples": 1707,
+    "uiSamples": 1750,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -235,7 +241,7 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 92,
+        "samples": 94,
         "min": {
           "kind": "badge",
           "el": "#kitchen-badge \"7\"",
@@ -244,7 +250,7 @@
         }
       },
       "focus": {
-        "samples": 1494,
+        "samples": 1532,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -253,7 +259,7 @@
         }
       },
       "selected": {
-        "samples": 41,
+        "samples": 42,
         "min": {
           "kind": "selected",
           "el": "button \"All 9\"",
@@ -262,7 +268,7 @@
         }
       },
       "border": {
-        "samples": 65,
+        "samples": 67,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -280,7 +286,7 @@
         }
       }
     },
-    "tapSamples": 1494,
+    "tapSamples": 1532,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -358,19 +364,22 @@
       "PASS 64 Kitchen Add accepts trailing Bulk Add dates and gives exp precedence",
       "PASS 65 Kitchen Add follows Bulk Add names, quantities and expiry syntax",
       "PASS 66 Chicken Review leads with fridge safety and detail shows the printed use-by",
-      "PASS 67 Kitchen Add save outcomes match app Bulk Add"
+      "PASS 67 Kitchen Add save outcomes match app Bulk Add",
+      "PASS 68 Repeat purchases obey their own clocks and preserve shown amounts",
+      "PASS 69 Ready actions preserve measured, portion and untracked amounts through Undo",
+      "PASS 70 A new purchase leaves past-use-by and unavailable lots intact"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2821,
+    "textSamples": 2959,
     "textBelow45": [],
     "minTextContrast": {
-      "el": "button.btn.sm.primary \"Eat 1\"",
+      "el": "button.btn.sm.primary \"Eat some\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1679,
+    "uiSamples": 1722,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -380,7 +389,7 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 92,
+        "samples": 94,
         "min": {
           "kind": "badge",
           "el": "#kitchen-badge \"7\"",
@@ -389,7 +398,7 @@
         }
       },
       "focus": {
-        "samples": 1468,
+        "samples": 1506,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -398,7 +407,7 @@
         }
       },
       "selected": {
-        "samples": 40,
+        "samples": 41,
         "min": {
           "kind": "selected",
           "el": "button \"Quick cook\"",
@@ -407,7 +416,7 @@
         }
       },
       "border": {
-        "samples": 64,
+        "samples": 66,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -425,7 +434,7 @@
         }
       }
     },
-    "tapSamples": 1468,
+    "tapSamples": 1506,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -503,19 +512,22 @@
       "PASS 64 Kitchen Add accepts trailing Bulk Add dates and gives exp precedence",
       "PASS 65 Kitchen Add follows Bulk Add names, quantities and expiry syntax",
       "PASS 66 Chicken Review leads with fridge safety and detail shows the printed use-by",
-      "PASS 67 Kitchen Add save outcomes match app Bulk Add"
+      "PASS 67 Kitchen Add save outcomes match app Bulk Add",
+      "PASS 68 Repeat purchases obey their own clocks and preserve shown amounts",
+      "PASS 69 Ready actions preserve measured, portion and untracked amounts through Undo",
+      "PASS 70 A new purchase leaves past-use-by and unavailable lots intact"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2823,
+    "textSamples": 2957,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
       "ratio": 4.8,
       "at": "home"
     },
-    "uiSamples": 1680,
+    "uiSamples": 1721,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -525,7 +537,7 @@
     },
     "uiByKind": {
       "badge": {
-        "samples": 92,
+        "samples": 94,
         "min": {
           "kind": "badge",
           "el": "#kitchen-badge \"7\"",
@@ -534,7 +546,7 @@
         }
       },
       "focus": {
-        "samples": 1469,
+        "samples": 1505,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -543,7 +555,7 @@
         }
       },
       "selected": {
-        "samples": 40,
+        "samples": 41,
         "min": {
           "kind": "selected",
           "el": "button \"All 9\"",
@@ -552,7 +564,7 @@
         }
       },
       "border": {
-        "samples": 64,
+        "samples": 66,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -570,7 +582,7 @@
         }
       }
     },
-    "tapSamples": 1469,
+    "tapSamples": 1505,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",

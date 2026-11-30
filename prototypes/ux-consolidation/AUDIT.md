@@ -58,7 +58,7 @@ for the full results and §§9–10 for the data-semantics review.
 | Plan a meal-prep batch | Plan → + Add meals → pick → close (4), then Prep tab → **Prepped → Fridge** per batch (+2 each, 3 tabs total) | Home's **Meal prep** card → + Add → pick → Done (**4**; 5 if you start from the Cook tab). The picker lists every recipe, with optional search, a **Low effort only** chip and **View** on each row (D-078). Then Start prep day → **Done: N portions to Kitchen** → **Prepped — add to Kitchen** (+3). Done asks once, like the app's `completePlannedBatch()` confirm, and shows the same take-out list as *I cooked this* ("Mung beans: use 250 g · 250 g left"); confirming deducts the ingredients and adds the portions to Ready food, with Undo. All on one screen, with a 1-2-3-4 progress strip, a live "N of M steps done" count and a "N to buy → Open Shop" link |
 | I just shopped | Shop → scroll past struck-through in-stock rows → tick each (1 + n). Unlisted purchases: Fridge → scroll 1.9 screens → Bulk add → type → Add (4) | Shop → tick each (**1 + n**; only items to buy are shown, with amounts and Price book costs). Unlisted: **Bought something else?**, which sits right under the add box at the top of Shop → type → Add to Kitchen (**3**). A tick can be undone from the toast, or later from the collapsed **Bought today** section, which reverses exactly what the tick did (D-057 receipt) |
 | We're out of X | Fridge → scroll → search → open → level/delete → Shop → Add Item → type → save (**about 7**, 2 tabs) | Kitchen (or Home) → **We're out of…** → type → tap item (**3**). Results rank whole-word matches first, then starts-with, then contains, so "egg" lists **Eggs** before Eggplant. It is marked out and added to Shop in one step (checkbox on by default), with Undo |
-| Make a sauce / prep-ahead | More → Flavor Library → scroll → I made this → save (**4**). Prepped ingredients are **not possible** | Cook → Sauces & prep → **Made it** → Save to Kitchen (**4** for a listed item without a raw input to pick). **Prep-aheads ↓** jumps to the examples. Minced garlic and chopped onions go to **Prepped** as pantry lots. Cooked rice and boiled eggs go to **Ready** with portions and **Eat 1** (D-094). Marinated chicken inherits its source lot's bought date. The sheet for a replacement says what will be replaced. Sauces retain the optional user-entered use-by and replace-in-place behavior (D-074). |
+| Make a sauce / prep-ahead | More → Flavor Library → scroll → I made this → save (**4**). Prepped ingredients are **not possible** | Cook → Sauces & prep → **Made it** → Save to Kitchen (**4** for a listed item without a raw input to pick). **Prep-aheads ↓** jumps to the examples. Minced garlic and chopped onions go to **Prepped** as pantry lots. Cooked rice and boiled eggs go to **Ready** (D-094). Rice uses cups and **Eat some**. Eggs use portions and **Eat 1**. Marinated chicken inherits its source lot's bought date. The sheet for a replacement says what will be replaced. Sauces retain the optional user-entered use-by and replace-in-place behavior (D-074). |
 | Find a flavor | More → Flavor Library → search/filter (**3**) | Cook → type in the one search box, which searches recipes, sauces and ingredients (**1 + typing**), or tap a sauce chip on a ready-food row or recipe ("Goes well with") |
 | Shop without a plan | Shop → open "No plan? Fill the gaps" → tap a chip (**3**) | Shop → tap a chip (**2**; quick picks open automatically while the list is short, and no item appears in two roles). "Running low: Vinegar, Oats → Add" is a one-tap restock |
 | Add / edit / delete a flavor | More → Flavor Library → Add flavor → fill → Save (**4**) | Cook → Sauces & prep → **+ Add your own flavor** → fill → Save flavor (**4**). Edit and Delete sit in each flavor's sheet. Delete asks first, then gives Undo |
@@ -73,7 +73,7 @@ for the full results and §§9–10 for the data-semantics review.
 |---|---|
 | Home: greeting, Ready to eat | **Home** · Ready to eat (first card) |
 | Home: meal-prep flow card (Plan/Shop/Prep/Fridge) | **Home** · "Meal prep" mode card with a one-line status. The full flow lives in **Cook › Meal prep** |
-| Home: What needs attention? | **Home** · "Needs attention" (first 3) and **Kitchen › Review** (all). **Expired** offers **Keep** / **Remove**. **Check** offers **Still good** / **Toss**. **Use soon** offers **Cook** where a pantry lot matches a recipe, or **Eat 1** for ready food. Keep and Still good hide the row for today and leave its date intact (D-057, D-088). Keep never makes expired food usable. Still good on a Check lot clears the recipe's "Check X first" note for today. Prepared-raw lots follow pantry attention rules (D-094). The scan covers pantry and ready food. |
+| Home: What needs attention? | **Home** · "Needs attention" (first 3) and **Kitchen › Review** (all). **Expired** offers **Keep** / **Remove**. **Check** offers **Still good** / **Toss**. **Use soon** offers **Cook** where a pantry lot matches a recipe. Ready food offers **Eat 1**, **Eat some**, or **Used it up** based on its amount and unit. Keep and Still good hide the row for today and leave its date intact (D-057, D-088). Keep never makes expired food usable. Still good on a Check lot clears the recipe's "Check X first" note for today. Prepared-raw lots follow pantry attention rules (D-094). The scan covers pantry and ready food. |
 | Home: Record leftovers/takeout | **Home** quick action, plus **Kitchen** › Ready |
 | Home: My Favorites (`#home-favorites`) | Hearts on every recipe row, plus a **♥ Favorites** chip in **Cook** (Quick cook and All recipes). It shows only hearted recipes, with a count, and is ANDed with the method chip and Filters. Recipes' `#favorites-filter` checkbox maps to the same chip |
 | Home: Need ideas? (What should we eat / cook / can I do) | **Home** · "Or make something" (Instant / Quick / Meal prep, plus "You can make right now") |
@@ -167,8 +167,8 @@ never editing.
   Prepped.
 - **Prep-aheads:** *Made it* uses the item's existing preparation state or asks when it is unknown.
   Prepared-raw lots count as pantry stock and get the same attention signals. Cooked prep-aheads have
-  Ready food portions, a date signal and **Eat 1**. A prepared-raw protein retains its raw input's
-  bought date (D-094).
+  a Ready amount in their own unit, a date signal and a matching eat action. A prepared-raw protein
+  retains its raw input's bought date (D-094).
 - **Demoted behind one tap:** By-day grid, week templates, AI Prep Brief, Stock health,
   Inventory-checked stamp, select mode, ingredient browser, print/copy/clear, prices, JSON
   import/export, nutrition, price book, tips, cook history.
@@ -272,8 +272,8 @@ day advances. The invariant calls
 `classifyFood()` with each lot's name and factory inputs, compares stored Shop rows with
 `planShopRows()` (including manual rows), and checks every inventory card, Review row, and stock
 detail against the record identified on the element. It derives the expected title, date badge,
-printed use-by in the item detail and each button's action target from the record and the shared
-date and availability rules. The Ready allowlist covers the shared availability and attention
+Ready amount and unit, printed use-by in the item detail, and each button's action target from the
+record and the shared date and availability rules. The Ready allowlist covers the shared availability and attention
 helpers, record identity lookups for Review
 and replacement, and record writes. The suite runs four configurations:
 390×844 light, 390×844 dark, 360×780 light and 360×780 dark (`colorScheme`). It measures visible
@@ -294,24 +294,31 @@ the textarea, storage, date and warnings elements via `document.getElementById`,
 `showSuccessMessage()`, and stubbed persistence, render and modal-close effects. A fixed local
 noon on 29 Nov 2026 (or the day in the step) controlled the app's actual `Date` calls. The harness
 called `confirmBulkAdd()` once per submission and serialized the resulting ordered pantry rows and
-summary messages. Job 67 embeds those outputs literally and compares them with actual Kitchen Add
-submissions, then checks skipped records stay intact, merges preserve identity, and Undo restores
+summary messages. Job 67 compares the entire pantry snapshot after every Kitchen Add submission.
+The Out-staple case records the deliberate difference described in §10. Job 67 also checks that
+skipped records stay intact, merges preserve identity, and Undo restores
 the previous record. The sequences cover measured repeats, missing amounts, unit compatibility,
 both directions of the printed-date gate, explicit versus inferred storage, case and plural
 names, expired estimates, shared date precedence, catalog defaults and staple restock, and
 repeated lines within one submission.
 
-The re-review 9 matrix ran the four configurations in separate Chromium processes and combined
-the runner's per-configuration JSON. Job 44 checks the catalog's fixed `shelfLifeDays` duration
+The re-review 10 matrix ran the four configurations in separate Chromium processes and combined
+the runner's per-configuration JSON. Job 68 checks 24 repeat-purchase sequences and asserts lot
+count, quantity, unit and displayed amount after each submission. It combines fresh and past-window
+lots with Ready food, pantry estimates and fridge safety, testing servings, grams, a unitless count
+and an untracked amount. Job 69 exercises the Ready actions and Undo, including partial use in grams.
+Job 70 repeats the fridge rice purchase four calendar days later and also covers a past printed
+use-by, a zero-amount lot, and Shop purchases for an expired protein and an Out staple.
+Job 44 checks the catalog's fixed `shelfLifeDays` duration
 alongside the absolute bought date and still rejects stored relative countdowns. Jobs 54 and 65
 start with no matching rows so they measure fresh creation and the app's unit defaults.
 
 | Config | Jobs | Console errors | Network requests | Horizontal scroll |
 |---|---|---|---|---|
-| 390×844 light | 67/67 pass | 0 | 0 | none |
-| 390×844 dark | 67/67 pass | 0 | 0 | none |
-| 360×780 light | 67/67 pass | 0 | 0 | none |
-| 360×780 dark | 67/67 pass | 0 | 0 | none |
+| 390×844 light | 70/70 pass | 0 | 0 | none |
+| 390×844 dark | 70/70 pass | 0 | 0 | none |
+| 360×780 light | 70/70 pass | 0 | 0 | none |
+| 360×780 dark | 70/70 pass | 0 | 0 | none |
 
 The jobs are the 8 everyday jobs in §2, plus: (9) Flavor authoring (empty-name error, add, edit,
 delete, Undo, Freezer-friendly filter, starter prompt that never re-offers a deleted starter and
@@ -429,9 +436,12 @@ The re-review 8 local app suite (`npm run test:local`) used free port 47813. It 
 and reproduced the two re-review 6 failures in `release-hardening.spec.js` and
 `tombstone-namespace.spec.js`.
 
-The re-review 9 `npm test` run used free port 47813. It passed 903 tests and reproduced the same
+The re-review 9 and 10 `npm test` runs passed 903 tests and reproduced the same
 two failures, the imported expiry-plan handler in `release-hardening.spec.js` and the Firestore
 tombstone round trip in `tombstone-namespace.spec.js`.
+
+The re-review 10 scratch check replaced the Ready card's amount with `500 portions`.
+Job 1 failed at the Eat 1 handler and after its macrotask because `ready:m4` held `3 cups`.
 
 Jobs 2, 3, 4, 6, 10 and 11 also gained checks for the second-review fixes: the cook sheet's deductions
 (tuna 2 → 1 can, cooked rice 3 → 2 cups, untracked Cucumber unticked and still in Kitchen afterwards,
@@ -446,10 +456,10 @@ held to 4.5:1, with no large-text allowance):
 
 | Config | Text samples | Lowest text ratio | Text < 4.5 |
 |---|---|---|---|
-| 390×844 light | 2,872 | 4.65 (primary button text) | 0 |
-| 390×844 dark | 2,872 | 4.80 (recipe initial tile) | 0 |
-| 360×780 light | 2,821 | 4.65 | 0 |
-| 360×780 dark | 2,823 | 4.80 | 0 |
+| 390×844 light | 3,010 | 4.65 (primary button text) | 0 |
+| 390×844 dark | 3,010 | 4.80 (recipe initial tile) | 0 |
+| 360×780 light | 2,959 | 4.65 | 0 |
+| 360×780 dark | 2,957 | 4.80 | 0 |
 
 **Non-text UI contrast** (WCAG 1.4.11, held to 3:1). The self-test now measures five kinds of element.
 The **focus ring** is the `--focus` outline that sits 2px outside every visible button, input, select,
@@ -461,13 +471,13 @@ and **badge** are as before.
 
 | Kind | Samples (390 light) | Lowest, light | Lowest, dark | Before this round (light / dark) |
 |---|---|---|---|---|
-| Focus ring | 1,494 | 6.88 | 5.07 | 1.48 / 2.01 (45% alpha green) |
-| Selected chip fill | 41 | 6.89 | 6.31 | 2.56 / 6.31 |
-| Control border | 65 | 3.88 (search box) | 3.76 (search box) | 1.36 / 1.94 (20% / 22% alpha) |
+| Focus ring | 1,532 | 6.88 | 5.07 | 1.48 / 2.01 (45% alpha green) |
+| Selected chip fill | 42 | 6.89 | 6.31 | 2.56 / 6.31 |
+| Control border | 67 | 3.88 (search box) | 3.76 (search box) | 1.36 / 1.94 (20% / 22% alpha) |
 | Checkbox | 15 | 6.67 | 6.92 | unchanged |
-| Nav badge | 92 | 6.61 | 5.30 | unchanged |
+| Nav badge | 94 | 6.61 | 5.30 | unchanged |
 
-0 UI samples are below 3:1 in any of the four configs (1,707 / 1,707 / 1,679 / 1,680 samples). The
+0 UI samples are below 3:1 in any of the four configs (1,750 / 1,750 / 1,722 / 1,721 samples). The
 360px runs give the same lowest values.
 
 Token changes behind this (prototype only; production `style.css` is untouched):
@@ -495,10 +505,10 @@ checkbox label):
 
 | Config | Targets measured | Smallest | Below 44 px |
 |---|---|---|---|
-| 390×844 light | 1,494 | 44×44 (icon buttons) | 0 |
-| 390×844 dark | 1,494 | 44×44 | 0 |
-| 360×780 light | 1,468 | 44×44 | 0 |
-| 360×780 dark | 1,469 | 44×44 | 0 |
+| 390×844 light | 1,532 | 44×44 (icon buttons) | 0 |
+| 390×844 dark | 1,532 | 44×44 | 0 |
+| 360×780 light | 1,506 | 44×44 | 0 |
+| 360×780 dark | 1,505 | 44×44 | 0 |
 
 `.btn.sm`, mode, method and flavor-filter chips, the stock-level chip (`.lvl`, min 60×44), steppers,
 hearts and ✕ buttons, the Shop checkbox (a 44×44 `.check-btn` around the 26px box) and toast Undo
@@ -727,3 +737,18 @@ or supplied use-by.
   purchase can clear the first matching Shop row. The app leaves ordinary
   grocery rows in place and syncs staple restock suggestions on a staple merge. The prototype also
   offers Undo when a valid purchase succeeds alongside a line that remains in the correction form.
+
+**Re-review 10 of `67805e7`**
+
+- **Deliberate difference.** Every purchase checks the target lot's availability and its own date
+  limits before merging. The app's Bulk Add checks the pantry estimate or printed date and lets
+  staples bypass that check. The prototype also checks the fridge safety and Ready windows.
+  When the only matching stock is past a limit or unavailable, the purchase gets a fresh lot,
+  even when the amount is untracked. For an Out staple, the new lot is Full and the old lot
+  keeps its identity and level. For example, cooked rice bought four days after a fridge purchase
+  gets a separate Ready lot, and an expired poultry lot stays intact when the same item is bought
+  from Shop.
+- **Deliberate difference.** Ready preserves the entered amount and unit. A measured purchase
+  with a blank unit stays separate from one with a stated unit. **Eat 1** is available for a
+  remaining whole portion or serving. **Eat some** saves the amount left in its own unit, and
+  **Used it up** removes that lot. Undo restores the original amount and unit.

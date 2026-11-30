@@ -77,7 +77,8 @@ function readyBypasses() {
   // Check each occurrence, so a new read even in an allowed function is visible.
   const allowed = new Map(Object.entries({
     readyStock: 1, attention: 1, listFor: 1, lotKind: 1,
-    madeSheet: 1, readySheet: 1, classifyFood: 1, eat: 2, move: 1,
+    madeSheet: 1, readySheet: 1, classifyFood: 1, eat: 1, move: 1, consumeReady: 1,
+    'ready-amount': 1, 'save-ready-amount': 1,
     applyTakeOut: 1, refreshTakeOut: 1, kitchenRecord: 1, unstockBought: 1, saveBulkAddLine: 1,
     toss: 2, keep: 1, 'mark-out': 1, 'not-anymore-confirm': 1, 'remove-expired-confirm': 1
   }));
@@ -239,6 +240,13 @@ function checkInvariants() {
     const entry = records[kind]?.get(id);
     return Boolean(entry && availableByKind[kind](entry.lot));
   };
+  const checkReadyAmount = (container, lot) => {
+    const shown = [...container.querySelectorAll('[data-lot-amount]')].map(el => el.textContent);
+    const expected = lot.portions == null ? 'Amount untracked' : [String(lot.portions), lot.portionUnit].filter(Boolean).join(' ');
+    must(same(shown, [expected]), `ready:${lot.id} amount shows ${JSON.stringify(shown)}, expected "${expected}"`);
+  };
+  const expectedReadyAction = lot => lot.portions >= 1 && /^(portion|portions|serving|servings)$/i.test(lot.portionUnit)
+    ? 'eat' : 'ready-amount';
   for (const el of query('[data-recipe-stock]')) {
     const r = recipe(el.dataset.recipeStock);
     const miss = missing(r), check = checkFirst(r);
@@ -292,8 +300,9 @@ function checkInvariants() {
       }
     }
     if (kind === 'ready') {
+      checkReadyAmount(row, lot);
       must(inReview || canUse, `Unavailable Ready record ${id} shown outside Review`);
-      if (canUse && lot.portions > 0) actions.push(['eat', id]);
+      if (canUse) actions.push([expectedReadyAction(lot), id]);
     } else if (kind === 'prepped' && canUse) {
       actions.push(['use-prepped', id]);
     } else if (lot.staple && !inReview) {
@@ -320,7 +329,8 @@ function checkInvariants() {
       must(same(printedDates, expectedPrintedDates), `${kind}:${id} sheet printed use-by differs from its lot`);
       const actions = [];
       if (kind === 'ready') {
-        if (available(kind, id) && lot.portions > 0) actions.push(['eat', id]);
+        checkReadyAmount(sheet, lot);
+        if (available(kind, id)) actions.push([expectedReadyAction(lot), id]);
         actions.push(['move', id]);
       } else {
         actions.push(['mark-out', id, kind]);
@@ -1235,7 +1245,8 @@ function measure() {
       if (!(await btn('Bought Rice').count())) throw new Error('the raw Rice fixture was not on Shop');
       if (await btn('Bought Cooked rice').count()) throw new Error('Cooked rice was on Shop even with a portion left');
       await nav('Kitchen').click(); await btn(/^Ready/, false).click();
-      await btn('Eat 1 portion of Cooked rice').click();
+      await kitchenRow('Cooked rice').getByRole('button', { name: 'Eat some' }).click();
+      await sheet.getByRole('button', { name: 'Used it up' }).click();
       await nav('Shop').click();
       await expectText(page.locator('main .row', { has: btn('Bought Cooked rice') }), /Garlic Fried Rice/);
       await snap('shop-last-cooked-rice');
@@ -1354,11 +1365,13 @@ function measure() {
         ['Toss', riceStock, 'Cooked rice', true, async () => {
           await openReadyRice(); await btn('Toss it').click();
         }],
-        ['Eat 1', () => {
+        ['Used it up', () => {
           S.ing.find(i => i.name === 'Rice').level = 'Out';
           S.ready.find(m => m.name === 'Cooked rice').portions = 1;
         }, 'Cooked rice', true, async () => {
-          await openReadyRice(); await btn('Eat 1 portion').click();
+          await openReadyRice();
+          await sheet.getByRole('button', { name: 'Eat some' }).click();
+          await sheet.getByRole('button', { name: 'Used it up' }).click();
         }],
         ['Kitchen Add', noRice, 'Cooked rice', false, async () => addKitchen('Rice 1 kg')],
         ['Bought', noRice, 'Cooked rice', false, async () => {
@@ -1415,7 +1428,7 @@ function measure() {
       if (await verify() || !(await btn('Bought Cooked rice').count())) throw new Error('unticking did not reverse the Ready receipt');
       await btn('Bought Cooked rice').click();
       await nav('Kitchen').click(); await btn(/^Ready/, false).click();
-      await expectText(kitchenRow('Cooked rice'), /2 portions · Fridge.*3d left/s);
+      await expectText(kitchenRow('Cooked rice'), /2 cups · Fridge.*3d left/s);
       await btn('Undo').click();
       if (await kitchenRow('Cooked rice').count()) throw new Error('Undo left the purchase in Ready');
       await reset();
@@ -1527,6 +1540,9 @@ function measure() {
           'flavor-delete': () => A['flavor-delete']({ id: 'f1' }),
           'add-starters': () => A['add-starters'](),
           eat: () => A.eat({ id: 'm1' }),
+          'save-ready-amount': () => {
+            A['ready-amount']({ id: 'm4' }); input('ready-remaining', '2'); A['save-ready-amount']({ id: 'm4' });
+          },
           move: () => A.move({ id: 'm3' }),
           toss: () => A.toss({ kind: 'ing', id: 'i1' }),
           keep: () => A.keep({ kind: 'ing', id: 'i2' }),
@@ -2162,129 +2178,79 @@ function measure() {
 
     await job('67 Kitchen Add save outcomes match app Bulk Add', 0, async () => {
       // Harvested from origin/main confirmBulkAdd() at f8fe25ad; see AUDIT §8.
-      // Columns: name, quantity, unit, storage, category, bought date, shelf life,
-      // printed date, date mode, staple and stock level (missing fields become null).
+      // Each step expects the entire ordered pantry snapshot, including untouched lots.
+      const stock = (name, qty, unit, { storage = 'fridge', category = '', day = 29, shelf = 7,
+        expiry = null, staple = null, level = null } = {}) => [
+        name, qty, unit, storage, category, '2026-11-' + day, shelf, expiry, expiry ? 'expiry' : null, staple, level
+      ];
+      const zucchini = (qty, unit = 'pcs', opts) => stock('Zucchini', qty, unit, opts);
+      const eggs = (qty, expiry = null) => stock('Eggs', qty, 'pcs', { category: 'Protein', shelf: 35, expiry, staple: false });
+      const egg = (qty, expiry = null) => stock('Egg', qty, 'pc', { category: 'Protein', shelf: 3, expiry, staple: false });
+      const pechay = (qty, opts) => stock('Pechay', qty, 'bunch', { category: 'Vegetable', shelf: 3, staple: false, ...opts });
+      const pork = stock('Pork chops', 2, 'kg', { category: 'Protein', shelf: 3, staple: false });
+      const itlog = stock('itlog', 3, 'pieces', { category: 'Protein', shelf: 3, staple: false });
+      const garlic = level => stock('Garlic', null, 'g', { storage: 'counter', category: 'Vegetable', staple: true, level });
+      const added = '1 item added.';
+      const merged = '1 stock item updated.';
+      const skipped = '1 already in pantry.';
+      const dec3 = eggs(2, '2026-12-03'), dec5 = eggs(3, '2026-12-05');
+      const inFreezer = { storage: 'freezer' };
       const cases = [
-        {
-          label: "repeat measured and quantity-less",
-          steps: [
-            "Zucchini 2 pcs",
-            {"text":"Zucchini 3 pcs","day":30},
-            "Zucchini",
-          ],
-          rows: [
-            ["Zucchini", 5, "pcs", "fridge", "", "2026-11-29", 7, null, null, null, null],
-          ],
-          messages: ["1 item added.", "1 stock item updated.", "1 already in pantry."]
-        },
-        {
-          label: "incompatible units and finding the right lot",
-          steps: ["Zucchini 500 g", "Zucchini 1 kg", "Zucchini 250 G"],
-          rows: [
-            ["Zucchini", 750, "g", "fridge", "", "2026-11-29", 7, null, null, null, null],
-            ["Zucchini", 1, "kg", "fridge", "", "2026-11-29", 7, null, null, null, null],
-          ],
-          messages: ["1 item added.", "1 item added.", "1 stock item updated."]
-        },
-        {
-          label: "different printed dates and finding an undated lot",
-          steps: [
-            "Eggs 2 pcs exp:2026-12-03",
-            "Eggs 3 pcs Dec 5 2026",
-            "Eggs 4 pcs",
-            "Eggs 1 pcs",
-            "Eggs 6 pcs exp:2026-12-10",
-          ],
-          rows: [
-            ["Eggs", 2, "pcs", "fridge", "Protein", "2026-11-29", 35, "2026-12-03", "expiry", false, null],
-            ["Eggs", 3, "pcs", "fridge", "Protein", "2026-11-29", 35, "2026-12-05", "expiry", false, null],
-            ["Eggs", 5, "pcs", "fridge", "Protein", "2026-11-29", 35, null, null, false, null],
-            ["Eggs", 6, "pcs", "fridge", "Protein", "2026-11-29", 35, "2026-12-10", "expiry", false, null],
-          ],
-          messages: ["1 item added.", "1 item added.", "1 item added.", "1 stock item updated.", "1 item added."]
-        },
-        {
-          label: "explicit storage differs but automatic storage can top up",
-          steps: [
-            {"text":"Zucchini 2 pcs","storage":"freezer"},
-            "Zucchini 3 pcs",
-            {"text":"Zucchini 4 pcs","storage":"fridge"},
-            {"text":"Zucchini 1 pcs","storage":"fridge"},
-          ],
-          rows: [
-            ["Zucchini", 5, "pcs", "freezer", "", "2026-11-29", 7, null, null, null, null],
-            ["Zucchini", 5, "pcs", "fridge", "", "2026-11-29", 7, null, null, null, null],
-          ],
-          messages: ["1 item added.", "1 stock item updated.", "1 item added.", "1 stock item updated."]
-        },
-        {
-          label: "case matches but a plural alias stays separate",
-          steps: ["Eggs 2 pcs", "eGGS 3 pcs", "Egg 1 pcs"],
-          rows: [
-            ["Eggs", 5, "pcs", "fridge", "Protein", "2026-11-29", 35, null, null, false, null],
-            ["Egg", 1, "pcs", "fridge", "Protein", "2026-11-29", 3, null, null, false, null],
-          ],
-          messages: ["1 item added.", "1 stock item updated.", "1 item added."]
-        },
-        {
-          label: "untracked existing amount stays untracked",
-          steps: ["Zucchini", "Zucchini 2 pcs", "Zucchini, 0, pcs"],
-          rows: [
-            ["Zucchini", null, "", "fridge", "", "2026-11-29", 7, null, null, null, null],
-            ["Zucchini", 2, "pcs", "fridge", "", "2026-11-29", 7, null, null, null, null],
-          ],
-          messages: ["1 item added.", "1 item added.", "1 already in pantry."]
-        },
-        {
-          label: "blank unit adopts unit and rounds the sum",
-          steps: ["Zucchini, 1.115", "Zucchini 2.444 g"],
-          rows: [
-            ["Zucchini", 3.56, "g", "fridge", "", "2026-11-29", 7, null, null, null, null],
-          ],
-          messages: ["1 item added.", "1 stock item updated."]
-        },
-        {
-          label: "old estimate remains attached to the old row",
-          steps: [
-            {"text":"Pechay 1 bunch","day":20},
-            "Pechay 2 bunch",
-          ],
-          rows: [
-            ["Pechay", 1, "bunch", "fridge", "Vegetable", "2026-11-20", 3, null, null, false, null],
-            ["Pechay", 2, "bunch", "fridge", "Vegetable", "2026-11-29", 3, null, null, false, null],
-          ],
-          messages: ["1 item added.", "1 item added."]
-        },
-        {
-          label: "shared expiry is the weakest source",
-          steps: [
-            {"text":"Pechay 1 bunch\nEggs 2 pcs Dec 5 2026\nEgg 1 pc Dec 5 2026 exp:2026-12-06","expiry":"2026-12-04"},
-          ],
-          rows: [
-            ["Pechay", 1, "bunch", "fridge", "Vegetable", "2026-11-29", 3, "2026-12-04", "expiry", false, null],
-            ["Eggs", 2, "pcs", "fridge", "Protein", "2026-11-29", 35, "2026-12-05", "expiry", false, null],
-            ["Egg", 1, "pc", "fridge", "Protein", "2026-11-29", 3, "2026-12-06", "expiry", false, null],
-          ],
-          messages: ["3 items added."]
-        },
-        {
-          label: "catalog alias sets category, unit and staple",
-          steps: ["Pork chops, 2", "itlog, 3", "Garlic", "Garlic"],
-          rows: [
-            ["Pork chops", 2, "kg", "fridge", "Protein", "2026-11-29", 3, null, null, false, null],
-            ["itlog", 3, "pieces", "fridge", "Protein", "2026-11-29", 3, null, null, false, null],
-            ["Garlic", null, "g", "counter", "Vegetable", "2026-11-29", 7, null, null, true, "full"],
-          ],
-          messages: ["1 item added.", "1 item added.", "1 item added.", "1 stock item updated."]
-        },
-        {
-          label: "earlier lines in one submission participate in merges",
-          steps: ["Zucchini 2 pcs\nZucchini 3 pcs\nZucchini"],
-          rows: [
-            ["Zucchini", 5, "pcs", "fridge", "", "2026-11-29", 7, null, null, null, null],
-          ],
-          messages: ["1 item added · 1 stock item updated · 1 already in pantry."]
-        }
+        ['repeat measured and quantity-less', [
+          ['Zucchini 2 pcs', added, [zucchini(2)]],
+          [{ text: 'Zucchini 3 pcs', day: 30 }, merged, [zucchini(5)]],
+          ['Zucchini', skipped, [zucchini(5)]]
+        ]],
+        ['incompatible units and finding the right lot', [
+          ['Zucchini 500 g', added, [zucchini(500, 'g')]],
+          ['Zucchini 1 kg', added, [zucchini(500, 'g'), zucchini(1, 'kg')]],
+          ['Zucchini 250 G', merged, [zucchini(750, 'g'), zucchini(1, 'kg')]]
+        ]],
+        ['different printed dates and finding an undated lot', [
+          ['Eggs 2 pcs exp:2026-12-03', added, [dec3]],
+          ['Eggs 3 pcs Dec 5 2026', added, [dec3, dec5]],
+          ['Eggs 4 pcs', added, [dec3, dec5, eggs(4)]],
+          ['Eggs 1 pcs', merged, [dec3, dec5, eggs(5)]],
+          ['Eggs 6 pcs exp:2026-12-10', added, [dec3, dec5, eggs(5), eggs(6, '2026-12-10')]]
+        ]],
+        ['explicit storage differs but automatic storage can top up', [
+          [{ text: 'Zucchini 2 pcs', ...inFreezer }, added, [zucchini(2, 'pcs', inFreezer)]],
+          ['Zucchini 3 pcs', merged, [zucchini(5, 'pcs', inFreezer)]],
+          [{ text: 'Zucchini 4 pcs', storage: 'fridge' }, added, [zucchini(5, 'pcs', inFreezer), zucchini(4)]],
+          [{ text: 'Zucchini 1 pcs', storage: 'fridge' }, merged, [zucchini(5, 'pcs', inFreezer), zucchini(5)]]
+        ]],
+        ['case matches but a plural alias stays separate', [
+          ['Eggs 2 pcs', added, [eggs(2)]],
+          ['eGGS 3 pcs', merged, [eggs(5)]],
+          ['Egg 1 pc', added, [eggs(5), egg(1)]]
+        ]],
+        ['untracked existing amount stays untracked', [
+          ['Zucchini', added, [zucchini(null, '')]],
+          ['Zucchini 2 pcs', added, [zucchini(null, ''), zucchini(2)]],
+          ['Zucchini, 0, pcs', skipped, [zucchini(null, ''), zucchini(2)]]
+        ]],
+        ['blank unit adopts unit and rounds the sum', [
+          ['Zucchini, 1.115', added, [zucchini(1.115, '')]],
+          ['Zucchini 2.444 g', merged, [zucchini(3.56, 'g')]]
+        ]],
+        ['old estimate remains attached to the old row', [
+          [{ text: 'Pechay 1 bunch', day: 20 }, added, [pechay(1, { day: 20 })]],
+          ['Pechay 2 bunch', added, [pechay(1, { day: 20 }), pechay(2)]]
+        ]],
+        ['shared expiry is the weakest source', [
+          [{ text: 'Pechay 1 bunch\nEggs 2 pcs Dec 5 2026\nEgg 1 pc Dec 5 2026 exp:2026-12-06', expiry: '2026-12-04' },
+            '3 items added.', [pechay(1, { expiry: '2026-12-04' }), eggs(2, '2026-12-05'), egg(1, '2026-12-06')]]
+        ]],
+        ['catalog alias sets category, unit and staple', [
+          ['Pork chops, 2', added, [pork]],
+          ['itlog, 3', added, [pork, itlog]],
+          ['Garlic', added, [pork, itlog, garlic(null)]],
+          // AUDIT §10: the app tops up Out garlic in place. The prototype adds a Full lot.
+          ['Garlic', added, [pork, itlog, garlic(null), garlic('full')]]
+        ]],
+        ['earlier lines in one submission participate in merges', [
+          ['Zucchini 2 pcs\nZucchini 3 pcs\nZucchini', '1 item added · 1 stock item updated · 1 already in pantry.', [zucchini(5)]]
+        ]]
       ];
       const snapshot = () => page.evaluate(() => S.ing.map(lot => [
         lot.name, lot.amt, lot.unit, { Fridge: 'fridge', Freezer: 'freezer', Pantry: 'counter' }[lot.storage],
@@ -2294,34 +2260,208 @@ function measure() {
       const records = () => page.evaluate(() => S.ing);
       const setDay = day => page.clock.setFixedTime(new Date(2026, 10, day, 12));
       try {
-        for (const { label, steps, rows, messages } of cases) {
+        for (const [label, steps] of cases) {
           await setDay(29);
           await reset();
           await page.evaluate(() => commit(() => { S.ing = []; }));
-          let before;
-          for (const [i, step] of steps.entries()) {
+          for (const [i, [step, expectedMessage, expectedRows]] of steps.entries()) {
+            const context = label + ', submission ' + (i + 1);
             const { text, day = 29, ...options } = typeof step === 'string' ? { text: step } : step;
             await setDay(day);
-            before = await records();
+            const before = await records();
             await addKitchen(text, options);
-            if (await sheet.evaluate(el => el.classList.contains('open'))) throw new Error(label + ': valid line remained open');
+            if (await sheet.evaluate(el => el.classList.contains('open'))) throw new Error(context + ': valid line remained open');
             const message = await toastText();
-            if (message !== messages[i]) throw new Error(label + ': unexpected summary ' + message);
+            if (message !== expectedMessage) throw new Error(context + ': unexpected summary ' + message);
+            const actualRows = await snapshot();
+            if (JSON.stringify(actualRows) !== JSON.stringify(expectedRows)) {
+              throw new Error(context + ': pantry was ' + JSON.stringify(actualRows) + ', expected ' + JSON.stringify(expectedRows));
+            }
             const after = await records();
-            if (message === '1 already in pantry.' && JSON.stringify(after) !== JSON.stringify(before)) {
-              throw new Error(label + ': skip changed a record');
+            if (message === skipped && JSON.stringify(after) !== JSON.stringify(before)) {
+              throw new Error(context + ': skip changed a record');
             }
-            if (message === '1 stock item updated.' && after.some((row, j) => row.id !== before[j]?.id)) {
-              throw new Error(label + ': top-up changed row identity');
+            if (message === merged && (after.length !== before.length || after.some((row, j) => row.id !== before[j].id))) {
+              throw new Error(context + ': top-up changed row identity');
             }
-          }
-          const actual = await snapshot();
-          if (JSON.stringify(actual) !== JSON.stringify(rows)) throw new Error(label + ': ' + JSON.stringify(actual));
-          if (messages.at(-1) === '1 stock item updated.') {
-            await btn('Undo').click();
-            if (JSON.stringify(await records()) !== JSON.stringify(before)) throw new Error(label + ': Undo did not restore the row');
+            if (i === steps.length - 1 && message === merged) {
+              await btn('Undo').click();
+              if (JSON.stringify(await records()) !== JSON.stringify(before)) throw new Error(context + ': Undo did not restore the row');
+            }
           }
         }
+      } finally {
+        await closeSheet();
+        await reset();
+        await restoreClock();
+      }
+    });
+
+    await job('68 Repeat purchases obey their own clocks and preserve shown amounts', 0, async () => {
+      await page.evaluate(async () => {
+        const food = [
+          { name: 'Cooked rice', kind: 'ready', storage: 'fridge', age: 4 },
+          { name: 'Zucchini', kind: 'ing', storage: 'counter', age: 8 },
+          { name: 'Chicken wings', kind: 'ing', storage: 'fridge', age: 3 }
+        ];
+        for (const { name, kind, storage, age } of food) {
+          for (const expired of [false, true]) {
+            for (const [unit, tracked] of [['servings', true], ['g', true], ['', true], ['', false]]) {
+              const context = [name, expired ? 'past window' : 'fresh', unit || (tracked ? 'unitless' : 'untracked')].join(' / ');
+              closeSheet();
+              S = freshState();
+              S.ing = [];
+              S.ready = [];
+              go('kitchen', { seg: kind });
+              const add = qty => {
+                A['add-sheet']();
+                // Comma syntax supports both freeform units and quantities without a unit.
+                $('add-lines').value = tracked ? [name, qty, unit].join(', ') : name;
+                $('add-storage').value = storage;
+                A['save-add']();
+              };
+              const verify = async (quantities, previousId) => {
+                const lots = S[kind];
+                if (lots.length !== quantities.length || lots[0].id !== previousId ||
+                    lots.some((lot, i) => lot[amountKey(kind)] !== quantities[i] ||
+                      (kind === 'ready' ? lot.portionUnit : lot.unit) !== unit)) {
+                  throw new Error(context + ': unexpected lots ' + JSON.stringify(lots));
+                }
+                for (const [i, lot] of lots.entries()) {
+                  const hiddenReady = kind === 'ready' && !readyAvailable(lot);
+                  if (hiddenReady) go('kitchen', { filter: 'soon' });
+                  const row = document.querySelector('main [data-lot-id="' + lot.id + '"]');
+                  const amount = quantities[i];
+                  const expected = amount == null ? (kind === 'ready' ? 'Amount untracked' : 'Amount not tracked')
+                    : amount + (unit ? ' ' + unit : '');
+                  const shown = row?.querySelector('[data-lot-amount]')?.textContent;
+                  if (shown !== expected) throw new Error(context + ': shows "' + shown + '", expected "' + expected + '"');
+                  if (hiddenReady) go('kitchen', { seg: kind });
+                }
+                await window.settleInvariantChecks();
+              };
+              add(2);
+              const first = S[kind][0].id;
+              await verify([tracked ? 2 : null], first);
+              if (expired) {
+                const lot = S[kind][0];
+                lot[kind === 'ready' ? 'cookedDate' : 'purchaseDate'] = localISO(-age);
+                if (lot.estimatedBy) lot.estimatedBy = shiftDate(lot.estimatedBy, -age);
+                commit();
+              }
+              add(3);
+              await verify(tracked ? (expired ? [2, 3] : [5]) : (expired ? [null, null] : [null]), first);
+              const before = clone(S[kind]);
+              add(4);
+              await verify(tracked ? (expired ? [2, 7] : [9]) : (expired ? [null, null] : [null]), first);
+              if (tracked) {
+                A.undo();
+                if (JSON.stringify(S[kind]) !== JSON.stringify(before)) throw new Error(context + ': Undo changed a lot');
+              }
+            }
+          }
+        }
+      });
+      await reset();
+    });
+
+    await job('69 Ready actions preserve measured, portion and untracked amounts through Undo', 0, async () => {
+      await reset();
+      await addKitchen('Cooked rice 500 g\nChicken stew, 2, servings\nLeftover curry, 1.25\nLeftover soup');
+      await btn(/^Ready/, false).click();
+      const rice = kitchenRow('Cooked rice').filter({ hasText: '500 g' });
+      await rice.locator('.row-main').click();
+      await expectText(sheet.locator('[data-lot-amount]'), /^500 g$/);
+      await sheet.getByRole('button', { name: 'Eat some' }).click();
+      const remaining = sheet.getByLabel('Amount left (g)');
+      await snap('ready-amount');
+      await btn('Save amount').click();
+      await expectText(sheet.getByRole('alert'), /Enter an amount/);
+      await remaining.fill('501');
+      await btn('Save amount').click();
+      await expectText(sheet.getByRole('alert'), /less than 500 g/);
+      await remaining.fill('375.125');
+      await btn('Save amount').click();
+      await expectText(kitchenRow('Cooked rice').filter({ hasText: '375.125 g' }), /375\.125 g/);
+      await expectText(page.locator('#toast-msg'), /375\.125 g left/);
+      await btn('Undo').click();
+      await expectText(rice, /500 g/);
+      await rice.getByRole('button', { name: 'Eat some' }).click();
+      await sheet.getByRole('button', { name: 'Used it up' }).click();
+      if (await rice.count()) throw new Error('Used it up left the measured lot in Ready');
+      await btn('Undo').click();
+      await expectText(rice, /500 g/);
+
+      const stew = kitchenRow('Chicken stew');
+      await stew.getByRole('button', { name: 'Eat 1 portion of Chicken stew' }).click();
+      await expectText(stew.locator('[data-lot-amount]'), /^1 servings$/);
+      await btn('Undo').click();
+      await expectText(stew.locator('[data-lot-amount]'), /^2 servings$/);
+      const curry = kitchenRow('Leftover curry');
+      await expectText(curry.locator('[data-lot-amount]'), /^1\.25$/);
+      await curry.getByRole('button', { name: 'Eat some' }).click();
+      await sheet.getByLabel('Amount left', { exact: true }).fill('0.25');
+      await btn('Save amount').click();
+      await expectText(curry.locator('[data-lot-amount]'), /^0\.25$/);
+      const soup = kitchenRow('Leftover soup');
+      await expectText(soup.locator('[data-lot-amount]'), /^Amount untracked$/);
+      await soup.getByRole('button', { name: 'Used it up' }).click();
+      await sheet.getByRole('button', { name: 'Used it up' }).click();
+      if (await soup.count()) throw new Error('Used it up left the untracked lot in Ready');
+      await btn('Undo').click();
+      await expectText(soup.locator('[data-lot-amount]'), /^Amount untracked$/);
+      await reset();
+    });
+
+    await job('70 A new purchase leaves past-use-by and unavailable lots intact', 0, async () => {
+      const start = new Date(2026, 10, 29, 12);
+      await page.clock.setFixedTime(start);
+      await reset();
+      try {
+        await page.evaluate(() => commit(() => { S.ready = []; }));
+        await addKitchen('Cooked rice 2 cups', { storage: 'fridge' });
+        const riceLots = () => page.evaluate(() => S.ready.filter(lot => lot.name === 'Cooked rice'));
+        const [oldRice] = await riceLots();
+        await page.clock.setFixedTime(new Date(2026, 11, 3, 12));
+        await page.evaluate(() => commit());
+        await checkAfterClock('four days after first rice purchase');
+        await addKitchen('Cooked rice 3 cups', { storage: 'fridge' });
+        const [past, fresh, extra] = await riceLots();
+        if (JSON.stringify(past) !== JSON.stringify(oldRice) || fresh?.portions !== 3 ||
+            fresh.portionUnit !== 'cups' || fresh.cookedDate !== '2026-12-03' || extra) {
+          throw new Error('the day-four rice purchase did not get its own lot');
+        }
+
+        await page.evaluate(() => {
+          closeSheet();
+          S = freshState();
+          S.ing = []; S.ready = []; S.shop = [];
+          go('kitchen', { seg: 'ing' });
+          const lots = commit(() => [
+            kitchenRecord('Cooked rice', { amt: 2, unit: 'cups', storage: 'Freezer', useBy: localISO(-1), printed: true, shelfLifeDays: 7 }),
+            kitchenRecord('Zucchini', { amt: 0, unit: 'g', storage: 'Fridge', purchase: true }),
+            kitchenRecord('Chicken wings', { amt: 1, unit: 'kg', storage: 'Fridge', purchaseDate: localISO(-3) }),
+            kitchenRecord('Garlic', { staple: true, level: 'Out' })
+          ]);
+          const original = JSON.stringify(lots);
+          A['add-sheet']();
+          $('add-lines').value = 'Cooked rice 1 cup\nZucchini 500 g';
+          A['save-add']();
+          if (S.ready.length !== 2 || S.ing.length !== 4 ||
+              !S.ready.some(lot => lot !== lots[0] && lot.portions === 1) ||
+              !S.ing.some(lot => lot !== lots[1] && lot.amt === 500)) {
+            throw new Error('a past use-by or zero-amount lot absorbed a new purchase');
+          }
+          const buy = (name, amt, unit) => {
+            commit(() => S.shop.push({ id: 'clock-check', name, src: 'manual', amt, unit }));
+            A.bought({ id: 'clock-check' });
+            if (S.bought.at(-1)?.receipt.mode !== 'created') throw new Error(name + ' purchase was merged from Shop');
+          };
+          buy('Chicken wings', 2, 'kg');
+          buy('Garlic', null, '');
+          if (!S.ing.some(lot => lot.name === 'Garlic' && lot.level === 'Full')) throw new Error('the new Garlic lot is unavailable');
+          if (JSON.stringify(lots) !== original) throw new Error('a new purchase changed an unavailable lot');
+        });
       } finally {
         await closeSheet();
         await reset();
