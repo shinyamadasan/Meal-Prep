@@ -87,7 +87,7 @@ test('MCP initialize handshake succeeds for an authenticated owner context', asy
   assert.equal(message.result.serverInfo.name, 'meal-prep-private-reads');
 });
 
-test('tools/list exposes exactly thirteen tools total — two read, eleven write — with correct annotations', async () => {
+test('tools/list exposes exactly fourteen tools total — two read, twelve write — with correct annotations', async () => {
   const response = await routeRequest(
     mcpRequest(rpcRequest(2, 'tools/list')),
     testEnv(),
@@ -97,7 +97,7 @@ test('tools/list exposes exactly thirteen tools total — two read, eleven write
   const message = await responseMessage(response);
   assert.deepEqual(message.result.tools.map((tool) => tool.name), [
     'get_inventory', 'get_ready_food', 'record_ready_food', 'consume_ready_food',
-    'mark_out_of_stock', 'mark_in_stock', 'set_stock_level', 'set_inventory_quantity', 'consume_stock', 'add_stock', 'add_pantry_item', 'update_pantry_item', 'undo_request'
+    'mark_out_of_stock', 'mark_in_stock', 'set_stock_level', 'set_inventory_quantity', 'consume_stock', 'add_stock', 'add_pantry_item', 'update_pantry_item', 'convert_stock', 'undo_request'
   ]);
 
   const [getInventory, getReadyFood, recordReadyFood, consumeReadyFood] = message.result.tools;
@@ -124,7 +124,7 @@ test('tools/list exposes exactly thirteen tools total — two read, eleven write
   assert.equal(recordReadyFood.inputSchema.additionalProperties, false);
   assert.deepEqual(
     new Set(Object.keys(recordReadyFood.inputSchema.properties)),
-    new Set(['name', 'servings', 'storage', 'cookedDate', 'recipeId', 'source', 'requestId', 'expectedRevision'])
+    new Set(['name', 'servings', 'storage', 'cookedDate', 'recipeId', 'source', 'consume', 'requestId', 'expectedRevision'])
   );
   assert.deepEqual(recordReadyFood.inputSchema.properties.source.enum, ['leftovers', 'takeout']);
   assert.equal(recordReadyFood.inputSchema.properties.servings.type, 'integer');

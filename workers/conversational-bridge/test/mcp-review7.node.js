@@ -164,16 +164,13 @@ test('MF-1: raw-named dishes typed cooked run on the raw 2-day clock on the writ
       assert.equal(FoodSafety.pantryFridgeSafety({ name, category, storage: 'fridge', purchaseDate: TODAY }, TODAY)?.safetyClass,
         'cooked-leftover', 'fixture: the shared rules read ' + name + ' (' + category + ') as a cooked leftover');
     }
-    // Bridge-created with foodType 'cooked': stored shelf life and read clock are the raw 2 days.
-    const b = bridge();
-    ok(await b.call('add_pantry_item', { name, foodType: 'cooked', storage: 'fridge', boughtDate: TODAY }), name);
-    assert.equal(stored(b, NEW_ID).foodType, 'cooked', name);
-    assert.equal(stored(b, NEW_ID).shelfLifeDays, 2, name + ' shelf life');
-    await assertFridgeClock(b, NEW_ID, 2, name + ' (bridge, cooked)');
-    // The write agrees with the read: bought 3 days ago it is refused, and says why.
-    const why = await addRefused(bridge(), { name, foodType: 'cooked', storage: 'fridge', boughtDate: DAY(-3) }, 'past_safety_limit', name);
-    assert.match(why, /names raw poultry, fish or meat/, name);
-    assert.match(why, /record_ready_food/, name);
+    // TASK-100 (D-094 item 6, intended change): add_pantry_item refuses foodType cooked (use_ready_food), so chat no
+    // longer registers it; a lot chat registered as cooked before (raw-capped shelf life) keeps the raw clock on the read.
+    for (const boughtDate of [TODAY, DAY(-3)]) {
+      const why = await addRefused(bridge(), { name, foodType: 'cooked', storage: 'fridge', boughtDate }, 'use_ready_food', name);
+      assert.match(why, /record_ready_food/, name);
+    }
+    await assertFridgeClock(bridge(seed(appLot('chat', name, '', { foodType: 'cooked', shelfLifeDays: 2 }))), 'chat', 2, name + ' (chat-registered before, cooked)');
     // App-shaped: untyped (category '' and Protein) and typed cooked.
     for (const category of ['', 'Protein']) {
       for (const extra of [{}, { foodType: 'cooked' }]) {
@@ -194,16 +191,13 @@ test('MF-1: raw-named dishes typed cooked run on the raw 2-day clock on the writ
 // leftover but name raw poultry, fish or meat are held to the raw clock on the write and the read.
 test('MF-B: names that say cooked / leftover and name meat run on the raw clock, and the write agrees with the read', async () => {
   for (const [name, days] of [['Cooked chicken curry', 2], ['Leftover pork stew', 3], ['Cooked chicken adobo', 2], ['Leftovers chicken soup', 2]]) {
-    const b = bridge();
-    ok(await b.call('add_pantry_item', { name, foodType: 'cooked', storage: 'fridge', boughtDate: TODAY }), name);
-    assert.equal(stored(b, NEW_ID).shelfLifeDays, days, name + ' shelf life (raw cap)');
-    await assertFridgeClock(b, NEW_ID, days, name + ' (bridge)');
-    // Bought `days` days ago it is the last day; one day more is refused on the write, with the note.
-    const last = ok(await bridge().call('add_pantry_item', { name, foodType: 'cooked', storage: 'fridge', boughtDate: DAY(-days) }), name + ' last day');
-    assert.equal(last.item.safety.daysLeft, 0, name + ' last day daysLeft');
-    const why = await addRefused(bridge(), { name, foodType: 'cooked', storage: 'fridge', boughtDate: DAY(-days - 1) }, 'past_safety_limit', name);
-    assert.match(why, /cooked dishes containing meat or fish are held to the raw/);
-    assert.match(why, /record_ready_food/);
+    // TASK-100 (D-094 item 6, intended change): add_pantry_item refuses foodType cooked (use_ready_food), so chat no
+    // longer registers it; a lot chat registered as cooked before (raw-capped shelf life) keeps the raw clock on the read.
+    for (const boughtDate of [TODAY, DAY(-days), DAY(-days - 1)]) {
+      const why = await addRefused(bridge(), { name, foodType: 'cooked', storage: 'fridge', boughtDate }, 'use_ready_food', name);
+      assert.match(why, /record_ready_food/);
+    }
+    await assertFridgeClock(bridge(seed(appLot('chat', name, '', { foodType: 'cooked', shelfLifeDays: days }))), 'chat', days, name + ' (chat-registered before)');
     // App-shaped untyped, category '' with a 4-day shelf life: the same raw clock.
     await assertFridgeClock(bridge(seed(appLot('app', name, '', { shelfLifeDays: 4 }))), 'app', days, name + ' (app)');
   }
@@ -287,11 +281,9 @@ test('SF1: a known canned/shelf name whose words read as meat or fish needs food
     ok(await bridge().call('add_pantry_item', { name, storage: 'freezer' }), name + ' freezer');
     // In the fridge a non-safety type conflicts; a safety type governs.
     await addRefused(bridge(), { name, foodType: 'pantry', storage: 'fridge', boughtDate: TODAY }, 'food_type_conflict', name);
-    await addRefused(bridge(), { name, foodType: 'cooked', storage: 'fridge' }, 'needs_bought_date', name);
-    const b = bridge();
-    ok(await b.call('add_pantry_item', { name, foodType: 'cooked', storage: 'fridge', boughtDate: TODAY }), name + ' cooked');
-    assert.equal(stored(b, NEW_ID).shelfLifeDays <= 4, true, name);
-    await assertFridgeClock(b, NEW_ID, 4, name + ' typed cooked');
+    // TASK-100 (D-094 item 6, intended change): an opened can typed cooked is ready food now (use_ready_food).
+    await addRefused(bridge(), { name, foodType: 'cooked', storage: 'fridge' }, 'use_ready_food', name);
+    await addRefused(bridge(), { name, foodType: 'cooked', storage: 'fridge', boughtDate: TODAY }, 'use_ready_food', name + ' cooked');
     const raw = ok(await bridge().call('add_pantry_item', { name, foodType: 'raw-seafood', storage: 'fridge', boughtDate: TODAY }), name + ' raw-seafood');
     assert.equal(raw.item.safety.daysLeft, 2);
     // A type on the counter is still no conflict (the counter rule is unchanged for known names).

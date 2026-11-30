@@ -42,7 +42,10 @@ const VALID_CALLS = {
   add_stock: { ingredientId: 'eggs', quantity: 6, expectedUnit: 'pcs', expectedRevision: 3 },
   // TASK-099
   add_pantry_item: { name: 'Tofu', quantity: 2, unit: 'pcs', storage: 'fridge', expectedRevision: 3 },
-  update_pantry_item: { ingredientId: 'eggs', storage: 'counter', expectedRevision: 3 }
+  update_pantry_item: { ingredientId: 'eggs', storage: 'counter', expectedRevision: 3 },
+  // TASK-100
+  convert_stock: { consume: [{ ingredientId: 'eggs', quantity: 2, expectedUnit: 'pcs' }],
+    produce: { name: 'Egg wash', foodType: 'eggs', storage: 'fridge', prepared: true }, expectedRevision: 3 }
 };
 
 function seed(extra = {}) {
@@ -184,7 +187,8 @@ test('each write tool makes exactly ONE documents:commit with the guarded user u
     consume_stock: ['pantry', 'version'],
     add_stock: ['pantry', 'version'],
     add_pantry_item: ['pantry', 'version'],
-    update_pantry_item: ['pantry', 'version']
+    update_pantry_item: ['pantry', 'version'],
+    convert_stock: ['pantry', 'version']
   };
   for (const name of WRITE_TOOL_NAMES) {
     const b = bridge();

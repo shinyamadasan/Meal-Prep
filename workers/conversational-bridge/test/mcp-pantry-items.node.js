@@ -580,11 +580,13 @@ test('M2a: raw meat, poultry, fish and unknown protein are never stored on the c
     { name: 'Chicken Breast', storage: 'counter', boughtDate: '2026-11-20' },
     { name: 'Salmon', storage: 'counter' },
     { name: 'Venison Steak', foodType: 'raw-meat', storage: 'counter', boughtDate: TODAY },
-    { name: 'Mystery roll', foodType: 'cooked', storage: 'counter', boughtDate: TODAY }
+    { name: 'Mystery roll', foodType: 'cured-meat', storage: 'counter', boughtDate: TODAY }
   ]) {
     const why = await refused(b, b.call('add_pantry_item', args), 'unsafe_storage');
     assert.match(why, /check the item in the app/);
   }
+  // TASK-100 (D-094 item 6): cooked food is never a new pantry lot, wherever it would be kept.
+  await refused(b, b.call('add_pantry_item', { name: 'Mystery roll', foodType: 'cooked', storage: 'counter', boughtDate: TODAY }), 'use_ready_food');
   const b2 = bridge(seedWith(OLD_CHICKEN));
   await refused(b2, b2.call('update_pantry_item', { ingredientId: 'old-chicken-1', storage: 'counter' }), 'unsafe_storage');
   await refused(b2, b2.call('update_pantry_item', { ingredientId: 'chicken-1', storage: 'counter' }), 'unsafe_storage');
@@ -705,6 +707,11 @@ test('should-fix 3: non-meat foods that contain a meat or fish word are not refu
   for (const [name, foodType] of names) {
     const b = bridge();
     await refused(b, b.call('add_pantry_item', { name, storage: 'fridge' }), 'needs_food_type');
+    // TASK-100 (D-094 item 6): cooked (Fish balls) goes to ready food, never a new pantry lot.
+    if (foodType === 'cooked') {
+      await refused(b, b.call('add_pantry_item', { name, foodType, storage: 'fridge', boughtDate: TODAY }), 'use_ready_food');
+      continue;
+    }
     const result = ok(await b.call('add_pantry_item', { name, foodType, storage: 'fridge', boughtDate: TODAY }), name);
     assert.equal(result.item.storage, 'fridge', name);
     assert.equal(stored(b, NEW_ID).category, pantryItems.FOOD_TYPE_CATEGORY[foodType], name + ': the type category');

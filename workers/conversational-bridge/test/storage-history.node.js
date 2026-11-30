@@ -9,7 +9,7 @@ import { MCP_ISSUER, MCP_RESOURCE, MCP_SCOPE, MCP_WRITE_SCOPE } from '../src/mcp
 import * as pantryItems from '../src/operations/pantryItems.js';
 import { testEnv } from './support/fixtures.js';
 import { createFakeFirestore, simulateAppWrite } from './support/fakeFirestore.js';
-import { historyMayBeIncomplete } from '../src/operations/historyStamp.js';
+import { historyMayBeIncomplete, stampHistoryWrite } from '../src/operations/historyStamp.js';
 import '../../../shared/foodSafety.js';
 
 const FoodSafety = globalThis.MealPrepFoodSafety;
@@ -1022,6 +1022,25 @@ function codeOf(error) {
   return String(error && error.message).split(':')[0];
 }
 
+// TASK-100 (D-094 item 6): add_pantry_item now refuses foodType 'cooked' (use_ready_food). Cooked
+// pantry lots still exist (the app's, and those chat registered before), so the property tests build
+// one exactly as add_pantry_item did before that change (checked field for field against the earlier
+// addPantryItem over every bought day, storage and answer these tests draw); every other type still
+// goes through addPantryItem.
+function addLot(args, today, nowMs, rand) {
+  if (args.foodType !== 'cooked') return pantryItems.addPantryItem([], {}, args, { today, nowMs, random: rand }).record;
+  const life = FoodSafety.categoryShelfLife('');
+  const record = { id: 'buy_' + nowMs + '_' + rand().toString(36).slice(2, 7), name: args.name, category: '', purchaseDate: args.boughtDate,
+    shelfLifeDays: args.storage === 'fridge' ? Math.min(life, 4) : life, storage: args.storage, quantity: args.quantity, unit: args.unit,
+    foodType: 'cooked', updatedAt: new Date(nowMs).toISOString() };
+  if (args.storage === 'freezer') {
+    record.fridgeDaysUsed = args.fridgeDaysBeforeFreeze !== undefined ? args.fridgeDaysBeforeFreeze : 0;
+    record.frozenOn = today;
+    stampHistoryWrite(record, record.updatedAt);
+  }
+  return record;
+}
+
 test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, low counts, same-day stints, bought-date edits, counter, save-merge) - counted days >= actual, never usable past the limit, bridge = shared', () => {
   const rand = mulberry32(0x7A5C103);
   const int = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
@@ -1071,7 +1090,7 @@ test('property: ' + SEQUENCES + ' seeded sequences (chat and app moves, undo, lo
       } else {
         model.openStart = -pre;
       }
-      record = pantryItems.addPantryItem([], {}, args, { today: DAY(0), nowMs, random: rand }).record;
+      record = addLot(args, DAY(0), nowMs, rand);
     }
     let purchase = record.purchaseDate;
     let day = 0;
@@ -1686,7 +1705,7 @@ test('property (stale freeze): 4,000 seeded short-gap sequences - a chat freeze 
     const label = '#' + s + ' ' + spec.name;
     const args = { name: spec.name, storage: 'freezer', boughtDate: DAY(0), quantity: 1, unit: 'kg' };
     if (!spec.known) args.foodType = spec.type;
-    let record = pantryItems.addPantryItem([], {}, args, { today: DAY(0), nowMs, random: rand }).record;
+    let record = addLot(args, DAY(0), nowMs, rand);
     // Physical state; the trip and calendar counts (as in the main property test); the open stint; the
     // calendar days the window since the latest chat write touched; trips since that write.
     const m = { storage: 'freezer', trip: 0, cal: 0, openStart: null, openVisibleThaw: false, touched: new Set(), sinceChat: 0 };

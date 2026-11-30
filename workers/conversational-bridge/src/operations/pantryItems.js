@@ -111,7 +111,7 @@ function fridgeLifeFor(record, today) {
   return raw;
 }
 
-const CHECK_IN_APP = 'Ask the user to check the item in the app.';
+export const CHECK_IN_APP = 'Ask the user to check the item in the app.';
 
 // Shared by update_pantry_item and undo_request (review 3 MF-A). A lot that is not usable now never
 // becomes usable by a chat change, and a lot with a warning now (expired, unknown, past its estimate
@@ -213,6 +213,12 @@ function foodTypeConflictError(name, foodType, conflict, why) {
     'wrong, ask the user to record or check the item in the app.', { field: 'foodType', code: 'food_type_conflict' });
 }
 
+function useReadyFoodError(name) {
+  return new ValidationError('use_ready_food: "' + name + '" is cooked ready-to-eat food, which goes to ready food, not the pantry. ' +
+    'Record it with record_ready_food (with its cookedDate); to move a cooked lot that is already in the pantry, send ' +
+    'record_ready_food with consume naming that lot. Nothing was changed.', { field: 'foodType', code: 'use_ready_food' });
+}
+
 function requireFoodType(value) {
   if (value !== undefined && !isFoodType(value)) {
     throw new ValidationError('foodType must be one of: ' + FOOD_TYPE_CHOICES + '.', { field: 'foodType' });
@@ -224,7 +230,7 @@ function sameText(a, b) {
 }
 
 // Storage as the shared default path reads it: the stored value, else INGREDIENT_DB's.
-function effectiveStorage(p) {
+export function effectiveStorage(p) {
   if (PANTRY_STORAGE.includes(p.storage)) return p.storage;
   try { return FoodSafety.defaultInferStorage(p.name) || null; } catch { return null; }
 }
@@ -296,7 +302,7 @@ function spanAsk(span) {
 // before historyPurchaseDate): a chat freeze or thaw first asks about the uncounted days, answered by a
 // bought-date correction (update_pantry_item with the current boughtDate and fridgeDaysBeforeFreeze),
 // so the answer is never taken for the freeze's or thaw's own question.
-function uncountedSpanError(name, record, move) {
+export function uncountedSpanError(name, record, move) {
   const span = uncountedSpan(record, record.purchaseDate);
   if (!span) return null;
   return needsStorageHistoryError(name, 'has storage history recorded from chat counted from its bought date ' + span.to + ', but ' +
@@ -383,6 +389,8 @@ export function validateAddPantryItemArgs(args, today) {
   // D-093: a name the ingredient list does not know (name or alias) must say what kind of food it is,
   // and a declared type never reads looser than the name.
   requireFoodType(args.foodType);
+  // D-094 item 6 (TASK-100): cooked ready-to-eat food belongs in ready food, never a new pantry lot.
+  if (args.foodType === 'cooked') throw useReadyFoodError(name);
   const entry = knownIngredient(name);
   if (!entry && args.foodType === undefined) throw needsFoodTypeError(name);
   // Review 7 should-fix 1: a known canned/shelf name whose words read as raw meat or fish ("Tuna
@@ -661,12 +669,12 @@ function nameClassTypeDays(safetyClass) {
   return TWO_DAY_TYPE_CLASSES.includes(safetyClass) ? 2 : 3;
 }
 
-function expiredCannotFreezeError(name, why, note) {
+export function expiredCannotFreezeError(name, why, note) {
   return new ValidationError('expired_cannot_freeze: "' + name + '" cannot be frozen: ' + why + '. Freezing does not make it safe ' +
     'again.' + note + ' Tell the user it should not be eaten if it is raw. ' + CHECK_IN_APP, { field: 'storage', code: 'expired_cannot_freeze' });
 }
 
-function cookBeforeRefreezingError(name, method) {
+export function cookBeforeRefreezingError(name, method) {
   return new ValidationError('cook_before_refreezing: "' + name + '" was thawed ' + (method === 'microwave' ? 'in the microwave' : 'in cold water') +
     ', so it must be cooked before it goes back in the freezer (raw food thawed that way is never refrozen). Tell the user to ' +
     'cook it first; the cooked dish can be recorded with record_ready_food.', { field: 'storage', code: 'cook_before_refreezing' });
@@ -675,7 +683,7 @@ function cookBeforeRefreezingError(name, method) {
 // D-094 item 3: a raw lot whose latest thaw was cold-water or microwave. Raw = any fridge safety
 // class but a cooked leftover (no clock reads as raw). The class is read as if the lot sat in the
 // fridge, so a frozen lot is judged the same way.
-function lastThawQuickRaw(record, today) {
+export function lastThawQuickRaw(record, today) {
   if (!FoodSafety.QUICK_THAW_METHODS.includes(record.thawMethod)) return false;
   const clock = fridgeClock(Object.assign({}, record, { storage: 'fridge' }), today);
   return !clock || clock.safetyClass !== 'cooked-leftover';
@@ -692,7 +700,7 @@ function refreezesQuickThaw(record, fromStorage, today) {
 // D-094 addendum (S1): a stint that began with a thaw (fridgeSince) counts at least 1 day, so a
 // same-day thaw -> refreeze adds 1 and freeze-thaw cycles on one day never leave fridge time
 // unbounded. A lot bought and frozen the same day (no fridgeSince) still adds 0.
-function fridgeDaysUsedNow(record, today) {
+export function fridgeDaysUsedNow(record, today) {
   const history = FoodSafety.pantryFridgeHistory(record, today);
   if (history) {
     return history.sinceDay === dayNumber(today) ? Math.max(history.daysUsed, history.fridgeDaysUsed + 1) : history.daysUsed;
@@ -713,7 +721,7 @@ function fridgeDaysUsedNow(record, today) {
 // freeze D15, app thaw D15, chat freeze D15: the calendar says 2 days, the same moves from chat 3).
 // The stint is the one since the chat thaw (fridgeSince) or the chat freeze (frozenOn) the record
 // shows; null when the history is current, absent, or names no such day up to today.
-function staleFreezeStint(record, today) {
+export function staleFreezeStint(record, today) {
   if (!historyMayBeIncomplete(record)) return null;
   for (const [day, what] of [[record.fridgeSince, 'thawed'], [record.frozenOn, 'frozen']]) {
     if (isCalendarDay(day) && day <= today) return { day, what };

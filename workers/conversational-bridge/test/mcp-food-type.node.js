@@ -146,6 +146,11 @@ test('D-093: each of the 11 foodTypes on an unknown name stores foodType, catego
   assert.equal(unrecognizedSafetyRule(PLAIN), null, 'fixture: the name reads as nothing');
   for (const foodType of ALL_TYPES) {
     const b = bridge();
+    // TASK-100 (D-094 item 6, intended change): cooked food is ready food, never a new pantry lot.
+    if (foodType === 'cooked') {
+      await addRefused(b, { name: PLAIN, foodType, storage: 'fridge', boughtDate: TODAY, quantity: 1, unit: 'pack' }, 'use_ready_food', foodType);
+      continue;
+    }
     const safety = Object.hasOwn(SAFETY_DAYS, foodType);
     const storage = safety ? 'fridge' : 'counter';
     const args = { name: PLAIN, foodType, storage, quantity: 1, unit: 'pack' };
@@ -171,7 +176,13 @@ test('D-093: each of the 11 foodTypes on an unknown name stores foodType, catego
 test('D-093: a safety foodType needs stated storage and bought date and never the counter; a non-safety type does not', async () => {
   for (const foodType of ALL_TYPES) {
     const b = bridge();
-    if (Object.hasOwn(SAFETY_DAYS, foodType)) {
+    if (foodType === 'cooked') {
+      // TASK-100 (D-094 item 6, intended change): refused use_ready_food whatever else is sent.
+      for (const extra of [{}, { storage: 'counter', boughtDate: TODAY }, { storage: 'fridge' }, { storage: 'freezer', boughtDate: DAY(-30) }]) {
+        const why = await addRefused(b, Object.assign({ name: PLAIN, foodType }, extra), 'use_ready_food', foodType);
+        assert.match(why, /record_ready_food/);
+      }
+    } else if (Object.hasOwn(SAFETY_DAYS, foodType)) {
       const days = SAFETY_DAYS[foodType];
       await addRefused(b, { name: PLAIN, foodType }, 'needs_storage', foodType);
       await addRefused(b, { name: PLAIN, foodType, storage: 'counter', boughtDate: TODAY }, 'unsafe_storage', foodType);
@@ -216,14 +227,17 @@ test('D-093: food_type_conflict both ways - a non-safety type on a meat name, an
       assert.match(why, new RegExp('reads as ' + cls));
     }
     for (const foodType of Object.keys(SAFETY_DAYS)) {
-      ok(await bridge().call('add_pantry_item', { name, foodType, storage: 'freezer', boughtDate: TODAY }), name + '/' + foodType);
+      // TASK-100: cooked is refused use_ready_food before any other check.
+      if (foodType === 'cooked') await addRefused(bridge(), { name, foodType, storage: 'freezer', boughtDate: TODAY }, 'use_ready_food', name + '/' + foodType);
+      else ok(await bridge().call('add_pantry_item', { name, foodType, storage: 'freezer', boughtDate: TODAY }), name + '/' + foodType);
     }
   }
   // Known name: a type with a longer fridge limit than the shared class (poultry, 2 days) conflicts.
-  for (const foodType of ['cooked', 'raw-meat', 'cured-meat', ...NON_SAFETY]) {
+  for (const foodType of ['raw-meat', 'cured-meat', ...NON_SAFETY]) {
     const why = await addRefused(bridge(), { name: 'Chicken Breast', foodType, storage: 'fridge', boughtDate: TODAY }, 'food_type_conflict', 'Chicken Breast/' + foodType);
     assert.match(why, /leave foodType out/);
   }
+  await addRefused(bridge(), { name: 'Chicken Breast', foodType: 'cooked', storage: 'fridge', boughtDate: TODAY }, 'use_ready_food', 'Chicken Breast/cooked');
   for (const foodType of ['raw-poultry', 'raw-seafood']) {
     const r = ok(await bridge().call('add_pantry_item', { name: 'Chicken Breast', foodType, storage: 'fridge', boughtDate: TODAY }), foodType);
     assert.equal(r.item.safety.daysLeft, 2);
@@ -309,15 +323,13 @@ test('MF-B read: "Cooked chicken adobo" and "Leftover pork stew" run on the raw 
     assert.equal(s.reason, 'past-safety-limit', id);
     assert.equal(s.daysLeft, -1, id);
   }
-  const b2 = bridge();
-  ok(await b2.call('add_pantry_item', { name: 'Chicken Curry', foodType: 'cooked', storage: 'fridge', boughtDate: TODAY }));
-  assert.equal(stored(b2, NEW_ID).shelfLifeDays, 2);
-  await assertFridgeClock(b2, NEW_ID, 2, 'Chicken Curry typed cooked (bridge)');
-  // The write refuses it once past the 2-day clock, and says why.
-  const why = await addRefused(bridge(), { name: 'Chicken Curry', foodType: 'cooked', storage: 'fridge', boughtDate: DAY(-3) }, 'past_safety_limit');
-  assert.match(why, /names raw poultry, fish or meat/);
-  assert.match(why, /Ask the user whether it is cooked/);
-  assert.match(why, /record_ready_food/);
+  // TASK-100 (D-094 item 6, intended change): chat no longer registers it in the pantry at all; it
+  // goes to ready food. The stored copies above (app or earlier chat) keep the raw clock.
+  await assertFridgeClock(bridge(seed(curry('typed2', { foodType: 'cooked', shelfLifeDays: 2 }))), 'typed2', 2, 'Chicken Curry typed cooked (stored)');
+  for (const boughtDate of [TODAY, DAY(-3)]) {
+    const why = await addRefused(bridge(), { name: 'Chicken Curry', foodType: 'cooked', storage: 'fridge', boughtDate }, 'use_ready_food');
+    assert.match(why, /record_ready_food/);
+  }
 });
 
 // ── update_pantry_item: a type only ever gets the same or stricter ─────────────────────────────
