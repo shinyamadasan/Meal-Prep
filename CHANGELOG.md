@@ -2963,3 +2963,50 @@ bought today, correct to 6 days ago: no question; next day's thaw read 2 days le
   in any reachable state today (the answer only adds days and moves the date earlier, and
   `historyPurchaseDate` is never after the history's own days); kept as a defensive guard.
 → TASK-103 stays `status: review`
+## TASK-103 review 4 should-fixes — STRICT review 4 (APPROVE with should-fixes 1-6) (branch: task-103-thaw-history)
+Builder: Claude sub-agent standing in for Codex. Base `37af407`; code commit `271f3ea`, then this docs
+commit. Small, focused fixes before the merge; no shared-rule (`shared/foodSafety.js`), `app.js`,
+`index.html` or `style.css` change.
+- **Should-fix 1 (`pantryItems.js`, `unsafeRestoreReason`).** An undo never lowers a recorded count
+  (D-094 addendum): `undo_request` of an `update_pantry_item` is refused `unsafe_restore` when a
+  safety lot that stays in the same storage would go back to a lower `fridgeDaysUsed` than it has now.
+  Repro: chat adds a freezer lot bought today; the app moves its bought date to yesterday; the next day
+  chat answers the correction (`boughtDate` = yesterday, `fridgeDaysBeforeFreeze` 2): the undo used to
+  succeed and restore 0, now it is refused and nothing is written. Restricted to restores that keep
+  the lot where it is (only a bought-date correction changes the count of a lot that stays put):
+  without that restriction (mutant M19) the same-day undo of a refreeze or of a thaw that added a
+  stint answer is refused too, which the storage-history tests deliberately allow (the refreeze undo
+  goes back to the fridge, where the days since `fridgeSince` keep counting; a restored stale copy
+  asks again at its next move). An answer of 0 can still be undone: the restored copy reads the
+  uncounted days as fridge days again and chat asks again before its next freeze or thaw.
+- **Should-fix 2 (`historyStamp.js`, `stampHistoryWrite(next, nowIso, prior)`).** When the stored copy
+  already has recorded `fridgeDaysUsed` and a valid `historyPurchaseDate`, the earlier of that and the
+  current `purchaseDate` is kept: `historyPurchaseDate` never moves later. A lot with no recorded days
+  (or no prior copy: an add into the freezer) takes the bought date as before. `updatePantryItem`
+  passes the stored record. Reviewer's sequence: bought D-2 (1 day answered), the app moves the bought
+  date to D0, chat thaw: `historyPurchaseDate` stays D-2 (was D0), so when the app moves it back to D-2
+  nothing reads as uncounted and the next chat freeze is not asked about days already counted.
+- **Should-fix 3 (`inventory.js`, `historyNote`).** A fridge read made stricter by uncounted days says
+  so, like the `conflict` note: "; its bought date was moved N day(s) earlier than its storage history
+  counts from, and those days are counted as fridge days until the user says how many were".
+- **Should-fix 4 (`tests/fixtures/food-safety-parity-history-gen.js`).** The `bought < counted` note
+  compared '@-N' strings; it now compares day numbers (`relDay`). Regenerated: 603 cases, 25 `note`
+  fields corrected (5 lots x 5 tuples); ids, records and every `expected` value unchanged (checked
+  case by case against the previous file).
+- **Should-fix 5 (`pantryItems.js`, comment only).** The inner re-check of the answering correction
+  (`readsSaferThan` against the record without the assumption) is kept, now commented as a defensive
+  guard unreachable by construction (mutant M12, dropping it, survives). The relaxation itself is
+  proven necessary by mutant **M11** (keeping only the first comparison): the review 3 property test
+  then refuses a truthful answer `unsafe_edit`.
+- **Should-fix 6 (README).** Known limitation: uncounted days do not make a freezer lot read
+  `unsafe-before-freeze` until it is out of the freezer (the same as an app-frozen lot); they count in
+  the fridge read and are asked about at chat's thaw or freeze.
+- **README.** "A correction cannot be undone" made accurate (an earlier bought date: never; an
+  answering correction that raised `fridgeDaysUsed`: refused; answered 0: allowed); the
+  `historyPurchaseDate` never-later rule; the read label.
+- **Tests.** `test/storage-history-bought-date.node.js` +3: should-fix 1 (repro refused, nothing
+  written; answer-0 control undone and asked again), should-fix 2 (the D-2 -> D0 -> thaw -> back
+  sequence end to end, plus direct `stampHistoryWrite` cases), should-fix 3 (label with and without
+  uncounted days). Mutants M16 (no undo rule), M17 (`prior` ignored), M18 (no note) each fail exactly
+  their new test; M19 (undo rule for every storage) fails two existing storage-history tests.
+→ TASK-103 stays `status: review`

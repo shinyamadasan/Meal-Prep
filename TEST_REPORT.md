@@ -2269,3 +2269,37 @@ app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the 
 ledger: `npm run test:ledger-contract` 13 passed.
 untested: production Firestore, live ChatGPT, the real app editing a bought date (simulated by
   editing `purchaseDate` and stamping `updatedAt`), wrangler dry run.
+## TASK-103 review 4 should-fixes (STRICT review 4, APPROVE with should-fixes 1-6) · 2026-11-29
+Builder: Claude sub-agent standing in for Codex. Branch `task-103-thaw-history`, base `37af407`, code
+commit `271f3ea`.
+static: `node --check` on `src/operations/pantryItems.js`, `src/operations/historyStamp.js`,
+  `src/operations/inventory.js`, `test/storage-history-bought-date.node.js` and the fixture generator:
+  clean. `git diff --check`: clean. No `shared/foodSafety.js` / `app.js` / `index.html` / `style.css`
+  change.
+repro (should-fix 1, before -> after): chat adds Chicken Breast to the freezer bought today; the app
+  moves the bought date to yesterday; next day chat answers the correction (`boughtDate` yesterday,
+  `fridgeDaysBeforeFreeze` 2 -> `fridgeDaysUsed` 2); `undo_request`: succeeded and restored 0 -> now
+  `unsafe_restore: ... has 2 fridge days recorded, and the undo would lower that to 0`, nothing
+  written. Answered 0: the undo is still made and the thaw asks again.
+repro (should-fix 2): bought D-2 (1 day), the app moves the bought date to D0, chat thaw:
+  `historyPurchaseDate` D0 -> D-2; the app moves it back to D-2: 0 uncounted days, and the chat
+  refreeze records 2 (1 + the same-day stint) with no question about D-2..D0.
+bridge: `npm run test:bridge` 571 passed, 0 failed (568 before; +3 in
+  `test/storage-history-bought-date.node.js`). The three property tests (seeds 0x7A5C103,
+  0x5F2EE2E, 0xB0A6D7) pass.
+mutation (bought-date, storage-history, mcp-undo, mcp-pantry-items; file restored after each):
+  | mutant | failing tests |
+  |---|---|
+  | M16 undo rule removed | 1 (should-fix 1) |
+  | M17 stampHistoryWrite ignores `prior` | 1 (should-fix 2) |
+  | M18 no uncounted-days note | 1 (should-fix 3) |
+  | M19 undo rule for every storage (no `from === to`) | 2 (round 3 undo test, 10,000-sequence property) |
+parity: generator now compares day numbers; fixture regenerated: 603 cases, 25 `note` fields changed,
+  0 changes to ids, records or `expected` (checked case by case against the previous file). Node
+  `test/food-safety-parity.node.js` 16 passed; browser `tests/food-safety-parity.spec.js` 5 passed.
+app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the known
+  `release-hardening.spec.js:292` and `tombstone-namespace.spec.js:426`. `feature-evidence/` changed by
+  the run (task-079 home PNGs) and restored with `git checkout` (no change left).
+ledger: `npm run test:ledger-contract` 13 passed.
+untested: production Firestore, live ChatGPT, the real app editing a bought date (simulated by
+  editing `purchaseDate` and stamping `updatedAt`), wrangler dry run.
