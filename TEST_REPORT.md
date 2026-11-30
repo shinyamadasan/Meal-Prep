@@ -2217,3 +2217,55 @@ app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the 
 ledger: `npm run test:ledger-contract` 13 passed.
 untested: production Firestore, live ChatGPT, the real app round trip (simulated by stamping
   `updatedAt` as `stampUpdated()` does), wrangler dry run.
+## TASK-103 rework 3 (STRICT review 3, MF-1 bought-date corrections) · 2026-11-29
+Builder: Claude sub-agent standing in for Codex. Branch `task-103-thaw-history`, base `55c95b8`, code
+commit `19c2155`.
+static: `node --check` on `shared/foodSafety.js`, `src/operations/pantryItems.js`,
+  `src/operations/historyStamp.js`, `src/mcp.js`, the four touched/new test files and the fixture
+  generator: clean. `git diff --check`: clean. No `app.js` / `index.html` / `style.css` change.
+repro (reviewer's probe, before -> after): add Chicken Breast to the freezer bought today, then
+  `boughtDate` 6 days earlier: accepted with no question -> `needs_storage_history` "between
+  2026-11-21 and 2026-11-27 ... from 0 to 7"; answer 5 -> `fridgeDaysUsed` 5, reads
+  `unsafe-before-freeze` in the freezer and after the thaw (was: 2 days left, usable). Same via the app
+  (purchaseDate edited earlier after a chat freeze): the chat thaw was asked only about days since the
+  freeze -> now refused until the uncounted days are answered by a correction with the current bought
+  date; meanwhile the shared read counts them as fridge days.
+bridge: `npm run test:bridge` 568 passed, 0 failed (557 before; +10 in
+  `test/storage-history-bought-date.node.js`, +1 parity meaning test; 3 updated for should-fix 1 and 3).
+property (new, seed 0xB0A6D7, 6,000 sequences, 5,715 run after 285 adds refused past_safety_limit):
+  chat corrections earlier 5,258 (asked 3,718; on lots without recorded days 1,518), later 1,620 (all
+  `later_bought_date`); app bought-date edits earlier 3,937 / later 1,119; chat freezes 2,001, chat
+  thaws 5,035, of which the app-route span was asked first at 648 / 532; app moves 4,743; reads usable
+  35,393 / expired 42,905 / unsafe-before-freeze 19,429 / with uncounted days 7,926. No usable fridge
+  read past the true calendar fridge days, `fridgeDaysUsed` >= them after every chat freeze and thaw,
+  bridge = shared on every read.
+property (existing): seed 0x7A5C103 10,000 sequences and short-gap seed 0x5F2EE2E 4,000 sequences:
+  pass, counts unchanged from round 4.
+mutation (four test files per mutant: bought-date, storage-history, mcp-pantry-items, Node parity; file
+  restored after each, fixture regenerated before the run):
+  | mutant | failing tests |
+  |---|---|
+  | M1 chat correction never asks | 7 (repro, fridge lot, app routes, property ...) |
+  | M2 shared uncounted days = 0 | 6 (shared, app route, Node parity x3, property) |
+  | M3 thaw does not ask the span | 2 (app route thaw, property) |
+  | M4 freeze does not ask the span | 2 (app route freeze, property) |
+  | M5 no historyPurchaseDate written | 5 |
+  | M6 answer replaces the recorded days | 2 (added-not-replaced, property) |
+  | M7 correction keeps the old counted-from day | 5 |
+  | M8 span range not enforced | 1 (repro: answer 8 of 0..7) |
+  | M9 correction allowed with a move | 1 (refusals) |
+  | M10 incomplete-history floor ignores uncounted days | 3 (Node parity x3) |
+  | M11 no relaxed comparison for the answering correction | 1 (property: truthful answer refused unsafe_edit) |
+  | M12 relaxed comparison removed entirely | 0 - SURVIVED (equivalent in reachable states, see CHANGELOG) |
+  | M13 should-fix 1: add range back to 0..days | 2 (add test, property) |
+  | M14 should-fix 3: shelf life stretched again | 1 (should-fix 1 thaw test) |
+  | M15 unasked answer on a correction stored | 1 (refusals) |
+parity: fixture 523 -> 603 cases (additions only; original fixture unchanged). Node
+  `test/food-safety-parity.node.js` 16 passed; browser `tests/food-safety-parity.spec.js` 5 passed
+  (also in `npm test`).
+app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the known
+  `release-hardening.spec.js:292` and `tombstone-namespace.spec.js:426`. `feature-evidence/` changed by
+  the run and restored with `git checkout` (no change left).
+ledger: `npm run test:ledger-contract` 13 passed.
+untested: production Firestore, live ChatGPT, the real app editing a bought date (simulated by
+  editing `purchaseDate` and stamping `updatedAt`), wrangler dry run.

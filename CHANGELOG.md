@@ -2901,3 +2901,65 @@ or conflicting information fails conservatively; freezing must not erase history
   made from chat add 1 each (S1). Same-day variant: chat thaw D15, app freeze D15, app thaw D15, chat
   freeze D15 records 1; all chat records 2. Chat cannot see how many trips the app made.
 → TASK-103 stays `status: review`
+## TASK-103 rework 3 — STRICT review 3 (REWORK) MF-1 bought-date corrections and should-fixes 1-3 (branch: task-103-thaw-history)
+Builder: Claude sub-agent standing in for Codex. Base `55c95b8`; code commit `19c2155`, then this docs
+commit. Tech-lead design for MF-1 (D-094 "unknown -> conservative", counts never lowered): correcting a
+history lot's bought date to an EARLIER day skipped the fridge-days question (add to the freezer
+bought today, correct to 6 days ago: no question; next day's thaw read 2 days left).
+- **Shared rule (`shared/foodSafety.js`, additive).** New `historyUncountedDays(p)`: when a record's
+  `purchaseDate` is earlier than its `historyPurchaseDate` (the bought date the history counts from),
+  the number of days between them, else 0. `pantryFridgeHistory` (complete history) adds them to the
+  days used and reads the stricter of that and the bought-date clock (`uncountedDays` on the result);
+  `pantryFridgeClock`'s incomplete-history floor adds them to the recorded days. Freezer reads are
+  unchanged (quality only unless the recorded days pass the limit). Records without
+  `historyPurchaseDate`, with an invalid one, or with a later `purchaseDate` read exactly as before.
+- **`historyStamp.js`.** `stampHistoryWrite` (every chat freeze, safety-lot thaw and add into the
+  freezer) also writes `historyPurchaseDate` = the record's `purchaseDate` (`HISTORY_PURCHASE_FIELD`).
+- **Chat route (`pantryItems.js`, `uncountedSpan`, `updatePantryItem`).** An `update_pantry_item`
+  `boughtDate` earlier than the counted-from day (`historyPurchaseDate`, else `purchaseDate`) on a
+  safety lot with a recorded `fridgeDaysUsed` is refused `needs_storage_history`, asking the fridge
+  days between the two dates (0 .. span + 1, a part day whole, 0 = in the freezer all that time). The
+  answer (`fridgeDaysBeforeFreeze` on that same correction, no `storage`) is ADDED to
+  `fridgeDaysUsed`; `historyPurchaseDate` becomes the new bought date. Out of range: refused with the
+  range. Past the limit: expired in the fridge, `unsafe-before-freeze` in the freezer and after the
+  thaw. With a storage change: `bought_date_with_move` (new code). The answer on a correction nothing
+  asked about is refused. Validation: `thawKeysOf()` no longer counts `fridgeDaysBeforeFreeze` as a
+  thaw key with `boughtDate` and no `storage` (`answersBoughtCorrection`); the freeze-only guard for
+  the field now checks `args.storage === 'freezer'`. A lot without recorded `fridgeDaysUsed` is not
+  asked (bought-date clock; a freezer lot frozen in the app is asked from the new bought date at its
+  thaw). `historyPurchaseDate` added to `EDITED_FIELDS`.
+- **App route.** A chat freeze or thaw of a lot whose `purchaseDate` is before `historyPurchaseDate`
+  (`uncountedSpanError`) is refused `needs_storage_history` (whatever is sent with it), asking the same
+  bounded question, answered by the correction above with the CURRENT bought date; then the move (and
+  its own stale-history question) proceeds. Found by the new property test: in the fridge the
+  assumption can make the lot read expired, so that answering correction is held to the read WITHOUT
+  the assumption (`readsSaferThan` against the record with `historyPurchaseDate` = `purchaseDate`),
+  only when nothing else changes; otherwise the truthful answer was refused `unsafe_edit`.
+- **Should-fix 1.** `add_pantry_item` `fridgeDaysBeforeFreeze` range is 0 .. (today - bought + 1), and the
+  `needs_storage_history` question states it (was 0 .. days since purchase).
+- **Should-fix 2.** README known limitation: an app freeze of a chat-thawed lot counts its frozen days
+  as fridge days until chat records a move (conservative).
+- **Should-fix 3.** A non-safety long-life lot thawed in chat gets `shelfLifeDays` = its fridge life
+  (no longer + the days from purchase to the thaw): the estimate is bought date + fridge life (a
+  long-frozen lot reads `check`); undoing that thaw is refused (it would drop the warning).
+- **`mcp.js`.** add/update descriptions: the add range, the correction question and
+  `bought_date_with_move`, the app-route correction first, the thawed shelf life.
+- **Tests.** New `test/storage-history-bought-date.node.js`: shared rule (2), chat route (4: the exact
+  repro, added-not-replaced, fridge lot expiring, refusals), app route (3), and a seeded property test
+  (seed 0xB0A6D7, 6,000 sequences; physical truth with an earlier true bought date, earlier/later
+  corrections in chat and in the app, chat and app moves, truthful whole-day answers): never usable in
+  the fridge past the true calendar fridge days since the earliest date the bridge was told (an app
+  later date retracts only days the history never counted), daysLeft <= limit - those days,
+  `fridgeDaysUsed` >= them after every chat freeze and thaw and in the freezer while chat's history is
+  current, later chat dates refused, bridge = shared on every read. Updated: should-fix 1 ranges
+  (`mcp-pantry-items` malformed-args case, `storage-history` add test), should-fix 3 expectations
+  (`mcp-pantry-items` should-fix 1 test). Parity fixture: +80 `-uncounted-` cases (523 -> 603;
+  generator additions only, existing lines unchanged; original fixture unchanged) with a Node test of
+  their meaning.
+- **README.** New "Bought-date corrections" bullet (both routes), add range, thawed shelf life, two
+  known limitations (should-fix 2; the app-route assumption), field note on `fridgeDaysBeforeFreeze`.
+  `docs/DATA_MODEL.md` (`historyPurchaseDate`) left to the tech lead on approval, as asked.
+- **Untested guard.** The comparison against the read without the assumption (mutant M12) cannot fire
+  in any reachable state today (the answer only adds days and moves the date earlier, and
+  `historyPurchaseDate` is never after the history's own days); kept as a defensive guard.
+→ TASK-103 stays `status: review`
