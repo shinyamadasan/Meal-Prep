@@ -17,7 +17,13 @@
 // copy) keep the marker in step only when it was in step before; one that was already stale stays
 // stale, so a chat write never hides an app edit.
 
+import '../../../../shared/foodSafety.js';
+
+const FoodSafety = globalThis.MealPrepFoodSafety;
+
 export const HISTORY_FIELDS = Object.freeze(['fridgeDaysUsed', 'fridgeSince', 'frozenOn', 'thawMethod']);
+// Written with them (stampHistoryWrite): the bought date the history was counted from.
+export const HISTORY_PURCHASE_FIELD = 'historyPurchaseDate';
 
 function isRecord(value) {
   return value != null && typeof value === 'object' && !Array.isArray(value);
@@ -40,11 +46,22 @@ export function historyMayBeIncomplete(record) {
 }
 
 // A chat write that records storage history (freeze, thaw, a lot added into the freezer): the history
-// is complete as of this write.
+// is complete as of this write, counted from the lot's bought date as it is now.
+//
+// TASK-103 review 3 (MF-1): historyPurchaseDate is that bought date. The app may later move
+// purchaseDate EARLIER (a correction made in the app); the days between the two were never counted by
+// the history. The shared read counts them as fridge days (MealPrepFoodSafety.historyUncountedDays)
+// and chat asks about them before its next freeze or thaw (pantryItems.js, uncountedSpanError).
 export function stampHistoryWrite(next, nowIso) {
   next.updatedAt = nowIso;
   next.historyAt = nowIso;
+  if (isCalendarDay(next.purchaseDate)) next.historyPurchaseDate = next.purchaseDate;
+  else delete next.historyPurchaseDate;
   return next;
+}
+
+function isCalendarDay(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && FoodSafety.stockCalendarDay(value) != null;
 }
 
 // Any other chat write to an existing lot (`prior` = the stored copy it starts from): the marker

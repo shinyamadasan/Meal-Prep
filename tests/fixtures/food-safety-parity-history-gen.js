@@ -127,6 +127,32 @@ for (const lot of LOTS) {
     add(lot.key + '-counter-' + key, Object.assign({}, base, { storage: 'counter' }, fields),
       key.endsWith('-control') ? 'on the counter, no readable history: as before' : 'on the counter with storage history: unsafe storage');
   }
+
+  // TASK-103 review 3 (MF-1): historyPurchaseDate is the bought date the history counts from. A
+  // purchaseDate the app moved EARLIER adds days the history never counted: read as fridge days (the
+  // stricter of history + those days and the bought-date clock). Equal, later, missing or invalid:
+  // as before.
+  for (const [bought, counted, since, used] of [['@-1', '@-1', '@0', 0], ['@-3', '@-1', '@0', 0], ['@-2', '@-1', '@0', 1],
+    ['@-6', '@-1', '@0', 0], ['@-4', '@-2', '@-1', 0], ['@-1', '@-3', '@0', 0], ['@-2', '@-2', '@-1', 1]]) {
+    add(lot.key + '-uncounted-bought' + bought.slice(1) + '-counted' + counted.slice(1) + '-since' + since.slice(1) + '-used' + used,
+      Object.assign({}, base, { storage: 'fridge', purchaseDate: bought, historyPurchaseDate: counted, fridgeDaysUsed: used, fridgeSince: since, thawMethod: 'fridge' }),
+      bought < counted ? 'bought date moved earlier than the history counts from: uncounted days are fridge days' : 'bought date not earlier: as before');
+  }
+  add(lot.key + '-uncounted-quick', Object.assign({}, base, { storage: 'fridge', purchaseDate: '@-3', historyPurchaseDate: '@0', fridgeDaysUsed: 0, fridgeSince: '@0', thawMethod: 'cold-water' }), 'uncounted days and a quick thaw');
+  for (const [key, counted] of Object.entries({ 'counted-invalid': '2026-02-30', 'counted-not-a-day': 'x', 'counted-timestamp': '2026-11-26T00:00:00Z' })) {
+    add(lot.key + '-uncounted-' + key, Object.assign({}, base, { storage: 'fridge', purchaseDate: '@-6', historyPurchaseDate: counted, fridgeDaysUsed: 0, fridgeSince: '@0', thawMethod: 'fridge' }), 'invalid historyPurchaseDate: as before');
+  }
+  // Incomplete history (the app moved a chat-frozen lot back to the fridge): the uncounted days are
+  // added to the recorded floor.
+  for (const [bought, counted, frozen, used] of [['@-3', '@-1', '@-1', 0], ['@-4', '@-2', '@-1', 1], ['@-2', '@-2', '@-1', 1]]) {
+    add(lot.key + '-uncounted-app-thawed-bought' + bought.slice(1) + '-counted' + counted.slice(1) + '-used' + used,
+      Object.assign({}, base, { storage: 'fridge', purchaseDate: bought, historyPurchaseDate: counted, fridgeDaysUsed: used, frozenOn: frozen }),
+      'app-thawed chat freeze with a bought date moved earlier');
+  }
+  // In the freezer the read stays quality only (asked at the chat thaw), unless the recorded days pass the limit.
+  for (const used of [0, lot.limit + 1]) {
+    add(lot.key + '-uncounted-freezer-used' + used, Object.assign({}, base, { storage: 'freezer', purchaseDate: '@-6', historyPurchaseDate: '@-1', fridgeDaysUsed: used, frozenOn: '@-1' }), 'in the freezer with uncounted days');
+  }
 }
 // Not a fridge safety lot: storage history on the counter changes nothing.
 add('eggs-counter-history', { name: 'Eggs', category: 'Protein', storage: 'counter', quantity: 6, unit: 'pieces', shelfLifeDays: 35, purchaseDate: '@-1', fridgeDaysUsed: 0, fridgeSince: '@0', thawMethod: 'fridge' }, 'no fridge limit, counter');

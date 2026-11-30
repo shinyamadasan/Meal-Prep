@@ -111,6 +111,9 @@ function historyDay(value) {
 // D-094 addendum: conflicting history is read strictly. A purchaseDate later than fridgeSince or
 // than a recorded frozenOn (`conflict: true`) reads the stricter of the history and purchase-date
 // clocks: daysUsed is the larger of the two counts and startDay the earlier start.
+// TASK-103 review 3 (MF-1): a purchaseDate earlier than historyPurchaseDate adds days the history
+// never counted (historyUncountedDays): they are read as fridge days, and the stricter of that and
+// the purchase-date clock is kept (`uncountedDays`), until chat asks the user about them.
 function pantryFridgeHistory(p, today) {
   requireToday(today);
   var used = historyUsedDays(p);
@@ -124,9 +127,10 @@ function pantryFridgeHistory(p, today) {
   if (method != null && THAW_METHODS.indexOf(method) === -1) return null;
   var frozenDay = historyDay(p.frozenOn);
   var conflict = sinceDay < boughtDay || (frozenDay != null && frozenDay < boughtDay);
-  var daysUsed = used + todayDay - sinceDay;
-  var startDay = sinceDay - used;
-  if (conflict) {
+  var uncounted = historyUncountedDays(p);
+  var daysUsed = used + uncounted + todayDay - sinceDay;
+  var startDay = sinceDay - used - uncounted;
+  if (conflict || uncounted > 0) {
     daysUsed = Math.max(daysUsed, todayDay - boughtDay);
     startDay = Math.min(startDay, boughtDay);
   }
@@ -139,7 +143,18 @@ function pantryFridgeHistory(p, today) {
     quickThaw: QUICK_THAW_METHODS.indexOf(method) !== -1
   };
   if (conflict) history.conflict = true;
+  if (uncounted > 0) history.uncountedDays = uncounted;
   return history;
+}
+
+// TASK-103 review 3 (MF-1): historyPurchaseDate is the bought date the storage history was counted
+// from (the bridge writes it with the history). A purchaseDate earlier than it (moved in the app after
+// chat recorded the history) adds days the history never counted: their number, else 0. Records
+// without historyPurchaseDate give 0, so they read exactly as before.
+function historyUncountedDays(p) {
+  var counted = historyDay(p ? p.historyPurchaseDate : undefined);
+  var bought = historyDay(p ? p.purchaseDate : undefined);
+  return counted != null && bought != null && bought < counted ? counted - bought : 0;
 }
 
 // D-094 addendum (TASK-103 review MF-3): a freezer lot whose latest thaw was cold-water or microwave
@@ -182,12 +197,13 @@ function pantryFridgeClock(p, limitDays, today) {
       // The purchase-date clock. A lot that carries a recorded fridgeDaysUsed (incomplete history:
       // the app moved a chat-frozen lot back to the fridge, so there is no fridgeSince) never reads
       // fewer days than recorded, plus every day since its recorded freeze (D-094 addendum: a
-      // recorded count is never lowered). Records without the field read exactly as before.
+      // recorded count is never lowered). Records without the field read exactly as before. Days
+      // before the bought date the history was counted from are added (historyUncountedDays).
       var daysUsed = todayDay - boughtDay;
       var recorded = historyUsedDays(p);
       if (recorded != null) {
         var frozenDay = historyDay(p.frozenOn);
-        daysUsed = Math.max(daysUsed, recorded + (frozenDay != null ? Math.max(0, todayDay - frozenDay) : 0));
+        daysUsed = Math.max(daysUsed, recorded + historyUncountedDays(p) + (frozenDay != null ? Math.max(0, todayDay - frozenDay) : 0));
       }
       daysLeft = limitDays - daysUsed;
     }
@@ -643,6 +659,7 @@ root.MealPrepFoodSafety = Object.freeze({
   pantryFridgeClock: pantryFridgeClock,
   pantryRefrozenAfterQuickThaw: pantryRefrozenAfterQuickThaw,
   pantryHasStorageHistory: pantryHasStorageHistory,
+  historyUncountedDays: historyUncountedDays,
   pantryFridgeSafety: pantryFridgeSafety,
   pantryDateSignal: pantryDateSignal,
   pantryLotAvailable: pantryLotAvailable,

@@ -213,7 +213,8 @@ test('malformed arguments are refused before any Firestore access', async () => 
     ['update_pantry_item', { ingredientId: 'chicken-1', storage: 'fridge', thawMethod: 'fridge', thawedToday: true, fridgeDaysBeforeFreeze: 1.5 }],
     ['update_pantry_item', { ingredientId: 'chicken-1', storage: 'fridge', thawMethod: 'fridge', thawedOn: TODAY, boughtDate: TODAY }],
     ['add_pantry_item', { name: 'Chicken Breast', storage: 'fridge', boughtDate: TODAY, fridgeDaysBeforeFreeze: 0 }],
-    ['add_pantry_item', { name: 'Chicken Breast', storage: 'freezer', boughtDate: '2026-11-26', fridgeDaysBeforeFreeze: 2 }]
+    // TASK-103 review 3 (should-fix 1): bought yesterday, from 0 to 2 (both days can count), so 3 is too many.
+    ['add_pantry_item', { name: 'Chicken Breast', storage: 'freezer', boughtDate: '2026-11-26', fridgeDaysBeforeFreeze: 3 }]
   ];
   for (const [name, args] of cases) {
     const calls = { fetch: 0 };
@@ -648,17 +649,21 @@ test('should-fix 1: a frozen prepared lot (or any long-life frozen lot) needs th
   const requestId = 'thaw-garlic-00001';
   const thawed = ok(await b.raw('update_pantry_item', { requestId, expectedRevision: 6, ingredientId: NEW_ID, storage: 'fridge', thawedToday: true }));
   assert.equal(thawed.thawed, true);
-  // TASK-103 (D-094, changed): the bought date stays (was: set to the thaw day); the fridge life is
-  // counted from the thaw day by adding the days from purchase (2026-09-01) to the thaw (87).
+  // TASK-103 (D-094, changed): the bought date stays (was: set to the thaw day). Review 3 (should-fix
+  // 3): the shelf life is the fridge life, never stretched by the days frozen, so the quality estimate
+  // is the bought date (2026-09-01, 87 days ago) + the fridge life: past, check it.
   const fridgeLife = Math.min(READY.defaultFridgeLife, FoodSafety.categoryShelfLife('Vegetable'));
-  assert.equal(stored(b, NEW_ID).shelfLifeDays, fridgeLife + 87);
+  assert.equal(stored(b, NEW_ID).shelfLifeDays, fridgeLife);
   assert.equal(stored(b, NEW_ID).purchaseDate, '2026-09-01');
   assert.equal('fridgeSince' in stored(b, NEW_ID), false, 'not a safety lot: no storage history');
-  assert.equal(thawed.item.safety.daysLeft, fridgeLife);
-  // Undo restores the frozen lot exactly, shelf life included.
-  ok(await b.raw('undo_request', { requestId, undoRequestId: 'undo-thaw-garlic1', expectedRevision: 7 }));
-  assert.equal(stored(b, NEW_ID).shelfLifeDays, READY.defaultFreezerLife);
-  assert.equal(stored(b, NEW_ID).storage, 'freezer');
+  assert.equal(thawed.item.safety.daysLeft, fridgeLife - 87);
+  assert.equal(thawed.item.safety.status, 'check');
+  assert.equal(thawed.item.safety.reason, 'estimate-passed');
+  // Undo would give the lot its 90-day freezer life back and drop the warning: refused, nothing written.
+  const undo = await b.raw('undo_request', { requestId, undoRequestId: 'undo-thaw-garlic1', expectedRevision: 7 });
+  assert.equal(undo.result.isError, true, JSON.stringify(undo.result));
+  assert.equal(stored(b, NEW_ID).shelfLifeDays, fridgeLife);
+  assert.equal(stored(b, NEW_ID).storage, 'fridge');
 
   // Not prepared: a frozen lot whose shelf life was lengthened is capped at the app shelf life.
   const jam = { id: 'jam-1', name: 'Grandma Jam', quantity: 1, unit: 'jar', category: '', storage: 'freezer', purchaseDate: '2026-08-01', shelfLifeDays: 120 };
@@ -667,9 +672,9 @@ test('should-fix 1: a frozen prepared lot (or any long-life frozen lot) needs th
   // TASK-103 (changed): the thaw day is thawedOn (boughtDate is bought_date_not_thaw); the bought date stays.
   await refused(b2, b2.call('update_pantry_item', { ingredientId: 'jam-1', storage: 'fridge', boughtDate: '2026-11-25' }), 'bought_date_not_thaw');
   const jamThawed = ok(await b2.call('update_pantry_item', { ingredientId: 'jam-1', storage: 'fridge', thawedOn: '2026-11-25' }));
-  assert.equal(stored(b2, 'jam-1').shelfLifeDays, FoodSafety.categoryShelfLife('') + 116);
+  assert.equal(stored(b2, 'jam-1').shelfLifeDays, FoodSafety.categoryShelfLife(''));
   assert.equal(stored(b2, 'jam-1').purchaseDate, '2026-08-01');
-  assert.equal(jamThawed.item.safety.daysLeft, FoodSafety.categoryShelfLife('') - 2);
+  assert.equal(jamThawed.item.safety.daysLeft, FoodSafety.categoryShelfLife('') - 118);
 });
 
 test('should-fix 2: printed dates split lots; a same-date printed lot offers only confirmNewLot', async () => {

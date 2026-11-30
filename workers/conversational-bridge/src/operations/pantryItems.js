@@ -27,7 +27,7 @@ import {
   isFoodType, isSafetyFoodType, isUnreadableName, knownIngredient, knownNameMeatWords, noFridgeLimit, readFridgeLimit,
   stricterNameClock, unrecognizedSafetyFood, unrecognizedSafetyRule
 } from './nameSafety.js';
-import { HISTORY_FIELDS, historyMayBeIncomplete, stampHistoryWrite, stampWrite } from './historyStamp.js';
+import { HISTORY_FIELDS, HISTORY_PURCHASE_FIELD, historyMayBeIncomplete, stampHistoryWrite, stampWrite } from './historyStamp.js';
 import '../../../../shared/foodSafety.js';
 import '../../../../shared/readyFoodContract.js';
 
@@ -262,10 +262,48 @@ function dayNumber(day) {
   return FoodSafety.stockCalendarDay(day);
 }
 
-function needsStorageHistoryError(name, why, ask) {
+function needsStorageHistoryError(name, why, ask, how) {
   return new ValidationError('needs_storage_history: "' + name + '" ' + why + ' Ask the user how many days it was in the fridge ' +
-    (ask || 'before it was frozen (0 if it was frozen the day it was bought)') + ' and send fridgeDaysBeforeFreeze as a whole ' +
-    'number; never guess.', { field: 'fridgeDaysBeforeFreeze', code: 'needs_storage_history' });
+    (ask || 'before it was frozen (0 if it was frozen the day it was bought)') + ' and ' +
+    (how || 'send fridgeDaysBeforeFreeze as a whole number') + '; never guess.', { field: 'fridgeDaysBeforeFreeze', code: 'needs_storage_history' });
+}
+
+// TASK-103 review 3 (MF-1): the bought date a lot's recorded fridge days were counted from - the
+// historyPurchaseDate written with the history, else (history written before that field) the stored
+// purchaseDate.
+function historyCountedFrom(record) {
+  return isCalendarDay(record[HISTORY_PURCHASE_FIELD]) ? record[HISTORY_PURCHASE_FIELD] : record.purchaseDate;
+}
+
+// The days from `bought` up to the bought date the recorded fridge days were counted from, which the
+// history never counted: { from, to, max } (max = the largest answer, every day partly in the fridge
+// counted whole, so both ends can count), or null when the lot has no recorded fridge days or `bought`
+// is not earlier. A lot with no recorded fridge days needs no such question: its fridge clock is the
+// purchase-date clock, and its thaw asks for the days since it was bought.
+function uncountedSpan(record, bought) {
+  if (!hasFridgeDaysUsed(record) || !isCalendarDay(bought)) return null;
+  const to = historyCountedFrom(record);
+  if (!isCalendarDay(to) || bought >= to) return null;
+  return { from: bought, to, max: dayNumber(to) - dayNumber(bought) + 1 };
+}
+
+function spanAsk(span) {
+  return 'between ' + span.from + ' and ' + span.to + ' (0 if it was in the freezer all that time; a day partly in the fridge ' +
+    'counts as a whole day, so from 0 to ' + span.max + ')';
+}
+
+// The app moved the bought date earlier after chat recorded the history (the record's purchaseDate is
+// before historyPurchaseDate): a chat freeze or thaw first asks about the uncounted days, answered by a
+// bought-date correction (update_pantry_item with the current boughtDate and fridgeDaysBeforeFreeze),
+// so the answer is never taken for the freeze's or thaw's own question.
+function uncountedSpanError(name, record, move) {
+  const span = uncountedSpan(record, record.purchaseDate);
+  if (!span) return null;
+  return needsStorageHistoryError(name, 'has storage history recorded from chat counted from its bought date ' + span.to + ', but ' +
+    'its bought date was changed to ' + span.from + ' in the app since, so the fridge days between those days were never ' +
+    'counted; they still count. ' + move + ' is not recorded until they are.', spanAsk(span),
+  'send that number as fridgeDaysBeforeFreeze in a separate update_pantry_item call with boughtDate "' + span.from + '" (its ' +
+    'bought date as it is now) and no storage change, then send this move again');
 }
 
 // The fridge days before a thaw, counted from the bought day: the question with its range (both the
@@ -332,10 +370,14 @@ export function validateAddPantryItemArgs(args, today) {
     if (args.storage !== 'freezer') {
       throw new ValidationError('fridgeDaysBeforeFreeze goes with storage: "freezer" (the fridge days it used before it was frozen).', { field: 'fridgeDaysBeforeFreeze' });
     }
+    // TASK-103 review 3 (should-fix 1): the same range as every other storage-history question - a day
+    // partly in the fridge counts as a whole day, so from 0 to (today - bought day + 1).
     const bought = args.boughtDate !== undefined ? args.boughtDate : today;
-    if (args.fridgeDaysBeforeFreeze > dayNumber(today) - dayNumber(bought)) {
-      throw new ValidationError('fridgeDaysBeforeFreeze (' + args.fridgeDaysBeforeFreeze + ') is more days than have passed since it was ' +
-        'bought (' + bought + '). Ask the user again how many days it was in the fridge before it was frozen.', { field: 'fridgeDaysBeforeFreeze' });
+    const maxGiven = dayNumber(today) - dayNumber(bought) + 1;
+    if (args.fridgeDaysBeforeFreeze > maxGiven) {
+      throw new ValidationError('fridgeDaysBeforeFreeze (' + args.fridgeDaysBeforeFreeze + ') is more days than it can have been in ' +
+        'the fridge since it was bought (' + bought + '): from 0 to ' + maxGiven + ', a day partly in the fridge counting as a whole ' +
+        'day. Ask the user again how many days it was in the fridge before it was frozen.', { field: 'fridgeDaysBeforeFreeze' });
     }
   }
   // D-093: a name the ingredient list does not know (name or alias) must say what kind of food it is,
@@ -485,7 +527,9 @@ export function addPantryItem(pantry, deletionsPantry, args, { today, nowMs, ran
   if (storage === 'freezer' && safetyLot) {
     if (purchaseDate !== today && args.fridgeDaysBeforeFreeze === undefined) {
       throw needsStorageHistoryError(name, 'was bought on ' + purchaseDate + ' and is being recorded in the freezer, so the fridge ' +
-        'days it used before freezing still count once it thaws.');
+        'days it used before freezing still count once it thaws.', 'before it was frozen (0 if it was frozen the day it was bought; ' +
+        'a day partly in the fridge counts as a whole day, from 0 to ' + (dayNumber(today) - dayNumber(purchaseDate) + 1) +
+        ' between ' + purchaseDate + ' and today ' + today + ')');
     }
     record.fridgeDaysUsed = args.fridgeDaysBeforeFreeze !== undefined ? args.fridgeDaysBeforeFreeze : 0;
     record.frozenOn = today;
@@ -575,11 +619,17 @@ export function validateUpdatePantryItemArgs(args, today) {
 }
 
 // The thaw fields sent. fridgeDaysBeforeFreeze is one of them, except with storage: "freezer", where
-// it answers a freeze's needs_storage_history (D-094, TASK-103: stale history at a chat freeze).
+// it answers a freeze's needs_storage_history (D-094, TASK-103: stale history at a chat freeze), and
+// with a boughtDate and no storage, where it answers a bought-date correction's (review 3 MF-1).
 function thawKeysOf(args) {
   const keys = ['thawedToday', 'thawedOn', 'thawMethod'];
-  if (args.storage !== 'freezer') keys.push('fridgeDaysBeforeFreeze');
+  if (args.storage !== 'freezer' && !answersBoughtCorrection(args)) keys.push('fridgeDaysBeforeFreeze');
   return keys.filter((key) => args[key] !== undefined);
+}
+
+function answersBoughtCorrection(args) {
+  return args.boughtDate !== undefined && args.storage === undefined && args.fridgeDaysBeforeFreeze !== undefined &&
+    ['thawedToday', 'thawedOn', 'thawMethod'].every((key) => args[key] === undefined);
 }
 
 function boughtDateNotThawError(name) {
@@ -590,7 +640,7 @@ function boughtDateNotThawError(name) {
   { field: 'boughtDate', code: 'bought_date_not_thaw' });
 }
 
-const EDITED_FIELDS = ['storage', 'purchaseDate', 'expiryDate', 'dateMode', 'printedDateKind', 'shelfLifeDays', 'foodType'].concat(HISTORY_FIELDS);
+const EDITED_FIELDS = ['storage', 'purchaseDate', 'expiryDate', 'dateMode', 'printedDateKind', 'shelfLifeDays', 'foodType'].concat(HISTORY_FIELDS, [HISTORY_PURCHASE_FIELD]);
 
 function pastLimitError(name, clock, when, record) {
   if (clock.daysLeft == null) {
@@ -831,10 +881,15 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   // expired food safe again (expired_cannot_freeze, D-094), and an unknown bought date cannot show it
   // is within its limit (unknown_bought_date).
   const freezing = safetyLot && toStorage === 'freezer' && fromStorage !== 'freezer';
-  if (args.fridgeDaysBeforeFreeze !== undefined && toStorage === 'freezer' && !freezing) {
+  if (args.fridgeDaysBeforeFreeze !== undefined && args.storage === 'freezer' && !freezing) {
     throw new ValidationError('fridgeDaysBeforeFreeze goes with a move to the freezer only when chat asked for it ' +
       '(needs_storage_history); "' + name + '" is not being frozen with storage history, so send the change without it.',
     { field: 'fridgeDaysBeforeFreeze' });
+  }
+  // TASK-103 review 3 (MF-1): a bought date moved earlier in the app since chat recorded the history.
+  if (freezing) {
+    const uncounted = uncountedSpanError(name, record, 'The freeze');
+    if (uncounted) throw uncounted;
   }
   if (freezing) {
     for (const lot of [record, next]) {
@@ -874,6 +929,38 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
     }
   }
 
+  // TASK-103 review 3 (MF-1; D-094: unknown history is asked for, a recorded count is never lowered): a
+  // bought date moved earlier than the day a safety lot's recorded fridge days were counted from adds
+  // days that history never counted. The user's count of fridge days in them is asked for
+  // (needs_storage_history; from 0 to the span + 1, a day partly in the fridge counting whole) and
+  // ADDED to fridgeDaysUsed; the history then counts from the new bought date. A count that puts the
+  // lot past its limit reads expired in the fridge and unsafe-before-freeze in the freezer. The same
+  // call answers an earlier bought date the app set (boughtDate = the current one). Never with a move.
+  const span = safetyLot && args.boughtDate !== undefined ? uncountedSpan(record, next.purchaseDate) : null;
+  if (span) {
+    if (fromStorage !== toStorage) {
+      throw new ValidationError('bought_date_with_move: "' + name + '" has storage history recorded from chat, and an earlier bought ' +
+        'date adds days that history never counted, so the bought date is corrected in its own call: send update_pantry_item ' +
+        'with boughtDate and no storage first (it asks how many of those days it was in the fridge), then the move.',
+      { field: 'boughtDate', code: 'bought_date_with_move' });
+    }
+    const given = args.fridgeDaysBeforeFreeze;
+    const what = 'has storage history recorded from chat counted from its bought date ' + span.to + '; a bought date of ' +
+      span.from + ' adds days that history never counted, and any fridge days among them still count.';
+    const how = 'send that number as fridgeDaysBeforeFreeze with this same boughtDate correction';
+    if (given === undefined) throw needsStorageHistoryError(name, what, spanAsk(span), how);
+    if (given > span.max) {
+      throw needsStorageHistoryError(name, 'can have been in the fridge on at most ' + span.max + ' day' + (span.max === 1 ? '' : 's') +
+        ' between ' + span.from + ' and ' + span.to + ' (from 0 to ' + span.max + '), not ' + given + '.', spanAsk(span), how);
+    }
+    next.fridgeDaysUsed = record.fridgeDaysUsed + given;
+    next[HISTORY_PURCHASE_FIELD] = next.purchaseDate;
+  } else if (args.fridgeDaysBeforeFreeze !== undefined && answersBoughtCorrection(args)) {
+    throw new ValidationError('fridgeDaysBeforeFreeze goes with a bought-date correction only when chat asked for it ' +
+      '(needs_storage_history); "' + name + '" has no recorded storage history before ' + next.purchaseDate + ' to ask about, so ' +
+      'send the correction without it.', { field: 'fridgeDaysBeforeFreeze' });
+  }
+
   // Leaving the freezer: a shelf life longer than the fridge life (a frozen prepared ingredient)
   // does not carry over.
   const fridgeLife = fridgeLifeFor(record, today);
@@ -897,6 +984,11 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   }
   // D-094 item 4: a safety lot's thaw needs the method (it sets how long it keeps), the thaw day and
   // its storage history; each missing piece is asked for, never assumed.
+  // TASK-103 review 3 (MF-1): a bought date moved earlier in the app since chat recorded the history.
+  if (thawing && safetyLot) {
+    const uncounted = uncountedSpanError(name, record, 'The thaw');
+    if (uncounted) throw uncounted;
+  }
   if (thawing && safetyLot && args.thawMethod === undefined) {
     throw new ValidationError('needs_thaw_method: "' + name + '" is moving from the freezer to the fridge, and how it was thawed sets ' +
       'how long it keeps: thawed in the fridge it keeps its remaining fridge days; thawed in cold water or the microwave it must ' +
@@ -1014,14 +1106,11 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
     next.thawMethod = args.thawMethod;
     delete next.frozenOn;
   }
-  if (leavesFreezerForFridge && longLife) {
-    next.shelfLifeDays = fridgeLife;
-    // A lot with no storage history (not a safety lot) keeps its bought date too: its fridge life is
-    // counted from the thaw day by adding the days from purchase to the thaw.
-    if (!safetyLot && thawDay !== undefined && isCalendarDay(record.purchaseDate)) {
-      next.shelfLifeDays = fridgeLife + Math.max(0, dayNumber(thawDay) - dayNumber(record.purchaseDate));
-    }
-  }
+  // TASK-103 review 3 (should-fix 3): the shelf life becomes the fridge life and is never stretched by
+  // the days spent frozen. A lot with no storage history (not a safety lot) keeps its bought date, so
+  // its quality estimate is the bought date + the fridge life (a long-frozen lot reads past its
+  // estimate: check it); a safety lot's estimate follows its storage history (pantryDaysLeft).
+  if (leavesFreezerForFridge && longLife) next.shelfLifeDays = fridgeLife;
   // A declared safety type in the fridge never keeps a shelf life longer than its fridge limit (set
   // when the type is declared here or the lot moves into the fridge).
   const typed = foodTypeRule(next);
@@ -1095,7 +1184,15 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   // Any route: an edit never makes a lot read safer than it is now (the rule undo_request uses).
   // The one exception is a thaw: a frozen lot past only its quality estimate (frozen food stays safe;
   // USDA) is read in the fridge by its storage history from the thaw day.
-  const nowWarning = readsSaferThan(record, next, today);
+  let nowWarning = readsSaferThan(record, next, today);
+  // TASK-103 review 3 (MF-1): days the app added before the history's counted-from day are read as
+  // fridge days only until the user is asked. A correction that answers them (and changes nothing
+  // else) replaces that assumption, so it is held to the read without it: never safer than the
+  // record's own history and bought date.
+  if (nowWarning && span && FoodSafety.historyUncountedDays(record) > 0 &&
+      ['printedDate', 'printedDateKind', 'foodType'].every((key) => args[key] === undefined)) {
+    nowWarning = readsSaferThan(Object.assign({}, record, { [HISTORY_PURCHASE_FIELD]: record.purchaseDate }), next, today);
+  }
   const thawRestart = thawing && thawDay !== undefined && nowWarning && nowWarning.status === 'check' && nowWarning.reason === 'estimate-passed';
   // Placing a lot whose only warning is its unknown storage: allowed only when the read in the new
   // place carries no warning of its own (a lot also past its estimate or use-by stays refused).

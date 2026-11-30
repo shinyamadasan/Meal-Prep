@@ -878,7 +878,9 @@ fish, or a food the bridge cannot classify".
   and an untyped name with no limit may gain a safety type. The thaw fields (`thawedToday`,
   `thawedOn`, `thawMethod`, `fridgeDaysBeforeFreeze`) are only valid with `storage: 'fridge'` on a
   lot recorded in the freezer, except that `fridgeDaysBeforeFreeze` also answers a freeze's
-  `needs_storage_history` over stale history (with `storage: 'freezer'`; see **Freeze**). Unknown / tombstoned ids are
+  `needs_storage_history` over stale history (with `storage: 'freezer'`; see **Freeze**) and a
+  bought-date correction's (with `boughtDate` and no `storage`; see **Bought-date corrections**
+  under TASK-103). Unknown / tombstoned ids are
   `not_found`; lots `get_inventory` flags `invalid-record` are `invalid_record`. Values already as
   asked -> `unchanged: true`, no user document write (the request record is still kept, like
   `mark_in_stock`).
@@ -901,9 +903,11 @@ fish, or a food the bridge cannot classify".
   - `needs_thaw_date`: a safety lot leaving the freezer for the fridge, or ANY lot leaving the
     freezer for the fridge whose `shelfLifeDays` is longer than its fridge life, needs `thawedToday`
     or `thawedOn` (the thaw reminder; a safety lot first needs `thawMethod`, `needs_thaw_method`).
-    The bought date never moves; a lot that is not a fridge safety lot keeps its estimate counting
-    from the thaw day by adding the days from purchase to the thaw to its `shelfLifeDays`. Its
-    fridge `shelfLifeDays` is capped at the fridge life:
+    The bought date never moves. A lot that is not a fridge safety lot gets the fridge life as its
+    `shelfLifeDays`, never stretched by the days it spent frozen (TASK-103 review 3, should-fix 3),
+    so its quality estimate is the bought date + the fridge life: a lot frozen longer than that
+    reads past its estimate (`check`) once thawed, and undoing that thaw is refused (it would drop
+    the warning). The fridge `shelfLifeDays` is:
     for a bridge-prepared frozen lot (`shelfLifeDays` = the ready-food freezer life, longer than the
     raw life) `min(READY_FOOD_CONTRACT.defaultFridgeLife, raw life)`; otherwise the raw life (exact-
     name DB value, else the category default). A frozen lot whose `shelfLifeDays` equals
@@ -1032,6 +1036,15 @@ fish, or a food the bridge cannot classify".
   storage history: any chat write can be undone this way. The property test simulates it and counts
   it (`merge.*`) instead of asserting the true days; a fix belongs in the app's merge
   (last-write-wins by `updatedAt`, as `unionByIdLWW()` already does on load).
+- **An app freeze of a chat-thawed lot counts its frozen days as fridge days** (TASK-103 review 3,
+  should-fix 2; conservative). The app writes no `frozenOn`, so a lot chat thawed and the app put
+  back in the freezer keeps its `fridgeSince`; if the app later moves it to the fridge again, the
+  shared read (complete history) counts every day since that `fridgeSince` - the days it spent in
+  the freezer included - until chat records a thaw or freeze, which asks the user. The lot can read
+  expired sooner than it is; it never reads usable longer.
+- **A bought date moved earlier in the app is read as fridge time until chat asks** (TASK-103 review
+  3, MF-1). The bridge cannot tell whether the added days were in the fridge or the freezer, so the
+  shared read assumes the fridge (stricter), and the app shows that until the user answers in chat.
 - **No chat path corrects a wrong `thawMethod`.** A thaw recorded with the wrong method stays as
   recorded (a fridge-thawed lot recorded as cold-water stays the stricter, use-today one); a same-day
   undo removes it, after that the user corrects it in the app. A thaw is never re-sent to change it
@@ -1145,8 +1158,10 @@ decision point.
   least).
 - **Add into the freezer** (`add_pantry_item` `storage: 'freezer'`, safety lot): `frozenOn` = today,
   `fridgeDaysUsed` = `fridgeDaysBeforeFreeze` (0 when bought today). Bought earlier with no count is
-  `needs_storage_history`. `fridgeDaysBeforeFreeze` goes only with the freezer and never exceeds the
-  days since purchase.
+  `needs_storage_history`. `fridgeDaysBeforeFreeze` goes only with the freezer and is from 0 to
+  (today - bought day + 1), a day partly in the fridge counting whole - the same range as every
+  other storage-history question (TASK-103 review 3, should-fix 1; it was 0 to the days since
+  purchase).
 - **Every refusal** writes nothing, leaves the `requestId` unspent, and tells chat what to ask the
   user. Undo restores the history fields exactly (`historyAt` follows the restamped `updatedAt` only
   when the restored copy had them equal); undoing a cold-water or microwave thaw is refused
@@ -1157,6 +1172,46 @@ decision point.
   That is not past the limit: the lot stays usable in the freezer, reads 0 days left (use today) on
   its thaw day and is expired the day after; that freeze can be undone the same way as any other.
   (TASK-103 review 1 replaced the earlier "Known edge", where `>=` made it expired at once.)
+- **Bought-date corrections (TASK-103 STRICT review 3, MF-1; D-094: unknown history is asked for or
+  read conservatively, a recorded count is never lowered).** The history counts fridge days from the
+  bought date it was recorded with, so a bought date corrected to an EARLIER day adds days it never
+  counted (a lot added to the freezer "bought today", then corrected to six days ago, used to read as
+  if it had never been in the fridge). Every chat write that records history (`stampHistoryWrite`:
+  a freeze, a safety-lot thaw, a safety lot added into the freezer) also writes
+  `historyPurchaseDate` = the bought date the history counts from.
+  - *Chat route.* `update_pantry_item` with an earlier `boughtDate` on a safety lot with a recorded
+    `fridgeDaysUsed` (in the fridge or the freezer) is refused `needs_storage_history`, asking how
+    many days it was in the fridge between the new bought date and the counted-from day
+    (`historyPurchaseDate`, else the stored bought date): from 0 to (span + 1), a day partly in the
+    fridge counting whole, 0 if it was in the freezer all that time. The answer goes in
+    `fridgeDaysBeforeFreeze` on that same correction (no `storage`); it is ADDED to `fridgeDaysUsed`
+    and `historyPurchaseDate` becomes the new bought date. An answer outside the range is refused
+    (`needs_storage_history`, stating it again). A result past the limit reads expired in the fridge
+    as usual and `unsafe-before-freeze` in the freezer (and after its thaw). With a move in the same
+    call it is `bought_date_with_move` (correct the date first); `fridgeDaysBeforeFreeze` with a
+    correction nothing asked about is refused. A lot with no recorded `fridgeDaysUsed` is not asked:
+    its fridge clock is the bought-date clock, which the earlier date already makes stricter, and if
+    it is in the freezer (frozen in the app) its chat thaw asks for the fridge days since the new
+    bought date. A correction cannot be undone (it would move the bought date later).
+  - *App route.* The app may move `purchaseDate` earlier after chat recorded the history. The shared
+    read (`historyUncountedDays`) then counts the days between `purchaseDate` and
+    `historyPurchaseDate` as fridge days: with complete history days used = the larger of
+    (`fridgeDaysUsed` + those days + days since `fridgeSince`) and the bought-date clock; with
+    incomplete history they are added to the recorded floor. In the freezer the read stays quality
+    only (unless the recorded days already pass the limit), as for any lot the app froze. Chat's next
+    freeze or thaw of that lot is refused `needs_storage_history` until those days are answered, by
+    the correction above with the CURRENT bought date as `boughtDate` (so the answer can never be
+    taken for the move's own question, which may follow because the app edit also made the history
+    stale). That correction is held to the read without the assumption (never safer than the
+    record's own history and bought date), so a lot the assumption alone made expired can be read
+    usable again by a truthful answer. A record without `historyPurchaseDate` (written before this
+    round) or with a later `purchaseDate` reads exactly as before; the app writes nothing new.
+  - *Tests.* `test/storage-history-bought-date.node.js`: the repro, both routes, the refusals, and a
+    seeded property test (6,000 sequences; earlier and later bought dates in chat and in the app,
+    chat and app moves, truthful answers) asserting no usable read past the true calendar fridge
+    days since the earliest bought date the bridge was told, `fridgeDaysUsed` >= those days after
+    every chat freeze and thaw, and bridge read = shared read. A later bought date set in the app
+    retracts the uncounted days before it (from `historyPurchaseDate` on they stay counted).
 
 ## TASK-098 staple stock levels and items with no amount (PROP-041 P2-3 + P2-0b, local only — NOT deployed)
 

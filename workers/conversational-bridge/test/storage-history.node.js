@@ -248,6 +248,8 @@ test('add_pantry_item: a safety lot into the freezer gets frozenOn today; an ear
   assert.deepEqual(today.item.storageHistory, { fridgeDaysUsed: 0, fridgeSince: null, frozenOn: TODAY, thawMethod: null });
   const why = await addRefused(b, { name: 'Tilapia', storage: 'freezer', boughtDate: DAY(-2) }, 'needs_storage_history');
   assert.match(why, /Ask the user how many days it was in the fridge before it was frozen/);
+  // Review 3 (should-fix 1): the same range convention as every other question, 0 .. (days since bought + 1).
+  assert.match(why, /from 0 to 3 between /);
   assert.match(why, /never guess/);
   const earlier = ok(await b.call('add_pantry_item', { name: 'Tilapia', storage: 'freezer', boughtDate: DAY(-2), fridgeDaysBeforeFreeze: 1 }));
   const record = stored(b, earlier.item.ingredientId);
@@ -263,7 +265,11 @@ test('add_pantry_item: a safety lot into the freezer gets frozenOn today; an ear
   assert.equal(HISTORY_FIELDS.some((key) => key in stored(b, peas.item.ingredientId)), false);
   // Arguments alone: fridgeDaysBeforeFreeze goes with the freezer and fits the days since purchase.
   await refusedBeforeFirestore('add_pantry_item', { name: 'Chicken Breast', storage: 'fridge', boughtDate: TODAY, fridgeDaysBeforeFreeze: 0 }, /goes with storage: "freezer"/);
-  await refusedBeforeFirestore('add_pantry_item', { name: 'Chicken Breast', storage: 'freezer', boughtDate: DAY(-1), fridgeDaysBeforeFreeze: 2 }, /more days than have passed/);
+  await refusedBeforeFirestore('add_pantry_item', { name: 'Chicken Breast', storage: 'freezer', boughtDate: DAY(-1), fridgeDaysBeforeFreeze: 3 }, /from 0 to 2, a day partly in the fridge/);
+  await refusedBeforeFirestore('add_pantry_item', { name: 'Chicken Breast', storage: 'freezer', boughtDate: TODAY, fridgeDaysBeforeFreeze: 2 }, /from 0 to 1, a day partly in the fridge/);
+  // The top of the range is accepted (bought yesterday: 2) and recorded as given.
+  const top = ok(await b.call('add_pantry_item', { name: 'Pork Chop', storage: 'freezer', boughtDate: DAY(-1), fridgeDaysBeforeFreeze: 2 }));
+  assert.equal(stored(b, top.item.ingredientId).fridgeDaysUsed, 2);
   await refusedBeforeFirestore('add_pantry_item', { name: 'Chicken Breast', storage: 'freezer', boughtDate: DAY(-1), fridgeDaysBeforeFreeze: -1 });
 });
 

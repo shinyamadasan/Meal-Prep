@@ -268,7 +268,7 @@ function addStockInputSchema() {
 const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 // D-094 (TASK-103): the whole fridge days a lot used before it was frozen, from the user (with a thaw,
-// or answering a freeze's needs_storage_history over stale history).
+// answering a freeze's needs_storage_history over stale history, or a bought-date correction's).
 function fridgeDaysBeforeFreezeSchema() {
   return z.number().int().min(0).max(pantryItems.MAX_FRIDGE_DAYS_BEFORE_FREEZE).optional();
 }
@@ -740,7 +740,8 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         'or "cooked" for Chicken Breast): ask the user what it is, or ask them to record it in the app. ' +
         'Storage history (D-094): raw meat, poultry, fish and other foods with a fridge safety limit recorded in the freezer ' +
         'start their freezer time today; if bought on an earlier day, send fridgeDaysBeforeFreeze (whole days it was in the ' +
-        'fridge before it was frozen, 0 = frozen the day it was bought): on needs_storage_history ask the user, never guess. ' +
+        'fridge before it was frozen, 0 = frozen the day it was bought; a day partly in the fridge counts as a whole day, so ' +
+        'from 0 to the days since it was bought + 1): on needs_storage_history ask the user, never guess. ' +
         'Those fridge days still count after it thaws. ' +
         'boughtDate defaults to today on the household calendar; a future boughtDate is refused. storage: send it when the ' +
         'user said it; otherwise it is inferred from the ingredient list and the result says storageSource "inferred": tell ' +
@@ -799,10 +800,15 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         'says which): on needs_storage_history ask the user exactly that, never guess. A user count never lowers recorded ' +
         'days. A freeze (fridge -> freezer) of a lot the app has changed since chat recorded its history may be refused ' +
         'needs_storage_history too: ask the user how many days it was in the fridge since the thaw or freeze the message ' +
-        'names, counting today, and send the freeze again with fridgeDaysBeforeFreeze. Never send boughtDate with a thaw ' +
+        'names, counting today, and send the freeze again with fridgeDaysBeforeFreeze. A bought date corrected to an earlier ' +
+        'day on a lot with storage history adds days that history never counted: it is refused needs_storage_history; ask the ' +
+        'user how many days it was in the fridge between the two dates the message names (0 if it was frozen all that time) ' +
+        'and send the same boughtDate correction again with fridgeDaysBeforeFreeze (no storage; with a move it is ' +
+        'bought_date_with_move). If the app moved the bought date earlier, a freeze or thaw is refused the same way first: ' +
+        'send that correction with the current boughtDate the message names, then the move. Never send boughtDate with a thaw ' +
         '(bought_date_not_thaw). Freezing and thawing on the same day is allowed. A frozen prepared ingredient (any lot whose ' +
-        'freezer shelf life is longer than its fridge life) also needs the thaw day, and its shelf life is capped at the ' +
-        'fridge life from the thaw day. Tell the user the days left and the reason from the result\'s safety label. ' +
+        'freezer shelf life is longer than its fridge life) also needs the thaw day, and its shelf life becomes the fridge ' +
+        'life counted from its bought date (a long-frozen one reads past its estimate: tell the user to check it). Tell the user the days left and the reason from the result\'s safety label. ' +
         'Food safety refusals (raw meat, poultry, fish or a food the bridge cannot classify): ' +
         'unsafe_storage (never the counter), expired_cannot_freeze or unknown_bought_date (a lot past its fridge limit, or with ' +
         'no known bought date, is not moved to the freezer: freezing does not make it safe again), later_bought_date (its ' +

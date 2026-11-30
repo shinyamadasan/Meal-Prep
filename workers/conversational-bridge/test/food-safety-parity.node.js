@@ -143,6 +143,37 @@ test('TASK-103 review 2 (S-2): a lot with storage history on the counter is not 
   assert.equal(at('eggs-counter-history').available, true);
 });
 
+test('TASK-103 review 3 (MF-1): a bought date moved earlier than historyPurchaseDate reads the uncounted days as fridge days', () => {
+  const at = (id) => historyFixture.cases.find((c) => c.id === id).expected['2026-11-26'];
+  for (const key of ['poultry', 'seafood', 'whole-cut', 'cured', 'cooked']) {
+    const ids = historyFixture.cases.map((c) => c.id).filter((id) => id.startsWith(key + '-uncounted-'));
+    assert.ok(ids.length >= 16, key + ' uncounted cases');
+    // Not earlier, or no readable historyPurchaseDate: the same verdict as the plain history case.
+    assert.deepEqual(at(key + '-uncounted-bought-1-counted-1-since0-used0'), at(key + '-uncounted-bought-1-counted-3-since0-used0'));
+    for (const invalid of ['counted-invalid', 'counted-not-a-day', 'counted-timestamp']) {
+      assert.equal(at(key + '-uncounted-' + invalid).fridge.daysLeft, at(key + '-uncounted-bought-1-counted-1-since0-used0').fridge.daysLeft, key + invalid);
+    }
+    // In the freezer: quality only, unless the recorded days pass the limit.
+    assert.equal(at(key + '-uncounted-freezer-used0').signal.safety, undefined, key);
+    assert.equal(at(key + '-uncounted-freezer-used0').available, true, key);
+  }
+  // Chicken (2-day limit), thawed today with 0 used: 2 left. Bought 2 days earlier than the history
+  // counts from: max(0 + 2 + 0, 3 days since bought) = 3 used -> -1, expired.
+  assert.equal(at('poultry-uncounted-bought-1-counted-1-since0-used0').fridge.daysLeft, 2);
+  assert.equal(at('poultry-uncounted-bought-3-counted-1-since0-used0').fridge.daysLeft, -1);
+  assert.equal(at('poultry-uncounted-bought-3-counted-1-since0-used0').available, false);
+  // 1 recorded + 1 uncounted = 2 used; the bought-date clock is also 2: 0 left, usable today.
+  assert.equal(at('poultry-uncounted-bought-2-counted-1-since0-used1').fridge.daysLeft, 0);
+  assert.equal(at('poultry-uncounted-bought-2-counted-1-since0-used1').available, true);
+  // Pork Chop (3): bought @-4, counted from @-2, thawed @-1: max(0 + 2 + 1, 4) = 4 -> -1.
+  assert.equal(at('whole-cut-uncounted-bought-4-counted-2-since-1-used0').fridge.daysLeft, -1);
+  // Incomplete history: recorded 0 + 2 uncounted + 1 since the freeze = 3, vs 3 since bought: -1 for chicken.
+  assert.equal(at('poultry-uncounted-app-thawed-bought-3-counted-1-used0').fridge.daysLeft, -1);
+  // Quick thaw: still usable on the thaw day only, and the uncounted days still count (expired here).
+  assert.equal(at('poultry-uncounted-quick').available, false);
+  assert.equal(at('poultry-uncounted-freezer-used3').signal.safety, 'unsafe-before-freeze');
+});
+
 test('TASK-103: records without history fields are covered by the unchanged original fixture', () => {
   assert.ok(fixture.cases.every((c) => !c.record || HISTORY_FIELDS.every((f) => !(f in c.record))));
 });
