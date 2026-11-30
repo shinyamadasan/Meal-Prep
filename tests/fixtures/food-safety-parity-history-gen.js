@@ -25,6 +25,10 @@ const LOTS = [
 const METHODS = ['fridge', 'cold-water', 'microwave'];
 
 const cases = [];
+// '@-N' -> -N, so relative days compare as numbers (as strings '@-1' < '@-3', the wrong way round).
+function relDay(rel) {
+  return Number(rel.slice(1));
+}
 function add(id, record, note) {
   cases.push({ id, kind: 'pantry', note, record });
 }
@@ -136,7 +140,7 @@ for (const lot of LOTS) {
     ['@-6', '@-1', '@0', 0], ['@-4', '@-2', '@-1', 0], ['@-1', '@-3', '@0', 0], ['@-2', '@-2', '@-1', 1]]) {
     add(lot.key + '-uncounted-bought' + bought.slice(1) + '-counted' + counted.slice(1) + '-since' + since.slice(1) + '-used' + used,
       Object.assign({}, base, { storage: 'fridge', purchaseDate: bought, historyPurchaseDate: counted, fridgeDaysUsed: used, fridgeSince: since, thawMethod: 'fridge' }),
-      bought < counted ? 'bought date moved earlier than the history counts from: uncounted days are fridge days' : 'bought date not earlier: as before');
+      relDay(bought) < relDay(counted) ? 'bought date moved earlier than the history counts from: uncounted days are fridge days' : 'bought date not earlier: as before');
   }
   add(lot.key + '-uncounted-quick', Object.assign({}, base, { storage: 'fridge', purchaseDate: '@-3', historyPurchaseDate: '@0', fridgeDaysUsed: 0, fridgeSince: '@0', thawMethod: 'cold-water' }), 'uncounted days and a quick thaw');
   for (const [key, counted] of Object.entries({ 'counted-invalid': '2026-02-30', 'counted-not-a-day': 'x', 'counted-timestamp': '2026-11-26T00:00:00Z' })) {

@@ -282,7 +282,9 @@ export function pantrySafety(record, today) {
   return { status, reason, label, daysLeft, usable };
 }
 
-// D-094: why a fridge lot with storage history has the days it has.
+// D-094: why a fridge lot with storage history has the days it has. TASK-103 review 4 (should-fix 3):
+// a read made stricter by days before the day the history counts from (its bought date was moved
+// earlier in the app) says so, as a conflicting one does.
 function historyNote(history) {
   const since = new Date(history.sinceDay * 86400000).toISOString().slice(0, 10);
   if (history.quickThaw) {
@@ -291,7 +293,9 @@ function historyNote(history) {
   }
   return ' (in the fridge since ' + since + ' after ' + history.fridgeDaysUsed + ' fridge day' +
     (history.fridgeDaysUsed === 1 ? '' : 's') + ' before freezing' +
-    (history.conflict ? '; its bought date is later than its storage history, so the stricter count is used' : '') + ')';
+    (history.conflict ? '; its bought date is later than its storage history, so the stricter count is used' : '') +
+    (history.uncountedDays > 0 ? '; its bought date was moved ' + history.uncountedDays + ' day' + (history.uncountedDays === 1 ? '' : 's') +
+      ' earlier than its storage history counts from, and those days are counted as fridge days until the user says how many were' : '') + ')';
 }
 
 // "Fridge" (any case, surrounding spaces) is the fridge for the safety verdict only; nothing else is

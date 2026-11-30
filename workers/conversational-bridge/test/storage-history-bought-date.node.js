@@ -13,7 +13,7 @@ import { MCP_ISSUER, MCP_RESOURCE, MCP_SCOPE, MCP_WRITE_SCOPE } from '../src/mcp
 import * as pantryItems from '../src/operations/pantryItems.js';
 import { testEnv } from './support/fixtures.js';
 import { createFakeFirestore, simulateAppWrite } from './support/fakeFirestore.js';
-import { historyCurrent } from '../src/operations/historyStamp.js';
+import { historyCurrent, stampHistoryWrite } from '../src/operations/historyStamp.js';
 import '../../../shared/foodSafety.js';
 
 const FoodSafety = globalThis.MealPrepFoodSafety;
@@ -317,6 +317,89 @@ test('MF-1 app route: the app moves the bought date later, then back - nothing u
   appEdit(b, 'c', (p) => { p.purchaseDate = DAY(-2); });
   assert.equal(FoodSafety.historyUncountedDays(stored(b, 'c')), 0);
   await updateRefused(b, THAW('c'), /^needs_storage_history: .*since it was frozen on/, 'only the touched-freeze question');
+});
+
+// ── Review 4 should-fixes ──────────────────────────────────────────────────────────────────────
+
+function undoLast(b) {
+  return b.raw('undo_request', { requestId: [...b.fake.requests.keys()].pop(), undoRequestId: nextId('undo'), expectedRevision: b.fake.store.fields.version });
+}
+
+test('review 4 should-fix 1: an undo never lowers a recorded count - the answering correction of an app-moved bought date', async () => {
+  // Repro: added to the freezer from chat bought today; the app moves the bought date to yesterday; the
+  // next day chat answers the correction with 2 fridge days. Undoing it would put fridgeDaysUsed back to 0.
+  const b = bridge();
+  const id = ok(await b.call('add_pantry_item', { name: 'Chicken Breast', quantity: 1, unit: 'kg', storage: 'freezer', boughtDate: TODAY }), 'add').item.ingredientId;
+  appEdit(b, id, (p) => { p.purchaseDate = DAY(-1); });
+  b.setDay(1);
+  ok(await b.call('update_pantry_item', { ingredientId: id, boughtDate: DAY(-1), fridgeDaysBeforeFreeze: 2 }), 'answered');
+  assert.equal(stored(b, id).fridgeDaysUsed, 2);
+  const before = b.snapshot();
+  const undo = await undoLast(b);
+  assert.equal(undo.result.isError, true, 'refused: ' + text(undo));
+  assert.match(text(undo), /^unsafe_restore: .*has 2 fridge days recorded, and the undo would lower that to 0 \(a recorded count of fridge days is never lowered\)/);
+  assert.equal(b.snapshot(), before, 'nothing written');
+  assert.equal(stored(b, id).fridgeDaysUsed, 2);
+
+  // An answer that does not raise the count (0: in the freezer all that time) can be undone: the restored
+  // copy reads the assumption again (stricter) and chat asks again before its next move.
+  const c = bridge();
+  const cid = ok(await c.call('add_pantry_item', { name: 'Chicken Breast', quantity: 1, unit: 'kg', storage: 'freezer', boughtDate: TODAY }), 'add').item.ingredientId;
+  appEdit(c, cid, (p) => { p.purchaseDate = DAY(-1); });
+  c.setDay(1);
+  ok(await c.call('update_pantry_item', { ingredientId: cid, boughtDate: DAY(-1), fridgeDaysBeforeFreeze: 0 }), 'answered 0');
+  ok(await undoLast(c), 'undo of a correction that raised nothing');
+  assert.equal(stored(c, cid).fridgeDaysUsed, 0);
+  assert.equal(stored(c, cid).historyPurchaseDate, TODAY);
+  assert.equal(FoodSafety.historyUncountedDays(stored(c, cid)), 1);
+  await updateRefused(c, THAW(cid), 'needs_storage_history', 'asked again');
+});
+
+test('review 4 should-fix 2: historyPurchaseDate never moves later - bought D-2, app moves it to D0, chat thaw, app moves it back', async () => {
+  const b = bridge();
+  const id = ok(await b.call('add_pantry_item', { name: 'Pork Chop', quantity: 1, unit: 'kg', storage: 'freezer', boughtDate: DAY(-2), fridgeDaysBeforeFreeze: 1 }), 'add').item.ingredientId;
+  assert.equal(stored(b, id).historyPurchaseDate, DAY(-2));
+  assert.equal(stored(b, id).fridgeDaysUsed, 1);
+  appEdit(b, id, (p) => { p.purchaseDate = TODAY; });
+  // The app edit made the freeze stale: the thaw asks whether it left the freezer (it did not).
+  ok(await b.call('update_pantry_item', Object.assign(THAW(id), { fridgeDaysBeforeFreeze: 0 })), 'thaw');
+  const thawed = stored(b, id);
+  assert.equal(thawed.fridgeDaysUsed, 1);
+  assert.equal(thawed.purchaseDate, TODAY);
+  assert.equal(thawed.historyPurchaseDate, DAY(-2), 'kept: the recorded day was counted from D-2, not the later D0');
+  // The app moves the bought date back to D-2: nothing is uncounted (those days were counted), so the
+  // read is the history's own and a chat freeze is not asked about them again. (Had the thaw moved
+  // historyPurchaseDate to D0, the freeze would be refused for 2 "uncounted" days already counted.)
+  appEdit(b, id, (p) => { p.purchaseDate = DAY(-2); });
+  assert.equal(FoodSafety.historyUncountedDays(stored(b, id)), 0);
+  const read = await safetyOf(b, id);
+  assert.doesNotMatch(read.label, /earlier than its storage history counts from/);
+  assert.equal(read.daysLeft, FoodSafety.pantryFridgeSafety(stored(b, id), TODAY).daysLeft);
+  ok(await b.call('update_pantry_item', { ingredientId: id, storage: 'freezer' }), 'refreeze: not asked about counted days');
+  assert.equal(stored(b, id).fridgeDaysUsed, 2, '1 recorded + the same-day thawed stint (at least 1); D-2..D0 not counted twice');
+  assert.equal(stored(b, id).historyPurchaseDate, DAY(-2));
+
+  // Direct: kept only when the prior copy had recorded days and its day is earlier.
+  const now = '2026-11-27T00:00:00.000Z';
+  const keep = stampHistoryWrite({ purchaseDate: TODAY }, now, { fridgeDaysUsed: 1, historyPurchaseDate: DAY(-2), purchaseDate: TODAY });
+  assert.equal(keep.historyPurchaseDate, DAY(-2));
+  const later = stampHistoryWrite({ purchaseDate: DAY(-3) }, now, { fridgeDaysUsed: 1, historyPurchaseDate: DAY(-2), purchaseDate: DAY(-3) });
+  assert.equal(later.historyPurchaseDate, DAY(-3), 'the earlier of the two');
+  const noDays = stampHistoryWrite({ purchaseDate: TODAY }, now, { historyPurchaseDate: DAY(-5), purchaseDate: TODAY });
+  assert.equal(noDays.historyPurchaseDate, TODAY, 'no recorded days before: a leftover day is not trusted');
+  const added = stampHistoryWrite({ purchaseDate: TODAY, historyPurchaseDate: DAY(-5) }, now);
+  assert.equal(added.historyPurchaseDate, TODAY, 'no prior copy (a lot added into the freezer)');
+});
+
+test('review 4 should-fix 3: the read label says when uncounted days make it stricter', async () => {
+  const b = bridge(seed(lot('c', 'Pork Chop', { shelfLifeDays: 3, storage: 'freezer', purchaseDate: DAY(-1), fridgeDaysUsed: 0, frozenOn: DAY(-1) })));
+  ok(await b.call('update_pantry_item', THAW('c')), 'thaw');
+  assert.doesNotMatch((await safetyOf(b, 'c')).label, /storage history counts from/);
+  appEdit(b, 'c', (p) => { p.purchaseDate = DAY(-3); });
+  assert.match((await safetyOf(b, 'c')).label,
+    /; its bought date was moved 2 days earlier than its storage history counts from, and those days are counted as fridge days until the user says how many were\)$/);
+  ok(await b.call('update_pantry_item', { ingredientId: 'c', boughtDate: DAY(-3), fridgeDaysBeforeFreeze: 0 }), 'answered');
+  assert.doesNotMatch((await safetyOf(b, 'c')).label, /storage history counts from/, 'answered: no assumption left');
 });
 
 // ── Class-level property test (seeded) ─────────────────────────────────────────────────────────

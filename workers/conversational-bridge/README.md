@@ -1045,6 +1045,15 @@ fish, or a food the bridge cannot classify".
 - **A bought date moved earlier in the app is read as fridge time until chat asks** (TASK-103 review
   3, MF-1). The bridge cannot tell whether the added days were in the fridge or the freezer, so the
   shared read assumes the fridge (stricter), and the app shows that until the user answers in chat.
+  Chat's read says so in its label (`get_inventory`: "its bought date was moved N days earlier than
+  its storage history counts from, and those days are counted as fridge days until the user says how
+  many were"; review 4 should-fix 3).
+- **Uncounted days do not make a freezer lot read `unsafe-before-freeze` until it is thawed**
+  (TASK-103 review 4, should-fix 6). In the freezer the shared read stays quality only unless the
+  RECORDED `fridgeDaysUsed` already passes the limit, exactly as for a lot the app froze: the days a
+  bought date moved earlier in the app added are not in `fridgeDaysUsed` yet. They count as soon as
+  the lot is out of the freezer (the fridge read adds them), and chat's thaw or freeze asks about them
+  first, so a lot they put past the limit reads expired / `unsafe-before-freeze` from then on.
 - **No chat path corrects a wrong `thawMethod`.** A thaw recorded with the wrong method stays as
   recorded (a fridge-thawed lot recorded as cold-water stays the stricter, use-today one); a same-day
   undo removes it, after that the user corrects it in the app. A thaw is never re-sent to change it
@@ -1178,7 +1187,11 @@ decision point.
   counted (a lot added to the freezer "bought today", then corrected to six days ago, used to read as
   if it had never been in the fridge). Every chat write that records history (`stampHistoryWrite`:
   a freeze, a safety-lot thaw, a safety lot added into the freezer) also writes
-  `historyPurchaseDate` = the bought date the history counts from.
+  `historyPurchaseDate` = the bought date the history counts from. It never moves later (review 4
+  should-fix 2): when the lot already had recorded `fridgeDaysUsed`, the earlier of its existing
+  `historyPurchaseDate` and the current bought date is kept (the app may have moved the bought date
+  later; the recorded days still count from the earlier day, so they are never asked about or
+  counted twice if the bought date goes back). A lot with no recorded days takes the bought date.
   - *Chat route.* `update_pantry_item` with an earlier `boughtDate` on a safety lot with a recorded
     `fridgeDaysUsed` (in the fridge or the freezer) is refused `needs_storage_history`, asking how
     many days it was in the fridge between the new bought date and the counted-from day
@@ -1192,7 +1205,14 @@ decision point.
     correction nothing asked about is refused. A lot with no recorded `fridgeDaysUsed` is not asked:
     its fridge clock is the bought-date clock, which the earlier date already makes stricter, and if
     it is in the freezer (frozen in the app) its chat thaw asks for the fridge days since the new
-    bought date. A correction cannot be undone (it would move the bought date later).
+    bought date. A correction that moved the bought date earlier cannot be undone (it would move
+    the bought date later). One that answered a bought date the app moved (same `boughtDate`, so
+    the bought date does not change) cannot be undone when it raised `fridgeDaysUsed` either
+    (`unsafe_restore`: a recorded count is never lowered, D-094 addendum; review 4 should-fix 1).
+    Answered 0, it can: the restored copy reads the uncounted days as fridge days again (stricter)
+    and chat asks about them again before its next freeze or thaw. The undo rule applies to every
+    restore that keeps a safety lot in the same storage; undoing a freeze or thaw has its own rules
+    above.
   - *App route.* The app may move `purchaseDate` earlier after chat recorded the history. The shared
     read (`historyUncountedDays`) then counts the days between `purchaseDate` and
     `historyPurchaseDate` as fridge days: with complete history days used = the larger of

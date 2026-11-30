@@ -1189,6 +1189,11 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   // fridge days only until the user is asked. A correction that answers them (and changes nothing
   // else) replaces that assumption, so it is held to the read without it: never safer than the
   // record's own history and bought date.
+  // The relaxation itself is needed (mutant M11, keeping the first comparison, refuses a truthful
+  // answer unsafe_edit in the property test). The inner re-check below is a DEFENSIVE guard that is
+  // unreachable by construction today (mutant M12, dropping it, survives): the answer only adds days
+  // and moves the counted-from day earlier, so `next` never reads safer than the record without the
+  // assumption. It stays so a later change to this path cannot silently make a lot read safer.
   if (nowWarning && span && FoodSafety.historyUncountedDays(record) > 0 &&
       ['printedDate', 'printedDateKind', 'foodType'].every((key) => args[key] === undefined)) {
     nowWarning = readsSaferThan(Object.assign({}, record, { [HISTORY_PURCHASE_FIELD]: record.purchaseDate }), next, today);
@@ -1219,7 +1224,7 @@ export function updatePantryItem(pantry, deletionsPantry, args, { today, nowMs }
   // now; any other edit keeps the marker in step only when it was, and only if the lot stays where it
   // is (a storage change that writes no history leaves it stale, so the next thaw asks).
   const nowIso = new Date(nowMs).toISOString();
-  if (freezing || (thawing && safetyLot)) stampHistoryWrite(next, nowIso);
+  if (freezing || (thawing && safetyLot)) stampHistoryWrite(next, nowIso, record);
   else if (fromStorage === toStorage) stampWrite(record, next, nowIso);
   else next.updatedAt = nowIso;
   const nextPantry = pantry.slice();
@@ -1277,6 +1282,19 @@ export function unsafeRestoreReason(current, restored, today) {
       return '"' + name + '" would get a later bought date (' + String(restored.purchaseDate) + ' instead of ' +
         String(current.purchaseDate) + '), which would hide fridge time it already used.';
     }
+  }
+  // D-094 addendum (TASK-103 review 4 should-fix 1): a recorded count is never lowered, by an undo
+  // either. A bought-date correction that answered the days the app added before the history's
+  // counted-from day (same bought date, fridgeDaysUsed raised) would otherwise go back to the lower
+  // count. A restored copy with no recorded count reads by its bought-date clock (not later, above).
+  // Only a restore that keeps the lot where it is: a lot that stays put changes its recorded count only
+  // by such a correction. Undoing a move has its own rules above (a thaw undone after fridge days is
+  // refused; a refreeze undone puts the lot back in the fridge, where the days since its fridgeSince
+  // keep counting, and a restored copy whose history was stale asks again at its next move).
+  if (safetyLot && from === to && hasFridgeDaysUsed(current) && hasFridgeDaysUsed(restored) &&
+      restored.fridgeDaysUsed < current.fridgeDaysUsed) {
+    return '"' + name + '" has ' + current.fridgeDaysUsed + ' fridge day' + (current.fridgeDaysUsed === 1 ? '' : 's') + ' recorded, ' +
+      'and the undo would lower that to ' + restored.fridgeDaysUsed + ' (a recorded count of fridge days is never lowered).';
   }
   // A name the shared rules cannot place never moves into the fridge without its limit.
   const unknownFood = unrecognizedSafetyFood(name);

@@ -52,12 +52,28 @@ export function historyMayBeIncomplete(record) {
 // purchaseDate EARLIER (a correction made in the app); the days between the two were never counted by
 // the history. The shared read counts them as fridge days (MealPrepFoodSafety.historyUncountedDays)
 // and chat asks about them before its next freeze or thaw (pantryItems.js, uncountedSpanError).
-export function stampHistoryWrite(next, nowIso) {
+//
+// TASK-103 review 4 (should-fix 2): `prior` is the stored copy the write starts from (none for a lot
+// added into the freezer). When it already has recorded fridge days, those were counted from its
+// historyPurchaseDate, so that day is kept when it is EARLIER than the bought date now (the app moved
+// the bought date later since): historyPurchaseDate never moves later, or days the history already
+// counted would be asked about, and counted, again if the bought date later went back. A purchaseDate
+// earlier than it never reaches this write (the freeze or thaw asks about those days first).
+export function stampHistoryWrite(next, nowIso, prior) {
   next.updatedAt = nowIso;
   next.historyAt = nowIso;
-  if (isCalendarDay(next.purchaseDate)) next.historyPurchaseDate = next.purchaseDate;
-  else delete next.historyPurchaseDate;
+  const kept = isRecord(prior) && hasRecordedDays(prior) && isCalendarDay(prior.historyPurchaseDate) ? prior.historyPurchaseDate : null;
+  if (isCalendarDay(next.purchaseDate)) {
+    next.historyPurchaseDate = kept != null && kept < next.purchaseDate ? kept : next.purchaseDate;
+  } else {
+    delete next.historyPurchaseDate;
+  }
   return next;
+}
+
+function hasRecordedDays(record) {
+  const used = record.fridgeDaysUsed;
+  return typeof used === 'number' && Number.isSafeInteger(used) && used >= 0;
 }
 
 function isCalendarDay(value) {
