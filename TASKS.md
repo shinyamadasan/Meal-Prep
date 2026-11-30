@@ -7151,7 +7151,7 @@ verification: `node --check` on changed files and `npm run test:bridge` before e
   `npm test`, `npm run test:ledger-contract`, `git diff --check`; CHANGELOG/TEST_REPORT.
 
 ### TASK-100 · PROP-041 P2-4 Convert raw to prepared, and cook with deduction, without double counting
-status: todo
+status: codex
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (multi-record atomic write: consume + create)
 source: BQ-034 / PROP-041 P2-4; owner decision D2 (adopted 2026-11-27)
@@ -7253,7 +7253,7 @@ verification: `npx playwright test tests/tombstone-namespace.spec.js --project=l
   `git diff --check`.
 
 ### TASK-103 · D-094 storage history and thaw rules (chat bridge + shared safety rules)
-status: codex
+status: approved
 owner: Claude builder (Codex as fallback) · independent QA/review · Claude (verdict)
 risk: High (food-safety clock in the shared rules the app also loads; pantry writes)
 source: owner decisions 2026-11-29 (D-094 items 1-5, 7)

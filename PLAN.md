@@ -36,8 +36,8 @@ Autonomous Execution": thaw, classification, verification and boundary rules →
 
 ## Status
 
-in-progress — TASK-097/098/099 `approved` (held, merged into `prop041-p2`); TASK-103 `codex`;
-TASK-100, TASK-101, TASK-104 `todo` (sequential); TASK-105 `review`.
+in-progress — TASK-097/098/099/103 `approved` (held, merged into `prop041-p2`); TASK-100 `codex`;
+TASK-101, TASK-104 `todo` (sequential); TASK-102 and TASK-105 `approved` (held, from `main`).
 
 ## Previous milestone — PROP-041 Phase 1 (complete; release held for owner approval)
 
