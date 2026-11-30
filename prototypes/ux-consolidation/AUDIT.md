@@ -47,7 +47,7 @@ Other observations:
 ## 2. Everyday jobs: current app vs prototype
 
 Taps exclude typing. "Before" is measured or traced on `origin/main`. "After" is the prototype
-self-test (Playwright clicks by visible label, as a first-time user). All 67 jobs pass at 390×844 and
+self-test (Playwright clicks by visible label, as a first-time user). All 73 jobs pass at 390×844 and
 360×780 in light and dark, with zero console errors, network requests or horizontal overflow. See §8
 for the full results and §§9–10 for the data-semantics review.
 
@@ -205,8 +205,8 @@ The prototype adapts the save path in these places.
 - `applyBulkPurchase()` updates quantity, unit, or the staple level in place and stamps `updatedAt`
   through `set()` so Undo can restore the fields and preserve the original purchase date and ID.
   The prototype represents a restocked staple as Full. `commit()` derives Shop and renders from
-  the in-memory state. The prototype's matching Shop-row cleanup runs for successful purchases
-  and preserves a Low restock row when another same-name staple remains Low or Out. The prototype
+  the in-memory state. The prototype's matching Shop-row cleanup runs for successful purchases.
+  Automatic restock rows follow aggregate stock across matching lots (§10, re-review 11). The prototype
   has no `suggestDismissed` flag or app grocery receipts to update for this path.
 
 1. **Scope freeze and approval.** D-090 freezes application feature scope. This needs a new owner-approved proposal (PROP) before any task is written.
@@ -272,8 +272,9 @@ day advances. The invariant calls
 `classifyFood()` with each lot's name and factory inputs, compares stored Shop rows with
 `planShopRows()` (including manual rows), and checks every inventory card, Review row, and stock
 detail against the record identified on the element. It derives the expected title, date badge,
-Ready amount and unit, printed use-by in the item detail, and each button's action target from the
-record and the shared date and availability rules. The Ready allowlist covers the shared availability and attention
+formatted stock amounts and units, printed use-by in the item detail, and each button's action target
+from the record and the shared date and availability rules. It also validates stored quantity precision,
+inline stock amounts, Shop amounts and the restock banner. The Ready allowlist covers the shared availability and attention
 helpers, record identity lookups for Review
 and replacement, and record writes. The suite runs four configurations:
 390×844 light, 390×844 dark, 360×780 light and 360×780 dark (`colorScheme`). It measures visible
@@ -313,12 +314,25 @@ Job 44 checks the catalog's fixed `shelfLifeDays` duration
 alongside the absolute bought date and still rejects stored relative countdowns. Jobs 54 and 65
 start with no matching rows so they measure fresh creation and the app's unit defaults.
 
+Re-review 11 also ran each configuration in its own Chromium process and adds three table jobs.
+Job 71 checks 15 storage cases across Ready food, pantry
+ingredients and fridge-safety ingredients. It compares Kitchen and detail clocks, checks the
+offered actions, and calls the move handler directly when the move should be unavailable. Job 72
+drives Garlic through Out, Bought and Undo, then checks nine staple and tracked-lot combinations
+for the Shop row, banner and Add action. Job 73 checks fractional purchases and consumption in
+storage and on the card, including Undo. Job 69 checks the rounded amount in the Ready edit flow.
+Job 67 records the prototype's two-decimal rounding on creation (§10).
+
 | Config | Jobs | Console errors | Network requests | Horizontal scroll |
 |---|---|---|---|---|
-| 390×844 light | 70/70 pass | 0 | 0 | none |
-| 390×844 dark | 70/70 pass | 0 | 0 | none |
-| 360×780 light | 70/70 pass | 0 | 0 | none |
-| 360×780 dark | 70/70 pass | 0 | 0 | none |
+| 390×844 light | 73/73 pass | 0 | 0 | none |
+| 390×844 dark | 73/73 pass | 0 | 0 | none |
+| 360×780 light | 73/73 pass | 0 | 0 | none |
+| 360×780 dark | 73/73 pass | 0 | 0 | none |
+
+The repository's separate `npm test` app suite recorded 903 passes and two failures. The
+release-hardening expiry-plan fixture could not find its button, and the namespaced Firestore
+tombstone round-trip fixture returned a nonempty list. Both specs exercise the app checkout.
 
 The jobs are the 8 everyday jobs in §2, plus: (9) Flavor authoring (empty-name error, add, edit,
 delete, Undo, Freezer-friendly filter, starter prompt that never re-offers a deleted starter and
@@ -456,10 +470,10 @@ held to 4.5:1, with no large-text allowance):
 
 | Config | Text samples | Lowest text ratio | Text < 4.5 |
 |---|---|---|---|
-| 390×844 light | 3,010 | 4.65 (primary button text) | 0 |
-| 390×844 dark | 3,010 | 4.80 (recipe initial tile) | 0 |
-| 360×780 light | 2,959 | 4.65 | 0 |
-| 360×780 dark | 2,957 | 4.80 | 0 |
+| 390×844 light | 3,059 | 4.65 (primary button text) | 0 |
+| 390×844 dark | 3,059 | 4.80 (recipe initial tile) | 0 |
+| 360×780 light | 3,010 | 4.65 | 0 |
+| 360×780 dark | 3,010 | 4.80 | 0 |
 
 **Non-text UI contrast** (WCAG 1.4.11, held to 3:1). The self-test now measures five kinds of element.
 The **focus ring** is the `--focus` outline that sits 2px outside every visible button, input, select,
@@ -471,13 +485,13 @@ and **badge** are as before.
 
 | Kind | Samples (390 light) | Lowest, light | Lowest, dark | Before this round (light / dark) |
 |---|---|---|---|---|
-| Focus ring | 1,532 | 6.88 | 5.07 | 1.48 / 2.01 (45% alpha green) |
+| Focus ring | 1,526 | 6.88 | 5.07 | 1.48 / 2.01 (45% alpha green) |
 | Selected chip fill | 42 | 6.89 | 6.31 | 2.56 / 6.31 |
 | Control border | 67 | 3.88 (search box) | 3.76 (search box) | 1.36 / 1.94 (20% / 22% alpha) |
 | Checkbox | 15 | 6.67 | 6.92 | unchanged |
 | Nav badge | 94 | 6.61 | 5.30 | unchanged |
 
-0 UI samples are below 3:1 in any of the four configs (1,750 / 1,750 / 1,722 / 1,721 samples). The
+0 UI samples are below 3:1 in any of the four configs (1,744 / 1,744 / 1,722 / 1,722 samples). The
 360px runs give the same lowest values.
 
 Token changes behind this (prototype only; production `style.css` is untouched):
@@ -505,9 +519,9 @@ checkbox label):
 
 | Config | Targets measured | Smallest | Below 44 px |
 |---|---|---|---|
-| 390×844 light | 1,532 | 44×44 (icon buttons) | 0 |
-| 390×844 dark | 1,532 | 44×44 | 0 |
-| 360×780 light | 1,506 | 44×44 | 0 |
+| 390×844 light | 1,526 | 44×44 (icon buttons) | 0 |
+| 390×844 dark | 1,526 | 44×44 | 0 |
+| 360×780 light | 1,505 | 44×44 | 0 |
 | 360×780 dark | 1,505 | 44×44 | 0 |
 
 `.btn.sm`, mode, method and flavor-filter chips, the stock-level chip (`.lvl`, min 60×44), steppers,
@@ -752,3 +766,30 @@ or supplied use-by.
   with a blank unit stays separate from one with a stated unit. **Eat 1** is available for a
   remaining whole portion or serving. **Eat some** saves the amount left in its own unit, and
   **Used it up** removes that lot. Undo restores the original amount and unit.
+
+**Re-review 11 of `36eb9ca`**
+
+- `dateSignal()` derives the clock and the available Ready move from the record's actual storage.
+  Ready uses `cookedShelfLife()` and `shared/readyFoodContract.js` for Fridge and Freezer. Auto
+  uses the Ready default for cooked purchases. A move requires a current batch and a valid
+  destination window from its original cooked date. **Thaw for this week** appears only in the
+  freezer case when the batch still has a fridge window.
+- **Deliberate difference.** The app's Ready form only offers Fridge and Freezer, and
+  `cookedShelfLife()` falls back to a fridge clock for other values. The prototype records an
+  explicit Pantry choice as `unsafe-storage`, following D-094 and TASK-103's conservative
+  rule for cold-storage foods on the counter. The same rule covers a pantry lot with a known
+  fridge-safety class. These lots are unavailable, appear in Review as Expired with an unsafe
+  storage explanation, and are removed individually. Ordinary counter ingredients retain the
+  app's pantry estimate behavior. The TASK-103 app read path applies its counter safety warning
+  to pantry lots carrying storage history. The prototype applies it to known cold-storage lots
+  directly and has no storage-history editor.
+- **Deliberate difference.** The prototype keeps each lot's level and uses `hasStock()` for
+  Shop restock. Any available same-name lot satisfies the item, including a Low staple or an
+  untracked amount. An Out, zero-amount or expired lot does not satisfy it. The banner, restock
+  action, stock correction and automatic row cleanup share this rule. The app's
+  `syncStapleToGrocery()` keeps a suggestion when any same-name staple is Low or Out.
+- `normalizeQty()` applies the app's two-decimal purchase and deduction precision to each
+  prototype quantity write, including initial amounts. The app retains extra precision on some
+  creations. `fmtQty()` formats all quantities from those values. Ready uses decimal text, and
+  recipe and ingredient displays retain fraction glyphs where they represent the normalized
+  amount. For example, eating one serving from 1.1 leaves 0.1 servings on the card and in stock.

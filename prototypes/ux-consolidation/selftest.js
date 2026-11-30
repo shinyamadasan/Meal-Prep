@@ -202,6 +202,10 @@ function checkInvariants() {
         must(lot.type === 'sauce', `${label} is missing the sauce class`);
       }
       must(!byId.has(lot.id), `${label} is a duplicate record ID`);
+      for (const key of [amountKey(kind), 'init']) {
+        const value = lot[key];
+        must(value == null || (Number.isFinite(value) && value === normalizeQty(value)), `${label} has unnormalized ${key} ${value}`);
+      }
       const clock = dateSignal(lot, kind);
       byId.set(lot.id, { lot, clock });
       if (kind !== 'prepped' && clock.signal && (clock.signal === 'use-soon' || !isKeptToday(lot))) {
@@ -210,6 +214,12 @@ function checkInvariants() {
     }
   }
   must(same(S.shop, planShopRows()), 'Shop differs from planShopRows() plus manual rows');
+  for (const { amt } of [...S.shop, ...S.bought.map(b => b.row)]) {
+    must(amt == null || (Number.isFinite(amt) && amt === normalizeQty(amt)), `Unnormalized Shop amount ${amt}`);
+  }
+  for (const value of [...S.plan.map(b => b.servings), ...S.history.map(h => h.portions)]) {
+    must(Number.isFinite(value) && value === normalizeQty(value), `Unnormalized servings or portions ${value}`);
+  }
   const actualAttention = attention().map(a => [a.kind, a.id, a.sig, a.remaining, a.safety, a.date]);
   expectedAttention.sort((a, b) => a[3] - b[3]);
   must(same(actualAttention, expectedAttention), 'Review signals differ from dateSignal()');
@@ -240,11 +250,28 @@ function checkInvariants() {
     const entry = records[kind]?.get(id);
     return Boolean(entry && availableByKind[kind](entry.lot));
   };
-  const checkReadyAmount = (container, lot) => {
+  const checkLotAmount = (container, lot, hasAmount = true) => {
     const shown = [...container.querySelectorAll('[data-lot-amount]')].map(el => el.textContent);
-    const expected = lot.portions == null ? 'Amount untracked' : [String(lot.portions), lot.portionUnit].filter(Boolean).join(' ');
-    must(same(shown, [expected]), `ready:${lot.id} amount shows ${JSON.stringify(shown)}, expected "${expected}"`);
+    const expected = hasAmount ? [lotQty(lot)] : [];
+    must(same(shown, expected), `${lot.name}:${lot.id} amount shows ${JSON.stringify(shown)}, expected ${JSON.stringify(expected)}`);
   };
+  for (const el of query('[data-inline-lot-amount]')) {
+    const { lotKind: kind, lotId: id } = el.dataset;
+    const lot = records[kind]?.get(id)?.lot;
+    must(lot && el.textContent === lotQty(lot), `${kind}:${id} inline amount differs from its lot`);
+  }
+  if (S.tab === 'shop') {
+    const names = restockNames();
+    const shown = document.querySelector('main [data-act="restock"] b');
+    must((shown?.textContent ?? '') === names.join(', '), 'Shop restock banner differs from aggregate stock');
+    const amounts = query('main [data-shop-amount]');
+    must(same(amounts.map(el => el.dataset.shopAmount).sort(), S.shop.filter(row => row.amt != null).map(row => row.id).sort()),
+      'Shop amounts do not cover all measured rows');
+    for (const el of amounts) {
+      const row = S.shop.find(row => row.id === el.dataset.shopAmount);
+      must(row && el.textContent === amtText(row.amt, row.unit), 'Shop amount differs from its row');
+    }
+  }
   const expectedReadyAction = lot => lot.portions >= 1 && /^(portion|portions|serving|servings)$/i.test(lot.portionUnit)
     ? 'eat' : 'ready-amount';
   for (const el of query('[data-recipe-stock]')) {
@@ -285,6 +312,7 @@ function checkInvariants() {
     const inReview = row.hasAttribute('data-review-row');
     checkLotView(row, row.querySelector('.row-title'), kind, id, !entry?.lot.staple || inReview);
     const { lot, clock: { signal } } = entry;
+    checkLotAmount(row, lot, kind === 'ready' || !inReview);
     const canUse = available(kind, id);
     const actions = [[kind === 'ready' ? 'ready-sheet' : 'item-sheet', id,
       kind === 'ready' && (!inReview || signal === 'use-soon') ? undefined : kind]];
@@ -300,7 +328,6 @@ function checkInvariants() {
       }
     }
     if (kind === 'ready') {
-      checkReadyAmount(row, lot);
       must(inReview || canUse, `Unavailable Ready record ${id} shown outside Review`);
       if (canUse) actions.push([expectedReadyAction(lot), id]);
     } else if (kind === 'prepped' && canUse) {
@@ -323,15 +350,21 @@ function checkInvariants() {
       const { lotKind: kind, lotId: id } = title.dataset;
       const lot = records[kind]?.get(id)?.lot;
       checkLotView(sheet, title, kind, id, !lot?.staple);
+      checkLotAmount(sheet, lot);
       const printedDates = [...sheet.querySelectorAll('[data-printed-use-by]')].map(el => el.textContent);
       const expectedPrintedDates = kind !== 'ready' && lot.printed && validCalendarDay(lot.useBy)
         ? ['Printed use-by: ' + formatDate(lot.useBy) + '.'] : [];
       must(same(printedDates, expectedPrintedDates), `${kind}:${id} sheet printed use-by differs from its lot`);
       const actions = [];
       if (kind === 'ready') {
-        checkReadyAmount(sheet, lot);
         if (available(kind, id)) actions.push([expectedReadyAction(lot), id]);
-        actions.push(['move', id]);
+        const moveTo = records[kind].get(id).clock.moveTo;
+        const move = sheet.querySelector('[data-act="move"]');
+        if (moveTo) {
+          actions.push(['move', id]);
+          must(move?.textContent.startsWith('Move to ' + moveTo.toLowerCase()) &&
+            move.textContent.includes('Thaw') === (moveTo === 'Fridge'), `${kind}:${id} move label differs from storage policy`);
+        }
       } else {
         actions.push(['mark-out', id, kind]);
         if (lot.staple) actions.push(['level', id]);
@@ -339,6 +372,12 @@ function checkInvariants() {
       }
       actions.push(['toss', id, kind]);
       actionTargets(sheet, actions, `${kind}:${id} sheet`);
+    }
+    const readyAmount = sheet.querySelector('p[data-lot-kind="ready"]');
+    if (readyAmount) {
+      const lot = records.ready.get(readyAmount.dataset.lotId)?.lot;
+      must(lot, 'Ready amount sheet refers to missing stock');
+      checkLotAmount(readyAmount, lot);
     }
     const sauce = sheet.querySelector('.facts [data-date-kind="prepped"]');
     if (sauce && sheet.querySelector('[data-act="made-sheet"][data-kind="sauce"]')) {
@@ -940,11 +979,11 @@ function measure() {
       await nav('Kitchen').click();
       await expectText(page.locator('main .alert'), /2 expired/);
       await btn('More kitchen tools').click();
-      await expectText(sheet, /Remove expired \(1\)Pechay · 1 with a fridge safety warning: remove it one by one/);
+      await expectText(sheet, /Remove expired \(1\)Pechay · 1 with a food safety warning: remove it one by one/);
       await btn(/^Remove expired \(1\)/, false).click();
       const list = await page.locator('#expired-confirm').textContent();
       if (/Chicken/.test(list) || !/Pechay/.test(list)) throw new Error('confirm list: ' + list);
-      await expectText(sheet, /1 item with a fridge safety warning is not included either/);
+      await expectText(sheet, /1 item with a food safety warning is not included either/);
       await btn('Remove 1').click();
       const left = await page.evaluate(() => S.ing.map(i => i.name).join(','));
       if (/Pechay/.test(left) || !/Chicken thigh/.test(left)) throw new Error('after remove: ' + left);
@@ -1543,7 +1582,7 @@ function measure() {
           'save-ready-amount': () => {
             A['ready-amount']({ id: 'm4' }); input('ready-remaining', '2'); A['save-ready-amount']({ id: 'm4' });
           },
-          move: () => A.move({ id: 'm3' }),
+          move: () => A.move({ id: 'm1' }),
           toss: () => A.toss({ kind: 'ing', id: 'i1' }),
           keep: () => A.keep({ kind: 'ing', id: 'i2' }),
           'use-prepped': () => A['use-prepped']({ id: 'x1' }),
@@ -1571,7 +1610,7 @@ function measure() {
           unbuy: () => { bought('s1'); A.unbuy({ id: S.bought[0].id }); },
           'unshop (manual)': () => A.unshop({ id: 's1' }),
           'unshop (plan)': () => A.unshop({ id: S.shop.find(s => s.src === 'plan').id }),
-          restock: () => A.restock(),
+          restock: () => { S.ing.find(i => i.id === 'i24').level = 'Out'; A.restock(); },
           'clear-shop': () => A['clear-shop'](),
           submit: () => { go('shop'); input('shop-add', 'Test item'); document.querySelector('[data-form="add-item"]').requestSubmit(); }
         };
@@ -2230,8 +2269,9 @@ function measure() {
           ['Zucchini, 0, pcs', skipped, [zucchini(null, ''), zucchini(2)]]
         ]],
         ['blank unit adopts unit and rounds the sum', [
-          ['Zucchini, 1.115', added, [zucchini(1.115, '')]],
-          ['Zucchini 2.444 g', merged, [zucchini(3.56, 'g')]]
+          // Re-review 11: the prototype applies two-decimal precision on creation too.
+          ['Zucchini, 1.115', added, [zucchini(1.11, '')]],
+          ['Zucchini 2.444 g', merged, [zucchini(3.55, 'g')]]
         ]],
         ['old estimate remains attached to the old row', [
           [{ text: 'Pechay 1 bunch', day: 20 }, added, [pechay(1, { day: 20 })]],
@@ -2382,8 +2422,8 @@ function measure() {
       await expectText(sheet.getByRole('alert'), /less than 500 g/);
       await remaining.fill('375.125');
       await btn('Save amount').click();
-      await expectText(kitchenRow('Cooked rice').filter({ hasText: '375.125 g' }), /375\.125 g/);
-      await expectText(page.locator('#toast-msg'), /375\.125 g left/);
+      await expectText(kitchenRow('Cooked rice').filter({ hasText: '375.13 g' }), /375\.13 g/);
+      await expectText(page.locator('#toast-msg'), /375\.13 g left/);
       await btn('Undo').click();
       await expectText(rice, /500 g/);
       await rice.getByRole('button', { name: 'Eat some' }).click();
@@ -2467,6 +2507,137 @@ function measure() {
         await reset();
         await restoreClock();
       }
+    });
+
+    await job('71 Storage clocks and actions agree across food classes and places', 0, async () => {
+      await reset();
+      await addKitchen('Cooked rice 500 g', { storage: 'counter' });
+      const rice = await page.evaluate(() => S.ready.find(lot => lot.portions === 500));
+      await page.evaluate(() => go('kitchen', { filter: 'soon' }));
+      await page.locator(`[data-review-row][data-lot-id="${rice.id}"] .row-main`).click();
+      await expectText(sheet, /Expired[\s\S]*Unsafe storage/);
+      await closeSheet();
+      await page.evaluate(async () => {
+        const cases = [
+          // Food class, place, clock, detail actions, age in days.
+          ['ready', 'Fridge', '3d left', ['ready-amount', 'move:Freezer']],
+          ['ready', 'Freezer', '90d left', ['ready-amount', 'move:Fridge']],
+          ['ready', 'Pantry', 'Expired', []],
+          ['ready', 'counter', 'Expired', []],
+          ['ready', 'Fridge', 'Expired', [], 4],
+          ['ready', 'Freezer', '86d left', ['ready-amount'], 4],
+          ['ready', 'Freezer', 'Check it', [], 91],
+          ['pantry', 'Fridge', '14d left', ['cook-with']],
+          ['pantry', 'Freezer', '14d left', ['cook-with']],
+          ['pantry', 'Pantry', '14d left', ['cook-with']],
+          ['pantry', 'counter', '14d left', ['cook-with']],
+          ['safety', 'Fridge', '2d left', ['cook-with']],
+          ['safety', 'Freezer', '14d left', ['cook-with']],
+          ['safety', 'Pantry', 'Expired', []],
+          ['safety', 'counter', 'Expired', []]
+        ];
+        for (const [group, storage, badge, actions, age = 0] of cases) {
+          const kind = group === 'ready' ? 'ready' : 'ing';
+          const name = { ready: 'Cooked rice', pantry: 'Zucchini', safety: 'Chicken wings' }[group];
+          S = freshState(); S.ready = []; S.ing = [];
+          const lot = commit(() => kitchenRecord(name, {
+            storage, amt: 500, unit: 'g', cookedDate: localISO(-age), purchaseDate: localISO(-age),
+            ...(kind === 'ing' && { estimatedBy: localISO(14) })
+          }));
+          const unavailable = ['Expired', 'Check it'].includes(badge);
+          const review = unavailable && (kind === 'ready' || badge === 'Expired');
+          go('kitchen', review ? { filter: 'soon' } : { seg: kind });
+          const row = document.querySelector(`main [data-lot-id="${lot.id}"]`);
+          const clockText = el => el?.querySelector('[data-date-id]')?.textContent.trim();
+          const context = `${group}/${storage} at day ${age}`;
+          if (clockText(row) !== badge) {
+            throw new Error(`${context}: card clock is ${clockText(row)}, expected ${badge}; rendered ${row?.textContent ?? $('app').textContent.slice(0, 300)}`);
+          }
+          row.querySelector('.row-main').click();
+          if (clockText($('sheet')) !== badge) throw new Error(`${context}: detail clock disagrees with card`);
+          const buttons = [...$('sheet').querySelectorAll('[data-act="eat"], [data-act="ready-amount"], [data-act="move"], [data-act="cook-with"]')];
+          const shown = buttons.map(b => b.dataset.act === 'move'
+            ? (b.textContent.includes('Thaw') ? 'move:Fridge' : 'move:Freezer') : b.dataset.act);
+          if (shown.join() !== actions.join()) throw new Error(`${context}: actions ${shown}, expected ${actions}`);
+          if (kind === 'ready' && !actions.some(action => action.startsWith('move'))) {
+            A.move({ id: lot.id });
+            if (lot.storage !== storage) throw new Error(`${context}: a direct move changed storage`);
+          }
+          await window.settleInvariantChecks();
+          closeSheet();
+        }
+      });
+      await reset();
+    });
+
+    await job('72 Restock follows all lots of the item after purchase and Undo', 0, async () => {
+      await reset();
+      await nav('Kitchen').click();
+      await btn(/^Ingredients/, false).click();
+      await btn('Garlic stock: Full. Tap to change').click();
+      await btn('Garlic stock: Low. Tap to change').click();
+      await nav('Shop').click();
+      await btn('Bought Garlic').click();
+      if (await btn('Bought Garlic').count() || await page.locator('[data-act="restock"]', { hasText: 'Garlic' }).count()) {
+        throw new Error('Bought Garlic appeared as still needing restock');
+      }
+      await btn('Undo').click();
+      if (!(await btn('Bought Garlic').count())) throw new Error('Undo did not restore Garlic’s restock row');
+
+      await page.evaluate(async () => {
+        for (const [staple, name, lots] of [
+          [true, 'Garlic', [[{ level: 'Out' }, false], [{ level: 'Low' }, true], [{ level: 'Full' }, true],
+            [{ amt: 2, staple: false }, true], [{ level: 'Full', foodType: 'poultry', purchaseDate: localISO(-3), storage: 'Fridge' }, false]]],
+          [false, 'Zucchini', [[{ amt: 0 }, false], [{ amt: 0.1 }, true], [{ amt: null }, true],
+            [{ amt: 2, useBy: localISO(-1), printed: true }, false]]]
+        ]) {
+          for (const [options, available] of lots) {
+            closeSheet(); S = freshState(); S.ing = []; S.plan = []; S.shop = [];
+            const primary = commit(() => kitchenRecord(name, { staple, level: 'Full', amt: 1 }));
+            go('shop');
+            A['mark-out']({ kind: 'ing', id: primary.id });
+            const pending = () => S.shop.filter(row => sameStockName(row.name, name) && ['low', 'out'].includes(row.src));
+            if (pending().length !== 1) throw new Error(name + ': no restock after marking the last lot Out');
+            commit(() => kitchenRecord(name.toUpperCase(), { staple, ...options }));
+            if (pending().length !== Number(!available)) throw new Error(name + ': restock row disagrees with ' + JSON.stringify(options));
+            if (available && staple && primary.level !== 'Out') throw new Error(name + ': the old Out lot was overwritten');
+            if (pending().length) A.unshop({ id: pending()[0].id });
+            const banner = document.querySelector('main [data-act="restock"] b');
+            if (Boolean(banner && sameStockName(banner.textContent, name)) !== (staple && !available)) {
+              throw new Error(name + ': restock banner disagrees with ' + JSON.stringify(options));
+            }
+            A.restock();
+            if (pending().length !== Number(staple && !available)) throw new Error(name + ': restock action disagrees with banner');
+            await window.settleInvariantChecks();
+          }
+        }
+      });
+      await reset();
+    });
+
+    await job('73 Fractional writes and consumes display the saved quantity', 0, async () => {
+      await reset();
+      await addKitchen('Chicken stew, 1.1, servings\nLeftover curry, 2.02, servings\nLeftover soup, 1.555, servings\nZucchini 0.1 kg\nZucchini 0.2 kg\nZucchini 0.001 kg\nCabbage 1.234 kg');
+      for (const [name, before, after] of [
+        ['Chicken stew', '1.1', '0.1'], ['Leftover curry', '2.02', '1.02'], ['Leftover soup', '1.55', '0.55']
+      ]) {
+        const row = kitchenRow(name);
+        const check = async quantity => {
+          if (await row.locator('[data-lot-amount]').textContent() !== `${quantity} servings` ||
+              await page.evaluate(name => S.ready.find(lot => lot.name === name).portions, name) !== Number(quantity)) {
+            throw new Error(`${name}: expected ${quantity} servings in storage and on the card`);
+          }
+        };
+        await check(before);
+        await row.getByRole('button', { name: `Eat 1 portion of ${name}` }).click();
+        await check(after);
+        await btn('Undo').click();
+        await check(before);
+      }
+      await btn(/^Ingredients/, false).click();
+      await expectText(kitchenRow('Zucchini').locator('[data-lot-amount]'), /^0\.3 kg$/);
+      await expectText(kitchenRow('Cabbage').locator('[data-lot-amount]'), /^1\.23 kg$/);
+      await reset();
     });
 
     if (cfg.scheme === 'dark' && cfg.w === 390 && SHOTS) {

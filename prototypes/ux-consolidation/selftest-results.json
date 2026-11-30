@@ -71,19 +71,22 @@
       "PASS 67 Kitchen Add save outcomes match app Bulk Add",
       "PASS 68 Repeat purchases obey their own clocks and preserve shown amounts",
       "PASS 69 Ready actions preserve measured, portion and untracked amounts through Undo",
-      "PASS 70 A new purchase leaves past-use-by and unavailable lots intact"
+      "PASS 70 A new purchase leaves past-use-by and unavailable lots intact",
+      "PASS 71 Storage clocks and actions agree across food classes and places",
+      "PASS 72 Restock follows all lots of the item after purchase and Undo",
+      "PASS 73 Fractional writes and consumes display the saved quantity"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 3010,
+    "textSamples": 3059,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat some\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1750,
+    "uiSamples": 1744,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -102,7 +105,7 @@
         }
       },
       "focus": {
-        "samples": 1532,
+        "samples": 1526,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -138,7 +141,7 @@
         }
       }
     },
-    "tapSamples": 1532,
+    "tapSamples": 1526,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -219,19 +222,22 @@
       "PASS 67 Kitchen Add save outcomes match app Bulk Add",
       "PASS 68 Repeat purchases obey their own clocks and preserve shown amounts",
       "PASS 69 Ready actions preserve measured, portion and untracked amounts through Undo",
-      "PASS 70 A new purchase leaves past-use-by and unavailable lots intact"
+      "PASS 70 A new purchase leaves past-use-by and unavailable lots intact",
+      "PASS 71 Storage clocks and actions agree across food classes and places",
+      "PASS 72 Restock follows all lots of the item after purchase and Undo",
+      "PASS 73 Fractional writes and consumes display the saved quantity"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 3010,
+    "textSamples": 3059,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
       "ratio": 4.8,
       "at": "home"
     },
-    "uiSamples": 1750,
+    "uiSamples": 1744,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -250,7 +256,7 @@
         }
       },
       "focus": {
-        "samples": 1532,
+        "samples": 1526,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -286,7 +292,7 @@
         }
       }
     },
-    "tapSamples": 1532,
+    "tapSamples": 1526,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -367,12 +373,15 @@
       "PASS 67 Kitchen Add save outcomes match app Bulk Add",
       "PASS 68 Repeat purchases obey their own clocks and preserve shown amounts",
       "PASS 69 Ready actions preserve measured, portion and untracked amounts through Undo",
-      "PASS 70 A new purchase leaves past-use-by and unavailable lots intact"
+      "PASS 70 A new purchase leaves past-use-by and unavailable lots intact",
+      "PASS 71 Storage clocks and actions agree across food classes and places",
+      "PASS 72 Restock follows all lots of the item after purchase and Undo",
+      "PASS 73 Fractional writes and consumes display the saved quantity"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2959,
+    "textSamples": 3010,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat some\"",
@@ -398,7 +407,7 @@
         }
       },
       "focus": {
-        "samples": 1506,
+        "samples": 1505,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -416,7 +425,7 @@
         }
       },
       "border": {
-        "samples": 66,
+        "samples": 67,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
@@ -434,7 +443,7 @@
         }
       }
     },
-    "tapSamples": 1506,
+    "tapSamples": 1505,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -515,19 +524,22 @@
       "PASS 67 Kitchen Add save outcomes match app Bulk Add",
       "PASS 68 Repeat purchases obey their own clocks and preserve shown amounts",
       "PASS 69 Ready actions preserve measured, portion and untracked amounts through Undo",
-      "PASS 70 A new purchase leaves past-use-by and unavailable lots intact"
+      "PASS 70 A new purchase leaves past-use-by and unavailable lots intact",
+      "PASS 71 Storage clocks and actions agree across food classes and places",
+      "PASS 72 Restock follows all lots of the item after purchase and Undo",
+      "PASS 73 Fractional writes and consumes display the saved quantity"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 2957,
+    "textSamples": 3010,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
       "ratio": 4.8,
       "at": "home"
     },
-    "uiSamples": 1721,
+    "uiSamples": 1722,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -564,7 +576,7 @@
         }
       },
       "border": {
-        "samples": 66,
+        "samples": 67,
         "min": {
           "kind": "border",
           "el": "#cook-q \"Search recipes and flavors\"",
