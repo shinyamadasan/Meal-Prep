@@ -4,6 +4,34 @@
 > After writing: set the task status in TASKS.md to `approved` or back to `codex`.
 
 ---
+## Review TASK-103 (D-094 storage history and thaw rules) — APPROVED (held) — Claude, 2026-11-29
+branch `task-103-thaw-history` @ `32fb4fc`, merged `--no-ff` into `prop041-p2` (`a35070e`). Claude builder;
+four independent STRICT reviews (Claude, separate sessions):
+1. REWORK — MF-1..3 (history clock edge cases); tech-lead addendum to D-094 (same-day thaw stint >= 1 day,
+   `>` threshold, conflicting history read strictly).
+2. REWORK — MF-A: a same-day app round trip after a chat freeze could only be answered 0. Fixed with the
+   bounded range 0..(thaw day - frozenOn + 1) on every route; history lots the app put on the counter read
+   `unsafe-storage`; property model with calendar and trip counts; chat freeze over stale history asks the
+   same bounded question as the thaw.
+3. REWORK — MF-1: moving a history lot's bought date earlier skipped the fridge-days question. Fixed:
+   chat asks (`fridgeDaysBeforeFreeze` on the correction, added, never lowered); `historyPurchaseDate`
+   snapshot; the shared read counts an app-made earlier move as fridge days until chat asks.
+4. APPROVE — no usable read past the true limit, no data loss, no guard bypass, no contract change.
+   Should-fixes 1-6 done before merge (`271f3ea`, reviewed by Claude): undo never lowers a recorded count
+   (same storage); `historyPurchaseDate` never moves later; label explains uncounted days; fixture notes
+   corrected (expected values unchanged); M12 defensive guard documented; README freezer limitation.
+Gates at `32fb4fc`: `npm run test:bridge` 571/571; parity Node 16, browser 5 (fixture additions only;
+original fixture unchanged); `npm test` 911 passed, 2 failed (the known `tombstone-namespace.spec.js:426`
+and `release-hardening.spec.js:292`, fixed by held TASK-102 / TASK-105); `npm run test:ledger-contract`
+13/13; no `app.js` / `index.html` / `style.css` change; 10,000-sequence and 6,000-sequence property tests.
+Tech-lead rulings: several app round trips within one calendar day count as that day once; a non-safety
+prepared lot thawed after a long freeze reads "check" at once and that thaw cannot be undone from chat
+(conservative, accepted). Known Issue outside this task: `mergeCloudConflict()` can overwrite newer chat
+history (ROADMAP; needs `app.js`, D-090).
+Gate: `approved` (held) — red zone (shared food-safety clock the app loads; pantry writes); owner merges
+with the Phase 2 release.
+
+---
 ## Review TASK-105 (test-only: release-hardening expiry-plan case failed on Sundays) — APPROVED (held) — Claude, 2026-11-29
 branch `task-105-expiry-plan-weekday` @ `e1a4b3f` (from `main`). Claude wrote the fix (trivial test fixture);
 two independent Codex reviews:

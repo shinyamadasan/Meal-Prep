@@ -392,6 +392,15 @@ DECISIONS D-074.
   staple?,            // boolean — staple cycles: none → staple → running low; staples not deducted on cook
   stockLevel?,        // 'full' | 'ok' | 'low' | 'empty' — for staples
   suggestDismissed?,  // boolean — user dismissed the auto-grocery suggestion; skip re-add until restocked
+  storageHistory (D-094, written by the chat bridge; the app keeps them through every save):
+  fridgeDaysUsed?,    // integer — fridge days used before the current freezer or fridge stint; never lowered
+  fridgeSince?,       // 'YYYY-MM-DD' — the day the current fridge stint began (a thaw)
+  frozenOn?,          // 'YYYY-MM-DD' — the day the lot was last frozen
+  thawMethod?,        // 'fridge' | 'cold-water' | 'microwave' — a quick thaw is usable on the thaw day only
+  historyAt?,         // ISO — equals updatedAt when chat wrote the history last; otherwise the app changed
+                      //   the lot since and chat asks before its next freeze or thaw
+  historyPurchaseDate?, // 'YYYY-MM-DD' — the purchaseDate the history counts from; an earlier
+                      //   purchaseDate counts the gap as fridge days until chat asks. Never moves later.
   keptOn?,            // 'YYYY-MM-DD' — set by Keep or Still good. Suppresses Expired and Check
                       //   attention for that calendar day. Date fields stay as entered. (D-088)
   updatedAt?,         // ISO — set by stampUpdated(); tombstone last-write-wins
