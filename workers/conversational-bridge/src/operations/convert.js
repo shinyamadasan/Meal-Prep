@@ -26,7 +26,7 @@
 // Pure: no Firestore, no clock (callers pass the household day, the time and a random source).
 import { ValidationError } from '../errors.js';
 import { consumeStock, isCalendarDay, listInventoryWithSafety, readableId, requireHouseholdDay } from './inventory.js';
-import { fridgeClock, fridgeRuleFor, hasFridgeDaysUsed, readFridgeLimit } from './nameSafety.js';
+import { fridgeClock, fridgeRuleFor, hasFridgeDaysUsed, knownIngredient, noFridgeLimit, readFridgeLimit, unrecognizedSafetyFood } from './nameSafety.js';
 import {
   addPantryItem, CHECK_IN_APP, cookBeforeRefreezingError, effectiveStorage, expiredCannotFreezeError, fridgeDaysUsedNow,
   lastThawQuickRaw, readBackItem, staleFreezeStint, uncountedSpanError, validateAddPantryItemArgs
@@ -117,8 +117,10 @@ function lotById(pantry, ingredientId) {
   return (pantry || []).find((p) => p && readableId(p.id) && String(p.id) === String(ingredientId)) || null;
 }
 
-// A lot that is not usable now, or carries a warning, is never used up into something that reads
-// clean: the new lot would hide it.
+// A lot that is not usable now is never used. convert_stock also refuses one that carries a warning
+// (past its estimate or best-before, "check"): the new lot would read clean and hide it. Cooking
+// (record_ready_food) may use it: frozen raw meat reads "check" once past its fridge estimate, and
+// the ready-food batch has its own clock.
 function requireUsableInput(record, ingredientId, use) {
   const [read] = listInventoryWithSafety([record], use.today);
   const safety = read.safety;
@@ -127,7 +129,7 @@ function requireUsableInput(record, ingredientId, use) {
       'it is not ' + use.verb + ' from chat. Tell the user it should not be eaten. Nothing was changed.',
     { field: 'consume', code: 'expired_input', ingredientId });
   }
-  if (safety.usable !== true || WARNING_STATUSES.includes(safety.status)) {
+  if (safety.usable !== true || safety.status === 'unknown' || (use.strict && WARNING_STATUSES.includes(safety.status))) {
     throw new ValidationError('input_not_usable: "' + read.name + '" (ingredientId "' + ingredientId + '") is not usable as it is now (' +
       safety.label + '), so it is not ' + use.verb + ' from chat. Nothing was changed. ' + CHECK_IN_APP,
     { field: 'consume', code: 'input_not_usable', ingredientId });
@@ -177,7 +179,18 @@ function convertInput(record, ingredientId, produceStorage, today) {
   }
   const storage = effectiveStorage(record);
   const asFridge = Object.assign({}, record, { storage: 'fridge' });
-  const clock = storage === 'counter' ? null : fridgeClock(asFridge, today);
+  if (storage === 'counter') {
+    // D3: raw meat, poultry and fish (a shared or declared fridge limit, or a meat or fish name the
+    // ingredient list does not know) are never kept on the counter; such a lot is not used from chat.
+    // A known shelf name (canned corned beef) is not one.
+    if (!noFridgeLimit(asFridge, today) || (unrecognizedSafetyFood(name) != null && knownIngredient(name) == null)) {
+      throw new ValidationError('unsafe_storage: "' + name + '" (ingredientId "' + ingredientId + '") looks like raw meat, poultry or fish, or ' +
+        'another food with a fridge safety limit, but it is recorded on the counter, so its fridge time is not known and it is ' +
+        'not converted from chat. Nothing was changed. ' + CHECK_IN_APP, { field: 'consume', code: 'unsafe_storage', ingredientId });
+    }
+    return null;
+  }
+  const clock = fridgeClock(asFridge, today);
   if (!clock) return null;
   if (storage === 'freezer') {
     throw new ValidationError('thaw_first: "' + name + '" (ingredientId "' + ingredientId + '") is raw meat, poultry or fish (or another ' +
@@ -253,7 +266,7 @@ export function consumeLines(pantry, deletionsPantry, consume, use) {
   consume.forEach((line) => {
     const before = lotById(nextPantry, line.ingredientId);
     const r = consumeStock(nextPantry, nextDeletions, line);
-    requireUsableInput(before, line.ingredientId, use);
+    requireUsableInput(before, line.ingredientId, Object.assign({}, use, { strict: false }));
     const after = r.removed ? null : lotById(r.pantry, line.ingredientId);
     nextPantry = r.pantry;
     if (r.removed) {
@@ -271,7 +284,12 @@ export function convertStock(pantry, deletionsPantry, args, { today, nowMs, rand
   if (typeof nowMs !== 'number' || !Number.isFinite(nowMs)) throw new Error('A finite clock is required.');
   const consumed = consumeLines(pantry, deletionsPantry, args.consume, { today, verb: 'converted' });
   const storage = addArgs.storage;
-  const inputs = consumed.used.map((u) => convertInput(u.record, String(u.line.ingredientId), storage, today)).filter(Boolean);
+  const inputs = consumed.used.map((u) => {
+    const input = convertInput(u.record, String(u.line.ingredientId), storage, today);
+    // After the input rules (a frozen raw lot is told to thaw first): no warning is hidden.
+    requireUsableInput(u.record, String(u.line.ingredientId), { today, verb: 'converted', strict: true });
+    return input;
+  }).filter(Boolean);
 
   const added = addPantryItem(consumed.pantry, consumed.deletionsPantry, addArgs, { today, nowMs, random });
   const record = added.record;
