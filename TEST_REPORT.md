@@ -2303,3 +2303,69 @@ app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the 
 ledger: `npm run test:ledger-contract` 13 passed.
 untested: production Firestore, live ChatGPT, the real app editing a bought date (simulated by
   editing `purchaseDate` and stamping `updatedAt`), wrangler dry run.
+## TASK-100 convert_stock, record_ready_food consume, use_ready_food refusal · 2026-11-29
+Builder: Claude sub-agent standing in for Codex. Branch `task-100-convert`, base `7805e11`.
+static: `node --check` on `src/operations/convert.js`, `src/operations/pantryItems.js`, `src/mcp.js`,
+  `test/mcp-convert.node.js`, `test/storage-history.node.js`: clean. `git diff --check`: clean. No
+  `shared/foodSafety.js` / `app.js` / `index.html` / `style.css` change.
+bridge: `npm run test:bridge` 590 passed, 0 failed (571 before; +19 in the new
+  `test/mcp-convert.node.js`; 17 existing tests adapted for the 14th tool and the `use_ready_food`
+  refusal, none removed). Highlights:
+  - refusal table (insufficient_stock, not_found, unit, presence_only, staple partial, expired_input,
+    thaw_first, needs_storage_history, cooked_input, unsafe_storage, input_not_usable,
+    cook_before_refreezing, expired_cannot_freeze, duplicate_line, food_type_conflict,
+    use_ready_food, unknown produce field, counter produce, prepared false, 0 / 11 lines, no
+    foodType): every case zero commits, store unchanged, the requestId still unspent (no request
+    record).
+  - an expired input on any of 3 lines refused whole; duplicate requestId replays, reuse with other
+    arguments refused; stale `expectedRevision` refused.
+  - undo restores every consumed lot (history fields included) and removes the new lot; any later
+    change to an input or the new lot -> `changed_since`, nothing written.
+  - class matrix: every D-093 type x fridge / freezer / counter x 0..5 days used x fridge / freezer
+    produce x every produce type: the new lot is never looser than any input (fridge lots: days left
+    and usable, day by day D+0..D+8; freezer lots: recorded days and days left), or the call is
+    refused; expired inputs always refused. Known names
+    (Chicken Breast, Crab, Pork Liver, Bacon, Ground Pork, Mussels (Tahong), Spinach, Eggs) likewise.
+  - D-094 clock: largest days used, multi-input, raw-meat offset, 1-day crab, quick-thaw carried,
+    freezer produce (S1 count, 90-day freezer life, a thaw a week later reads 0 days left), uncounted
+    span asks.
+  - record_ready_food consume: frozen input deducted, undo, cooked lot moved, `later_cooked_date`,
+    refusals; without `consume` the result and write are unchanged.
+  - property: 400 seeded random pantries (typed, known-name, thawed, stale-history, vegetable lots;
+    seed 0x7A5100) and random conversions + undo: every refusal writes nothing with the requestId
+    unspent; every commit is one commit, amounts conserved line by line, the new lot never looser
+    than any input (fridge lots checked day by day D+0..D+8); undo restores the pantry exactly.
+mutation (mcp-convert, mcp-food-type, mcp-pantry-items, storage-history; file restored after each):
+  | mutant | failing tests |
+  |---|---|
+  | M1 expired_input check removed | 5 |
+  | M1b usable gate removed | 3 |
+  | M2 carried days ignore input.used | 2 |
+  | M3 no days-left offset | 4 |
+  | M4 food_type_conflict removed | 4 |
+  | M5 thaw_first removed | 2 |
+  | M6 cooked_input removed | 2 |
+  | M7 stale-history question removed | 1 |
+  | M8 later_cooked_date removed | 1 |
+  | M9 quick-thaw method not carried | 1 |
+  | M10 quick-thaw refreeze allowed | 1 |
+  | M11 produce_not_usable guard removed | 1 |
+  | M12 use_ready_food removed | 9 |
+  | M13 counter raw input allowed | 2 |
+  | M14 freezer lot uses fridge count (no S1) | 2 |
+  | M15 estimate cap removed | 3 |
+  | M16 check-status gate off for convert | 3 |
+  | M17 uncounted-span question removed | 1 (survived first; test added) |
+  | M18 duplicate_line removed | 2 |
+  | M19 freezer past-limit allowed | 1 (survived first; test added) |
+  | M20 history marker not stamped | 1 |
+  | M21 fridgeSince not set | 5 |
+  22/22 killed.
+parity: no shared-module change. Node `test/food-safety-parity.node.js` 16 passed; browser
+  `tests/food-safety-parity.spec.js` passed inside `npm test`.
+app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the known
+  `release-hardening.spec.js:292` and `tombstone-namespace.spec.js:426`. `feature-evidence/` changed by
+  the run (task-079 home PNGs, task-088 pantry PNG) and restored with `git checkout`.
+ledger: `npm run test:ledger-contract` 13 passed.
+untested: production Firestore, live ChatGPT, wrangler dry run, the app's display of a lot carrying
+  `fridgeDaysUsed` from a conversion (read through the shared module in the bridge tests only).

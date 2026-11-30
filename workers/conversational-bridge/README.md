@@ -989,7 +989,8 @@ fish, or a food the bridge cannot classify".
   off the counter, and are refused in the fridge for want of a shared limit. Names using only words
   on neither list (sardine, anchovy, salami, prosciutto, pepperoni...) are still not caught and get the category default. Fixing it properly is a shared-rule change (app + bridge
   parity), outside this bridge-only task.
-- **"Prepared" is not stored on the record** (no new pantry field). A frozen prepared lot is
+- **"Prepared" is not stored on the record** (no new pantry field; `convert_stock`, TASK-100, keeps
+  this: its prepared lot is this shape plus the D-094 storage-history fields). A frozen prepared lot is
   recognised on the way out of the freezer by its ready-food freezer `shelfLifeDays` (90), whatever
   the raw item's life; any lot whose shelf life is 90 for another reason is treated the same way
   (the fridge cap only shortens its life, the stricter outcome).
@@ -1232,6 +1233,92 @@ decision point.
     days since the earliest bought date the bridge was told, `fridgeDaysUsed` >= those days after
     every chat freeze and thaw, and bridge read = shared read. A later bought date set in the app
     retracts the uncounted days before it (from `historyPurchaseDate` on they stay counted).
+
+## TASK-100 convert and cook with deduction: `convert_stock`, `record_ready_food` + `consume` (PROP-041 P2-4, D2, D-094 item 6, local only — NOT deployed)
+
+Turning raw ingredients into a prepared ingredient, or cooking them into a dish, changes inventory in
+ONE write (`requestWriteTool`: one atomic commit of the guarded user-document update and the request
+record with `before` / `after` / `added`), so nothing is counted twice or lost if a call fails. Code:
+`src/operations/convert.js`; the wiring is in `src/mcp.js` (`convertStockTool`, `recordReadyFoodTool`).
+
+- **`convert_stock({ requestId, expectedRevision, consume, produce })`** (new write tool, 14 tools in
+  all). `consume` is 1..10 explicit lines `{ ingredientId, quantity, expectedUnit }`, ids from reads
+  only (D2: only what the user named; never fuzzy-matched), one line per lot (`duplicate_line`).
+  Each line runs through `consume_stock`'s own operation (`inventory.consumeStock`, on the evolving
+  arrays): units, staples (exact depletion only), `presence_only`, `insufficient_stock`, removal +
+  tombstone at zero. `produce` is the new lot: `name`, `foodType` (required; never `cooked` -
+  `use_ready_food`), `storage` (`fridge` | `freezer`, required), `prepared: true`, optional
+  `quantity`, `unit`, `staple`, `level`. It is built by `add_pantry_item`'s record builder
+  (`pantryItems.addPantryItem`, TASK-099 rules, including the prepared shelf lives) with
+  `boughtDate` = today and always as a new lot (a lot with carried history is never merged). A
+  printed date is not taken (it belongs to a shop pack, and on the record it would govern the read
+  instead of the carried clock), nor `boughtDate`, `fridgeDaysBeforeFreeze` or `confirmNewLot`.
+  Result: `consumed[]` (each line `quantityBefore -> quantityAfter`, `stockLevelBefore ->
+  stockLevelAfter`, `removed`, the amount and unit used) and `produced { item, prepared: true,
+  carriedFrom }` (`item` is the `add_pantry_item` read-back with its safety and storage history;
+  `carriedFrom` the consumed lot whose fridge days it carries, or null).
+- **All or nothing.** Every refusal throws before the commit: zero writes, the requestId unspent
+  (so a corrected retry with the same id is a new change). A retried requestId replays the stored
+  result; a stale `expectedRevision` is `revision_conflict`.
+- **"Prepared" is not stored** (no new pantry field; TASK-099): a prepared lot is the
+  `add_pantry_item` prepared shape plus the D-094 storage-history fields the app already keeps.
+- **Food safety of the inputs.** A line that is expired is `expired_input`; one that is not usable or
+  is unknown is `input_not_usable`. `convert_stock` also refuses an input with a warning (`check`:
+  past its estimate or best-before), since the new lot would read clean. It refuses a cooked input
+  (`cooked_input`: foodType `cooked` or the shared cooked-leftover rule; cooked food goes to ready
+  food), a raw input in the freezer (`thaw_first`: record the thaw with `update_pantry_item`, so the
+  method and day set its clock), a raw input on the counter (`unsafe_storage`), and one whose
+  storage history needs a question (`needs_storage_history`, TASK-103's rules: the app moved its
+  bought date earlier since chat recorded the history, or changed the lot since and the calendar
+  count does not already cover the largest answer). Nothing is guessed.
+- **Food safety of the new lot (D-094 item 6).** If any input has a fridge safety limit (shared,
+  name or stored-type clock), the new lot must be typed a raw safety type (`food_type_conflict`
+  otherwise). It carries the inputs' fridge history from today: `fridgeDaysUsed` = the largest days
+  used of any consumed safety input under the shared clock (complete history incl. uncounted days,
+  else the bought-date clock), `fridgeSince` = today (fridge) or `frozenOn` = today (freezer; the
+  count a chat freeze of that input would record, a thawed stint at least 1 day;
+  `expired_cannot_freeze` past the limit), stamped with `historyAt` / `historyPurchaseDate`
+  (`stampHistoryWrite`). Preparing never restarts a clock. When the new lot's own limit is longer
+  than an input's (an ingredient-list limit shorter than any food type, such as 1-day crab, or a
+  2-day ground meat in a lot typed `raw-meat`), the days that input had LEFT are kept instead
+  (`fridgeDaysUsed` = limit - fewest days left); this equals the largest days used whenever the new
+  lot's limit is the same or shorter. So the new lot never has more fridge time left than any input
+  on any later day, in the fridge or after a freeze and thaw. A raw input last thawed in cold water
+  or the microwave passes its `thawMethod` on (usable today only; never refrozen raw:
+  `cook_before_refreezing`, also for a freezer `produce`). A fridge lot's own estimate
+  (`shelfLifeDays`) never runs past any input's days left. A new lot that would not read usable is
+  `produce_not_usable` (a defensive last check).
+- **`record_ready_food` + optional `consume`** (same line shape and rules). Without `consume` the
+  tool is unchanged (one `cookedMeals` write, same result). With it, the named lots are used up in
+  the same write as the new batch (`pantry`, `cookedMeals`, and `deletions.pantry` when a lot is used
+  up) and the result adds `consumed[]`. Inputs: `expired_input` / `input_not_usable` as above; a
+  `check` warning and a frozen raw lot are allowed (cooking from frozen is normal, and frozen meat
+  reads "estimate passed"). A cooked pantry lot (foodType `cooked` or the shared cooked-leftover
+  rule) is moved to ready food this way: `cookedDate` must be on or before that lot's `purchaseDate`
+  (`later_cooked_date`), so the ready-food clock never starts later than the pantry clock did; after
+  the move the ready-food cooked rule applies. Cooking raw ingredients uses the normal `cookedDate`.
+  The ledger (`mealConsumptions`) is not touched; `npm run test:ledger-contract` is unchanged.
+- **`add_pantry_item` with `foodType: 'cooked'`** is refused `use_ready_food` (before any Firestore
+  access; zero writes, requestId unspent), pointing to `record_ready_food`. Cooked lots already in
+  the pantry (the app's, or chat's from before) keep today's conservative clock until moved.
+- **Undo.** `undo_request` reverses the whole conversion or cook (every consumed lot restored with
+  its id, values and storage history - its `historyAt` marker kept current - and its tombstone
+  removed; the new lot or batch removed with a tombstone) or refuses as a whole (`changed_since`,
+  `id_in_use`, ...). No new undo code: the request record's `before` / `after` / `added` cover it.
+- **Tests.** `test/mcp-convert.node.js`: the basic conversion (one commit, before -> after, carried
+  history, day-by-day read against the input), removal + tombstone, every refusal with zero writes
+  and the requestId unspent, an expired input on any line, duplicate requestId, stale
+  `expectedRevision`, whole undo and `changed_since`, carried history (thawed, quick thaw, 1-day
+  crab, a shorter-limit input in a longer-typed lot, freezer `produce`), the uncounted-span question,
+  class-level matrices (every D-093 food type x input storage fridge/freezer/counter x days used 0-5
+  x produce storage x produce type, and known names with shared, name and 1-day clocks: never looser
+  on any of the next 8 days, an expired input always refused, a refusal never touches the input),
+  `record_ready_food` + `consume` (frozen input, cooked-lot move, `later_cooked_date`, refusals, undo),
+  and a seeded property test (400 random pantries and conversions through MCP: all or nothing,
+  amounts conserved line by line, never looser, and undo restores the pantry exactly). Older tests
+  that registered cooked lots with `add_pantry_item` now assert `use_ready_food` and read stored
+  cooked lots instead; the storage-history property tests build a cooked lot exactly as the earlier
+  `add_pantry_item` did (checked field for field).
 
 ## TASK-098 staple stock levels and items with no amount (PROP-041 P2-3 + P2-0b, local only — NOT deployed)
 

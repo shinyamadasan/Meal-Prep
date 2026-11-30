@@ -3010,3 +3010,65 @@ commit. Small, focused fixes before the merge; no shared-rule (`shared/foodSafet
   uncounted days). Mutants M16 (no undo rule), M17 (`prior` ignored), M18 (no note) each fail exactly
   their new test; M19 (undo rule for every storage) fails two existing storage-history tests.
 → TASK-103 stays `status: review`
+
+## TASK-100 — convert raw to prepared, and cook with deduction, without double counting (branch: task-100-convert)
+Builder: Claude sub-agent standing in for Codex (a previous run hit a rate limit before committing;
+started fresh). Base `origin/prop041-p2` `7805e11` (TASK-099 and TASK-103 merged). Bridge only: no
+`app.js`, `shared/`, `index.html` or `style.css` change; no new stored pantry field.
+- **`convert_stock` (new write tool; `src/operations/convert.js`, `src/mcp.js` `convertStockTool`).**
+  `consume` 1..10 lines `{ ingredientId, quantity, expectedUnit }` (ids from reads; `duplicate_line`
+  for the same lot twice), each through `inventory.consumeStock` on the evolving arrays (consume_stock's
+  rules exactly, removal + tombstone at zero); `produce` built by `pantryItems.addPantryItem` (TASK-099
+  rules) with `boughtDate` = today, `prepared: true`, always a new lot. One `requestWriteTool` commit
+  (`pantry`, plus `deletions.pantry` when a lot is used up); any refusal throws before it (zero writes,
+  requestId unspent). Result: `consumed[]` before -> after and `produced { item, prepared, carriedFrom }`.
+- **Produce safety (D-094 item 6 + amendment).** `foodType` required and never `cooked`
+  (`use_ready_food`). Any input with a fridge limit (shared, name or stored-type clock) makes the new
+  lot a safety lot: a non-safety type is `food_type_conflict`. It carries the D-094 clock:
+  `fridgeDaysUsed` = the largest days used of any consumed safety input (shared count incl. uncounted
+  days; a freezer `produce` uses the count a chat freeze of that input would record, a thawed stint at
+  least 1 day, `expired_cannot_freeze` past the limit), `fridgeSince`/`frozenOn` = today, `historyAt` /
+  `historyPurchaseDate` via `stampHistoryWrite`. A quick-thawed input passes its `thawMethod` on
+  (usable today only; `cook_before_refreezing` for a freezer `produce`). A fridge lot's
+  `shelfLifeDays` is capped so its estimate never runs past any input's days left. Last check:
+  `produce_not_usable`.
+- **Input refusals.** `expired_input`, `input_not_usable` (not usable / unknown; for convert also a
+  `check` warning), `cooked_input`, `thaw_first` (raw lot in the freezer), `unsafe_storage` (raw lot on
+  the counter), `needs_storage_history` (TASK-103's uncounted-span question, and stale history the
+  calendar count does not already cover).
+- **`record_ready_food` + optional `consume`.** Same lines and rules, applied in the same write as the
+  new batch (`pantry`, `cookedMeals`, `deletions.pantry`); result adds `consumed[]` only when sent.
+  Inputs: `expired_input` / `input_not_usable`; `check` and frozen raw lots allowed (cooking). A cooked
+  pantry lot (foodType `cooked` or the shared cooked-leftover rule) moves to ready food only with
+  `cookedDate` <= its `purchaseDate` (`later_cooked_date`). `mealConsumptions` untouched; without
+  `consume` the tool is byte-for-byte the old one. `readyFoodError` now maps `insufficient_stock`.
+- **`add_pantry_item` foodType `cooked` -> `use_ready_food`** (`validateAddPantryItemArgs`, so before any
+  Firestore access). Tool descriptions updated (add_pantry_item, record_ready_food, undo_request, new
+  convert_stock). `pantryItems.js` exports helpers convert.js reuses (no behaviour change).
+- **Undo.** No new code: `before`/`after`/`added` of the one commit let `planUndo` restore every
+  consumed lot (with its history; `historyAt` kept current) and remove the new lot, or refuse whole.
+- **Decisions made (for the reviewer; reversible, none changes the stored shape):**
+  1. *Prepared representation.* D-094 item 6's `prepared: true` is the `add_pantry_item` argument; the
+     TASK-099 representation (not stored; prepared shelf lives) is reused. No conflict found.
+  2. *Days-left carry.* When the new lot's own limit is longer than an input's (1-day crab/mussels/
+     clams/pork liver from the ingredient list, or a 2-day ground meat in a lot typed `raw-meat`), the
+     literal "largest days used" would read looser than that input. `fridgeDaysUsed` = max(largest
+     days used, new limit - fewest days left); it equals the largest days used whenever the new lot's
+     limit is the same or shorter. Alternative considered: refusing those conversions.
+  3. *No automatic retyping.* A non-safety `produce.foodType` with raw inputs is refused
+     `food_type_conflict` (ask the user) rather than silently stored as a raw type.
+  4. *Inputs that cannot carry a known clock are refused, not guessed:* cooked, frozen raw (thaw it
+     first with `update_pantry_item`), counter raw, stale history (no answer field on convert_stock:
+     the message asks the user to check the item in the app or record a freeze, which asks).
+  5. *`produce` takes no `printedDate`, `boughtDate`, `fridgeDaysBeforeFreeze` or `confirmNewLot`*; it
+     is always a new lot (a lot with carried history is never merged).
+  6. *Cooking gate.* `record_ready_food` + `consume` refuses expired / not usable inputs (not in the
+     amendment's text for cooking; the conservative reading) but allows `check` and frozen lots.
+- **Tests.** New `test/mcp-convert.node.js` (19 tests). Changed: tool lists now 14 tools
+  (`mcp*.node.js`, `support/requestIds.js` `WRITE_TOOL_NAMES`, `mcp-request-ids` valid call + mask);
+  `mcp-set-quantity` forbidden-name regex allows `convert_stock` (it still rejects any other
+  "convert"); tests that registered `foodType: 'cooked'` with `add_pantry_item` (`mcp-food-type`,
+  `mcp-pantry-items`, `mcp-review7`, `mcp-review8`) now assert `use_ready_food` and read stored cooked
+  lots for the clock; `storage-history.node.js` property tests build a cooked lot with `addLot()`,
+  checked field for field against the earlier `addPantryItem` (40 cases, 0 mismatches).
+→ TASK-100 `status: review`

@@ -370,6 +370,26 @@ test('history: a freezer lot records the fridge days a chat freeze of its inputs
   assert.equal(thawed.item.safety.daysLeft, 0);
 });
 
+test('history: a bought date the app moved earlier is asked about first (needs_storage_history), never guessed', async () => {
+  // Chat recorded the history counted from D-1; the app moved the bought date to D-2 since. The read
+  // counts the extra day (0 days left, usable), but how many of those days were fridge days is asked.
+  const MOVED = lot('moved', 'Chicken Breast', { purchaseDate: DAY(-2), historyPurchaseDate: DAY(-1), fridgeDaysUsed: 0, fridgeSince: TODAY, thawMethod: 'fridge' });
+  assert.equal(listInventoryWithSafety([MOVED], TODAY)[0].safety.usable, true, 'fixture: usable today');
+  const why = await convertRefused(bridge(seed(MOVED)), { consume: [line('moved', 0.5, 'kg')], produce: MARINADE }, 'needs_storage_history');
+  assert.match(why, /The conversion is not recorded until they are/);
+});
+
+test('history: a freezer lot is refused expired_cannot_freeze when freezing an input now would put it past its limit', async () => {
+  // Thawed today with its 2 days already used: usable today (0 left), but a freeze today counts the
+  // thawed stint at least 1 day (3 > 2), so a frozen prepared lot of it is refused; a fridge one is made.
+  const LAST = lot('last', 'Chicken Breast', { purchaseDate: DAY(-30), fridgeDaysUsed: 2, fridgeSince: TODAY, thawMethod: 'fridge' });
+  assert.equal(listInventoryWithSafety([LAST], TODAY)[0].safety.daysLeft, 0, 'fixture: last day');
+  const why = await convertRefused(bridge(seed(LAST)), { consume: [line('last', 0.5, 'kg')], produce: Object.assign({}, MARINADE, { storage: 'freezer' }) }, 'expired_cannot_freeze');
+  assert.match(why, /3 fridge days counting today/);
+  const r = ok(await bridge(seed(LAST)).call('convert_stock', { consume: [line('last', 0.5, 'kg')], produce: MARINADE }));
+  assert.equal(r.produced.item.safety.daysLeft, 0);
+});
+
 // ── Class-level: every D-093 food type x storage (D-094 item 7) ───────────────────────────────
 
 const CLASS_TYPES = pantryItems.FOOD_TYPES;

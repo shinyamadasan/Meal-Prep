@@ -7151,7 +7151,7 @@ verification: `node --check` on changed files and `npm run test:bridge` before e
   `npm test`, `npm run test:ledger-contract`, `git diff --check`; CHANGELOG/TEST_REPORT.
 
 ### TASK-100 · PROP-041 P2-4 Convert raw to prepared, and cook with deduction, without double counting
-status: codex
+status: review
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (multi-record atomic write: consume + create)
 source: BQ-034 / PROP-041 P2-4; owner decision D2 (adopted 2026-11-27)
