@@ -5,7 +5,7 @@
 > One task = one atomic, independently testable unit.
 
 ### TASK-106 · UX consolidation prototype — close independent re-review 12 findings
-status: codex
+status: review
 owner: Codex builder; fresh independent Codex reviewers
 source: Owner autonomous continuation 2026-12-01; prototype AUDIT.md; independent re-review 12
 depends-on: TASK-104 verified and reviewed on Phase 2 development track

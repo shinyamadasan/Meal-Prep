@@ -1524,3 +1524,15 @@ blockers: none.
 deviations: The single full local run passed 903/905. After fixing its two failures,
   all 83 tests in the affected suites passed, including both failures. Ledger passed 13/13.
 → status set to `review` in TASKS.md
+
+## TASK-106 — prototype review rework (branch: task-106-ux-consolidation-rework)
+changed:
+  - prototypes/ux-consolidation/index.html (effective destination date copy; strict expired-staple availability; one normalized transfer amount shared by output and deduction).
+  - prototypes/ux-consolidation/selftest.js, selftest-results.json, AUDIT.md (three class tables, direct-calendar fixture synchronization, complete four-configuration evidence and intentional prototype safety qualification).
+  - tests/tombstone-namespace.spec.js and tests/release-hardening.spec.js (approved TASK-102/105 clock-only repair hunks; four added lines each, no weakened assertions).
+tests: full canonical prototype report 304/304; npm test 905/905; ledger 13/13. Exact evidence in TEST_REPORT.md.
+blockers: independent review is next; builder session hit account usage limit, coordinator recovered the completed matrix report and finished app/ledger verification.
+deviations: multi-source output remains the explicitly declared yield; source deductions are independently normalized. Single-source same-unit transfer conserves stock. No Phase 2 runtime sync or production change.
+Self review: Code Health passes; existing date/quantity helpers reused; no new persistence/framework/word lists; "Would I ship this?" yes for the offline prototype after independent review.
+QA: applicable AI checks pass; no production app/shared/Worker source change, no network requests in all four prototype configurations. Real devices and production remain untested.
+→ TASK-106 status review; no prototype development integration, main merge or deployment yet.

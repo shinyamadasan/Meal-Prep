@@ -793,3 +793,39 @@ or supplied use-by.
   creations. `fmtQty()` formats all quantities from those values. Ready uses decimal text, and
   recipe and ingredient displays retain fraction glyphs where they represent the normalized
   amount. For example, eating one serving from 1.1 leaves 0.1 servings on the card and in stock.
+
+
+**TASK-106 — re-review 12 repair**
+
+- Ready move previews use `dateSignal().moveDate`, the earliest destination storage window and
+  inherited date. The helper names the actual date and keeps printed use-by caps explicit; a
+  freezer move never promises extra time. Freezer quality windows retain quality wording.
+- **Deliberate safety difference:** review 12 requires the prototype to exclude staples past a
+  hard use-by even where the production staple-availability shortcut historically ignores dates.
+  This repair does not claim literal production parity and does not change production behavior.
+  Staples retain advisory best-before/estimate behavior, but `dateSignal()` includes hard use-by
+  and fridge safety dates. `lotAvailable()` rejects hard expiry and zero amounts before applying
+  the staple level. Restock and purchase selection share that availability gate, so expired
+  Garlic or Cooking oil stays intact when a fresh purchase creates another lot. Good sibling
+  lots still satisfy stock, and Undo restores the prior lot identity, level and date.
+- `save-made` normalizes each source transfer before validation, produced quantity and deduction.
+  Single-source transfers use the same amount in their source unit on both sides. Multiple-source
+  preparation keeps its existing explicit output yield, including when source units differ;
+  each source deduction is normalized independently. The declared yield is not a unit conversion
+  or a claim that dissimilar source quantities sum to the output. Zero-rounded inputs reject the
+  whole save without stock changes, and Undo restores all source records.
+- Jobs 74–76 add 14 Ready storage/date-cap cases, 108 staple level/date cases and 44 transfer cases
+  covering fraction boundaries, four source units, mixed-unit multiple sources, declared yield,
+  zero-rounded saves and Undo. Existing midnight, source-date inheritance and rendering invariants
+  remain enabled. No Phase 2 runtime code or new ingredient lists were imported.
+- Before the fixes, the three added jobs failed in all four configurations in an extracted temporary
+  harness: missing effective destination date, past-use-by Garlic available, and `0.125 kg`
+  creating stock. The full pre-fix run passed its first 29 existing jobs before it was stopped;
+  this is not a claim of a full pre-fix baseline pass.
+
+- The first post-fix full run exposed stale fixture renders in jobs 67 and 70: those tests
+  directly changed the calendar with `setFixedTime()` before clicking Reset, bypassing midnight
+  timers. This produced badge/Review and derived Shop invariant failures. `setCalendarTime()`
+  now synchronizes direct calendar jumps through the existing `commit()` and
+  `refreshSheetDates()` path before checking invariants. Normal timer advances in jobs 37, 43
+  and 49 remain unchanged and continue to test midnight expiry and open-sheet refresh.

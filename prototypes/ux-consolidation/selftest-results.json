@@ -74,19 +74,22 @@
       "PASS 70 A new purchase leaves past-use-by and unavailable lots intact",
       "PASS 71 Storage clocks and actions agree across food classes and places",
       "PASS 72 Restock follows all lots of the item after purchase and Undo",
-      "PASS 73 Fractional writes and consumes display the saved quantity"
+      "PASS 73 Fractional writes and consumes display the saved quantity",
+      "PASS 74 Ready move previews effective destination deadline with printed caps and Undo",
+      "PASS 75 Staple hard dates gate stock restock and purchase with advisory siblings and Undo",
+      "PASS 76 Prepared transfers normalize once across fractions units sources and Undo"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 3059,
+    "textSamples": 3063,
     "textBelow45": [],
     "minTextContrast": {
       "el": "button.btn.sm.primary \"Eat some\"",
       "ratio": 4.65,
       "at": "home+toast"
     },
-    "uiSamples": 1744,
+    "uiSamples": 1746,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -105,7 +108,7 @@
         }
       },
       "focus": {
-        "samples": 1526,
+        "samples": 1528,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -141,7 +144,7 @@
         }
       }
     },
-    "tapSamples": 1526,
+    "tapSamples": 1528,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -225,19 +228,22 @@
       "PASS 70 A new purchase leaves past-use-by and unavailable lots intact",
       "PASS 71 Storage clocks and actions agree across food classes and places",
       "PASS 72 Restock follows all lots of the item after purchase and Undo",
-      "PASS 73 Fractional writes and consumes display the saved quantity"
+      "PASS 73 Fractional writes and consumes display the saved quantity",
+      "PASS 74 Ready move previews effective destination deadline with printed caps and Undo",
+      "PASS 75 Staple hard dates gate stock restock and purchase with advisory siblings and Undo",
+      "PASS 76 Prepared transfers normalize once across fractions units sources and Undo"
     ],
     "consoleErrors": [],
     "networkRequests": [],
     "horizontalOverflow": [],
-    "textSamples": 3059,
+    "textSamples": 3063,
     "textBelow45": [],
     "minTextContrast": {
       "el": "div.thumb \"T\"",
       "ratio": 4.8,
       "at": "home"
     },
-    "uiSamples": 1744,
+    "uiSamples": 1746,
     "uiBelow3": [],
     "minUiContrast": {
       "kind": "border",
@@ -256,7 +262,7 @@
         }
       },
       "focus": {
-        "samples": 1526,
+        "samples": 1528,
         "min": {
           "kind": "focus",
           "el": "button.btn.sm \"Open Shop\"",
@@ -292,7 +298,7 @@
         }
       }
     },
-    "tapSamples": 1526,
+    "tapSamples": 1528,
     "tapsBelow44": [],
     "minTap": {
       "el": "button.icon-btn \"\"",
@@ -376,7 +382,10 @@
       "PASS 70 A new purchase leaves past-use-by and unavailable lots intact",
       "PASS 71 Storage clocks and actions agree across food classes and places",
       "PASS 72 Restock follows all lots of the item after purchase and Undo",
-      "PASS 73 Fractional writes and consumes display the saved quantity"
+      "PASS 73 Fractional writes and consumes display the saved quantity",
+      "PASS 74 Ready move previews effective destination deadline with printed caps and Undo",
+      "PASS 75 Staple hard dates gate stock restock and purchase with advisory siblings and Undo",
+      "PASS 76 Prepared transfers normalize once across fractions units sources and Undo"
     ],
     "consoleErrors": [],
     "networkRequests": [],
@@ -527,7 +536,10 @@
       "PASS 70 A new purchase leaves past-use-by and unavailable lots intact",
       "PASS 71 Storage clocks and actions agree across food classes and places",
       "PASS 72 Restock follows all lots of the item after purchase and Undo",
-      "PASS 73 Fractional writes and consumes display the saved quantity"
+      "PASS 73 Fractional writes and consumes display the saved quantity",
+      "PASS 74 Ready move previews effective destination deadline with printed caps and Undo",
+      "PASS 75 Staple hard dates gate stock restock and purchase with advisory siblings and Undo",
+      "PASS 76 Prepared transfers normalize once across fractions units sources and Undo"
     ],
     "consoleErrors": [],
     "networkRequests": [],

@@ -541,11 +541,12 @@ function measure() {
       await page.clock[method](milliseconds);
       await checkAfterClock('after controlled clock advance');
     };
-    const restoreClock = async () => {
-      await page.clock.setFixedTime(testTime);
+    const setCalendarTime = async time => {
+      await page.clock.setFixedTime(time);
       await page.evaluate(() => { commit(); refreshSheetDates?.(); });
-      await checkAfterClock('after restoring the clock');
+      await checkAfterClock('after setting the calendar time');
     };
+    const restoreClock = () => setCalendarTime(testTime);
     const flushTimers = async () => {
       await checkAfterClock('before draining timers');
       // Playwright 1.61 has no public pending-timer enumeration. Read its installed
@@ -2298,7 +2299,7 @@ function measure() {
         lot.staple, lot.level === 'Full' ? 'full' : null
       ]));
       const records = () => page.evaluate(() => S.ing);
-      const setDay = day => page.clock.setFixedTime(new Date(2026, 10, day, 12));
+      const setDay = day => setCalendarTime(new Date(2026, 10, day, 12));
       try {
         for (const [label, steps] of cases) {
           await setDay(29);
@@ -2455,15 +2456,14 @@ function measure() {
 
     await job('70 A new purchase leaves past-use-by and unavailable lots intact', 0, async () => {
       const start = new Date(2026, 10, 29, 12);
-      await page.clock.setFixedTime(start);
+      await setCalendarTime(start);
       await reset();
       try {
         await page.evaluate(() => commit(() => { S.ready = []; }));
         await addKitchen('Cooked rice 2 cups', { storage: 'fridge' });
         const riceLots = () => page.evaluate(() => S.ready.filter(lot => lot.name === 'Cooked rice'));
         const [oldRice] = await riceLots();
-        await page.clock.setFixedTime(new Date(2026, 11, 3, 12));
-        await page.evaluate(() => commit());
+        await setCalendarTime(new Date(2026, 11, 3, 12));
         await checkAfterClock('four days after first rice purchase');
         await addKitchen('Cooked rice 3 cups', { storage: 'fridge' });
         const [past, fresh, extra] = await riceLots();
@@ -2637,6 +2637,83 @@ function measure() {
       await btn(/^Ingredients/, false).click();
       await expectText(kitchenRow('Zucchini').locator('[data-lot-amount]'), /^0\.3 kg$/);
       await expectText(kitchenRow('Cabbage').locator('[data-lot-amount]'), /^1\.23 kg$/);
+      await reset();
+    });
+
+    await job('74 Ready move previews effective destination deadline with printed caps and Undo', 0, async () => {
+      await reset();
+      await page.evaluate(async () => {
+        for (const storage of ['Fridge', 'Freezer']) for (const cap of [null, -1, 0, 1, 3, 10, 100]) {
+          closeSheet(); S = freshState(); S.ready = []; S.ing = [];
+          const lot = commit(() => kitchenRecord('Cooked rice', { amt: 2, unit: 'servings', storage,
+            cookedDate: localISO(), ...(cap != null && { useBy: localISO(cap), printed: true }) }));
+          go('kitchen'); readySheet(lot.id);
+          const before = JSON.stringify(lot), clock = dateSignal(lot, 'ready');
+          const move = $('sheet').querySelector('[data-act="move"]');
+          if (cap === -1) { if (move) throw new Error('expired cap offered move'); closeSheet(); continue; }
+          if (!move) throw new Error('missing valid move');
+          const expected = earliestDate([lot.useBy, shiftDate(lot.cookedDate, readyStorageLimit(lot, clock.moveTo))]);
+          const copy = move.querySelector('small').textContent;
+          if (!copy.includes(formatDate(expected))) throw new Error(storage + '/' + cap + ': copy omits effective deadline: ' + copy);
+          if (expected <= clock.date && /longer|extra|more time/i.test(copy)) throw new Error('move promises added time');
+          A.move({ id: lot.id });
+          if (lot.storage !== clock.moveTo || dateSignal(lot, 'ready').date !== expected) throw new Error('move disagrees with preview');
+          A.undo(); if (JSON.stringify(lot) !== before) throw new Error('move Undo lost clock');
+          closeSheet(); await window.settleInvariantChecks();
+        }
+      });
+      await reset();
+    });
+
+    await job('75 Staple hard dates gate stock restock and purchase with advisory siblings and Undo', 0, async () => {
+      await reset();
+      await page.evaluate(async () => {
+        for (const name of ['Garlic', 'Cooking oil']) for (const level of ['Full', 'Low', 'Out'])
+          for (const dateType of ['useBy', 'bestBefore', 'estimatedBy']) for (const offset of [-1, 0, 1]) {
+            closeSheet(); S = freshState(); S.ing = []; S.ready = []; S.prepped = []; S.shop = []; S.plan = [];
+            const lot = commit(() => kitchenRecord(name, { staple: true, level, amt: 1, unit: 'kg',
+              [dateType]: localISO(offset), printed: dateType !== 'estimatedBy' }));
+            const available = level !== 'Out' && !(dateType === 'useBy' && offset < 0), before = JSON.stringify(lot);
+            if (lotAvailable(lot) !== available || hasStock(name) !== available) throw new Error(name + '/' + level + '/' + dateType + '/' + offset + ': wrong availability');
+            if (restockNames().includes(name) === available) throw new Error('restock disagrees with availability');
+            tx(); commit(() => stockPurchased({ name, amt: 1, unit: 'kg' }, {}, true)); done('Purchase saved');
+            if (!available && (JSON.stringify(lot) !== before || S.ing.length !== 2)) throw new Error('purchase merged into unavailable staple');
+            A.undo(); if (S.ing.length !== 1 || JSON.stringify(S.ing[0]) !== before) throw new Error('purchase Undo lost staple');
+            if (!available) {
+              commit(() => kitchenRecord(name, { staple: true, level: 'Full', amt: 1, useBy: localISO(1) }));
+              if (!hasStock(name) || restockNames().includes(name)) throw new Error('expired staple hid good sibling');
+            }
+            go('shop'); await window.settleInvariantChecks();
+          }
+      });
+      await reset();
+    });
+
+    await job('76 Prepared transfers normalize once across fractions units sources and Undo', 0, async () => {
+      await reset();
+      await page.evaluate(async () => {
+        for (const unit of ['kg', 'g', 'cups', 'pcs']) for (const values of [[0.125], [0.124], [0.115], [0.135], [0.335], [0.995], [0.999], [1], [0.125, 0.135], [0.001], [0.125, 0.001]]) {
+          closeSheet(); S = freshState(); S.ing = []; S.ready = []; S.plan = []; S.shop = [];
+          const inputs = values.map((_, index) => commit(() => kitchenRecord('Onion', { id: 'fraction-' + index, amt: 1, unit: index ? (unit === 'kg' ? 'g' : 'kg') : unit, purchaseDate: localISO(), storage: 'Fridge' })));
+          const before = JSON.stringify(S.ing), src = PREP_AHEADS.find(p => p.name === 'Chopped onions');
+          madeSheet('prep-ahead', src, inputs);
+          values.forEach((value, index) => { $('mq-input-' + index).value = value; });
+          A['save-made']();
+          const normalized = values.map(normalizeQty);
+          if (normalized.some(value => value <= 0)) {
+            if ($('made-error').hidden || JSON.stringify(S.ing) !== before) throw new Error('zero-rounded transfer changed stock');
+          } else {
+            inputs.forEach((lot, index) => {
+              const remaining = S.ing.find(i => i.id === lot.id)?.amt || 0;
+              if (normalizeQty(remaining + normalized[index]) !== 1) throw new Error(unit + '/' + values + ': source stock created or lost');
+            });
+            const produced = S.ing.find(i => i.name === src.name);
+            if (produced?.amt !== (values.length === 1 ? normalized[0] : 6)) throw new Error('produced amount differs from transfer or declared yield');
+            A.undo(); if (JSON.stringify(S.ing) !== before) throw new Error('transfer Undo lost sources');
+          }
+          closeSheet(); go('kitchen'); await window.settleInvariantChecks();
+        }
+      });
       await reset();
     });
 

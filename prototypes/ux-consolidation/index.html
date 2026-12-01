@@ -1016,7 +1016,7 @@ function dateSignal(record, kind) {
   const cookedBy = cookedLimit != null && validCalendarDay(cookedDate) ? shiftDate(cookedDate, cookedLimit) : null;
   const dates = unsafeStorage ? [] : safety === 'unknown-date' ? [daysFromDate(useBy) < 0 ? useBy : null]
     : [useBy, bestBefore, estimatedBy, safetyDate, cookedBy];
-  const date = record.staple ? null : earliestDate(dates);
+  const date = record.staple ? earliestDate([useBy, safetyDate]) : earliestDate(dates);
   const remaining = daysFromDate(date);
   let signal = null;
   if (safety) signal = 'expired';
@@ -1025,13 +1025,14 @@ function dateSignal(record, kind) {
     else if (daysFromDate(useBy) < 0) signal = 'expired';
     else if (daysFromDate(bestBefore) < 0 || (kind === 'ing' && overduePantryEstimateNeedsCheck(record))) signal = 'check';
   } else if (remaining != null && remaining <= FRESHNESS_WARN_DAYS) signal = 'use-soon';
-  let moveTo = null;
+  let moveTo = null, moveDate = null;
   if (kind === 'ready' && !safety && !(remaining < 0) && validCalendarDay(cookedDate)) {
     const destination = place === 'fridge' ? 'Freezer' : 'Fridge';
     const targetLimit = readyStorageLimit(record, destination);
-    if (targetLimit != null && daysFromDate(shiftDate(cookedDate, targetLimit)) >= 0) moveTo = destination;
+    const targetDate = targetLimit == null ? null : earliestDate([useBy, bestBefore, estimatedBy, shiftDate(cookedDate, targetLimit)]);
+    if (targetDate && daysFromDate(targetDate) >= 0) { moveTo = destination; moveDate = targetDate; }
   }
-  return { date, remaining, signal, safety, safetyDate, moveTo };
+  return { date, remaining, signal, safety, safetyDate, moveTo, moveDate };
 }
 // Overdue estimate predicate copied verbatim from pantryDateSignal() (origin/main f8fe25ad).
 function overduePantryEstimateNeedsCheck(record) {
@@ -1057,10 +1058,10 @@ const readySuggestions = () => readyStock().sort(byDate('ready'));
 // An untracked amount (amt: null) still counts as "have some".
 function lotAvailable(i) {
   const { signal, safety } = dateSignal(i, 'ing');
-  if (safety) return false;
-  if (i.staple) return i.level !== 'Out';
+  if (safety || signal === 'expired') return false;
   if (i.amt != null && i.amt <= 0) return false;
-  return signal !== 'expired';
+  if (i.staple) return i.level !== 'Out';
+  return true;
 }
 // lotNeedsCheck(): a Check lot the user has not marked Still good today.
 const lotNeedsCheck = i => !isKeptToday(i) && dateSignal(i, 'ing').signal === 'check';
@@ -2391,13 +2392,13 @@ function itemSheet(kind, id, keepScroll) {
 function readySheet(id, keepScroll) {
   const m = S.ready.find(x => x.id === id);
   if (!m) return;
-  const { moveTo, safety } = dateSignal(m, 'ready');
+  const { moveTo, moveDate, safety } = dateSignal(m, 'ready');
   openSheet(m.name, `
     <div class="facts"><span class="chip" data-lot-amount>${esc(readyQty(m))}</span><span class="chip">${m.storage}</span>${lotChip(m, 'ready')}</div>
     ${m.cookedDate ? `<p class="row-meta">Cooked on ${esc(formatDate(m.cookedDate))}.</p>` : ''}
     ${readyAvailable(m) ? `<button class="menu-row" data-act="${readyUseAction(m)}" data-id="${m.id}" data-close="1"><div>${readyEatOne(m) ? 'Eat 1 portion' : m.portions == null ? 'Used it up' : 'Eat some'}</div></button>` : ''}
     ${safety === 'unsafe-storage' ? '<p class="row-meta">Unsafe storage. This food needs cold storage and no longer counts as stock.</p>' : ''}
-    ${moveTo ? `<button class="menu-row" data-act="move" data-id="${m.id}"><div>Move to ${moveTo.toLowerCase()}<small>${moveTo === 'Freezer' ? 'Keeps much longer' : 'Thaw for this week'}</small></div></button>` : ''}
+    ${moveTo ? `<button class="menu-row" data-act="move" data-id="${m.id}"><div>Move to ${moveTo.toLowerCase()}<small>${moveTo === 'Fridge' ? 'Thaw · ' : ''}${moveDate === m.useBy ? 'Use by' : moveTo === 'Freezer' ? 'Quality window ends' : 'Fridge window ends'} ${esc(formatDate(moveDate))}${moveDate === m.useBy && m.printed ? ' · printed date still applies' : ''}</small></div></button>` : ''}
     <button class="menu-row" data-act="toss" data-kind="ready" data-id="${m.id}"><div>Toss it</div></button>
     <details class="fold"><summary>Edit details</summary><p class="row-meta">Cooked date, protein and amount: the existing editor, unchanged.</p></details>`, keepScroll, () => readySheet(id, true), { kind: 'ready', id });
 }
@@ -2936,7 +2937,9 @@ const A = {
     const { kind, src, inputs, singleTracked, old, unit, purchase } = madeDraft;
     const sauce = kind === 'sauce', raw = classifyFood(src.name, { ...src, sauce }).preparation === 'prepared-raw' && !sauce;
     const amounts = inputs.map((_, index) => $('mq-input-' + index));
-    const qty = normalizeQty(singleTracked ? amounts[0].valueAsNumber : +$('mq').textContent);
+    // Normalize each transfer once: its output and deduction use the same amount.
+    const transfers = amounts.map(field => field ? normalizeQty(field.valueAsNumber) : null);
+    const qty = singleTracked ? transfers[0] : normalizeQty(+$('mq').textContent);
     const storage = $('mstore').value;
     const useBy = $('muse').value;
     const cookedDate = $('mcooked')?.value || localISO();
@@ -2944,7 +2947,7 @@ const A = {
     let error = '';
     if (purchase && !S.shop.includes(purchase)) error = 'This item is no longer on your Shop list.';
     else if (inputs.some(i => !currentInputs.includes(i) || !sourceAvailable(i, src))) error = 'A selected raw lot has expired or is no longer available.';
-    else if (amounts.some((field, index) => field && (!field.validity.valid || !(field.valueAsNumber > 0) || field.valueAsNumber > inputs[index].amt))) error = 'Enter an amount available in each raw lot.';
+    else if (amounts.some((field, index) => field && (!field.validity.valid || !(transfers[index] > 0) || field.valueAsNumber > inputs[index].amt || transfers[index] > inputs[index].amt))) error = 'Enter an amount available in each raw lot.';
     else if (!(qty > 0)) error = 'Add an amount greater than zero.';
     else if (cookedDate > localISO()) error = 'Choose today or an earlier cooked date.';
     if (error) {
@@ -2973,7 +2976,7 @@ const A = {
         options.estimatedBy = earliestDate(inputs.map(i => i.estimatedBy));
         options.bestBefore = earliestDate(inputs.map(i => i.bestBefore));
         inputs.forEach((input, index) => {
-          const rest = amounts[index] ? normalizeQty(input.amt - amounts[index].valueAsNumber) : 0;
+          const rest = amounts[index] ? normalizeQty(input.amt - transfers[index]) : 0;
           if (rest > 0) set(input, 'amt', rest);
           else del(S.ing, input.id);
         });
