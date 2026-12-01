@@ -1671,6 +1671,43 @@ Firestore IAM has no per-document restriction: the service-account credential ca
 document its role permits in the database. The fixed `TARGET_UID` is an application-level boundary,
 not an IAM boundary. `TASKS.md` TASK-066 contains the detailed checkpoint A evidence.
 
+## Atomic pantry batches (`apply_changes`, TASK-101)
+
+`apply_changes({ requestId, expectedRevision, operations, dryRun?, confirmToken? })` accepts
+1–10 ordered `{ tool, args }` entries. The allowlist is `add_pantry_item`, `add_stock`,
+`consume_stock`, `set_inventory_quantity`, `set_stock_level`, `mark_in_stock`,
+`mark_out_of_stock`, `update_pantry_item`, and `convert_stock`. Each entry uses its individual
+tool's strict argument schema and canonical rules, including food type, storage history and
+thaw fields. Nested `requestId` and `expectedRevision` are forbidden. Use only ids obtained
+from reads; ids for newly created lots cannot be guessed or referenced within the batch.
+
+Operations run on one detached document in order. A refusal identifies its one-based operation
+index and tool, writes nothing and leaves the request id unspent. Success commits one revision
+and one request record atomically through `requestWriteTool`; `operations` contains each ordered
+readback, and the outer `revision` is the final revision. Exact retries return the stored result
+with `replayed: true`. An all-no-op batch keeps the current revision and records only the request.
+
+`dryRun: true` requires the same owner write authorization but writes nothing, including no
+request record. It returns the current revision, complete operation readbacks, `removedCount`,
+and a SHA-256 `confirmToken` over canonical `{ operations, expectedRevision }`. Removing two or
+more distinct pantry records requires that preview token with unchanged operations and revision;
+otherwise the actual call refuses `confirmation_required`. Consumption inside `convert_stock`
+counts too. Emptying a staple leaves its record and does not count; repeating removal of an
+already removed id counts once. One removal requires no confirmation. Preview-generated new
+lot ids are provisional; use the actual successful result and a subsequent read for future ids.
+The token binds the proposed changes, not the provisional ids or request id. A revision conflict
+requires a fresh read and preview. Preview/confirmation controls are excluded from retry identity.
+
+`undo_request` restores the whole batch or refuses it without writes. Ordinary stock undo keeps
+the existing semantics; storage/date/type/history edits also retain the existing safety checks.
+A recorded fridge-day count cannot be lowered. A lot edited with `update_pantry_item` and then
+removed within the batch cannot be restored safely from its final snapshot: undo conservatively
+refuses the whole batch with `unsafe_restore`, including on the same day. Check that lot in the
+app. Unrelated later edits do not block undo; edits to any affected record do. As with individual
+tools, restored business fields are exact, with fresh `updatedAt`/current `historyAt`, revived
+record tombstones cleared and removed newly added records tombstoned for stale-write safety.
+Restored array order and request/version metadata follow the existing undo contract.
+
 ## TASK-068 provisioning plan (completed; kept verbatim as the audit trail)
 
 **Status: executed.** This was written as a forward plan before TASK-068 deployed; every step

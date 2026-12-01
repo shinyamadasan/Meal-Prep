@@ -7203,7 +7203,7 @@ verification: `node --check` on changed files and `npm run test:bridge` before e
   `npm test`, `npm run test:ledger-contract`, `git diff --check`; CHANGELOG/TEST_REPORT.
 
 ### TASK-101 · PROP-041 P2-6 Several routine updates in one request (`apply_changes`)
-status: codex
+status: review
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (batch writes; bulk removal confirmation)
 source: BQ-034 / PROP-041 P2-6; owner decision 6 (2026-11-26)

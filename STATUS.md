@@ -5,6 +5,20 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-01 — Owner accepted TASK-100; Phase 2 continuation authorized
+
+Owner accepted TASK-100 and its independent review, and explicitly approved development
+integration. `prop041-p2` fast-forwarded from `7805e11` to `e457bd8`; main/production unchanged.
+TASK-101 released to Codex on `task-101-apply-changes`, followed by TASK-104 and then the separate
+UX prototype. Each implementation receives fresh independent Codex review; reviewed development
+integration is authorized without another prompt. Production holds and D-090 app freeze remain.
+
+Recovered UX prototype head `07e5928`; its independent re-review 12 returned REWORK: destination
+deadline copy, expired-staple restock eligibility, and fractional transfer conservation. Preserve
+prior work and address those findings after Phase 2; do not repeat completed FFS work.
+
+---
+
 ## 2026-12-01 — TASK-100 Codex rework independently approved, held
 
 Branch `task-100-codex-rework`, reviewed source candidate `11085f6` (base `7805e11`).

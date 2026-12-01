@@ -13,6 +13,7 @@ import { AmbiguousError, InsufficientServingsError, InsufficientStockError, NotF
 import * as inventory from './operations/inventory.js';
 import * as pantryItems from './operations/pantryItems.js';
 import * as convert from './operations/convert.js';
+import * as pantryBatch from './operations/applyChanges.js';
 import * as readyFood from './operations/readyFood.js';
 import * as requests from './operations/requests.js';
 import { householdDayFromEnv } from './householdDay.js';
@@ -365,6 +366,25 @@ function updatePantryItemInputSchema() {
     foodType: z.enum(pantryItems.FOOD_TYPES).optional(),
     requestId: requestIdSchema(),
     expectedRevision: z.number().int().nonnegative()
+  });
+}
+
+// Reuse the strict public shapes, stripping only the outer request envelope.
+function applyChangesInputSchema() {
+  const schemas = {
+    add_pantry_item: addPantryItemInputSchema(), add_stock: addStockInputSchema(),
+    consume_stock: consumeStockInputSchema(), set_inventory_quantity: setInventoryQuantityInputSchema(),
+    set_stock_level: setStockLevelInputSchema(), mark_in_stock: inventoryStockInputSchema(),
+    mark_out_of_stock: inventoryStockInputSchema(), update_pantry_item: updatePantryItemInputSchema(),
+    convert_stock: convertStockInputSchema()
+  };
+  const operations = Object.entries(schemas).map(([tool, schema]) => z.strictObject({
+    tool: z.literal(tool), args: schema.omit({ requestId: true, expectedRevision: true })
+  }));
+  return z.strictObject({
+    requestId: requestIdSchema(), expectedRevision: z.number().int().nonnegative(),
+    operations: z.array(z.discriminatedUnion('tool', operations)).min(1).max(10),
+    dryRun: z.boolean().optional(), confirmToken: z.string().regex(/^[a-f0-9]{64}$/).optional()
   });
 }
 
@@ -951,6 +971,30 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
   );
 
   server.registerTool(
+    'apply_changes',
+    {
+      title: 'Apply routine pantry changes together',
+      description: 'Apply 1-10 pantry operations {tool,args} in order as one atomic, undoable request. ' +
+        'Each operation follows its individual tool rules. Use only ingredient ids returned by reads; never guess ids, ' +
+        'including ids for new lots in this batch. Nested requestId and expectedRevision are forbidden. ' +
+        'Any refusal names the failing operation and writes nothing. dryRun:true returns every readback and a ' +
+        'confirmToken with zero writes, without spending requestId. Removing two or more distinct pantry records ' +
+        'requires a preview first: send its confirmToken with the exact same operations and expectedRevision. ' +
+        'A changed revision requires a new read and preview. One removal needs no confirmation. State each readback ' +
+        'to the user. undo_request reverses the whole batch or refuses it as a whole.' + REQUEST_ID_TEXT,
+      inputSchema: applyChangesInputSchema(),
+      outputSchema: z.strictObject({
+        ok: z.literal(true), revision: z.number().int().nonnegative(), replayed: REPLAYED_SCHEMA,
+        dryRun: z.boolean(), confirmToken: z.string().optional(), removedCount: z.number().int().nonnegative(),
+        operations: z.array(z.strictObject({ index: z.number().int().positive(), tool: z.string(), result: z.record(z.string(), z.unknown()) }))
+      }),
+      _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
+    },
+    async (args) => applyChangesTool(env, deps, ctx, args)
+  );
+
+  server.registerTool(
     'undo_request',
     {
       title: 'Undo an earlier chat change',
@@ -1028,7 +1072,7 @@ async function requestWriteTool(env, deps, ctx, tool, args, plan) {
     const hash = await requests.argsHash(args, cryptoImpl, plan.unhashed);
     const accessToken = await getToken(env, { fetchImpl, cryptoImpl });
     const ownId = args[idKey];
-    const stored = await readRequest(env, accessToken, ownId, fetchImpl);
+    const stored = plan.preview ? null : await readRequest(env, accessToken, ownId, fetchImpl);
     if (stored) return toolResult(requests.replayResult(stored, tool, hash));
 
     const io = { env, accessToken, fetchImpl, deps, nowMs };
@@ -1036,10 +1080,11 @@ async function requestWriteTool(env, deps, ctx, tool, args, plan) {
     const doc = await readDoc(env, accessToken, fetchImpl);
     if (args.expectedRevision !== doc.revision) throw new RevisionConflictError(doc);
 
-    const step = plan.apply(doc, loaded);
+    const step = await plan.apply(doc, loaded);
     const write = step.write || null;
-    const revisionAfter = write ? doc.revision + 1 : doc.revision;
+    const revisionAfter = write && !plan.preview ? doc.revision + 1 : doc.revision;
     const result = step.result(revisionAfter);
+    if (plan.preview) return toolResult(result);
     const record = requests.buildRequestRecord({
       tool,
       argsHash: hash,
@@ -1072,105 +1117,224 @@ async function requestWriteTool(env, deps, ctx, tool, args, plan) {
   }
 }
 
-// set_inventory_quantity: the canonical wrapper decides; one guarded pantry write.
-async function setInventoryQuantityTool(env, deps, ctx, args) {
-  let today;
-  return requestWriteTool(env, deps, ctx, 'set_inventory_quantity', args, {
-    fallback: 'The inventory quantity could not be set.',
-    // Only the presence-item path (unit given) reads the household day (review should-fix 2).
-    precheck: (input) => {
-      if (input.unit !== undefined) today = householdDayFromEnv(env, deps.now);
+// Only the final document reaches the guarded adapter; intermediate operations never do I/O.
+async function applyChangesTool(env, deps, ctx, args) {
+  const operationError = (error, index, tool) => {
+    const mapped = inventoryStockError(error, 'The pantry change could not be applied.');
+    return new ValidationError('operation ' + (index + 1) + ' (' + tool + '): ' + mapped.content[0].text);
+  };
+  let plans;
+  return requestWriteTool(env, deps, ctx, 'apply_changes', args, {
+    fallback: 'The pantry changes could not be applied.',
+    preview: args.dryRun === true,
+    // These are transport controls; a retry still names the same business change.
+    unhashed: new Set(['requestId', 'expectedRevision', 'dryRun', 'confirmToken']),
+    precheck: () => {
+      plans = args.operations.map((operation, index) => {
+        try {
+          const plan = pantryOperationPlan(operation.tool, operation.args, env, deps);
+          if (plan.precheck) plan.precheck(operation.args);
+          return plan;
+        } catch (error) { throw operationError(error, index, operation.tool); }
+      });
     },
-    apply: (doc) => {
-      const r = inventory.setCountedQuantity(doc.pantry, {
-        ingredientId: args.ingredientId,
-        quantity: args.quantity,
-        expectedUnit: args.expectedUnit,
-        unit: args.unit
-      }, today);
+    apply: async (doc) => {
+      const batch = pantryBatch.planChanges(doc, plans, args.operations, operationError);
+      const token = await requests.argsHash({ operations: args.operations, expectedRevision: args.expectedRevision },
+        deps.cryptoImpl || globalThis.crypto, new Set());
+      if (!args.dryRun && batch.removedCount >= 2 && args.confirmToken !== token) {
+        throw new ValidationError('confirmation_required: Preview these exact operations with dryRun:true at this revision, then send its confirmToken.');
+      }
       return {
-        write: { fieldPaths: ['pantry'], fields: { pantry: r.pantry } },
-        result: (revision) => ({ ok: true, revision, item: r.item })
+        write: batch.write,
+        result: (revision) => ({ ok: true, revision, dryRun: args.dryRun === true,
+          ...(args.dryRun ? { confirmToken: token } : {}), removedCount: batch.removedCount, operations: batch.results })
       };
     }
   });
+}
+
+// Shared pure plans keep individual and batch validation, mutation and readback identical.
+function pantryOperationPlan(tool, args, env, deps) {
+  let today;
+  switch (tool) {
+    case 'set_inventory_quantity': return {
+      fallback: 'The inventory quantity could not be set.',
+      // Only the presence-item path (unit given) reads the household day (review should-fix 2).
+      precheck: (input) => {
+        if (input.unit !== undefined) today = householdDayFromEnv(env, deps.now);
+      },
+      apply: (doc) => {
+        const r = inventory.setCountedQuantity(doc.pantry, {
+          ingredientId: args.ingredientId,
+          quantity: args.quantity,
+          expectedUnit: args.expectedUnit,
+          unit: args.unit
+        }, today);
+        return {
+          write: { fieldPaths: ['pantry'], fields: { pantry: r.pantry } },
+          result: (revision) => ({ ok: true, revision, item: r.item })
+        };
+      }
+    };
+    case 'set_stock_level': return {
+      fallback: 'The stock level could not be set.',
+      precheck: () => {
+        today = householdDayFromEnv(env, deps.now);
+      },
+      apply: (doc) => {
+        const r = inventory.setStockLevel(doc.pantry, {
+          ingredientId: args.ingredientId,
+          level: args.level,
+          makeStaple: args.makeStaple
+        }, today);
+        return {
+          write: r.unchanged ? null : { fieldPaths: ['pantry'], fields: { pantry: r.pantry } },
+          result: (revision) => ({
+            ok: true,
+            revision,
+            item: r.item,
+            previousLevel: r.previousLevel,
+            level: r.level,
+            converted: r.converted,
+            unchanged: r.unchanged
+          })
+        };
+      }
+    };
+    case 'consume_stock': return {
+      fallback: 'The inventory stock could not be consumed.',
+      apply: (doc) => {
+        const r = inventory.consumeStock(doc.pantry, doc.deletions.pantry || {}, {
+          ingredientId: args.ingredientId,
+          quantity: args.quantity,
+          expectedUnit: args.expectedUnit
+        });
+        return {
+          write: pantryWriteSpec(r),
+          result: (revision) => ({ ok: true, revision, item: r.item, removed: r.removed })
+        };
+      }
+    };
+    case 'add_stock': return {
+      fallback: 'The inventory stock could not be increased.',
+      precheck: (input) => {
+        today = householdDayFromEnv(env, deps.now);
+        inventory.validateBoughtDate(input.boughtDate, today);
+      },
+      apply: (doc) => {
+        const r = inventory.addStock(doc.pantry, doc.deletions.pantry || {}, {
+          ingredientId: args.ingredientId,
+          quantity: args.quantity,
+          expectedUnit: args.expectedUnit,
+          boughtDate: args.boughtDate
+        }, today);
+        return {
+          write: { fieldPaths: ['pantry'], fields: { pantry: r.pantry } },
+          result: (revision) => ({ ok: true, revision, item: r.item, lot: r.lot })
+        };
+      }
+    };
+    case 'add_pantry_item': return {
+      fallback: 'The pantry item could not be added.',
+      precheck: (input) => {
+        today = householdDayFromEnv(env, deps.now);
+        pantryItems.validateAddPantryItemArgs(input, today);
+      },
+      apply: (doc) => {
+        const r = pantryItems.addPantryItem(doc.pantry || [], doc.deletions.pantry || {}, args, {
+          today,
+          nowMs: toolClock(deps),
+          random: typeof deps.random === 'function' ? deps.random : Math.random
+        });
+        return {
+          write: { fieldPaths: ['pantry'], fields: { pantry: r.pantry } },
+          result: (revision) => ({ ok: true, revision, item: r.item, storageSource: r.storageSource, prepared: args.prepared === true })
+        };
+      }
+    };
+    case 'convert_stock': return {
+      fallback: 'The conversion could not be recorded.',
+      precheck: (input) => {
+        today = householdDayFromEnv(env, deps.now);
+        convert.validateConvertArgs(input, today);
+      },
+      apply: (doc) => {
+        const r = convert.convertStock(doc.pantry || [], doc.deletions.pantry || {}, args, {
+          today,
+          nowMs: toolClock(deps),
+          random: typeof deps.random === 'function' ? deps.random : Math.random
+        });
+        return {
+          write: r.removedAny
+            ? { fieldPaths: ['pantry', 'deletions.pantry'], fields: { pantry: r.pantry, deletions: { pantry: r.deletionsPantry } } }
+            : { fieldPaths: ['pantry'], fields: { pantry: r.pantry } },
+          result: (revision) => ({ ok: true, revision, consumed: r.consumed, produced: r.produced })
+        };
+      }
+    };
+    case 'update_pantry_item': return {
+      fallback: 'The pantry item could not be updated.',
+      precheck: (input) => {
+        today = householdDayFromEnv(env, deps.now);
+        pantryItems.validateUpdatePantryItemArgs(input, today);
+      },
+      apply: (doc) => {
+        const r = pantryItems.updatePantryItem(doc.pantry || [], doc.deletions.pantry || {}, args, { today, nowMs: toolClock(deps) });
+        return {
+          write: r.unchanged ? null : { fieldPaths: ['pantry'], fields: { pantry: r.pantry } },
+          result: (revision) => ({ ok: true, revision, item: r.item, storageSource: r.storageSource, unchanged: r.unchanged, thawed: r.thawed })
+        };
+      }
+    };
+    case 'mark_out_of_stock': return {
+      fallback: 'The inventory item could not be marked out of stock.',
+      apply: (doc) => {
+        const r = inventory.markOutOfStock(doc.pantry, doc.deletions.pantry || {}, {
+          ingredientId: args.ingredientId
+        });
+        return {
+          write: r.unchanged ? null : pantryWriteSpec(r),
+          result: (revision) => ({ ok: true, revision, item: r.item, unchanged: r.unchanged, removed: r.removed })
+        };
+      }
+    };
+    case 'mark_in_stock': return {
+      fallback: 'The inventory item could not be marked in stock.',
+      apply: (doc) => {
+        const r = inventory.markInStock(doc.pantry, { ingredientId: args.ingredientId });
+        return {
+          write: r.unchanged ? null : { fieldPaths: ['pantry'], fields: { pantry: r.pantry } },
+          result: (revision) => ({ ok: true, revision, item: r.item, unchanged: r.unchanged })
+        };
+      }
+    };
+    default: throw new ValidationError('Unsupported pantry operation.');
+  }
+}
+
+async function setInventoryQuantityTool(env, deps, ctx, args) {
+  return requestWriteTool(env, deps, ctx, 'set_inventory_quantity', args, pantryOperationPlan('set_inventory_quantity', args, env, deps));
 }
 
 // set_stock_level (TASK-098): one guarded pantry write, or a record-only commit for the same level.
 // The household day is fixed once per call, before any Firestore access; makeStaple's safety gate
 // (review MF-1) uses the same pantrySafety() verdict get_inventory gives for that day.
 async function setStockLevelTool(env, deps, ctx, args) {
-  let today;
-  return requestWriteTool(env, deps, ctx, 'set_stock_level', args, {
-    fallback: 'The stock level could not be set.',
-    precheck: () => {
-      today = householdDayFromEnv(env, deps.now);
-    },
-    apply: (doc) => {
-      const r = inventory.setStockLevel(doc.pantry, {
-        ingredientId: args.ingredientId,
-        level: args.level,
-        makeStaple: args.makeStaple
-      }, today);
-      return {
-        write: r.unchanged ? null : { fieldPaths: ['pantry'], fields: { pantry: r.pantry } },
-        result: (revision) => ({
-          ok: true,
-          revision,
-          item: r.item,
-          previousLevel: r.previousLevel,
-          level: r.level,
-          converted: r.converted,
-          unchanged: r.unchanged
-        })
-      };
-    }
-  });
+  return requestWriteTool(env, deps, ctx, 'set_stock_level', args, pantryOperationPlan('set_stock_level', args, env, deps));
 }
 
 // Apply exactly one delta against the observed revision, then make one guarded write. Exact-zero
 // deletion and staple-empty semantics come from the canonical inventory operation.
 async function consumeStockTool(env, deps, ctx, args) {
-  return requestWriteTool(env, deps, ctx, 'consume_stock', args, {
-    fallback: 'The inventory stock could not be consumed.',
-    apply: (doc) => {
-      const r = inventory.consumeStock(doc.pantry, doc.deletions.pantry || {}, {
-        ingredientId: args.ingredientId,
-        quantity: args.quantity,
-        expectedUnit: args.expectedUnit
-      });
-      return {
-        write: pantryWriteSpec(r),
-        result: (revision) => ({ ok: true, revision, item: r.item, removed: r.removed })
-      };
-    }
-  });
+  return requestWriteTool(env, deps, ctx, 'consume_stock', args, pantryOperationPlan('consume_stock', args, env, deps));
 }
 
 // Apply exactly one purchase delta to the observed existing row, then make one guarded pantry write.
 // The household day (TASK-092 setting, injectable clock) is fixed once per call, before any
 // Firestore access: an invalid HOUSEHOLD_TIME_ZONE or a malformed/future boughtDate fails here.
 async function addStockTool(env, deps, ctx, args) {
-  let today;
-  return requestWriteTool(env, deps, ctx, 'add_stock', args, {
-    fallback: 'The inventory stock could not be increased.',
-    precheck: (input) => {
-      today = householdDayFromEnv(env, deps.now);
-      inventory.validateBoughtDate(input.boughtDate, today);
-    },
-    apply: (doc) => {
-      const r = inventory.addStock(doc.pantry, doc.deletions.pantry || {}, {
-        ingredientId: args.ingredientId,
-        quantity: args.quantity,
-        expectedUnit: args.expectedUnit,
-        boughtDate: args.boughtDate
-      }, today);
-      return {
-        write: { fieldPaths: ['pantry'], fields: { pantry: r.pantry } },
-        result: (revision) => ({ ok: true, revision, item: r.item, lot: r.lot })
-      };
-    }
-  });
+  return requestWriteTool(env, deps, ctx, 'add_stock', args, pantryOperationPlan('add_stock', args, env, deps));
 }
 
 // add_pantry_item (TASK-099): one new lot, built by operations/pantryItems.js; one guarded pantry
@@ -1180,100 +1344,28 @@ function toolClock(deps) {
 }
 
 async function addPantryItemTool(env, deps, ctx, args) {
-  let today;
-  return requestWriteTool(env, deps, ctx, 'add_pantry_item', args, {
-    fallback: 'The pantry item could not be added.',
-    precheck: (input) => {
-      today = householdDayFromEnv(env, deps.now);
-      pantryItems.validateAddPantryItemArgs(input, today);
-    },
-    apply: (doc) => {
-      const r = pantryItems.addPantryItem(doc.pantry || [], doc.deletions.pantry || {}, args, {
-        today,
-        nowMs: toolClock(deps),
-        random: typeof deps.random === 'function' ? deps.random : Math.random
-      });
-      return {
-        write: { fieldPaths: ['pantry'], fields: { pantry: r.pantry } },
-        result: (revision) => ({ ok: true, revision, item: r.item, storageSource: r.storageSource, prepared: args.prepared === true })
-      };
-    }
-  });
+  return requestWriteTool(env, deps, ctx, 'add_pantry_item', args, pantryOperationPlan('add_pantry_item', args, env, deps));
 }
 
 // convert_stock (TASK-100): consume the named lots and add the prepared lot; one guarded pantry write
 // (plus the tombstones of lots used up). The household day and the arguments are checked before any
 // Firestore access.
 async function convertStockTool(env, deps, ctx, args) {
-  let today;
-  return requestWriteTool(env, deps, ctx, 'convert_stock', args, {
-    fallback: 'The conversion could not be recorded.',
-    precheck: (input) => {
-      today = householdDayFromEnv(env, deps.now);
-      convert.validateConvertArgs(input, today);
-    },
-    apply: (doc) => {
-      const r = convert.convertStock(doc.pantry || [], doc.deletions.pantry || {}, args, {
-        today,
-        nowMs: toolClock(deps),
-        random: typeof deps.random === 'function' ? deps.random : Math.random
-      });
-      return {
-        write: r.removedAny
-          ? { fieldPaths: ['pantry', 'deletions.pantry'], fields: { pantry: r.pantry, deletions: { pantry: r.deletionsPantry } } }
-          : { fieldPaths: ['pantry'], fields: { pantry: r.pantry } },
-        result: (revision) => ({ ok: true, revision, consumed: r.consumed, produced: r.produced })
-      };
-    }
-  });
+  return requestWriteTool(env, deps, ctx, 'convert_stock', args, pantryOperationPlan('convert_stock', args, env, deps));
 }
 
 // update_pantry_item (TASK-099): storage/date correction of one existing lot; one guarded pantry
 // write, or none when nothing changes (the request record is still kept, like mark_in_stock).
 async function updatePantryItemTool(env, deps, ctx, args) {
-  let today;
-  return requestWriteTool(env, deps, ctx, 'update_pantry_item', args, {
-    fallback: 'The pantry item could not be updated.',
-    precheck: (input) => {
-      today = householdDayFromEnv(env, deps.now);
-      pantryItems.validateUpdatePantryItemArgs(input, today);
-    },
-    apply: (doc) => {
-      const r = pantryItems.updatePantryItem(doc.pantry || [], doc.deletions.pantry || {}, args, { today, nowMs: toolClock(deps) });
-      return {
-        write: r.unchanged ? null : { fieldPaths: ['pantry'], fields: { pantry: r.pantry } },
-        result: (revision) => ({ ok: true, revision, item: r.item, storageSource: r.storageSource, unchanged: r.unchanged, thawed: r.thawed })
-      };
-    }
-  });
+  return requestWriteTool(env, deps, ctx, 'update_pantry_item', args, pantryOperationPlan('update_pantry_item', args, env, deps));
 }
 
 async function markOutOfStockTool(env, deps, ctx, args) {
-  return requestWriteTool(env, deps, ctx, 'mark_out_of_stock', args, {
-    fallback: 'The inventory item could not be marked out of stock.',
-    apply: (doc) => {
-      const r = inventory.markOutOfStock(doc.pantry, doc.deletions.pantry || {}, {
-        ingredientId: args.ingredientId
-      });
-      return {
-        write: r.unchanged ? null : pantryWriteSpec(r),
-        result: (revision) => ({ ok: true, revision, item: r.item, unchanged: r.unchanged, removed: r.removed })
-      };
-    }
-  });
+  return requestWriteTool(env, deps, ctx, 'mark_out_of_stock', args, pantryOperationPlan('mark_out_of_stock', args, env, deps));
 }
 
 async function markInStockTool(env, deps, ctx, args) {
-  return requestWriteTool(env, deps, ctx, 'mark_in_stock', args, {
-    fallback: 'The inventory item could not be marked in stock.',
-    apply: (doc) => {
-      const r = inventory.markInStock(doc.pantry, { ingredientId: args.ingredientId });
-      return {
-        write: r.unchanged ? null : { fieldPaths: ['pantry'], fields: { pantry: r.pantry } },
-        result: (revision) => ({ ok: true, revision, item: r.item, unchanged: r.unchanged })
-      };
-    }
-  });
+  return requestWriteTool(env, deps, ctx, 'mark_in_stock', args, pantryOperationPlan('mark_in_stock', args, env, deps));
 }
 
 // The pantry field-path split shared by consume_stock and mark_out_of_stock: a removal also
@@ -1410,7 +1502,7 @@ async function undoRequestTool(env, deps, ctx, args) {
     },
     apply: (doc, original) => {
       const plan = requests.planUndo(original.record, doc, args.requestId, original.nowMs);
-      if (original.record.tool === 'update_pantry_item') refuseUnsafeRestore(original.record, plan, original.today, args.requestId);
+      if (original.record.tool === 'update_pantry_item' || original.record.tool === 'apply_changes') refuseUnsafeRestore(original.record, plan, original.today, args.requestId);
       return {
         write: plan.write,
         undoes: args.requestId,
@@ -1440,8 +1532,9 @@ async function undoRequestTool(env, deps, ctx, args) {
 // any write, so undoRequestId stays unspent.
 function refuseUnsafeRestore(record, plan, today, requestId) {
   plan.restored.filter((entry) => entry.collection === 'pantry').forEach((entry) => {
-    const current = record.after.pantry.find((r) => String(r.id) === entry.id);
+    let current = record.after.pantry.find((r) => String(r.id) === entry.id);
     const restored = record.before.pantry.find((r) => String(r.id) === entry.id);
+    if (record.tool === 'apply_changes') current = pantryBatch.undoSafetyCurrent(record, entry.id, current, restored, requestId);
     if (!current || !restored) return;
     const reason = pantryItems.unsafeRestoreReason(current, restored, today);
     if (reason) {
@@ -1537,6 +1630,7 @@ const TOOL_SECURITY_SCHEMES = {
   add_pantry_item: WRITE_SECURITY_SCHEMES,
   update_pantry_item: WRITE_SECURITY_SCHEMES,
   convert_stock: WRITE_SECURITY_SCHEMES,
+  apply_changes: WRITE_SECURITY_SCHEMES,
   undo_request: WRITE_SECURITY_SCHEMES
 };
 

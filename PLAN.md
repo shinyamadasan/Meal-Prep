@@ -14,7 +14,7 @@ owner's release approval (`planning/PROP-041-P1-RELEASE.md`). App feature scope 
 
 - Sequential, solo, High risk (Hard Rule 10): TASK-103 (thaw history, D-094) → TASK-100 (convert,
   preparation state) → TASK-101 (`apply_changes`) → TASK-104 (household scenario suite, test-only).
-  Each: builder → independent STRICT review → Claude verdict in REVIEW.md → merge into `prop041-p2`
+  Each: Codex builder → fresh independent Codex STRICT review → verdict in REVIEW.md → integrate into `prop041-p2`
   as `approved` (held). Done: TASK-097, TASK-098, TASK-099.
 - No new ingredient-name words (D-094 item 7); failures are fixed by declared type, preparation state,
   structured validation and class-level tests.
@@ -36,8 +36,12 @@ Autonomous Execution": thaw, classification, verification and boundary rules →
 
 ## Status
 
-in-progress — TASK-097/098/099/103 `approved` (held, merged into `prop041-p2`); TASK-100 `codex`;
-TASK-101, TASK-104 `todo` (sequential); TASK-102 and TASK-105 `approved` (held, from `main`).
+in-progress — TASK-097/098/099/100/103 `approved` (held, integrated into `prop041-p2`);
+TASK-101 `codex`, TASK-104 `todo` (sequential). TASK-102/105 approved fixture repairs are included
+on the development track. Owner continuation (2026-12-01) authorizes planning, implementation,
+independent Codex review and development integration across remaining Phase 2, followed by the
+separate UX consolidation prototype and other unblocked authorized work. Main/deployment holds
+remain. No stop between authorized tasks; record real blockers rather than bypassing failures.
 
 ## Previous milestone — PROP-041 Phase 1 (complete; release held for owner approval)
 

@@ -3084,3 +3084,16 @@ deviations: none; existing stored date fields and request atomicity reused, no s
 Self review: SELF_REVIEW.md Code Health checklist passes; smallest scoped change, existing calendar validation and readback reused; "Would I ship this?" yes.
 QA: applicable AI checks pass by diff/code trace and verification; input validation precedes the single request commit, earliest hard date readback persists through later storage change, undo restores original dates whole. No UI, schema, secrets, app persistence or architecture change; documentation ownership limits respected.
 → TASK-100 remains `status: review`; independent review required, no merge or deployment.
+
+## TASK-101 — done (branch: task-101-apply-changes)
+changed:
+  - workers/conversational-bridge/src/mcp.js (`applyChangesInputSchema`, `applyChangesTool`, shared `pantryOperationPlan`, preview branch of `requestWriteTool`, batch undo safety and write-scope metadata).
+  - workers/conversational-bridge/src/operations/applyChanges.js (`planChanges` folds canonical plans without I/O and retains untouched references; `undoSafetyCurrent` preserves stock undo and refuses unsafe restoration of intervening edits).
+  - workers/conversational-bridge/test/mcp-apply-changes.node.js (15 integration/property tests); existing exact tool-list expectations and shared request-id fixture/mask updated to include the fifteenth tool without weakening domain-layer checks.
+  - workers/conversational-bridge/README.md (batch arguments, ordered preview/readback, confirmation, provisional preview ids, replay and conservative undo boundaries).
+tests: new batch suite exercises all nine tools, 120 seeded differential batches, raw food types x thaw methods, whole rollback, distinct-removal confirmation including convert_stock, schema/auth refusal, request races/replay and exact business-field undo; full results follow in TEST_REPORT.md.
+blockers: none
+deviations: exact undo means exact business records/history under the existing canonical undo contract: fresh updatedAt/current historyAt, tombstones for removed added records, cleared revival tombstones and existing array-order/version/request metadata behavior. The owner confirmed preserving these stale-write protections; no undo-contract redesign. A lot edited then removed in the same batch is conservatively unsafe_restore, rather than reconstructing its intervening history from a lossy readback.
+Self review: SELF_REVIEW.md Code Health checklist passes; canonical validation and result builders are shared by individual tools and batch plans, no duplicated business rules or new stored pantry fields; "Would I ship this?" yes.
+QA: applicable AI checks pass by code trace and verification. One guarded atomic request commit, no preview/refusal writes; untouched records excluded from snapshots; raw-food/thaw rules unchanged; no app/shared/UI/import-export/production changes. Documentation scope is the authorized bridge README and task journals; no new human-device verification applies to this bridge-only change.
+→ status set to `review` in TASKS.md; independent review remains required. No commit, push, integration or deployment performed by this builder.

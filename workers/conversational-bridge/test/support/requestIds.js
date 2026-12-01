@@ -13,7 +13,8 @@ export const WRITE_TOOL_NAMES = Object.freeze([
   'add_stock',
   'add_pantry_item',
   'update_pantry_item',
-  'convert_stock'
+  'convert_stock',
+  'apply_changes'
 ]);
 
 let counter = 0;

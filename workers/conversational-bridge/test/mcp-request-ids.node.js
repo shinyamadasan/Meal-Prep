@@ -32,6 +32,7 @@ const MEAL = { id: 'meal-1', name: 'Chili', recipeId: 'recipe-9', portionsRemain
 
 // One valid call per write tool against the seed below.
 const VALID_CALLS = {
+  apply_changes: { operations: [{ tool: 'add_stock', args: { ingredientId: 'eggs', quantity: 6, expectedUnit: 'pcs' } }], expectedRevision: 3 },
   record_ready_food: { name: 'Soup', servings: 2, storage: 'fridge', cookedDate: '2026-11-26', expectedRevision: 3 },
   consume_ready_food: { cookedMealId: 'meal-1', servings: 1, expectedRevision: 3 },
   mark_out_of_stock: { ingredientId: 'salt', expectedRevision: 3 },
@@ -188,7 +189,8 @@ test('each write tool makes exactly ONE documents:commit with the guarded user u
     add_stock: ['pantry', 'version'],
     add_pantry_item: ['pantry', 'version'],
     update_pantry_item: ['pantry', 'version'],
-    convert_stock: ['pantry', 'version']
+    convert_stock: ['pantry', 'version'],
+    apply_changes: ['pantry', 'version']
   };
   for (const name of WRITE_TOOL_NAMES) {
     const b = bridge();

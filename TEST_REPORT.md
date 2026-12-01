@@ -2387,3 +2387,15 @@ ledger (parent verification): `npm run test:ledger-contract` 13 passed, 0 failed
 static: node --check on changed JS files and git diff --check pass.
 self-review / QA: applicable AI checks pass; Code Health clean, "Would I ship this?" yes.
 untested: production Firestore, live ChatGPT; no UI change or deployment in this rework.
+
+## TASK-101 · 2026-12-01
+regression-first: new apply_changes integration case failed before implementation (tool absent; 0 passed, 1 failed), then passed after implementation.
+suite: npm run test:bridge — 608 passed, 0 failed, 0 skipped on final source (114.8 seconds); preceding semantic-source run also 608/608. New mcp-apply-changes.node.js: 15/15 passed within this suite.
+app: npm test — 913 passed, 0 failed, 0 skipped (2.7 minutes; local synthetic app only).
+ledger: npm run test:ledger-contract — 13 passed, 0 failed (11.0 seconds). An earlier concurrent attempt refused because the app suite owned port 47813; the sequential rerun passed.
+focused: mcp-request-ids.node.js — 26 passed, 0 failed; batch coverage consists of 15 tests including 120 deterministic seeded batches, all nine allowlisted tools, 12 raw-type/thaw combinations, and 12 edited-then-removed thaw/consume-or-convert undo refusals.
+coverage: ordered readbacks equal sequential canonical tool readbacks at a fixed clock, final pantry/deletions equal; successful undo restores all substantive fields and purchase/history values, with existing updatedAt/historyAt/tombstone semantics; cookedMeals and mealConsumptions unchanged. Confirmation binds canonical operations + expectedRevision, counts distinct removed ids and convert_stock consumption, but excludes emptied staples; preview writes no user/request document and reports the current revision. Provisional new ids cannot be used as future lot ids. Failed schema, authorization, operation, confirmation, stale-revision and commit-race paths leave the batch uncommitted; same-id races replay exactly once. Unrelated edits survive undo; affected edits and unsafe history restorations refuse the whole undo.
+intermediate failures resolved: exact tool-list expectations needed the fifteenth tool; shared write-tool fixture needed apply_changes valid args and atomic field mask. Domain-layer guards correctly rejected pantry-array folding in mcp.js; folding and batch-specific undo safety now live in operations/applyChanges.js, preserving the original guards. Fixture Soy Sauce was corrected to an explicit staple; repeated removal was confirmed to be the canonical idempotent no-op. Existing monotonic fridge-day undo refusal is preserved and asserted rather than relaxed.
+static: node --check on every changed/new JS file and git diff --check pass; one style.css :root unchanged; no app/shared/ledger/UI code change.
+self-review / QA: applicable AI checks pass; Code Health clean, "Would I ship this?" yes. Independent review is the next gate.
+untested: production Firestore, live ChatGPT/connector behavior and real-device UI (bridge-only change); no live writes, deployment or production access.
