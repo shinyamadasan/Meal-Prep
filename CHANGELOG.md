@@ -3107,3 +3107,12 @@ deviations: none. No product bug established; no test.todo findings. Global Date
 Self review: SELF_REVIEW.md Code Health checklist passes; existing router, auth fixture and fake Firestore reused, no product safety implementation copied into the tests. Shared semantic verdicts (status, daysLeft, usability) are compared after every step and both read tools preserve the document/request ledger. Explicit expected counts, history and expiry days provide an independent oracle. "Would I ship this?" yes.
 QA: applicable AI checks pass; full local app 913/913, bridge 612/612, ledger 13/13; syntax, whitespace and delta secret/debug checks clean. Scenario facts satisfy the closed six-field ledger shape with immutable name/recipe/time snapshots and append-only history. No UI/data-flow/schema changes require documentation or device checks; ownership limits respected.
 → status set to `review` in TASKS.md; independent review required. No commit, push, integration, deployment or production access performed by this builder.
+
+## TASK-107 — operations documentation and historical reconciliation (branch: task-107-bridge-operations-evidence)
+changed:
+  - workers/conversational-bridge/README.md (operations guidance: cached credentials, qualified containment, explicit known-good version rollback and preserved legacy checklist context).
+  - TASKS.md / REVIEW.md / STATUS.md (historical TASK-065 approved-held evidence; TASK-066 qualified evidence and genuine owner-only holds).
+tests: no new tests for prose; reviewed runtime is identical to Phase 2 9fbfb92, with bridge 612, app 913 and ledger 13 passing there.
+blockers: TASK-066's historical/current production confirmations require owner authorization; no production action attempted.
+deviations: none; no source, configuration, dependency or data change. Self-review Code Health and applicable AI QA pass; "Would I ship this?" yes for documentation only.
+→ TASK-107 status review; independent review required, no deployment or main merge.

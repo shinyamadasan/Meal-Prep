@@ -5,6 +5,18 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-01 — TASK-107 local runbook repair; historical enablement remains qualified
+
+On task-107-bridge-operations-evidence from reviewed Phase 2 `9fbfb92`. Corrected cached-token
+revocation wording, qualified untested operator permissions, and added explicit owner-gated
+known-good version rollback with data/binding compatibility limits. Primary Google/Cloudflare
+guidance checked; no cloud commands, credentials, production access or state changes.
+Independent historical evidence review supports TASK-065 approved (held), but TASK-066 remains
+unproven/blocked for missing evidence and owner production gates. Source is unchanged; fresh
+independent documentation review is next. UX TASK-106 is being verified separately.
+
+---
+
 ## 2026-12-01 — Authorized Phase 2 development complete; TASK-106 prototype next
 
 TASK-104 candidate `ba5b5d2` independently passed both fresh Codex review axes. Each reviewer ran

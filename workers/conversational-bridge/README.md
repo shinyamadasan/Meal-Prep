@@ -1590,7 +1590,9 @@ or path is accepted under any name.
 
 ## Operations: rotation, revocation, emergency stop
 
-Names below are non-secret identifiers. GCP project `meal-prep-f8907`; service account
+These are procedures for a separately owner-authorized operation, not authorization to execute
+them. No cloud operation was performed for the 2026-12-01 documentation correction. Names below
+are non-secret identifiers recorded in checkpoint A: GCP project `meal-prep-f8907`; service account
 `meal-prep-bridge@meal-prep-f8907.iam.gserviceaccount.com`; custom role
 `projects/meal-prep-f8907/roles/mealPrepBridgeFirestore` (exactly `datastore.entities.get` and
 `datastore.entities.update`). Never paste a secret value into chat, docs or a command line: feed
@@ -1599,8 +1601,8 @@ ability to run it were not exercised in checkpoint A (only `secret put` was).
 
 - **Rotate `BRIDGE_API_TOKEN`:** generate a new random value from the OS CSPRNG, then
   `wrangler secret put BRIDGE_API_TOKEN --config workers/conversational-bridge/wrangler.jsonc`
-  with the value on stdin. The old value stops working as soon as the new version is live. Update
-  the caller's copy last.
+  with the value on stdin. Verify that the updated deployment has propagated before treating the
+  old value as rejected. Update the caller's copy last. This REST token does not revoke MCP grants.
 - **Replace the service-account key:** create a new key, store it with
   `wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON` (stdin), confirm a GET works, THEN delete
   the old key: `gcloud iam service-accounts keys delete <KEY_ID> --iam-account=<service account>`.
@@ -1609,18 +1611,21 @@ ability to run it were not exercised in checkpoint A (only `secret put` was).
   Worker missing `BRIDGE_API_TOKEN` rejects every `/v1/*` REST request with `401`; missing
   Firestore secrets produce a sanitized `infrastructure_error`, never data. Missing MCP owner
   configuration makes authorization and protected tool calls fail closed.
-- **Disable or delete the Worker:** turning off its workers.dev route or deleting it needs a
-  credential above per-Worker Editor (Editor cannot delete): use the Cloudflare dashboard as the
-  account owner.
+- **Disable or delete the Worker:** an authorized account operator can contain traffic through
+  the Cloudflare dashboard. Account for every applicable route/domain. Check the operator's
+  permissions first; checkpoint A did not exercise deletion or prove the Editor's delete capability.
 - **Revoke Firestore access:** `gcloud projects remove-iam-policy-binding meal-prep-f8907
   --member=serviceAccount:<service account> --role=projects/meal-prep-f8907/roles/mealPrepBridgeFirestore`,
   then, if retiring the bridge, delete the service account and the custom role.
-- **Emergency stop (suspicious traffic), fastest first:** (1) delete the user-managed
-  service-account key (the Worker can no longer reach Firestore at all); (2) rotate
-  `BRIDGE_API_TOKEN` (the caller can no longer get past the door); (3) remove the IAM binding;
-  (4) disable or delete the Worker in the dashboard; (5) review what the Worker's requests did.
-  Step 1 needs GCP access (`gcloud`); step 2 needs only the per-Worker Editor token; step 4 needs
-  the Cloudflare dashboard.
+- **Emergency containment:** deleting or disabling a service-account key prevents future use of
+  that key but does not revoke credentials already issued from it. `getFirestoreAccessToken()` in
+  [auth.js](src/auth.js) reuses an OAuth access token until its refresh threshold. A warm Worker
+  may therefore still reach Firestore after key deletion. In an authorized incident response,
+  contain Worker traffic, disable the service account or remove its Firestore access as appropriate,
+  revoke caller access for both REST and MCP, and replace compromised keys. Allow for propagation;
+  verify containment with separately authorized non-mutating checks before declaring access stopped.
+  See Google's [key-deletion guidance](https://docs.cloud.google.com/iam/docs/keys-create-delete)
+  and [credential-revocation guidance](https://docs.cloud.google.com/iam/docs/keys-disable-enable).
 - **Revoke MCP access after TASK-068 is provisioned:** from a separately authorized, non-public
   operator path using the same `OAUTH_KV` binding, call the provider's
   `listUserGrants(configuredOwnerSubject)` (following pagination) and then
@@ -1639,6 +1644,27 @@ ability to run it were not exercised in checkpoint A (only `secret put` was).
 Accepted limits, stated plainly: the IAM role is not document-scoped, so a stolen service-account
 key can get and update any existing Firestore document in this project, not only
 `users/{TARGET_UID}`; the fixed `TARGET_UID` in the Worker is the application-level boundary.
+
+### Version rollback (owner-authorized operation only)
+
+Before a release, record the active deployment and an explicit reviewed known-good version ID.
+Check that the selected code is compatible with current Firestore records, request/undo records,
+OAuth KV, bindings, configuration and secrets; do not select an arbitrary earlier version.
+From `workers/conversational-bridge`, an authorized operator can run
+`npx wrangler rollback ROLLBACK_VERSION_ID` after replacing that placeholder with the recorded ID.
+Cloudflare creates a deployment sending all traffic to that version; propagation is not instant.
+Confirm the resulting deployment and perform only the separately approved smoke checks.
+Connected resources and persisted data are not rolled back. Rollback can be unavailable when
+versions/resources are no longer compatible. A code rollback does not undo inventory or ledger
+writes; never restore data or rewrite consumption facts automatically. See
+[Cloudflare rollback guidance](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
+and the separately gated [Phase 1 release checklist](../../planning/PROP-041-P1-RELEASE.md).
+No version, secret, permission or data was changed while documenting this procedure.
+
+The following production checklist preserves the original enablement snapshot. Later tool
+releases have their own approval records; they do not retroactively prove every TASK-066 gate.
+The historical Phase-A evidence remains qualified (TASKS.md / REVIEW.md), and current Phase 1/2
+development still requires owner approval before main integration or deployment.
 
 ## Production enablement checklist
 

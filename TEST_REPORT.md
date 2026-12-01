@@ -2410,3 +2410,11 @@ intermediate fixture corrections: mark_in_stock sets full; prepared is a convers
 static: node --check on the new file and git diff --check pass; delta secret/debug/trailing-whitespace scan clean. Existing single style.css :root and light-only invariant unchanged.
 self-review / QA: applicable AI checks pass; Code Health clean, "Would I ship this?" yes. No product bug established and no test.todo finding. Independent review is the next gate.
 untested: production Firestore, live connector/ChatGPT and device rendering; synthetic test-only task, no product behavior change or production access.
+
+## TASK-107 · 2026-12-01
+suite: documentation verification, source identity, independent historical evidence audit.
+result: git diff --check clean; 117 decision pointers pass; docs checker 99 existing warnings (unchanged from 9fbfb92).
+runtime: `git diff --exit-code 9fbfb92 -- . ':(exclude)*.md' ':(exclude)**/*.md'` exits 0; all non-Markdown runtime/tests/configuration are identical. No new product tests or rerun for prose-only changes; source-identical reviewed base gates remain bridge 612/612, npm test 913/913 and ledger 13/13. These are inherited gate results, not fresh runs.
+sources: official Google key deletion/disable guidance and Cloudflare rollback guidance checked 2026-12-01; local getFirestoreAccessToken cache inspected. No operational command executed.
+self-review / AI QA: scope, citations, compatibility/authorization limits and honest evidence qualifications checked; no secrets/debug/runtime changes. Code Health clean; "Would I ship this?" yes for docs. Independent documentation review next.
+untested: live state, bootstrap revocation, secret-delete capability, complete historical production-field parity and original targeted provisioning review remain unproven. No new production access or authorization.

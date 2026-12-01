@@ -1,5 +1,25 @@
 # Review
 
+## TASK-066 checkpoint A — independent Codex historical evidence review, 2026-12-01 — QUALIFIED / UNPROVEN
+
+Fresh read-only Codex session inspected tracked evidence at Phase 2 base `9fbfb92`, historical
+`45ef1d5` and correction `ada6e3e`; coordinator relays findings. No credentials or live services
+accessed, no cloud operation, no fresh production verification. Stored builder attestations record
+dedicated IAM/Worker provisioning, negative auth before reads, 97 inventory / 1 ready-food rows at
+revision 29473, stable version/updateTime and later hashes, zero writes and a limited log check.
+
+Unconditional acceptance is unproven: full returned-field production parity and a targeted
+provisioning-config review artifact were not found. Bootstrap-token revocation, secret deletion
+capability and update-permission sufficiency remain unverified. Historical runbook lacked explicit
+rollback and incorrectly claimed key deletion immediately cuts off Firestore; TASK-107 repairs the
+local documentation but cannot retroactively fill historical evidence gaps. Later releases do not
+prove those original gates. TASK-066 remains blocked for owner-authorized evidence/gates; B is not
+authorized by this review. Named Guardian checks and new production checks were not run.
+
+TASK-065: historical approved (held) is justified by TASK-066's recorded STRICT PASS/integration
+at `7a49a3e` and TASK-065's recorded 68/68 review-fix tests. This is bookkeeping, not a new review,
+release or instruction to rebuild the candidate described by preserved old paragraphs.
+
 ## TASK-104 — fresh independent Codex Standards and STRICT Spec — PASS (held), 2026-12-01
 
 Candidate `ba5b5d231b3c455b5e87814ba0b74d02a882459a`, base `3e7f827`.

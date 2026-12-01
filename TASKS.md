@@ -42,7 +42,7 @@ verification:
     branch; integrate reviewed prototype development branch only, approved (held), never main/deploy.
 
 ### TASK-107 · Bridge operations documentation and historical evidence reconciliation
-status: todo
+status: review
 owner: Codex; fresh independent Codex review
 source: Owner authorized other unblocked work, 2026-12-01; independent TASK-066 evidence audit
 depends-on: Phase 2 development at 9fbfb92; independent historical evidence audit complete
@@ -4548,7 +4548,11 @@ open items (recorded, deliberately NOT fixed):
      ═══════════════════════════════════════════════════════ -->
 
 ### TASK-065 · Conversational Control Bridge v1 — read/write pantry + ready-food via a new authenticated Cloudflare Worker
-status: review
+status: approved
+historical reconciliation (2026-12-01): approved (held), not a new code review or deployment.
+  TASK-066 depends-on records independent STRICT PASS and main integration at 7a49a3e;
+  TASK-065's review-fix test evidence records 68/68. The candidate-stage paragraphs below and
+  D-082's pending-review wording are preserved history, not instructions to rebuild the bridge.
 owner: codex (built by Claude this cycle — Codex was unavailable; confirmed explicitly by the
   human before implementation started, per the AI Dev OS's documented exception. See CHANGELOG.md
   and D-082's implementation addendum for the full builder-identity note.)
@@ -4759,8 +4763,13 @@ merge gate:
      ═══════════════════════════════════════════════════════ -->
 
 ### TASK-066 · Conversational Bridge Production Enablement
-status: in-progress (checkpoint A provisioning + read-only evidence COMPLETE 2026-09-28, awaiting
-  the final Phase-A evidence review; checkpoint B not started, not approved)
+status: blocked
+blocker (historical evidence review, 2026-12-01): checkpoint A observations are documented but
+  unconditional acceptance is unproven. No independently replayable complete production-field
+  parity evidence or targeted provisioning-config review was found; bootstrap-token revocation,
+  secret-delete capability and update-permission sufficiency remain explicitly unverified.
+  TASK-107 corrects local runbook gaps, not these historical/current cloud facts. New live checks
+  and checkpoint B need explicit owner authorization; no production action is authorized here.
 owner: claude (builder, under the same "Codex unavailable" exception as TASK-065); every production
   gate below needs explicit owner approval — no gate is implied by an earlier one.
 source: direct owner briefs 2026-09-28 ("APPROVE TASK-066 PHASE A", then "OWNER INPUTS READY").
