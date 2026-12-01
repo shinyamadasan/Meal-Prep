@@ -5,6 +5,20 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-01 — TASK-106 resumes prototype; Phase 2 complete on separate branch
+
+Owner-authorized Phase 2 development is complete and independently reviewed at prop041-p2
+`9fbfb92`: bridge 612/612, app 913/913, ledger 13/13; TASK-100/101/104 integrated, approved (held).
+This prototype checkout deliberately does not contain unreleased Phase 2 runtime changes. Its old
+task statuses are historical context, not instructions to rebuild FFS or Phase 2 work.
+
+Active assignment TASK-106 from prototype `07e5928`: close re-review 12's deadline-helper,
+expired-staple restock and fractional-transfer findings with class coverage. Approved TASK-102/105
+clock-only fixture repairs are carried for honest local QA; their diffs are four added lines each.
+All production app/shared/worker code remains untouched. No main merge or deployment authorized.
+
+---
+
 ## 2026-11-27 — PROP-041 Phase 1 complete (held); release prepared; Phase 2 prioritised
 
 **Owner decisions:** accepted Phase 1's independent review and QA; prepare a controlled release;
