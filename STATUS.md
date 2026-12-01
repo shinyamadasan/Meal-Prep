@@ -5,6 +5,17 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-01 — TASK-107 complete on Phase 2 branch; prototype verification continues
+
+Separate checkout task-107-bridge-operations-evidence independently passed Codex Standards and
+Spec reviews; integrated docs at prop041-p2 `be50d21`. Runtime remains identical to `9fbfb92`
+(bridge 612, app 913, ledger 13). Runbook credential/rollback claims corrected there; no cloud
+action or live verification. TASK-065 approved-held bookkeeping and TASK-066 qualified/blocked
+evidence live on that development branch. This prototype checkout intentionally retains its older
+Worker/docs base; no unreleased Phase 2 runtime has been copied here. TASK-106 still active.
+
+---
+
 ## 2026-12-01 — TASK-106 resumes prototype; Phase 2 complete on separate branch
 
 Owner-authorized Phase 2 development is complete and independently reviewed at prop041-p2
