@@ -5,6 +5,20 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-01 — Authorized Phase 2 development complete; TASK-106 prototype next
+
+TASK-104 candidate `ba5b5d2` independently passed both fresh Codex review axes. Each reviewer ran
+the four household stories; Spec also passed 22 existing parity/contract checks. Full bridge
+612/612, local app 913/913, ledger 13/13. No product defect/TODO hidden, no production source change
+in TASK-104. TASK-097/098/099/100/101/103/104 are approved (held); reviewed development integration
+continues on prop041-p2. Production release remains subject to owner gates, including the existing
+Phase 1 checklist; no main merge, deployment, production access or paid-service change.
+
+Next: TASK-106 on the separate prototype branch from `07e5928`, closing re-review 12's three
+findings. Do not merge unreleased Phase 2 behavior into the prototype or repeat released FFS tasks.
+
+---
+
 ## 2026-12-01 — TASK-101 approved for development integration; TASK-104 next
 
 Candidate `031a2e7` has the same reviewed tree as `147130d`; metadata-only trailer amendment.

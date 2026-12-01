@@ -7349,7 +7349,7 @@ verification: `node --check`; `npm run test:bridge`; mutation per new guard (eac
   `git diff --check`; restore `feature-evidence/`.
 
 ### TASK-104 · Household scenario suite for chat (test-only)
-status: review
+status: approved
 owner: Claude builder · independent QA/review · Claude (verdict)
 risk: Medium (tests only; no product code)
 source: owner verification rules 2026-11-29 (D-094)
