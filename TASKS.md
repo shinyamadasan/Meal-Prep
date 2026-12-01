@@ -4,6 +4,43 @@
 > Tasks must come from an approved item in `planning/BUILD_QUEUE.md`.
 > One task = one atomic, independently testable unit.
 
+### TASK-106 · UX consolidation prototype — close independent re-review 12 findings
+status: todo
+owner: Codex builder; fresh independent Codex reviewers
+source: Owner autonomous continuation 2026-12-01; prototype AUDIT.md; independent re-review 12
+depends-on: TASK-104 verified and reviewed on Phase 2 development track
+branch: task-106-ux-consolidation-rework from origin/ux-consolidation-prototype at 07e5928
+objective:
+  Resume the existing offline consolidation prototype, preserving completed work, and repair the
+  three outstanding review findings as classes of behavior without changing production code.
+files:
+  - prototypes/ux-consolidation/index.html, selftest.js, selftest-results.json, AUDIT.md
+  - TASKS.md (this task), STATUS.md, REVIEW.md (independent review evidence), CHANGELOG.md, TEST_REPORT.md
+  - tests/tombstone-namespace.spec.js, tests/release-hardening.spec.js (approved TASK-102/105 clock fixes only)
+acceptance:
+  - [ ] Ready-food storage-move helper text follows the effective destination deadline, including
+        inherited printed use-by; never promises extra time when the deadline does not improve.
+  - [ ] Past hard use-by lots, including staples, cannot satisfy availability/restock or merge into
+        purchases. Preserve advisory quality-date behavior, available sibling lots and undo.
+  - [ ] Prepared transfers normalize each transferred amount once for both source deduction and
+        produced quantity; no stock creation/loss around fractional boundaries or multiple sources.
+  - [ ] Extend existing class/table tests for destination clocks, staple stock/date states, fractional
+        quantities/units, multiple sources, zero-rounded amounts and undo; retain prior invariants.
+  - [ ] Four viewport/theme self-test runs pass with no network requests, console errors or horizontal
+        overflow; full local npm test and ledger gate pass; fresh independent review has no must-fixes.
+constraints:
+  - Prototype only; synthetic in-memory data, no production reads/writes, deployment or main merge.
+  - No redesign, new framework/dependency, new ingredient-word lists or automatic synchronization of
+    the prototype with unreleased Phase 2 behavior. Preserve the self-contained offline HTML artifact.
+  - Do not edit production app.js, index.html, style.css, shared/, workers/ or infrastructure.
+  - Preserve prior evidence; only approved clock-fixture repair hunks may change tests outside prototype.
+verification:
+  - Reproduce three review failures before fixes, then extend class coverage and run
+    node prototypes/ux-consolidation/selftest.js prototypes/ux-consolidation/index.html.
+  - Run npm test, npm run test:ledger-contract, changed-JS syntax checks and git diff --check.
+  - Complete SELF_REVIEW.md/AI QA, record exact evidence and independent review, commit/push task
+    branch; integrate reviewed prototype development branch only, approved (held), never main/deploy.
+
 ## Status legend
 
 Owner override (2026-12-01): builder and reviewer roles are provider-independent. Codex may
