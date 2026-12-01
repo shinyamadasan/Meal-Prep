@@ -45,9 +45,10 @@ const WRITE_SECURITY_SCHEMES = [{ type: 'oauth2', scopes: [MCP_WRITE_SCOPE] }];
 // idempotentHint is deliberately false: recordCookedFood() mints a fresh random cookedMealId on
 // every call, so two calls made with two different (sequentially valid) expectedRevision values
 // create two distinct records. Conflict-safety under expectedRevision is not idempotence.
+// Optional consume can use up a pantry lot and write its tombstone: advertise that worst case.
 const WRITE_ANNOTATIONS = {
   readOnlyHint: false,
-  destructiveHint: false,
+  destructiveHint: true,
   idempotentHint: false,
   openWorldHint: false
 };

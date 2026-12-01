@@ -1251,8 +1251,9 @@ record with `before` / `after` / `added`), so nothing is counted twice or lost i
   `quantity`, `unit`, `staple`, `level`. It is built by `add_pantry_item`'s record builder
   (`pantryItems.addPantryItem`, TASK-099 rules, including the prepared shelf lives) with
   `boughtDate` = today and always as a new lot (a lot with carried history is never merged). A
-  printed date is not taken (it belongs to a shop pack, and on the record it would govern the read
-  instead of the carried clock), nor `boughtDate`, `fridgeDaysBeforeFreeze` or `confirmNewLot`.
+  printed date cannot be supplied: the earliest hard use-by among all consumed lots is inherited
+  automatically, in either storage, alongside the carried clock. `boughtDate`,
+  `fridgeDaysBeforeFreeze` and `confirmNewLot` cannot be supplied either.
   Result: `consumed[]` (each line `quantityBefore -> quantityAfter`, `stockLevelBefore ->
   stockLevelAfter`, `removed`, the amount and unit used) and `produced { item, prepared: true,
   carriedFrom }` (`item` is the `add_pantry_item` read-back with its safety and storage history;
@@ -1286,10 +1287,14 @@ record with `before` / `after` / `added`), so nothing is counted twice or lost i
   on any later day, in the fridge or after a freeze and thaw. A raw input last thawed in cold water
   or the microwave passes its `thawMethod` on (usable today only; never refrozen raw:
   `cook_before_refreezing`, also for a freezer `produce`). A fridge lot's own estimate
-  (`shelfLifeDays`) never runs past any input's days left. A new lot that would not read usable is
+  (`shelfLifeDays`) never runs past any input's days left. The earliest input hard use-by is kept
+  in `expiryDate` + `dateMode: 'expiry'` in both fridge and freezer, so passing it still means
+  expired rather than an advisory estimate warning. Best-before dates never become hard use-by
+  dates. A new lot that would not read usable is
   `produce_not_usable` (a defensive last check).
 - **`record_ready_food` + optional `consume`** (same line shape and rules). Without `consume` the
-  tool is unchanged (one `cookedMeals` write, same result). With it, the named lots are used up in
+  tool is unchanged (one `cookedMeals` write, same result). Its `destructiveHint` is true because
+  optional consumption can remove a pantry lot. With it, the named lots are used up in
   the same write as the new batch (`pantry`, `cookedMeals`, and `deletions.pantry` when a lot is used
   up) and the result adds `consumed[]`. Inputs: `expired_input` / `input_not_usable` as above; a
   `check` warning and a frozen raw lot are allowed (cooking from frozen is normal, and frozen meat

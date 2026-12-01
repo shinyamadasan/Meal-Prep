@@ -124,6 +124,81 @@ function storedByName(b, name) {
 const MARINADE = { name: 'Marinated chicken', foodType: 'raw-poultry', storage: 'fridge', prepared: true, quantity: 1, unit: 'kg' };
 const line = (ingredientId, quantity, expectedUnit) => ({ ingredientId, quantity, expectedUnit });
 
+test('convert_stock: every input use-by survives in fridge and freezer, including future reads and atomic undo', async () => {
+  for (const storage of ['fridge', 'freezer']) {
+    // The earliest hard date is deliberately on the second line; best-before is earlier still.
+    const inputs = [
+      lot('later', 'Spinach', { category: 'Vegetable', shelfLifeDays: 5, expiryDate: DAY(3), dateMode: 'expiry' }),
+      lot('earliest', 'Spinach', { category: 'Vegetable', shelfLifeDays: 5, expiryDate: DAY(1), dateMode: 'expiry' }),
+      lot('quality', 'Spinach', { category: 'Vegetable', shelfLifeDays: 5, expiryDate: TODAY, dateMode: 'expiry', printedDateKind: 'best-before' })
+    ];
+    const b = bridge(seed(...inputs));
+    const requestId = nextId('useby');
+    const r = ok(await b.call('convert_stock', { requestId,
+      consume: inputs.map((p) => line(p.id, 1, 'kg')),
+      produce: { name: 'Chopped greens', foodType: 'produce', storage, prepared: true, quantity: 3, unit: 'kg' } }));
+    assert.equal(b.commits(), 1);
+    const made = stored(b, r.produced.item.ingredientId);
+    assert.equal(made.dateMode, 'expiry', storage);
+    assert.equal(made.expiryDate, DAY(1), storage + ': earliest hard date across all inputs');
+    assert.notEqual(made.printedDateKind, 'best-before');
+    assert.equal(r.produced.item.expiryDate, DAY(1), 'readback exposes inherited use-by');
+    for (const d of [0, 1, 2, 4]) {
+      b.setDay(d);
+      const read = ok(await b.raw('get_inventory', {})).items.find((p) => p.ingredientId === made.id).safety;
+      assert.equal(read.usable, d <= 1, storage + ' D+' + d);
+      if (d > 1) assert.equal(read.status, 'expired', storage + ' D+' + d);
+    }
+    // An edit to one member prevents any part of the conversion from being undone.
+    b.setDay(0);
+    const originalName = made.name;
+    made.name = 'Changed greens';
+    await refusedCall(b, 'undo_request', { requestId, undoRequestId: nextId('undo') }, 'changed_since');
+    made.name = originalName;
+    ok(await b.call('undo_request', { requestId, undoRequestId: nextId('undo') }));
+    assert.equal(stored(b, made.id), undefined);
+    for (const input of inputs) {
+      const restored = Object.assign({}, stored(b, input.id));
+      restored.updatedAt = input.updatedAt;
+      assert.deepEqual(restored, input, storage + ': undo restores printed-date fields exactly');
+    }
+  }
+});
+
+test('convert_stock: best-before alone is never promoted to a hard use-by', async () => {
+  const input = lot('quality', 'Spinach', { category: 'Vegetable', shelfLifeDays: 5,
+    expiryDate: DAY(1), dateMode: 'expiry', printedDateKind: 'best-before' });
+  for (const storage of ['fridge', 'freezer']) {
+    const b = bridge(seed(input));
+    const r = ok(await b.call('convert_stock', { consume: [line(input.id, 1, 'kg')],
+      produce: { name: 'Chopped greens', foodType: 'produce', storage, prepared: true } }));
+    const made = stored(b, r.produced.item.ingredientId);
+    assert.ok(made.dateMode !== 'expiry' || made.printedDateKind === 'best-before');
+    assert.notEqual(listInventoryWithSafety([made], DAY(2))[0].safety.status, 'expired');
+  }
+});
+
+test('convert_stock: chicken use-by remains hard alongside the raw clock and a later freeze', async () => {
+  for (const storage of ['fridge', 'freezer']) {
+    const input = lot('chicken', 'Chicken Breast', { expiryDate: TODAY, dateMode: 'expiry' });
+    const b = bridge(seed(input));
+    const r = ok(await b.call('convert_stock', { consume: [line(input.id, 1, 'kg')],
+      produce: Object.assign({}, MARINADE, { storage }) }));
+    const made = stored(b, r.produced.item.ingredientId);
+    assert.equal(made.expiryDate, TODAY);
+    assert.equal(made.fridgeDaysUsed, 0);
+    if (storage === 'fridge') {
+      ok(await b.call('update_pantry_item', { ingredientId: made.id, storage: 'freezer' }));
+      assert.equal(stored(b, made.id).expiryDate, TODAY, 'a subsequent storage change keeps the inherited use-by');
+      assert.equal(stored(b, made.id).dateMode, 'expiry');
+    }
+    b.setDay(1);
+    const safety = ok(await b.raw('get_inventory', {})).items.find((p) => p.ingredientId === made.id).safety;
+    assert.equal(safety.status, 'expired', storage + ': use-by ends before the raw fridge limit');
+    assert.equal(safety.usable, false);
+  }
+});
+
 // ── The basic conversion ─────────────────────────────────────────────────────────────────────
 
 test('convert_stock: consumes each named line and adds one prepared lot in ONE commit; the lot carries the fridge days used', async () => {

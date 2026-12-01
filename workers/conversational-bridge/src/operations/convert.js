@@ -38,9 +38,8 @@ const FoodSafety = globalThis.MealPrepFoodSafety;
 
 export const MAX_CONSUME_LINES = 10;
 // The add_pantry_item fields a produced lot takes. boughtDate (the conversion day), the storage
-// history answers and confirmNewLot are set by the conversion, and a printed date belongs to a
-// shop pack, not a lot made in the kitchen (on a lot it would govern the read instead of the
-// carried clock).
+// history answers and confirmNewLot are set by the conversion. Callers cannot supply a printed
+// date; the earliest input use-by is inherited alongside the carried clock.
 export const PRODUCE_FIELDS = Object.freeze(['name', 'quantity', 'unit', 'storage', 'staple', 'level', 'foodType', 'prepared']);
 const WARNING_STATUSES = ['expired', 'unknown', 'check'];
 
@@ -91,7 +90,7 @@ export function validateConvertArgs(args, today) {
   const extra = Object.keys(produce).filter((key) => !PRODUCE_FIELDS.includes(key));
   if (extra.length) {
     throw new ValidationError('produce.' + extra[0] + ' is not set on a converted lot (its bought date is the conversion day, its ' +
-      'storage history comes from the lots used, and it has no printed date). Allowed: ' + PRODUCE_FIELDS.join(', ') + '.', { field: 'produce.' + extra[0] });
+      'storage history and earliest use-by come from the lots used). Allowed: ' + PRODUCE_FIELDS.join(', ') + '.', { field: 'produce.' + extra[0] });
   }
   if (produce.prepared !== true) {
     throw new ValidationError('produce.prepared must be true: convert_stock makes a prepared-raw lot (marinated, chopped, minced). ' +
@@ -333,6 +332,18 @@ export function convertStock(pantry, deletionsPantry, args, { today, nowMs, rand
         record.shelfLifeDays = Math.min(record.shelfLifeDays, Math.max(0, left) + offset);
       }
     });
+  }
+
+  // A shelf-life estimate only becomes a quality warning when passed. Keep an input's hard
+  // use-by as a hard deadline, in either storage, using the app's existing printed-date fields.
+  // Best-before is advisory and must not become an expiry. Every input was validated above.
+  const useBy = consumed.used.map((u) => u.record)
+    .filter((p) => p.dateMode === 'expiry' && p.printedDateKind !== 'best-before' && isCalendarDay(p.expiryDate))
+    .map((p) => p.expiryDate).sort()[0];
+  if (useBy) {
+    record.expiryDate = useBy;
+    record.dateMode = 'expiry';
+    delete record.printedDateKind;
   }
 
   const item = readBackItem(record, today);

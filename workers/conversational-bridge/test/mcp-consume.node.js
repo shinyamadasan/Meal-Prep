@@ -444,12 +444,12 @@ test('consume_ready_food advertises typed, required, strict input and the exact 
   assert.deepEqual(Object.keys(tool.outputSchema.properties).sort(), ['item', 'ok', 'removed', 'replayed', 'revision']);
 });
 
-test('record_ready_food stays non-destructive while consume_ready_food is destructive (separate annotation constants)', async () => {
+test('record_ready_food and consume_ready_food declare their destructive worst case', async () => {
   const response = await routeRequest(
     mcpRequest(rpcRequest(2, 'tools/list')), testEnv(), { nowSeconds: NOW }, contextWithScope([MCP_SCOPE, MCP_WRITE_SCOPE])
   );
   const tools = (await responseMessage(response)).result.tools;
-  assert.equal(tools.find((t) => t.name === 'record_ready_food').annotations.destructiveHint, false);
+  assert.equal(tools.find((t) => t.name === 'record_ready_food').annotations.destructiveHint, true);
   assert.equal(tools.find((t) => t.name === 'consume_ready_food').annotations.destructiveHint, true);
 });
 

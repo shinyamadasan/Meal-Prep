@@ -1,5 +1,27 @@
 # Review
 
+## TASK-100 — independent Codex review, 2026-12-01 — REWORK
+
+Owner authorizes provider-independent reviewers in fresh sessions. Candidate
+`f9677deaae0d316fac346a4d6d5220f2de1dc273`, base `7805e11`.
+Two fresh Codex sessions inspected Standards and Spec separately; builder context was not inherited.
+This entry relays their reports rather than claiming the coordinator independently authored them.
+
+Standards: no must-fix violations found. Canonical consume/add operations and atomic request writes
+are reused. Independently rerun conversion tests: 19 passed. Full app evidence remained 911 passed,
+2 failed; it was not accepted as a green gate.
+
+Spec: two must-fixes. `convertStock()` drops consumed printed use-by dates, replacing a hard expiry
+with a quality estimate (and no cap for freezer output). Chicken and spinach reproductions become
+usable after the original use-by has passed. Carry the earliest hard deadline, test future days,
+both output storages, multiple inputs and undo. Also `record_ready_food` now optionally consumes
+or removes pantry stock, so its MCP annotation must describe destructive worst-case behavior.
+The independent Spec reviewer reran 19 conversion cases and 590 bridge cases, all passing;
+the missing printed-deadline coverage explains why those passing suites did not detect the defect.
+
+Disposition: REWORK. No approval or deployment. Named Guardian Gauntlet advisors did not run;
+do not claim that gate passed. This review cannot authorize done or production release.
+
 > **Claude writes; Codex reads.** One entry per review cycle.
 > After writing: set the task status in TASKS.md to `approved` or back to `codex`.
 
