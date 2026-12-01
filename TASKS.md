@@ -41,6 +41,40 @@ verification:
   - Complete SELF_REVIEW.md/AI QA, record exact evidence and independent review, commit/push task
     branch; integrate reviewed prototype development branch only, approved (held), never main/deploy.
 
+### TASK-107 · Bridge operations documentation and historical evidence reconciliation
+status: todo
+owner: Codex; fresh independent Codex review
+source: Owner authorized other unblocked work, 2026-12-01; independent TASK-066 evidence audit
+depends-on: TASK-106 prototype review complete; Phase 2 development at 9fbfb92
+branch: task-107-bridge-operations-evidence from prop041-p2
+objective:
+  Correct the current bridge runbook's false immediate-cutoff claim after service-account key
+  deletion, add explicit version rollback guidance, and reconcile historical TASK-065/066 evidence
+  without claiming fresh production verification or approving production actions.
+files:
+  - workers/conversational-bridge/README.md (operations sections only)
+  - TASKS.md (this task and historical TASK-065/066 notes/status), REVIEW.md, STATUS.md
+  - CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [ ] Explain cached short-lived credentials, revocation limitations and authorized emergency
+        containment using current primary Google guidance and local auth implementation.
+  - [ ] Document explicit known-good version rollback, bindings/secrets compatibility and persisted
+        data limitations using official Cloudflare guidance; production actions remain owner-gated.
+  - [ ] Reconcile TASK-065 to historical approved (held) using recorded STRICT PASS/integration;
+        retain TASK-066's missing evidence/security confirmations and unapproved checkpoint B.
+  - [ ] Fresh independent review confirms accurate primary citations, no source/infrastructure
+        changes, no false historical/current PASS and no implied production authorization.
+constraints:
+  - Documentation only. No source, dependencies, secrets, credentials, infrastructure, production
+    access, cloud commands, deployments, main merge or push. No new live verification.
+  - Preserve old evidence as history; qualify limitations. Never retrofit later releases as proof
+    that the original TASK-066 gates were independently met.
+verification:
+  - Check primary sources, local auth cache and source-identical runtime against reviewed base;
+    git diff --check, decision pointers, documentation warning delta, self-review/AI QA.
+  - Record applicable existing app/bridge/ledger gates for unchanged runtime, commit/push task
+    branch and reviewed documentation integration into development only; approved (held).
+
 ## Status legend
 
 `todo` → `codex` → `in-progress` → `review` → `approved` / `rework` → `done`
