@@ -5,6 +5,27 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-01 — Codex recovery: reconcile stale planning checkout with main
+
+Owner authorizes provider-independent builders and fresh independent Codex reviewers; QA,
+evidence and deployment gates remain. Reconciliation branch starts at origin/main `0aaa270`;
+the old `ffs-v1` checkout (`5cd1028`) predates the FFS release. FFS-V1 shipped in PR #6,
+merge `102059e`, documented in the November 26 release entry. TASK-080 remains done.
+
+Independent Codex registry audit confirms TASK-078/079 already passed independent review
+and landed in PR #4 (`e497156`) / PR #5 (`3c82258`); their stale review statuses are repaired
+to done as historical bookkeeping. No new release or production verification is claimed.
+TASK-037 remains unmerged (`7c4785d`): TASK-040 repaired its old test blocker, but the feature
+still needs reconciliation with D-090's later app-feature freeze and fresh QA. Its blocker note
+now distinguishes that scope hold from the historical test failure.
+
+Existing TASK-100 candidate `f9677de` on `t100-build` is preserved for independent review
+against base `7805e11`. Main's codex status lags that candidate's review status. Its recorded
+911-pass/2-fail app gate remains unresolved pending validation of approved TASK-102/105
+test repairs. No main push, merge, production calls or deployment authorized by this recovery.
+
+---
+
 ## 2026-11-27 — PROP-041 Phase 1 complete (held); release prepared; Phase 2 prioritised
 
 **Owner decisions:** accepted Phase 1's independent review and QA; prepare a controlled release;
