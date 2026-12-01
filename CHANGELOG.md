@@ -3097,3 +3097,13 @@ deviations: exact undo means exact business records/history under the existing c
 Self review: SELF_REVIEW.md Code Health checklist passes; canonical validation and result builders are shared by individual tools and batch plans, no duplicated business rules or new stored pantry fields; "Would I ship this?" yes.
 QA: applicable AI checks pass by code trace and verification. One guarded atomic request commit, no preview/refusal writes; untouched records excluded from snapshots; raw-food/thaw rules unchanged; no app/shared/UI/import-export/production changes. Documentation scope is the authorized bridge README and task journals; no new human-device verification applies to this bridge-only change.
 → status set to `review` in TASKS.md; independent review remains required. No commit, push, integration or deployment performed by this builder.
+
+## TASK-104 — done (branch: task-104-household-scenarios)
+changed:
+  - workers/conversational-bridge/test/household-scenarios.node.js (four synthetic household stories through routeRequest and the existing fake Firestore; test-only).
+tests: weekly groceries with apply_changes preview/confirmation, staples and counted lots; same-day chicken freeze, later fridge thaw, prepared-raw conversion, cooking with deduction, partial portions and timed leftover expiry; cold-water same-day/next-day safety and refused refreeze; legacy cooked pantry transfer with cook-date guard; bought-date/storage/type corrections, stock undo, replay and stale revision.
+blockers: none
+deviations: none. No product bug established; no test.todo findings. Global Date and the injected household clock advance together because the canonical consumption writer uses Date for its immutable eaten-at fact.
+Self review: SELF_REVIEW.md Code Health checklist passes; existing router, auth fixture and fake Firestore reused, no product safety implementation copied into the tests. Shared semantic verdicts (status, daysLeft, usability) are compared after every step and both read tools preserve the document/request ledger. Explicit expected counts, history and expiry days provide an independent oracle. "Would I ship this?" yes.
+QA: applicable AI checks pass; full local app 913/913, bridge 612/612, ledger 13/13; syntax, whitespace and delta secret/debug checks clean. Scenario facts satisfy the closed six-field ledger shape with immutable name/recipe/time snapshots and append-only history. No UI/data-flow/schema changes require documentation or device checks; ownership limits respected.
+→ status set to `review` in TASKS.md; independent review required. No commit, push, integration, deployment or production access performed by this builder.

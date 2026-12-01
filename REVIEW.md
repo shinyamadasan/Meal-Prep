@@ -6,6 +6,8 @@ Base `e457bd8`; both fresh independent sessions reviewed `147130ddb501918196418b
 Unpublished commit amended to `031a2e7b1ffe9c9ce66f333da06372716470ecc9` solely to add the QA-required
 Co-Authored-By trailer; `git diff 147130d 031a2e7 --exit-code` is clean (identical reviewed tree).
 Coordinator relays the independent verdicts; no source changes followed review.
+Qualification: earlier planning-only commit `2265785` still lacks that trailer. It is now published;
+history was not rewritten. This remains a procedural deviation, not a code or test-gate failure.
 
 Standards: PASS, no hard-rule violations or actionable smells. Domain operations remain canonical;
 batch folding and undo safety stay in operations/applyChanges.js; wrapper validation, arguments,
