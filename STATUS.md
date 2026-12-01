@@ -5,6 +5,16 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-01 — TASK-101 approved for development integration; TASK-104 next
+
+Candidate `031a2e7` has the same reviewed tree as `147130d`; metadata-only trailer amendment.
+Fresh independent Codex Standards PASS (41 focused cases), STRICT Spec PASS (73 focused cases).
+Full bridge 608/608, local app 913/913, ledger 13/13; self-review/AI QA pass. TASK-101 approved
+(held), integration into prop041-p2 authorized. No main or production changes. Next: TASK-104
+household scenarios, then the separate UX prototype rework. No new source change after review.
+
+---
+
 ## 2026-12-01 — Owner accepted TASK-100; Phase 2 continuation authorized
 
 Owner accepted TASK-100 and its independent review, and explicitly approved development
