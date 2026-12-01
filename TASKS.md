@@ -42,7 +42,7 @@ verification:
     branch; integrate reviewed prototype development branch only, approved (held), never main/deploy.
 
 ### TASK-107 · Bridge operations documentation and historical evidence reconciliation
-status: review
+status: approved
 owner: Codex; fresh independent Codex review
 source: Owner authorized other unblocked work, 2026-12-01; independent TASK-066 evidence audit
 depends-on: Phase 2 development at 9fbfb92; independent historical evidence audit complete
@@ -66,7 +66,7 @@ acceptance:
         changes, no false historical/current PASS and no implied production authorization.
 constraints:
   - Documentation only. No source, dependencies, secrets, credentials, infrastructure, production
-    access, cloud commands, deployments, main merge or push. No new live verification.
+    access, cloud commands, deployments, or merge/push to main. No new live verification.
   - Preserve old evidence as history; qualify limitations. Never retrofit later releases as proof
     that the original TASK-066 gates were independently met.
 verification:

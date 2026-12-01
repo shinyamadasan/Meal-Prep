@@ -5,6 +5,17 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-01 — TASK-107 independently approved; authorized docs follow-up complete
+
+Fresh independent Codex Standards and Spec PASS on `38f201b`, no must-fixes. Minor task wording
+clarified to allow task-branch publication while forbidding main push. All runtime/config/tests
+remain identical to reviewed Phase 2 `9fbfb92`, whose gates are bridge 612, app 913 and ledger 13.
+Runbook now correctly qualifies cached credentials and rollback/data limits. TASK-065 historically
+approved (held); TASK-066 blocked for genuine unproven evidence/owner production gates. No cloud
+actions or new production verification. TASK-106 prototype continues on its separate branch.
+
+---
+
 ## 2026-12-01 — TASK-107 local runbook repair; historical enablement remains qualified
 
 On task-107-bridge-operations-evidence from reviewed Phase 2 `9fbfb92`. Corrected cached-token
