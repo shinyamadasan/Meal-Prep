@@ -5,6 +5,20 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-01 — Authorized development complete; release and historical evidence held
+
+Phase 2 TASK-100/101/104 and docs TASK-107 independently approved and integrated here; runtime
+unchanged since reviewed `9fbfb92` (bridge 612, app 913, ledger 13). Prototype TASK-106 independently
+approved and integrated separately at ux-consolidation-prototype `c19a6ef` (304 serialized PASS,
+app 905, ledger 13); no cross-branch runtime synchronization. No unblocked authorized build remains.
+
+Remaining holds: owner production release/main integration and live acceptance; TASK-066's
+qualified historical evidence/security confirmations; TASK-037 feature freeze/revalidation and
+TASK-084 explicit deferral. Named Guardian and physical-device/production checks remain unclaimed.
+Main, infrastructure, secrets, production inventory and ChronaSense facts were not modified.
+
+---
+
 ## 2026-12-01 — TASK-107 independently approved; authorized docs follow-up complete
 
 Fresh independent Codex Standards and Spec PASS on `38f201b`, no must-fixes. Minor task wording

@@ -36,9 +36,9 @@ Autonomous Execution": thaw, classification, verification and boundary rules →
 
 ## Status
 
-in-progress — TASK-097/098/099/100/103 `approved` (held, integrated into `prop041-p2`);
-TASK-101/104 `approved` for development integration. Phase 2 task execution is complete, release
-held; next is the separately authorized TASK-106 prototype. TASK-102/105 approved fixture repairs are included
+complete (development; release held) — TASK-097/098/099/100/103 `approved` (held, integrated into `prop041-p2`);
+TASK-101/104 also `approved` and integrated. TASK-106 prototype is independently approved on its
+separate development branch; TASK-107 documentation is approved and integrated here. TASK-102/105 approved fixture repairs are included
 on the development track. Owner continuation (2026-12-01) authorizes planning, implementation,
 independent Codex review and development integration across remaining Phase 2, followed by the
 separate UX consolidation prototype and other unblocked authorized work. Main/deployment holds
