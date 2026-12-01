@@ -6,6 +6,12 @@
 
 ## Status legend
 
+Owner override (2026-12-01): builder and reviewer roles are provider-independent. Codex may
+build and a fresh independent Codex session may review; a Claude routing label is not a blocker.
+Preserve separate review, QA, evidence and deployment approval gates. Reconcile against current
+main and existing candidates before starting work; never repeat released tasks. This assignment
+authorizes registry reconciliation and continuing eligible work, not a production release.
+
 `todo` → `codex` → `in-progress` → `review` → `approved` / `rework` → `done`
 `blocked` = Codex hit an ambiguity; Claude must resolve before work continues. Under Sprint
 Execution Mode (a group header marked `Risk: Low/Medium · Execution: Chained` — see
@@ -2142,6 +2148,7 @@ test steps:
 ### TASK-037 · Make "mark cooked" reachable from the recipe card and dashboard
 status: blocked
 blocker:
+  - 2026-12-01 reconciliation: the test regression below was repaired by TASK-040, as already recorded under TASK-041. This feature remains unmerged (candidate 7c4785d); current main lacks the card action. Hold for reconciliation with the later D-090 app-feature freeze and fresh implementation/QA against current architecture. The historical failure is not a current test verdict.
   - auto: build stopped -- TASK-037 build reached REVIEW (1 of 1 tracked task(s)) after 352s, pushed to task-037. -> auto-review: Review passed, but auto-merge BLOCKED: npm test failed on task-037 (exit 1). Main was not changed.
 source: live UX customer-journey audit this session, Tier 1 finding #3 — approved directly by the
   human in conversation (not yet a numbered BQ item)
@@ -7529,7 +7536,7 @@ merge/deployment gate:
   begin after the closeout commit is pushed and main/origin are synchronized.
 
 ### TASK-078 · Reliability Recovery V1 — Phase 1 import and backup repairs
-status: review
+status: done
 owner: codex
 source: Explicit owner assignment, 2026-11-06; audit F5/F6/F7
 depends-on: none
@@ -7619,7 +7626,7 @@ verification addendum:
 
 
 ### TASK-079 · Home Favorites and Air Fryer cooking method
-status: review
+status: done
 owner: codex (explicit owner implementation assignment, 2026-11-06)
 source: Owner request: exactly two small feature improvements
 objective:
