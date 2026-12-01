@@ -1,5 +1,25 @@
 # Review
 
+## TASK-100 — fresh independent Codex re-review, 2026-12-01 — PASS (held)
+
+Reviewed candidate `11085f613f78cca254f4616f3500cf86083e2c89`, base `7805e11`.
+A fresh Codex session independently inspected the complete task diff and prior must-fixes;
+the coordinator relays this verdict. No remaining must-fix findings. Earliest input hard use-by
+survives both conversion storages and later freezing; best-before stays advisory. The ready-food
+tool now advertises destructive worst-case consumption. Canonical guarded writes, revision/replay
+checks and whole-operation undo are preserved. The small tool-description finding was corrected.
+
+Independent verification: conversion suite 22/22 and whitespace check pass. Coordinator/builder
+verification: full bridge 593/593, local app 913/913, ledger 13/13. Approved TASK-102/105 fixture
+repairs are included on this task branch; historical failures are preserved in TEST_REPORT.md.
+Standards axis: no must-fixes. Spec axis: both original must-fixes resolved. No new source change
+after the reviewed candidate; subsequent changes are review, status and evidence records only.
+
+Named Guardian advisors did not run (NOT PASSED); real devices and production unverified.
+Status: approved, held for owner integration/release gates; never done. No main merge or push,
+deployment or production data access. TASK-101 still requires integration of this reviewed task
+into its specified dependency branch before implementation.
+
 ## TASK-100 — independent Codex review, 2026-12-01 — REWORK
 
 Owner authorizes provider-independent reviewers in fresh sessions. Candidate

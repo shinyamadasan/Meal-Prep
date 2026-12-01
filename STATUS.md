@@ -5,6 +5,24 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-01 — TASK-100 Codex rework independently approved, held
+
+Branch `task-100-codex-rework`, reviewed source candidate `11085f6` (base `7805e11`).
+Recovered existing work rather than rebuilding. Two independent review findings fixed:
+conversion retains hard use-by dates, and optional ready-food consumption advertises destructive
+behavior. A fresh Codex re-review PASS has no remaining must-fixes; conversion tests 22/22.
+Final full bridge 593/593; local app 913/913; ledger 13/13; decision pointers 117 pass;
+docs checker 99 warnings, identical to original candidate. Approved TASK-102/105 test-clock
+repairs included; failed baseline and first-run evidence retained in TEST_REPORT.md.
+
+TASK-100 is approved (held), not done. Main and production unchanged. TASK-101 remains todo
+until TASK-100 is integrated into its required `prop041-p2` base; TASK-104 follows TASK-101.
+TASK-037 retains the D-090 scope/revalidation hold, not the repaired historical test blocker.
+The reconciliation commit also exists separately on `reconcile-codex-workflow` from current main.
+Named Guardian advisors and production/device verification are not claimed as passed.
+
+---
+
 ## 2026-12-01 — Codex recovery: reconcile stale planning checkout with main
 
 Owner authorizes provider-independent builders and fresh independent Codex reviewers; QA,

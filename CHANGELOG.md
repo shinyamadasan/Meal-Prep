@@ -3072,3 +3072,15 @@ started fresh). Base `origin/prop041-p2` `7805e11` (TASK-099 and TASK-103 merged
   lots for the clock; `storage-history.node.js` property tests build a cooked lot with `addLot()`,
   checked field for field against the earlier `addPantryItem` (40 cases, 0 mismatches).
 → TASK-100 `status: review`
+
+## TASK-100 — review rework (branch: task-100-codex-rework)
+changed:
+  - workers/conversational-bridge/src/operations/convert.js (`convertStock` preserves the earliest hard use-by from every consumed lot in existing `expiryDate` / `dateMode` fields, for fridge and freezer output; best-before stays advisory).
+  - workers/conversational-bridge/src/mcp.js (`WRITE_ANNOTATIONS` declares the destructive worst case of `record_ready_food` optional pantry consumption).
+  - workers/conversational-bridge/test/mcp-convert.node.js (future-day use-by, multiple inputs, whole undo/refusal, raw chicken and subsequent freeze regressions); test/mcp-consume.node.js and test/mcp.node.js (annotation assertions); bridge README (inherited deadline and annotation behavior).
+tests: regression-first targeted run reproduced both must-fix findings; final results in TEST_REPORT.md.
+blockers: none
+deviations: none; existing stored date fields and request atomicity reused, no shared/app change.
+Self review: SELF_REVIEW.md Code Health checklist passes; smallest scoped change, existing calendar validation and readback reused; "Would I ship this?" yes.
+QA: applicable AI checks pass by diff/code trace and verification; input validation precedes the single request commit, earliest hard date readback persists through later storage change, undo restores original dates whole. No UI, schema, secrets, app persistence or architecture change; documentation ownership limits respected.
+→ TASK-100 remains `status: review`; independent review required, no merge or deployment.

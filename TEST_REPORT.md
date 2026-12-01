@@ -2369,3 +2369,21 @@ app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the 
 ledger: `npm run test:ledger-contract` 13 passed.
 untested: production Firestore, live ChatGPT, wrangler dry run, the app's display of a lot carrying
   `fridgeDaysUsed` from a conversion (read through the shared module in the bridge tests only).
+
+## TASK-100 · 2026-12-01 · review rework
+regression-first: `node --test workers/conversational-bridge/test/mcp-convert.node.js workers/conversational-bridge/test/mcp-consume.node.js`
+  before fixes: 46 passed, 2 failed. Inherited hard use-by absent; record_ready_food destructiveHint false.
+  after fixes: 48 passed, 0 failed. Additional focused Chicken Breast/date regressions: 3 passed, 0 failed.
+  Initial invocation could not resolve bridge dependencies; `npm ci --prefix workers/conversational-bridge --ignore-scripts` restored the lockfile dependencies before the regression run.
+coverage: every consumed input considered, earliest hard use-by survives fridge/freezer conversion;
+  get_inventory D+0/D+1 usable and D+2/D+4 expired; advisory best-before never promoted;
+  Chicken Breast hard date ends before raw clock, later update_pantry_item freeze retains date;
+  changed_since refuses whole undo, successful undo restores all original printed-date fields.
+bridge: first full run 591 passed, 1 failed (old record_ready_food metadata expectation in test/mcp.node.js);
+  expectation updated, standalone file 10 passed, 0 failed.
+  Final `npm run test:bridge`: 593 passed, 0 failed, 0 skipped (62.6 seconds).
+app (parent verification): `npm test -- --reporter=line` 913 passed, 0 failed.
+ledger (parent verification): `npm run test:ledger-contract` 13 passed, 0 failed.
+static: node --check on changed JS files and git diff --check pass.
+self-review / QA: applicable AI checks pass; Code Health clean, "Would I ship this?" yes.
+untested: production Firestore, live ChatGPT; no UI change or deployment in this rework.
