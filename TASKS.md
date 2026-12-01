@@ -7203,7 +7203,7 @@ verification: `node --check` on changed files and `npm run test:bridge` before e
   `npm test`, `npm run test:ledger-contract`, `git diff --check`; CHANGELOG/TEST_REPORT.
 
 ### TASK-101 · PROP-041 P2-6 Several routine updates in one request (`apply_changes`)
-status: todo
+status: codex
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (batch writes; bulk removal confirmation)
 source: BQ-034 / PROP-041 P2-6; owner decision 6 (2026-11-26)
@@ -7213,6 +7213,9 @@ files: `src/operations/*.js`; `src/mcp.js`; Worker tests; README.md; CHANGELOG.m
   TASKS.md status.
 objective: A whole grocery haul or a round of kitchen updates goes through as one atomic, undoable
   request, and removing several items needs an explicit confirmation.
+  owner continuation (2026-12-01): TASK-100 accepted and integrated into prop041-p2 at e457bd8.
+    Codex builds and fresh independent Codex sessions review. Continue authorized Phase 2 tasks
+    and integrate reviewed changes into prop041-p2; no main merge or deployment.
 acceptance:
   - [ ] New write tool `apply_changes({ requestId, expectedRevision, operations: [1..10], dryRun?,
         confirmToken? })`; each operation is `{ tool, args }` for one of: add_pantry_item, add_stock,
