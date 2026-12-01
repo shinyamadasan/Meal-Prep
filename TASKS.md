@@ -45,7 +45,7 @@ verification:
 status: todo
 owner: Codex; fresh independent Codex review
 source: Owner authorized other unblocked work, 2026-12-01; independent TASK-066 evidence audit
-depends-on: TASK-106 prototype review complete; Phase 2 development at 9fbfb92
+depends-on: Phase 2 development at 9fbfb92; independent historical evidence audit complete
 branch: task-107-bridge-operations-evidence from prop041-p2
 objective:
   Correct the current bridge runbook's false immediate-cutoff claim after service-account key
