@@ -814,7 +814,7 @@ or supplied use-by.
   each source deduction is normalized independently. The declared yield is not a unit conversion
   or a claim that dissimilar source quantities sum to the output. Zero-rounded inputs reject the
   whole save without stock changes, and Undo restores all source records.
-- Jobs 74–76 add 14 Ready storage/date-cap cases, 108 staple level/date cases and 44 transfer cases
+- Jobs 74–76 add 14 Ready storage/date-cap cases, 54 staple level/date cases and 44 transfer cases
   covering fraction boundaries, four source units, mixed-unit multiple sources, declared yield,
   zero-rounded saves and Undo. Existing midnight, source-date inheritance and rendering invariants
   remain enabled. No Phase 2 runtime code or new ingredient lists were imported.

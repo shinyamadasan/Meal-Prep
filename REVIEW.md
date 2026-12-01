@@ -1,5 +1,29 @@
 # Review
 
+## TASK-106 — fresh independent Codex Standards and STRICT Spec — PASS (held), 2026-12-01
+
+Candidate `dd3893f4e3194cf993404db03cfb115b94cc03cc`, base `07e5928`.
+Two fresh independent Codex sessions returned PASS; coordinator relays reports. No behavioral
+must-fixes. The earlier builder's account limit did not prevent these fresh review sessions.
+
+Standards: no hard-rule violations or actionable code-health issues. Runtime remains inside the
+offline prototype; other changes are authorized task/evidence docs and two four-line clock fixes.
+Existing helpers, in-memory shapes and Undo reused; source validation and escaping retained;
+actual midnight timers and prior invariants unchanged. Independently checked syntax, inline-script
+compilation, whitespace and the complete four-configuration serialized report.
+
+Spec: independent Chromium checks passed 30 destination deadline scenarios, 54 staple date/level
+combinations plus zero-amount rejection, and 44 fractional/unit/source/yield/Undo cases. The fixed
+0.125 kg case conserves stock; explicit multi-source yield remains user-defined. No page errors.
+Evidence count corrected from 108 to 54 staple cases per configuration (2 x 3 x 3 x 3); no runtime
+or harness change followed review, only that count and review/status records.
+
+Retained canonical report: 304 PASS jobs, all error/network/overflow/contrast/tap-violation arrays
+empty. Matrix process exit code could not be recovered after builder failure; this limitation is
+explicitly preserved. Coordinator app 905/905 and ledger 13/13 pass. Real devices, production and
+named Guardian checks were not run / NOT PASSED. Approved (held) for prototype development
+integration only; no main merge, production redesign approval or deployment.
+
 > **Claude writes; Codex reads.** One entry per review cycle.
 > After writing: set the task status in TASKS.md to `approved` or back to `codex`.
 
