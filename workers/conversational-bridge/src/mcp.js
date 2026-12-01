@@ -918,7 +918,7 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         'expectedUnit }, one line per lot; each follows consume_stock\'s rules exactly (units, staples, presence_only, ' +
         'insufficient_stock; a lot used up is removed). produce is the new lot: name, foodType (required; never "cooked"), ' +
         'storage (fridge or freezer, required), prepared: true, and optional quantity, unit, staple, level. Its bought date is ' +
-        'today; it has no printed date. All or nothing: any refusal changes nothing and the requestId stays unspent. ' +
+        'today; callers cannot set a printed date, and the earliest input use-by is inherited. All or nothing: any refusal changes nothing and the requestId stays unspent. ' +
         'Food safety (D-094): the new lot is never safer than what it was made from. It keeps the strictest fridge safety ' +
         'limit of its own type and every lot used, and it carries their fridge time: the most fridge days any raw input has ' +
         'used still count (preparing never restarts a clock). A lot with raw meat, poultry or fish in it must be typed ' +

@@ -117,7 +117,7 @@ test('tools/list exposes exactly fourteen tools total — two read, twelve write
   assert.deepEqual(recordReadyFood._meta.securitySchemes, [{ type: 'oauth2', scopes: ['mealprep:write'] }]);
   assert.deepEqual(recordReadyFood.annotations, {
     readOnlyHint: false,
-    destructiveHint: false,
+    destructiveHint: true,
     idempotentHint: false,
     openWorldHint: false
   });
