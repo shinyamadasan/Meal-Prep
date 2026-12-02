@@ -3128,3 +3128,16 @@ blockers: stale app save loses newer chat stock/history; app/bridge ground-meat 
 deviations: none. No production source/features, main merge, upload/deploy, inventory mutation, IAM/secrets/billing change. Historical TASK-066 evidence is qualified, not an unrelated redo requirement.
 self-review: Code Health passes for preparation artifacts, current runtime is not shippable. AI QA honestly records failed release gates; independent preparation review next, not release approval.
 → TASK-108 status blocked; owner repair-scope decision required, Spark and all release holds preserved.
+
+## TASK-109 — R1 repair ready for independent review (branch: task-109-concurrent-pantry-sync)
+changed:
+  - app.js (`pantryCloudBaseline`, `mergePantryCopies`, `mergePantryDeletions`, `saveToFirestore`, `loadUserData`, `setupRealtimeListeners`; 172 added / 19 removed lines).
+  - tests/concurrent-pantry-save.spec.js (351 lines; 28 real save/load/transaction/realtime boundary regressions, synthetic SDK only).
+  - docs/ARCHITECTURE.md and docs/DECISIONS.md (bounded sync flow and D-095 conflict/recovery policy).
+  - Pantry now merges against confirmed account-scoped read content instead of choosing whole records by local precedence or timestamps. Coupled stock/classification/date/history fields stay together; disjoint metadata merges. Ambiguous changes stop visibly with both copies retained. Existing export/edit/import flows permit explicit comparison and recovery.
+  - Transactions reread every attempt, preserve in-flight edits/deletions, retain explicit and timestamp-only restores, and cannot regress a newer accepted version. Sign-in/realtime cannot bypass reconciliation or apply a previous account's result. Stock/history keeps its coherent timestamp; bridge undo still checks the entire record.
+tests: focused 28/28; complete npm test 948 passed / 1 genuine TASK-110 R2 gate failed; ledger 13/13. Original R1 assertion passes unchanged. No failure waived or marked expected in test code.
+blockers: no remaining R1 failure; independent R1 review pending. Combined release remains NO-GO for R2 and existing production readiness gates.
+deviations: none. Owner's bounded D-090 exception only; no production call, main/deploy push, paid service, schema/ledger change, word-list addition or Phase 3/UX work. Bridge suite/dry-run reserved for integrated TASK-110 candidate because its runtime is unchanged here.
+self-review: SELF_REVIEW Code Health passes; "Would I ship this?" yes for the bounded R1 repair subject to fresh review, no for the combined runtime while R2 remains. Applicable R1 AI QA passes; overall release QA is not green. No new handlers/DOM/CSS/persisted fields; persistence guard, normalization, namespaces and MASS_DELETE_GUARD remain intact. Syntax/whitespace clean; only known test-generated screenshots restored.
+→ TASK-109 status set to `review`; no commit/push by builder, fresh independent review and integrated verification remain required.

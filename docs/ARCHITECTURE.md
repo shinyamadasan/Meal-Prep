@@ -40,7 +40,21 @@ Desktop is unchanged.
 - **Write:** `saveData()` → `saveToLocalStorage()` **always** + `saveToFirestore()` when signed-in & online.
   This dual-write is the offline-first core — see [DECISIONS.md](DECISIONS.md) D-003.
 - **Firestore write** uses `runTransaction` with an optimistic-concurrency `version` field; on
-  conflict it **union-merges by ID** so no device loses data (D-004).
+  conflict it **union-merges by ID** (D-004). Pantry uses a read-baseline three-way merge on
+  every transaction attempt, including unchanged root versions (TASK-109, D-095).
+- **Pantry concurrency:** `pantryCloudBaseline` holds the last confirmed rows and pantry deletion
+  bucket for the current account in memory only. `mergePantryCopies()` preserves additions and
+  reconciles edits relative to that read. Quantity, level/staple tracking, identity/classification,
+  dates, storage and thaw history form one coupled group; other record fields merge independently.
+  Competing changes in one group, or different duplicate records without a baseline after restart,
+  stop sync visibly and retain local/cloud copies. `updatedAt` never chooses between different
+  pantry content; the chosen stock/history source retains its timestamp (`historyAt` contract).
+  `mergePantryDeletions()` retains D-020 ordering and confirmed explicit marker clears; timestamp-only
+  restores survive identical older duplicates. Ambiguous restore races stop visibly.
+  `loadUserData()` preflights pantry before replacement; realtime uses the same policy and preserves
+  pending additions/deletions. Transaction completion replays edits made during its await and cannot
+  regress a newer accepted version. Baselines, reads, writes and listeners are account-scoped.
+  Existing consumption canonicalization, deletion namespaces and `MASS_DELETE_GUARD` remain in force.
 - **Read on load:** `loadFromLocalStorage()` first; `loadUserData()` pulls Firestore when signed in.
   Real-time `onSnapshot` listener applies remote changes live across devices/tabs.
 - **Always after loading recipes:** call `patchMissingNutrition(AppState.recipes)` — old saved

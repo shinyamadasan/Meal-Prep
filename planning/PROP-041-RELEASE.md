@@ -132,6 +132,9 @@ create-permission test. Full undo and consumption flows remain synthetic until o
 
 1. **Before new history-bearing writes:** if private before/after evidence proves no user-document
    mutation, a separately approved app/Worker rollback to captured compatible artifacts is possible.
+   "Captured" alone does not mean safe: an artifact that reintroduces R1 or R2 is ineligible,
+   even before a new Phase 2 write. Keep the repaired sync/safety reader as the minimum app baseline;
+   capture the old production artifact for evidence without blessing it as a rollback target.
    No automatic data restore. Keep the deployment window quiescent and do not declare acceptance
    until exact bytes, 15-tool discovery and read-only smoke pass.
 2. **After any new-history writes:** prefer containment and the new history-aware app reader.

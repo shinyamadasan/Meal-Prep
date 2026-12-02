@@ -3825,3 +3825,51 @@ conservatively"):
   undo that would put a thawed lot back in the freezer after fridge days have passed since the thaw is
   refused; a raw lot whose last thaw was `cold-water` or `microwave` is never thawed again raw, even if
   the app refroze it.
+
+## D-095 — Pantry concurrency uses confirmed read baselines, never whole-record timestamp winners
+
+Date: 2026-12-02 · Status: Active for TASK-109 development candidate; production remains held.
+Owner authority: bounded D-090 exception for release blocker R1 only.
+
+Context: `mergeCloudConflict()` preferred the whole local pantry record when a transaction read
+newer chat stock/thaw state. An unrelated app save could restore consumed quantity and erase thaw
+history. Whole-record timestamp precedence would still discard legitimate concurrent edits to
+different fields. Realtime replacement and cached sign-in LWW could bypass a transaction-only fix.
+
+Decision: Pantry alone uses `mergePantryCopies()` against the last actual account-scoped cloud read
+(`pantryCloudBaseline`). Stock quantity, tracking level/staple, identity/classification, shelf/printed
+dates, storage and history fields form one group. Every other field is its own group. If one side
+matches the baseline, use the changed side; identical changes dedupe; disjoint groups merge. Different
+changes within a group fail closed with the existing visible error path. There is no automatic winner
+for different duplicate lots without a baseline, including after an offline restart. Timestamp-only
+differences do not conflict. No persisted field, collection or migration was introduced.
+
+The selected stock/history source retains `updatedAt` so merging other metadata cannot invalidate
+accepted `historyAt`. D-020 tombstones retain their strict item-newer-than-marker rule, including
+timestamp-only restores of identical content. A confirmed explicit marker clear on either side is
+retained, preserving import/restore intent; an ambiguous restore with competing stock/history fails
+visibly. Root-version equality does not bypass pantry reads or deletion reconciliation. Transaction
+attempts use detached snapshots, reread cloud every retry, and never mutate live state speculatively.
+Completion replays pending local edits against the submitted snapshot; conflicting late edits remain
+local and retain the previous baseline for retry. Older completions cannot regress accepted versions.
+Sign-in and realtime use this same policy before replacement; old-account reads/listeners/completions
+cannot apply pantry to another account. Local persistence retains successful reconciliation.
+
+Trade-off/recovery: an old cache has no durable edit baseline. Legitimate ambiguous offline changes
+require comparison rather than an invented timestamp winner. The error tells the user to export a
+backup, compare the named lot on the other device, make both copies agree and retry. Existing pantry
+editing resolves ordinary quantity differences; existing export/import can retain and reconcile
+complete history-bearing records when those fields need comparison. The regression suite proves
+ordinary cached sign-in/additions, same-session offline edits and explicit comparison/edit recovery.
+No conflict automatically deletes either side, creates a new inventory identity or rewrites safety
+history to manufacture agreement.
+
+Scope: pantry supersedes the whole-record precedence parts of D-004 and the sign-in LWW policy only.
+Recipes, cooked meals and unrelated fields keep their existing merge contracts. Immutable
+`mealConsumptions`, full-record bridge undo checks, deletion namespaces, `MASS_DELETE_GUARD`,
+read-before-write and `saveData()` dual persistence remain in force. A merged app notes edit still
+causes bridge undo's full-record comparison to refuse overwriting it.
+
+Verification: `tests/concurrent-pantry-save.spec.js` exercises real save/load/transaction/realtime
+boundaries with synthetic SDK mocks and literal expectations; the original R1 release assertion is
+unchanged. R2 is a separate outstanding release gate until TASK-110 is verified and reviewed.
