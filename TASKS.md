@@ -75,6 +75,41 @@ verification:
   - Record applicable existing app/bridge/ledger gates for unchanged runtime, commit/push task
     branch and reviewed documentation integration into development only; approved (held).
 
+### TASK-108 · PROP-041 combined release readiness (preparation only)
+status: codex
+owner: Codex preparation; fresh independent Codex review
+source: Owner release-readiness assignment, 2026-12-02
+branch: task-108-combined-release-readiness from prop041-p2 at d500510
+objective:
+  Assess Phase 1/2 combined versus separate release, consolidate all current prerequisites and
+  owner actions, prepare compatibility/rollback/read-only production smoke evidence, and separate
+  genuine current gates from incomplete historical TASK-066 evidence.
+files:
+  - planning/PROP-041-RELEASE.md, planning/PROP-041-RELEASE-SOURCES.md
+  - planning/PROP-041-P1-RELEASE.md (superseded guidance only)
+  - tests/release-readiness.spec.js, tools/release-readiness-smoke.mjs (local/mock and future read-only checks)
+  - TASKS.md (this task/release holds), PLAN.md, STATUS.md, REVIEW.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [ ] Evidence-based combined/separate recommendation, precise immutable candidate/runtime manifest,
+        mixed-version/rollback compatibility and any genuine blockers recorded honestly.
+  - [ ] One consolidated checklist covers approvals, authenticated operator access, minimal permissions,
+        REST decision, timezone, backup, current-state verification, staged rollout, no-write smoke and rollback.
+  - [ ] Spark remains mandatory; no paid services/TTL/billing change. Request retention/quotas explicit.
+  - [ ] Historical TASK-066 gaps classified against current release requirements without unrelated redo.
+  - [ ] UX prototype retained separately for owner usability review; no redesign/Phase 3/features added.
+  - [ ] Local compatibility and smoke-harness tests, required local regression/ledger gates, static checks
+        and independent review pass or genuine failures are documented as blockers.
+constraints:
+  - Preparation only. No main merge/push, deploy/version upload, IAM/secret/account/billing changes,
+    production inventory mutation or authenticated production calls. Never run production-writing tests.
+  - No feature/domain implementation changes; a compatibility defect is a release finding, not a silent fix.
+  - Synthetic local data only; secrets never logged, persisted or requested in chat. No new paid dependency.
+verification:
+  - Local synthetic current/candidate compatibility, persistence/safety/ledger and mocked GET-only smoke;
+    complete npm test, bridge and ledger gates, syntax/whitespace, decision/doc checks, offline Worker dry-run.
+  - Record evidence with stable anchors and primary sources; fresh independent review; commit/push
+    preparation branch only, status review/approved (held), never done or release approval.
+
 ## Status legend
 
 Owner override (2026-12-01): builder and reviewer roles are provider-independent. Codex may
