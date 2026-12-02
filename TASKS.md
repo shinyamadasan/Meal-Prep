@@ -1,7 +1,27 @@
 # Tasks
 
+**Release freeze:** The approved app is published through PR7. No queued feature, UX, Phase3
+or MCP development resumes automatically. Reopen development only for demonstrated safety,
+data-integrity or essential-usability issues. Remaining TASK-115 work is verification/evidence.
+
+### TASK-116 · Align production verification with the approved navigation
+status: approved
+owner: Codex test maintainer; separate independent reviewer
+source: Approved release verification; test-only maintenance, app functionality remains frozen
+objective: Repair obsolete production smoke navigation through the approved Cook area while
+  preserving every domain/safety assertion. Do not change working production functionality.
+files: Existing PROD_SPECS tests; release evidence only
+acceptance:
+  - [x] Old hidden top-level navigation assumption reproduced; original CI outcome retained.
+  - [x] Test helpers use actual visible controls, maintain domain assertions and mandatory expiry.
+  - [x] Complete production suite155PASS/4existing notification skips; independent review PASS.
+        Hosted confirmation of the corrected test tree is the remaining TASK-115 CI step.
+constraints: No runtime/workflow changes, no skipped tests, no authenticated inventory writes,
+  no paid services or MCP work. User approval covers release verification; no new feature work.
+verification: Actual live app, fresh isolated signed-out contexts; complete production suite.
+
 ### TASK-115 · Publish the verified app-only release after owner approval
-status: blocked
+status: codex
 owner: Owner release approval; Codex executes and verifies afterward
 source: FINAL BUILD DAY; app-only independent release; production approval remains mandatory
 objective: Publish the verified Home/Cook/Kitchen/Shop app without deploying MCP or changing
@@ -9,11 +29,14 @@ objective: Publish the verified Home/Cook/Kitchen/Shop app without deploying MCP
 files: release/final-build-day-app; nine assets in planning/FINAL-BUILD-DAY-APP-MANIFEST.json;
   private canonical backup, release evidence and app-only rollback manifest
 acceptance:
-  - [ ] Owner closes Meal Prep tabs/PWAs on all devices and explicitly approves main merge /
+  - [x] Owner closes Meal Prep tabs/PWAs on all devices and explicitly approves main merge /
         GitHub Pages publication, with code-only repaired UI rollback if material smokes fail.
-  - [ ] Agent refreshes canonical private backup and validates checksum/current-app compatibility.
+  - [x] Agent refreshes canonical private backup and validates checksum/current-app compatibility.
+        Server snapshot21:56:50UTC;25rootfields,0children, checksum/roundtrip PASS, no writes.
   - [ ] Approved app-only candidate published; exact nine served asset hashes verified, CI and
         isolated signed-out daily smokes checked. No authenticated inventory smoke writes.
+        PR7 merged9921ff7; Pages successful; all9hashes and independent live390px navigation
+        verified. Main-branch CI run46979849978 still finishing; do not repeat merge/deploy.
   - [ ] Release evidence and owner access recorded; feature development frozen afterward.
 constraints: No MCP deploy, paid service, new role or production inventory restore/write.
   Rollback tag app-rollback-final-build-day retains strict safety/sync floor; never bare old main.

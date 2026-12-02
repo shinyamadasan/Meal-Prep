@@ -197,7 +197,10 @@ test('the notification tap path lands on the Needs Attention card', async ({ pag
 
   const result = await page.evaluate(async (fn) => {
     const daysAgo = eval(fn);
-    AppState.pantry = [{ id: 900301, name: 'Chicken Breast', category: 'Protein', purchaseDate: daysAgo(10), shelfLifeDays: 2 }];
+    AppState.pantry = [
+      { id: 900301, name: 'Chicken Breast', category: 'Protein', purchaseDate: daysAgo(10), shelfLifeDays: 2 },
+      { id: 900302, name: 'Old Broccoli', category: 'Vegetable', purchaseDate: daysAgo(9), shelfLifeDays: 5 }
+    ];
     AppState.cookedMeals = [];
     renderDashboard();
     showTab('grocery');

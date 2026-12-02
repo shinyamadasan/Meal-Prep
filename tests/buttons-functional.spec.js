@@ -32,9 +32,12 @@ async function loadApp(page) {
 }
 
 async function openTab(page, tab) {
-  const inMore = ['ingredients', 'hacks', 'nutrition'].includes(tab); // moved under the "More" menu
+  const inCook = ['planner', 'prep', 'recipes', 'flavors'].includes(tab);
+  if (inCook) await page.locator('.tab-nav .tab-btn[data-tab="cook"]').click();
+  const inMore = ['ingredients', 'hacks', 'nutrition'].includes(tab);
   if (inMore) await page.locator('.tab-more-btn').click();
-  await page.locator(`${inMore ? '.tab-more-menu ' : ''}.tab-btn[data-tab="${tab}"]`).click();
+  const scope = inCook ? '#cook-navigation ' : inMore ? '.tab-more-menu ' : '.tab-nav ';
+  await page.locator(`${scope}.tab-btn[data-tab="${tab}"]`).click();
   await expect(page.locator(`#${tab}`)).toHaveClass(/active/);
 }
 

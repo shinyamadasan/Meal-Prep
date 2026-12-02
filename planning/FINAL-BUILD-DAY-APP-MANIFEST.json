@@ -47,5 +47,7 @@
     "independent": 89,
     "ledger": 13
   },
-  "deploymentApproved": false
+  "deploymentApproved": true,
+  "deployedMerge": "9921ff792e5d89ed0abb29363621bad50483c9ee",
+  "liveAssetsVerified": 9
 }
