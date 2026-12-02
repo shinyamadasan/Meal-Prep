@@ -349,3 +349,114 @@ test('preserved history timestamp does not let bridge undo overwrite merged app 
   expect(() => planUndo(record, snapshot(after), 'synthetic-request', Date.parse('2026-12-02T12:00:00Z'))).not.toThrow();
   expect(() => planUndo(record, snapshot(live), 'synthetic-request', Date.parse('2026-12-02T12:00:00Z'))).toThrow('changed after request');
 });
+
+test('a cache edit made during cloud read survives the next unrelated save', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    saveToLocalStorage();
+    window.firebase.getDoc = async () => {
+      const cached = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      cached.pantry[0].quantity = 2;
+      cached.pantry[0].updatedAt = '2026-12-02T12:00:00.000Z';
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cached)); // another tab saves during getDoc
+      return window.syncSnapshot();
+    };
+    await loadUserData();
+    AppState.nutritionGoals.calories = 2101;
+    const saved = await saveData();
+    return { saved, memory: AppState.pantry[0].quantity, cache: JSON.parse(localStorage.getItem(STORAGE_KEY)).pantry[0].quantity,
+      cloud: window.syncCloud.pantry[0].quantity };
+  });
+  expect(result).toEqual({ saved: true, memory: 2, cache: 2, cloud: 2 });
+});
+
+test('an offline deletion stays deleted when reconnect loads cloud', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    snapshotIdBaseline();
+    AppState.isOnline = false;
+    AppState.pantry = [];
+    await saveData();
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    await loadUserData();
+    await saveData();
+    return { memory: AppState.pantry, cache: persisted.pantry, tombstone: persisted.deletions.pantry['sync-lot'],
+      cloud: window.syncCloud.pantry };
+  });
+  expect(result.memory).toEqual([]); expect(result.cache).toEqual([]); expect(result.cloud).toEqual([]);
+  expect(result.tombstone).toBe('2026-12-02T12:00:00.000Z');
+});
+
+test('competing latest-cache and late-memory edits remain separate through load failure and retry', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    saveToLocalStorage();
+    window.firebase.getDoc = async () => {
+      const cached = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      cached.pantry[0].quantity = 2;
+      cached.pantry[0].updatedAt = '2026-12-02T12:00:00.000Z';
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cached));
+      AppState.pantry[0].quantity = 3; // a separate user action while cloud read awaits
+      return window.syncSnapshot();
+    };
+    await loadUserData();
+    const saved = await saveData();
+    return { saved, memory: AppState.pantry[0].quantity, cache: JSON.parse(localStorage.getItem(STORAGE_KEY)).pantry[0].quantity,
+      cloud: window.syncCloud.pantry[0].quantity, writes: window.syncWrites, text: document.body.textContent };
+  });
+  expect(result.saved).toBe(false); expect(result.memory).toBe(3); expect(result.cache).toBe(2);
+  expect(result.cloud).toBe(1); expect(result.writes).toBe(0); expect(result.text).toContain('Pantry sync conflict');
+});
+
+test('offline deletion survives a browser restart before reconnection', async ({ page }) => {
+  await page.evaluate(async () => {
+    snapshotIdBaseline();
+    AppState.isOnline = false;
+    AppState.pantry = [];
+    await saveData();
+  });
+  await page.reload();
+  await page.waitForFunction(() => typeof loadUserData === 'function');
+  const result = await page.evaluate(async lot => {
+    let cloud = { version: 10, pantry: [lot], recipes: [], cookedMeals: [], mealConsumptions: [], deletions: {} };
+    const snapshot = () => ({ exists: () => true, data: () => JSON.parse(JSON.stringify(cloud)) });
+    window.firebase = { db: {}, doc: () => ({}), collection: () => ({}), getDoc: async () => snapshot(),
+      getDocs: async () => ({ forEach() {} }), runTransaction: async (_db, callback) => callback({ get: async () => snapshot(),
+        set: (_ref, payload) => { cloud = JSON.parse(JSON.stringify(payload)); } }) };
+    AppState.currentUser = { uid: 'synthetic-pantry-sync' };
+    AppState.cloudReady = false;
+    await loadUserData();
+    await saveData();
+    return { memory: AppState.pantry, cache: JSON.parse(localStorage.getItem(STORAGE_KEY)), cloud };
+  }, lot);
+  expect(result.memory).toEqual([]); expect(result.cache.pantry).toEqual([]); expect(result.cloud.pantry).toEqual([]);
+  expect(result.cache.deletions.pantry['sync-lot']).toBe('2026-12-02T12:00:00.000Z');
+});
+
+test('latest-cache stock and disjoint late-memory metadata survive the same cloud read', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    saveToLocalStorage();
+    window.firebase.getDoc = async () => {
+      const cached = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      cached.pantry[0].quantity = 2;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cached));
+      AppState.pantry[0].notes = 'Late in-memory note';
+      return window.syncSnapshot();
+    };
+    await loadUserData();
+    const saved = await saveData();
+    return { saved, memory: AppState.pantry[0], cache: JSON.parse(localStorage.getItem(STORAGE_KEY)).pantry[0], cloud: window.syncCloud.pantry[0] };
+  });
+  expect(result.saved).toBe(true);
+  for (const row of [result.memory, result.cache, result.cloud]) expect(row).toMatchObject({ quantity: 2, notes: 'Late in-memory note' });
+});
+
+test('offline persistence keeps the aggregate mass-delete guard conservative', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    AppState.isOnline = false;
+    for (let i = 0; i < 5; i++) AppState.pantry.push({ id: 'guard-' + i, name: 'Guard ' + i });
+    await saveData();
+    snapshotIdBaseline();
+    AppState.pantry = [];
+    await saveData();
+    return JSON.parse(localStorage.getItem(STORAGE_KEY));
+  });
+  expect(result.pantry).toHaveLength(6); expect(result.deletions.pantry).toEqual({});
+});

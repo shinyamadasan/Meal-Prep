@@ -3141,3 +3141,16 @@ blockers: no remaining R1 failure; independent R1 review pending. Combined relea
 deviations: none. Owner's bounded D-090 exception only; no production call, main/deploy push, paid service, schema/ledger change, word-list addition or Phase 3/UX work. Bridge suite/dry-run reserved for integrated TASK-110 candidate because its runtime is unchanged here.
 self-review: SELF_REVIEW Code Health passes; "Would I ship this?" yes for the bounded R1 repair subject to fresh review, no for the combined runtime while R2 remains. Applicable R1 AI QA passes; overall release QA is not green. No new handlers/DOM/CSS/persisted fields; persistence guard, normalization, namespaces and MASS_DELETE_GUARD remain intact. Syntax/whitespace clean; only known test-generated screenshots restored.
 → TASK-109 status set to `review`; no commit/push by builder, fresh independent review and integrated verification remain required.
+
+## TASK-109 — STRICT Spec review rework: cache race and offline deletions (branch: task-109-concurrent-pantry-sync)
+changed:
+  - app.js (`pantryCacheBaseline`, `rememberPantryCache`, `reconcilePantryCache`, `saveToLocalStorage`, `loadFromLocalStorage`, `loadFromFirestore`, `loadUserData`, `saveData`; 38 added / 4 removed lines).
+  - tests/concurrent-pantry-save.spec.js (111 added lines; six additional public-boundary cases, 34 total).
+  - docs/ARCHITECTURE.md and docs/DECISIONS.md D-095 (review findings, device-cache read baseline, conflict fallback and offline deletion capture).
+  - The newest cache is reconciled after awaited cloud reads and before local overwrite. Independent edits merge; conflicting memory/cache copies remain separate with visible refusal. A conflict does not fall back to overwriting late memory edits from the cache. Identical-stock cache copies retain authored restore timestamps without choosing a timestamp winner for different stock/history.
+  - saveData records disappearance tombstones before local persistence while offline or pre-cloud-ready; reconnect captures removals before reconciliation. Existing tombstones survive browser restart and MASS_DELETE_GUARD remains conservative.
+tests: focused 34/34; full npm test 954 passed / 1 unchanged genuine R2 failure; ledger 13/13. Both independent review repros went red then green. A related-suite restore regression was fixed with its existing assertion unchanged, then passed alone and in the final complete suite.
+blockers: no remaining reproduced R1 failure; fresh independent review required again. R2 and all production release holds remain in force.
+deviations: none; no persisted schema/key, word list, framework, feature/UX expansion, production access, commit/push, main merge or deployment. Previous review/evidence entries remain historical, not claims that the rejected candidate passed.
+self-review / AI QA: Code Health passes; helpers referenced, no dead/debug code or new handler/DOM/CSS, new state records actual read baselines only, cloud read-before-write and dual persistence retained. Syntax and whitespace pass. "Would I ship this?" yes for bounded R1 rework subject to fresh review; combined runtime remains NO-GO because R2 is still a real failing gate.
+→ TASK-109 returned to `review`; parent owns the next pinned candidate commit and fresh review.

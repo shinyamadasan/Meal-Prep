@@ -608,6 +608,7 @@ function ensureStarterRecipes() {
 
 function saveToLocalStorage() {
   try {
+    reconcilePantryCache(); // another tab may have saved since this tab last read the cache
     const dataToSave = {
       recipes: AppState.recipes,
       weeklyPlan: AppState.weeklyPlan,
@@ -635,13 +636,14 @@ function saveToLocalStorage() {
       lastSaved: new Date().toISOString()
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToSave));
+    rememberPantryCache(dataToSave);
     AppState.localSavedAt = dataToSave.lastSaved;
     markInitialized(); // a save means we're past first run — never auto-seed samples again
     console.log('Data saved to local storage');
     return true;
   } catch (error) {
     console.error('Error saving to local storage:', error);
-    showErrorMessage('Failed to save data. Please check your browser storage settings.');
+    showErrorMessage(error.pantrySyncConflict ? error.message : 'Failed to save data. Please check your browser storage settings.');
     return false;
   }
 }
@@ -651,6 +653,7 @@ function loadFromLocalStorage() {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       const data = JSON.parse(saved);
+      rememberPantryCache(data);
       AppState.recipes = data.recipes || [];
       patchMissingNutrition(AppState.recipes); // R2: do NOT re-seed samples over a saved (possibly empty) record
       AppState.weeklyPlan = data.weeklyPlan || {
@@ -9624,10 +9627,31 @@ function stampUpdated(item) { if (item) item.updatedAt = new Date().toISOString(
 // A read baseline is account-scoped and memory-only. Without one, different
 // copies of the same lot are ambiguous (including cached offline edits).
 var pantryCloudBaseline = null;
+var pantryCacheBaseline = null;
 var PANTRY_STOCK_FIELDS = ['quantity', 'stockLevel', 'staple', 'unit', 'name', 'category', 'foodType',
   'storage', 'purchaseDate', 'shelfLifeDays', 'expiryDate', 'dateMode', 'printedDateKind', 'fridgeDaysUsed',
   'fridgeSince', 'frozenOn', 'thawMethod', 'historyPurchaseDate', 'historyAt'];
 function pantrySyncCopy(value) { return JSON.parse(JSON.stringify(value)); }
+function rememberPantryCache(data) {
+  pantryCacheBaseline = { rows: pantrySyncCopy(data.pantry || []),
+    deletions: pantrySyncCopy(normalizeDeletions(data.deletions).pantry) };
+}
+function reconcilePantryCache() {
+  var cached = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  var baseline = pantryCacheBaseline || { rows: [], deletions: {} };
+  var deletions = mergePantryDeletions(normalizeDeletions(cached.deletions).pantry,
+    normalizeDeletions(AppState.deletions).pantry, baseline.deletions);
+  var rows = mergePantryCopies(cached.pantry || [], AppState.pantry || [], baseline.rows, deletions, true);
+  rows = rows.filter(function(row) {
+    var deletedAt = deletions[String(row.id)];
+    return !deletedAt || (row.updatedAt && row.updatedAt > deletedAt);
+  });
+  // Assign only after every group passes. On conflict, live memory and the
+  // other tab's durable cache remain separate and neither is overwritten.
+  AppState.pantry = rows;
+  ensureDeletions().pantry = deletions;
+  rememberPantryCache(cached);
+}
 function pantrySyncEqual(a, b) {
   function ordered(value) {
     if (Array.isArray(value)) return value.map(ordered);
@@ -9665,7 +9689,7 @@ function pantrySyncConflict(id) {
   error.pantrySyncConflict = true;
   return error;
 }
-function mergePantryCopies(remoteRows, localRows, baselineRows, deletions) {
+function mergePantryCopies(remoteRows, localRows, baselineRows, deletions, preserveEqualTimestamp) {
   var remote = Object.create(null), local = Object.create(null), baseline = Object.create(null), ids = Object.create(null);
   [[remoteRows, remote], [localRows, local], [baselineRows, baseline]].forEach(function(pair) {
     (pair[0] || []).forEach(function(row) { if (row && row.id != null) {
@@ -9687,6 +9711,11 @@ function mergePantryCopies(remoteRows, localRows, baselineRows, deletions) {
       }); return value; }
       var rv = values(r), lv = values(l), bv = values(b);
       if (pantrySyncEqual(rv, lv)) {
+        // Cache copies of identical stock retain an authored restore/edit stamp.
+        // Cloud merges still keep their accepted stock/history source timestamp.
+        if (group === PANTRY_STOCK_FIELDS && preserveEqualTimestamp && (l.updatedAt || '') > (r.updatedAt || '')) {
+          out.updatedAt = l.updatedAt;
+        }
         // D-020 also permits a timestamp-only explicit restore. Keep its stamp
         // when the stock is identical and the older duplicate would be deleted.
         var deletedAt = deletions && deletions[id];
@@ -10037,7 +10066,8 @@ async function saveToFirestore() {
 }
 
 // Returns 'loaded' (cloud data applied), 'empty' (no cloud doc yet), or
-// 'error' (offline / read failed). The caller seeds the cloud only on 'empty'.
+// 'error' (offline / read failed), or 'conflict' (retain pending memory/cache).
+// The caller seeds the cloud only on 'empty'.
 async function loadFromFirestore(mergeLocalPantry) {
   // Don't gate the cloud READ on navigator.onLine — iOS Safari reports it unreliably (often false
   // right after login), which silently skipped the read and left a device showing empty/seeded data
@@ -10053,6 +10083,7 @@ async function loadFromFirestore(mergeLocalPantry) {
     
     if (docSnap.exists()) {
       const data = docSnap.data();
+      if (mergeLocalPantry) reconcilePantryCache();
       // Sign-in must reconcile cached edits before replacing anything. There is
       // no durable baseline in old caches, so ambiguous duplicate lots fail closed.
       var pantryDeletions = !mergeLocalPantry ? normalizeDeletions(data.deletions).pantry :
@@ -10161,6 +10192,7 @@ async function loadFromFirestore(mergeLocalPantry) {
     console.error('Error loading from Firestore:', error);
     reportError(error, 'loadFromFirestore');
     showErrorMessage(error.pantrySyncConflict ? error.message : 'Failed to load cloud data. Using local data.');
+    if (error.pantrySyncConflict) return 'conflict';
   }
   return 'error';
 }
@@ -10174,6 +10206,7 @@ async function initializeUserData() {
 }
 
 async function loadUserData() {
+  recordLocalDeletions(); // capture pending removals before any cloud/cache reconciliation
   AppState.isOnline = navigator.onLine; // refresh the (iOS-flaky) flag — it's only read once at startup
   // Try to load from Firestore first, fallback to local storage
   const status = await loadFromFirestore(true);
@@ -10182,7 +10215,7 @@ async function loadUserData() {
   // can't overwrite the cloud doc we were never able to read.
   if (status === 'loaded' || status === 'empty') AppState.cloudReady = true;
   if (status !== 'loaded') {
-    loadFromLocalStorage();
+    if (status !== 'conflict') loadFromLocalStorage(); // a conflicting cache must not replace late memory edits
     // First sign-in on an account that has no cloud data yet → push this
     // device's local data up so it reaches your other devices. Only on a
     // confirmed-empty doc (not a transient error) to avoid overwriting good data.
@@ -10332,6 +10365,7 @@ function closeUsernameModal() {
 // posting to the community feed so we never share as a raw email.
 // Enhanced save function that saves to both local storage and Firestore
 function saveData() {
+  recordLocalDeletions(); // persist deletion intent even offline or before the first cloud read
   var localSaved = saveToLocalStorage();
   AppState.lastLocalSaveSucceeded = localSaved;
   if (!localSaved) {

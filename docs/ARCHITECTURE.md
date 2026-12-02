@@ -53,8 +53,16 @@ Desktop is unchanged.
   restores survive identical older duplicates. Ambiguous restore races stop visibly.
   `loadUserData()` preflights pantry before replacement; realtime uses the same policy and preserves
   pending additions/deletions. Transaction completion replays edits made during its await and cannot
-  regress a newer accepted version. Baselines, reads, writes and listeners are account-scoped.
+  regress a newer accepted version. Cloud baselines, reads, writes and listeners are account-scoped.
   Existing consumption canonicalization, deletion namespaces and `MASS_DELETE_GUARD` remain in force.
+  `pantryCacheBaseline` separately remembers this tab's actual device-cache reads/writes.
+  `reconcilePantryCache()` checks the latest cache after a cloud read and before any local overwrite;
+  it preserves independent cache/memory changes or visibly refuses competing edits. A `conflict`
+  load result preserves pending memory instead of loading the conflicting cache over it. Cache-only
+  reconciliation retains the newer timestamp for identical stock so authored restores are not aged
+  back to an older cached copy. `saveData()` captures deletions before local persistence even offline;
+  reconnect captures pending removals before cloud reconciliation. Existing tombstones therefore
+  survive browser restart without a new durable schema or a relaxed mass-delete guard.
 - **Read on load:** `loadFromLocalStorage()` first; `loadUserData()` pulls Firestore when signed in.
   Real-time `onSnapshot` listener applies remote changes live across devices/tabs.
 - **Always after loading recipes:** call `patchMissingNutrition(AppState.recipes)` — old saved

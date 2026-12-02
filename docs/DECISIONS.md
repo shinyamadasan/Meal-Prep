@@ -3873,3 +3873,18 @@ causes bridge undo's full-record comparison to refuse overwriting it.
 Verification: `tests/concurrent-pantry-save.spec.js` exercises real save/load/transaction/realtime
 boundaries with synthetic SDK mocks and literal expectations; the original R1 release assertion is
 unchanged. R2 is a separate outstanding release gate until TASK-110 is verified and reviewed.
+
+Rework addendum (STRICT Spec review of candidate `100ab2d`, 2026-12-02): the original candidate
+missed a cache write made by another tab during an awaited cloud read, and recorded disappearance
+tombstones only after the online/cloud-ready save guards. Both could silently lose legitimate edits.
+`pantryCacheBaseline` now separately tracks actual device-local cache reads/writes in memory, and
+`reconcilePantryCache()` uses the same content/group rules against the newest cache before writes
+and after cloud-read awaits. An unchanged stale cache cannot override memory; changed cache and
+late memory edits merge only when their groups are compatible. Competing edits return a visible
+`conflict` load outcome without falling back to replacing pending memory from that cache. Local
+save also refuses to overwrite the other tab's conflicting copy. Cache reconciliation preserves
+newer authored timestamps for identical stock (explicit restore evidence); the cloud merge retains
+its coherent stock/history source policy. This is not a timestamp winner for different content.
+`saveData()` records deletion intent before local persistence, including offline/pre-cloud-ready
+saves, and reconnect records removals before reconciliation. The existing namespaced markers survive
+reload; `MASS_DELETE_GUARD` remains conservative. No new durable field/key/collection was added.
