@@ -11,7 +11,7 @@ const APP_URL = 'https://shinyamadasan.github.io/Meal-Prep/';
  * every broken button.
  *
  * Notes / limitations:
- *  - Native dialogs (confirm/alert) are auto-DISMISSED (cancel), so destructive
+ *  - Native dialogs and custom confirmation dialogs are DISMISSED (cancel), so destructive
  *    actions like "Clear" don't actually run and nothing blocks.
  *  - Buttons are snapshotted at load. Buttons that only exist after a tab
  *    re-renders its content may be skipped (their handle detaches). This still
@@ -44,13 +44,18 @@ test('button smoke: every visible button is clickable without errors', async ({ 
 
   // Modals show/hide by toggling `.hidden`. Force-close any open one via JS so a
   // modal left open by a click can't block the next button.
-  const closeAllModals = () =>
-    page
+  const closeAllModals = async () => {
+    // Clear All opens the app's custom confirmation overlay, outside .modal.
+    // Cancel it through its real control before testing another page button.
+    const cancel = page.locator('.confirm-overlay .confirm-cancel-btn');
+    if (await cancel.isVisible()) await cancel.click();
+    await page
       .evaluate(() => {
         document.querySelectorAll('.modal:not(.hidden)').forEach((m) => m.classList.add('hidden'));
         document.body.style.overflow = '';
       })
       .catch(() => {});
+  };
 
   await page.goto(APP_URL, { waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('load').catch(() => {});
