@@ -2525,3 +2525,8 @@ Independent operational re-review: PASS, no remaining must-fixes; review limited
 
 ## TASK-108 capacity preparation · 2026-12-02
 Node and local workerd: four fixed synthetic scenarios each PASS, ungated404, zero mock commits/request records. Wrangler4.169.0 dry-run1579.70KiB/gzip287.69KiB; no upload. Local process stopped. Accepted runtime diff empty; git diff --check PASS. Harness SHA256263b8dd48e73b05c5d1d30723bf8134240ccd904302f7a66f31c568a15591941. Full provider OAuth/KV/Access and actual edge CPU remain untested; synthetic harness failure requires attribution and pass alone cannot close C5.
+
+
+## TASK-108 edge capacity screen · 2026-12-02
+Bounded approved test: client81requests,33successfulscenarioresponses,1expectedunauthorized404,47resource-limit503. GraphQL captured79 adaptive requests at querytime,47exceededResources,0external subrequests; no exact per-request reconciliation claimed. Wrangler tail yielded no connection confirmation/events, no tail CPU evidence. Temporary version84819785-fe8c-4241-b381-be33be249c62 disabled/deleted; absence404/code10007, production deployments identical. Independent execution/cleanup PASS, production NO-GO.
+Local CPU sampling identifies shared safety processing as substantial; not edge proof. Core-only100-row diagnostic local100items/ungated404 PASS, offline build102.29KiB/gzip21.64, independent isolation preparation PASS. Initial dry-run invocation rejected unsupported log-level flag before any action; corrected offline invocation passed. No new core cloud test executed.

@@ -4978,3 +4978,7 @@ Fresh independent Codex session /root/release_ops_review reviewed the consolidat
 
 ## TASK-108 synthetic edge preflight isolation · 2026-12-02
 Fresh independent Codex session /root/capacity_isolation_review: PASS for isolation preparation. Fixed synthetic scenarios, no production bindings, denied fallback fetch and zero mock writes confirmed; global fetch override limited to temporary Worker isolate. Reviewer requested explicit distinction between harness costs and production costs, manifest pin, account/name check and local workerd smoke. Qualifications are documented; manifests captured, name checked absent, local workerd smoke passed. This is no cloud execution or production release approval.
+
+
+## TASK-108 edge results and focused diagnostic · 2026-12-02
+Fresh independent Codex /root/edge_results_review PASS for bounded execution/cleanup; qualified adaptive79 versus client81 and absent tail telemetry. Requested stale checklist updates and local overhead attribution; completed without runtime changes. Fresh /root/core_capacity_review PASS for prepared core-only diagnostic, no must-fixes; <=40request bound, artifact/import pin, absent target check and new approval required. Full production/OAuth capacity remains unproven; no performance repair authorized.

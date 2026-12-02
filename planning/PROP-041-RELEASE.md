@@ -46,8 +46,8 @@ with existing access; only missing interactive login/consent and owner decisions
 | C1 | Repair only R1/R2, preserving the feature/Phase 3/UX freeze. Then independent review and all gates green. | **PASS — IMPLEMENTED AND INDEPENDENTLY VERIFIED** at 895022f. R1 independently accepted; original R1/R2 assertions pass unchanged. | Owner exception approved 2026-12-02. Agent builds and fresh Codex sessions review without intermediate approval. Release approval remains separate. |
 | C2 | Name the final immutable candidate and runtime hashes; re-run combined app/Worker/ledger and compatibility gates after repairs. No unexplained failing tests. | **LOCAL GATES AND INDEPENDENT REVIEW PASS**: app 976, bridge 696, ledger 13, recipe Worker 9; dry-run passes. Exact Git-blob manifest below. Overall release remains NO-GO for unresolved operational gates. | Agent, local; no deployment permission needed. |
 | C3 | Keep Firebase **Spark**, no Blaze, TTL, PITR, managed backup, scheduler or paid service. Keep logical 30-day undo expiry, retained request IDs and replay protection. | **SETTLED**, D-092 and current owner direction; no billing choice requested. | Agent must enforce. If free quotas fail, stop/optimize/reduce scope, never upgrade. |
-| C4 | Verify actual current project/plan, effective service-account role/bindings, target UID mapping, active Worker/version, routes, Access policy, KV and secret **names**; capture metadata privately. | **PARTIAL**: Firebase Spark/freeTier, role/direct binding, operator-to-backup UID mapping, active Worker/version/content, KV and secret names verified. Workers subscription, effective inherited access, sealed Worker identity/target and Access policy detail remain qualified. | Agent uses existing auth; dashboard checks only where current API access is insufficient. No secret values exposed. |
-| C5 | Confirm free-tier capacity using representative cold/warm reads, maximum supported batch preview, serialization and OAuth flows; no production inventory writes. Check request/document/index sizes and current usage headroom. | **OPEN — CAPACITY CONCERN**. Local synthetic safety mapping and maximum-cardinality preview require substantial host CPU; this does not prove edge failure or success. Old live Worker analytics do not validate this candidate. Actual plan verification and an approved isolated edge preflight remain needed. | Agent local/profiling; any isolated cloud upload/execution needs explicit approval. No paid fallback. |
+| C4 | Verify actual current project/plan, effective service-account role/bindings, target UID mapping, active Worker/version, routes, Access policy, KV and secret **names**; capture metadata privately. | **PARTIAL**: Workers Free confirmed by owner dashboard; Firebase Spark/freeTier, role/direct binding, operator-to-backup UID mapping, active Worker/version/content, KV and secret names verified. Effective inherited access, sealed Worker identity/target and Access policy detail remain qualified. | Agent uses existing auth; dashboard checks only where current API access is insufficient. No secret values exposed. |
+| C5 | Confirm free-tier capacity using representative cold/warm reads, maximum supported batch preview, serialization and OAuth flows; no production inventory writes. Check request/document/index sizes and current usage headroom. | **OPEN — SYNTHETIC EDGE SCREEN FAILED** on confirmed Workers Free:47 resource-limit failures/81 requests; temporary Worker deleted. Harness overhead prevents attributing this directly to production. Local profile identifies shared safety calculations as major cost; focused core-only diagnostic prepared separately. Full OAuth/candidate capacity remains unproven. | Agent local/profiling; each further isolated cloud upload/execution needs explicit approval. No paid fallback or silent optimization. |
 | C6 | Operator access: GitHub repo/Pages, Cloudflare account/Worker, Google/Firebase IAM and backup access; correct accounts, no broad new roles. | **ACCESS RESTORED**. Existing Firebase/GitHub access reused. Wrangler device OAuth succeeded with encrypted Windows Credential Manager storage; correct Shinyamadasan account and Worker metadata/content reads verified. No API token created. Billing subscription and historical log APIs deny this grant; use existing dashboard where needed rather than expanding it. | Agent reuses saved access; no repeated login or generic broad-scope refresh. GitHub Pages metadata remains build evidence, not served-byte verification. |
 | C7 | Retire legacy REST token after verifying dependencies (owner reaffirmed final-execution preparation). | **DECISION SETTLED / DEPENDENCY AUDIT IN PROGRESS**. No deployed REST caller found in app/shared/recipe Worker/GitHub workflows/tools; smoke harness contains deliberate unauthorized REST GET. External clients and live usage remain to verify. | Agent verifies dependencies and prepares retirement; no secret deletion that would deploy before release approval. |
 | C8 | Apply the **only** IAM addition: `datastore.entities.create` alongside existing `.get` and `.update`. Verify binding and fixed-target paths; no delete/list/query/admin/predefined broad role. | **MINIMAL DELTA VERIFIED**. Etag-guarded role update reported HTTP500; fresh GET confirmed exactly create/get/update, so it was not repeated. One unconditional direct binding to the expected bridge SA. Inherited access and sealed live identity remain qualified; no production write used to test permission. | Authorized prerequisite work; no additional role/key/API enabled. Narrow impersonation check denied; no Token Creator granted to bypass it. |
@@ -158,13 +158,44 @@ bindings; perform at most100 serial gated synthetic requests; capture edge invoc
 and available startup evidence through existing access; then disable/delete only that temporary
 Worker. No production traffic/configuration, paid service, IAM or existing Worker changes. Stop on
 unexpected bindings, account/plan mismatch, extra permission demand or any real network attempt.
-This remains NOT APPROVED: the existing no-upload/deploy hold also covers isolated test Workers.
+At preparation this was NOT APPROVED: the no-upload/deploy hold covered isolated test Workers.
+The subsequent bounded authorization and execution are recorded below; production remains held.
 
 This is a synthetic cost screen with harness/fake-adapter overhead, not the byte-identical
 production bundle or complete OAuth/KV/Access profiling. A failure requires attribution; it is not
 automatically a measured production failure. A pass cannot alone close C5. Full authenticated
 edge coverage and justified headroom still need an isolated reviewed plan; do not silently expand
 this authorization to real identity/data or further infrastructure.
+
+**Execution checkpoint:** owner approved this bounded exception with “yes”. Temporary Worker
+version `84819785-fe8c-4241-b381-be33be249c62` was uploaded with only the synthetic gate binding.
+Exactly81 serial requests: one ungated404,33 successful scenario responses and47 HTTP503 resource-
+limit responses. Authenticated adaptive GraphQL metrics captured79 estimated/observed requests
+at query time (47 exceededResources, zero
+external subrequests). Wrangler tail produced no events/connection confirmation; it is not claimed
+as per-invocation CPU evidence. Raw CPU quantiles are retained without unverified unit conversion.
+This is a failed synthetic cost screen, not proof of production-candidate failure. C5 remains open;
+no new production repair or optimization is implicitly authorized.
+
+Cleanup completed: temporary workers.dev/preview availability disabled and read back; DELETE200,
+then settings404/code10007. Production bridge deployment metadata is identical before/after.
+No real inventory/bindings, billing, IAM, production uploads or main merge changed in this test.
+The one-test exception is consumed; further cloud preflight needs a newly reviewed bounded plan.
+
+Independent Codex execution/cleanup review PASS; no production acceptance. Local Node sampling
+subsequently identified `stockCalendarDay`, `pantryRegistrationFridgeSafety`, `pantryFridgeSafety`
+and `stockFoodClass` as substantial sampled costs. Sampling is not actual edge attribution.
+Scenario ordering and isolate CPU rollover also prevent treating the first test's groups as clean
+independent production benchmarks.
+
+Prepared second diagnostic `edge-core-capacity.mjs`:100 static synthetic protein rows initialized
+outside the request; only unchanged `listInventoryWithSafety` plus response serialization measured.
+No fake Firestore, SDK, OAuth, production data/bindings or external fetch. Local check100items and
+unauthorized404 pass; offline bundle102.29KiB/gzip21.64KiB. Source SHA256
+`48745bfe9e88fb2dfea544977cacfa60c7460d98db54572da839e1f49d4f5f74`.
+Proposed new bounded exception: temporary Free Worker `meal-prep-capacity-core-20261202`, at most40
+serial synthetic requests, GraphQL metric capture, verified disable/delete immediately afterward.
+No production change. This is NOT APPROVED; neither outcome alone proves full production capacity.
 
 Restart recovery: the cancelled builder's unproven final run was not reused as evidence. The corrupt
 Git index was preserved and rebuilt from HEAD without changing working files; fresh full app/bridge
