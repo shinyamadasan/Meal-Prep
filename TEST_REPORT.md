@@ -2521,3 +2521,7 @@ Verification: saved Wrangler whoami confirms target account and encrypted creden
 Limitations: synthetic Node capacity timings are not edge CPU proof; current subscription/historical logs denied to saved OAuth scope, sealed identity/policy values unverified. No paid/API/role expansion to bypass denials. Production NO-GO; no production writing test or cloud deployment.
 
 Independent operational re-review: PASS, no remaining must-fixes; review limited to preparation docs/sanitized evidence, not production acceptance.
+
+
+## TASK-108 capacity preparation · 2026-12-02
+Node and local workerd: four fixed synthetic scenarios each PASS, ungated404, zero mock commits/request records. Wrangler4.169.0 dry-run1579.70KiB/gzip287.69KiB; no upload. Local process stopped. Accepted runtime diff empty; git diff --check PASS. Harness SHA256263b8dd48e73b05c5d1d30723bf8134240ccd904302f7a66f31c568a15591941. Full provider OAuth/KV/Access and actual edge CPU remain untested; synthetic harness failure requires attribution and pass alone cannot close C5.

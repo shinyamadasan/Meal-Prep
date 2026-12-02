@@ -135,6 +135,37 @@ Historical log query403 and subscription403 are preserved as limitations, not by
 scopes. Existing Worker24h metrics (8 requests,0 errors) describe old v18 only and do not close C5.
 Local synthetic capacity evidence excludes full edge OAuth/KV/JWKS and is not edge CPU proof.
 
+Owner dashboard confirmation: **Workers Free**, supplied 2026-12-02 after viewing the existing
+correct-account dashboard. No upgrade or plan change. This resolves the subscription-name question,
+not the candidate's10ms CPU gate. Firebase Spark remains independently mandatory.
+
+#### Bounded capacity preflight prepared — execution requires a separate exception
+
+Private `edge-capacity.mjs` imports unchanged approved route/domain/SDK modules and existing
+synthetic test fixtures, replaces global fetch with a refusal and injects only in-memory fake
+Firestore. It accepts only inventory/max-cardinality preview at100/1000 synthetic rows, behind a
+throwaway gate. No actual UID, SA credential, OAuth grant, inventory, KV or production binding is
+included. Local four-scenario validation passed with zero mock commits/request records; ungated
+request404. Wrangler4.169.0 offline bundle dry-run passed1579.70KiB/gzip287.69KiB. Artifact/hashes
+and local report are in the private evidence directory. Runtime source remains895022f.
+Fresh independent Codex isolation review PASS; reviewer qualification about fake-adapter overhead
+is reflected below. Local workerd smoke also passed all four scenarios with zero mock writes and
+ungated404; process stopped afterward. Neither Node nor local workerd is an edge CPU gate.
+
+Proposed narrow cloud authorization: create only temporary Worker
+`meal-prep-capacity-preflight-20261202` in the confirmed Free account, no KV/secret/service/route
+bindings; perform at most100 serial gated synthetic requests; capture edge invocation CPU/errors
+and available startup evidence through existing access; then disable/delete only that temporary
+Worker. No production traffic/configuration, paid service, IAM or existing Worker changes. Stop on
+unexpected bindings, account/plan mismatch, extra permission demand or any real network attempt.
+This remains NOT APPROVED: the existing no-upload/deploy hold also covers isolated test Workers.
+
+This is a synthetic cost screen with harness/fake-adapter overhead, not the byte-identical
+production bundle or complete OAuth/KV/Access profiling. A failure requires attribution; it is not
+automatically a measured production failure. A pass cannot alone close C5. Full authenticated
+edge coverage and justified headroom still need an isolated reviewed plan; do not silently expand
+this authorization to real identity/data or further infrastructure.
+
 Restart recovery: the cancelled builder's unproven final run was not reused as evidence. The corrupt
 Git index was preserved and rebuilt from HEAD without changing working files; fresh full app/bridge
 and ledger runs completed on the recovered source. No files or intended changes were discarded.

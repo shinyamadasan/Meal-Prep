@@ -4974,3 +4974,7 @@ status was changed by this reviewer.
 
 ## TASK-108 operational preparation · 2026-12-02 · independent Codex PASS
 Fresh independent Codex session /root/release_ops_review reviewed the consolidated operational checkpoint against sanitized private manifests/reports, with no cloud actions, credentials or private inventory values accessed. Initial wording/containment findings were addressed; re-review PASS with no remaining must-fixes in scope. This accepts preparation documentation only. Existing development remains accepted; production remains NO-GO pending actual candidate edge capacity and recorded operational/owner gates. Main merge, upload/deployment, REST retirement and production inventory mutation remain held.
+
+
+## TASK-108 synthetic edge preflight isolation · 2026-12-02
+Fresh independent Codex session /root/capacity_isolation_review: PASS for isolation preparation. Fixed synthetic scenarios, no production bindings, denied fallback fetch and zero mock writes confirmed; global fetch override limited to temporary Worker isolate. Reviewer requested explicit distinction between harness costs and production costs, manifest pin, account/name check and local workerd smoke. Qualifications are documented; manifests captured, name checked absent, local workerd smoke passed. This is no cloud execution or production release approval.

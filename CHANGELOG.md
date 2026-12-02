@@ -3200,3 +3200,7 @@ Both bounded repairs independently accepted at runtime895022f; exact asset/Worke
 
 ## TASK-108 — release execution preparation checkpoint (held)
 Existing Wrangler account access restored through encrypted device OAuth; no API token created. Consolidated checklist now records live metadata capture, private canonical backup/offline round-trip, minimal IAM create/get/update readback, capacity concern, REST dependency limitations and explicit approved-only containment. TASK-108 blocker reconciled; both accepted repairs remain closed to development. Runtime unchanged from 895022f. No main merge, Worker upload/deploy, secret retirement, paid service or production inventory write.
+
+
+## TASK-108 — Free-plan confirmation and isolated capacity preparation
+Owner confirmed Workers Free. Prepared private synthetic-only edge cost-screen artifact, gated fixed100/1000-row inventory/heavy-preview scenarios, fake-only transport and denied fallback network; no production configuration/data/credentials included. Offline bundle and local Node/workerd smoke pass, zero mock writes. Fresh independent Codex isolation review PASS with overhead/coverage qualifications. Proposed temporary Worker name read-only GET404/10007; recheck before any approved creation. No cloud upload/deploy or production mutation.
