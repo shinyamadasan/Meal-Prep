@@ -91,6 +91,11 @@ blocker:
     on 2026-12-02; TASK-109/110 now execute the two repairs with fresh independent review. Preparation, checklist and smoke/rollback
     artifacts remain under final operational review; production release is NO-GO. Candidate edge CPU
     evidence remains open; no paid fallback, merge or deploy authorized. No completed repair is reopened.
+    Focused synthetic safety test completed within40requests; temporary Worker removed and production
+    deployment metadata unchanged. Core CPU group medians17.583–28.532ms exceed10ms headroom despite
+    successful responses. Independently reviewed proposal: eliminate duplicated per-lot safety
+    evaluation while preserving all rules and distinct registration guards. No optimization implemented;
+    new candidate equivalence/full suites/review and end-to-end capacity remain necessary.
 owner: Codex preparation; fresh independent Codex review
 source: Owner release-readiness assignment, 2026-12-02
 branch: task-108-combined-release-readiness from prop041-p2 at d500510

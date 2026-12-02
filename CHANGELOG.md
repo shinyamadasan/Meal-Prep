@@ -3208,3 +3208,7 @@ Owner confirmed Workers Free. Prepared private synthetic-only edge cost-screen a
 
 ## TASK-108 — approved temporary edge test completed and cleaned up
 Executed owner-approved single synthetic Worker exception:81serialrequests,33scenario200,1ungated404,47resource-limit503. Temporary Worker disabled/read back, DELETE200 and settings404/10007 verified; production deployment metadata unchanged. No production writes/billing/IAM/main change. Synthetic overhead and missing tail connection prevent production CPU attribution; adaptive GraphQL79requests/47errors qualified against client81. Independent execution/cleanup review PASS. Local attribution and smaller core-only diagnostic prepared, independently reviewed; new cloud execution requires approval. Accepted runtime unchanged.
+
+
+## TASK-108 — focused safety capacity diagnosis and proposal
+Owner authorized second40-request test and additional bounded isolated Free diagnostics. Focused core completed40requests (39authorized200,1expected404); disabled/deleted and404/10007 verified; production deployment metadata unchanged. Delayed adaptive metrics account40requests with group CPU medians17.583–28.532ms, p99 30.526–34.936ms (schema-confirmed microseconds). Repeated per-lot safety evaluation identified and independently reviewed; smallest shared one-evaluation proposal recorded, no runtime implementation or feature work. Production remains NO-GO.

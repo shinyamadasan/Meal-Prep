@@ -4982,3 +4982,7 @@ Fresh independent Codex session /root/capacity_isolation_review: PASS for isolat
 
 ## TASK-108 edge results and focused diagnostic · 2026-12-02
 Fresh independent Codex /root/edge_results_review PASS for bounded execution/cleanup; qualified adaptive79 versus client81 and absent tail telemetry. Requested stale checklist updates and local overhead attribution; completed without runtime changes. Fresh /root/core_capacity_review PASS for prepared core-only diagnostic, no must-fixes; <=40request bound, artifact/import pin, absent target check and new approval required. Full production/OAuth capacity remains unproven; no performance repair authorized.
+
+
+## TASK-108 focused capacity root cause · 2026-12-02
+Fresh independent Codex /root/capacity_root_cause confirms safety processing capacity contribution and repeated evaluation through pantrySafety/sharedsignal/availability/fridge/registration paths. Recommends one shared per-lot evaluation preserving distinct registration guard and public wrappers; avoid global verdict cache. Complete-result equivalence and fresh full suites/review/manifest plus representative end-to-end edge capacity required before release. Cleanup evidence PASS. Reviewer made no code/cloud changes. Proposal only; no accepted runtime optimization implemented.

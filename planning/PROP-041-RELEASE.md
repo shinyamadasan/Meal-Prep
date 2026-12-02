@@ -195,7 +195,53 @@ unauthorized404 pass; offline bundle102.29KiB/gzip21.64KiB. Source SHA256
 `48745bfe9e88fb2dfea544977cacfa60c7460d98db54572da839e1f49d4f5f74`.
 Proposed new bounded exception: temporary Free Worker `meal-prep-capacity-core-20261202`, at most40
 serial synthetic requests, GraphQL metric capture, verified disable/delete immediately afterward.
-No production change. This is NOT APPROVED; neither outcome alone proves full production capacity.
+No production change. This was prepared before authorization; execution is recorded below.
+
+#### Focused safety result and smallest optimization proposal
+
+Owner authorized the focused test and further bounded isolated Free diagnostics with no production
+data/credentials, paid services or permanent infrastructure. That diagnostic authority is not
+production release authority or permission to weaken rules. Focused version
+`41edc06d-bf39-4015-a3e6-bb69ff6592ce`: exactly40 requests,39 authorized200 plus one expected404.
+Temporary availability disabled/read back, DELETE200, subsequent settings404/code10007; production
+deployment metadata unchanged. No infrastructure remains from either cloud test.
+
+Delayed adaptive metrics now account for40 requests, zero errors/external subrequests. Authenticated
+GraphQL schema explicitly describes CPU quantiles in microseconds: per-second group medians
+17.583–28.532ms, p99 30.526–34.936ms. These are grouped sampled quantiles, not a combined percentile
+or individual-request profile. Success under CPU rollover is not proof of sustained10ms headroom.
+Even without SDK/OAuth/fake-database/per-request fixture setup, safety processing is a demonstrated
+capacity contributor. This does not establish the complete production request cost or isolate every
+internal helper's edge cost. Fresh independent Codex root-cause review agrees with that conclusion
+and verifies cleanup; no runtime edits were made.
+
+Root cause: bridge `pantrySafety` calls `pantryDateSignal`, then `pantryLotAvailable` (which builds
+that signal again), then `pantryFridgeSafety`, then `stricterNameClock` (registration safety again).
+Nested calls repeatedly parse/validate the same today/purchase/history dates, normalize names,
+scan ingredient entries and classify the same lot. Local sampling supports these call-path findings.
+
+**Proposed smallest change:** one shared per-lot evaluation computes the signal, governing fridge
+result and availability together. Extract the existing availability-from-signal conditions verbatim;
+keep existing public wrappers and let the bridge consume the combined result. Reuse the registration
+calculation only within the same evaluation where applicable; retain its distinct write-guard
+semantics. No changed safety thresholds, words, date interpretation, unknown/refusal behavior,
+history rules or registration/read substitution. No persisted fields or cross-request verdict cache.
+This is a proposal, not an implemented change to the accepted candidate.
+
+Only if measurements show the first change insufficient, consider request-local primitive date/name
+memoization or immutable ingredient indexes. Preserve canonical-name-before-alias and first-match
+precedence; do not add a global mutable lot cache that can survive quantity/history/undo/day changes.
+Avoid starting with a wider refactor or removing functionality.
+
+Validation for an optimized candidate: complete old/new result equivalence over existing app/bridge
+parity, ground/variety/preserved/cooked wording, malformed dates/records, printed dates, storage
+history, quick thaw and day-boundary cases plus randomized synthetic records; protect the independent
+registration guard. Full app/bridge/ledger/recipe suites, unchanged original R1/R2 assertions and
+dry-run; fresh independent review and replacement immutable manifest. Then bounded cold/warm
+core and full MCP/OAuth tests with synthetic data, existing provider code and isolated fake-only
+storage, including maximum preview, refusals, replay/undo and token refresh. Capture startup,
+CPU/headroom/errors, subrequests and size limits. A fast core alone does not close C5. No paid
+fallback or production changes; all diagnostic infrastructure must be removed after each run.
 
 Restart recovery: the cancelled builder's unproven final run was not reused as evidence. The corrupt
 Git index was preserved and rebuilt from HEAD without changing working files; fresh full app/bridge
