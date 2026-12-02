@@ -416,6 +416,16 @@ prior move/printed-date/edit refusals while allowing the same earlier-date corre
 `tests/fixtures/food-safety-parity-ground.json` supplies independent literal expectations to the
 browser ground spec and bridge ground-safety test. Existing parity fixtures remain unchanged.
 
+D-097 / TASK-111 removes repeated pure work without changing those results. `evaluatePantryLot`
+returns signal, availability and governing fridge result together. `withPantryEvaluation` shares
+bounded primitive date/name/ingredient calculations only through a synchronous read or batch fold;
+`finally` releases the scope. It retains no lot verdict across mutations, undo, requests or days.
+MCP static definitions and supported JSON schema conversion occur at module startup; servers,
+callbacks, environment/dependencies and authorization context remain fresh for every request.
+`householdDay.js` reuses bounded exact-zone Intl formatter instances, never dates or offsets.
+Complete-result differential oracles and independent review protect the original public APIs and
+distinct registration/write guards. Edge CPU capacity is a separate release gate.
+
 ### Chat write requests (`src/operations/requests.js`, TASK-093, PROP-041 P1-3)
 Every MCP write tool requires a caller-generated `requestId` and runs through one adapter in
 `src/mcp.js` (`requestWriteTool()`): auth → `requestId` shape → read
@@ -424,8 +434,9 @@ with `replayed: true`, otherwise `request_id_reused`; zero writes either way) �
 document → `expectedRevision` → the canonical operation → ONE `documents:commit`
 (`firestore.js` `commitRequestWrite()`) holding the guarded user-document update and the
 create-only request record. Both apply or neither. A commit that loses to the same `requestId` is
-read back and answered as a replay. The record keeps the result and `before` snapshots for 30 days
-(`expireAt`, owner-set TTL) as TASK-095's undo input; see `docs/DATA_MODEL.md` Firestore layout.
+read back and answered as a replay. `expireAt` limits undo to30 days logically; this Spark release
+does not enable automatic TTL cleanup. Request IDs/results and `before` snapshots remain stored
+for replay protection; see `docs/DATA_MODEL.md` Firestore layout and the release retention limits.
 REST routes keep `patchUserDocument()` and take no `requestId`.
 
 ## Safety / cross-cutting

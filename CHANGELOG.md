@@ -3212,3 +3212,17 @@ Executed owner-approved single synthetic Worker exception:81serialrequests,33sce
 
 ## TASK-108 — focused safety capacity diagnosis and proposal
 Owner authorized second40-request test and additional bounded isolated Free diagnostics. Focused core completed40requests (39authorized200,1expected404); disabled/deleted and404/10007 verified; production deployment metadata unchanged. Delayed adaptive metrics account40requests with group CPU medians17.583–28.532ms, p99 30.526–34.936ms (schema-confirmed microseconds). Repeated per-lot safety evaluation identified and independently reviewed; smallest shared one-evaluation proposal recorded, no runtime implementation or feature work. Production remains NO-GO.
+
+
+## TASK-111 — reviewed capacity repairs; production blocked (branch: prop041-release-repairs)
+changed:
+  - shared/foodSafety.js (combined evaluation and synchronous bounded primitive reuse)
+  - bridge inventory/applyChanges (reuse scope without retained lot verdicts)
+  - bridge mcp.js (static schemas with fresh authorization contexts; unchanged-body tool responses with SDK operation completion)
+  - bridge householdDay.js (validated bounded formatter instances, no cached day/offset)
+  - four Node regression suites and immutable safety/MCP baseline oracles; D-097 and architecture/retention documentation
+verification: app976, finalbridge721, ledger13, recipeWorker9 pass; fresh independent safety/MCP/calendar/streaming reviews pass. Original streaming await-commit regression717/718 was fixed without weakening its existing assertion. Final Worker dry-run1859.19KiB/gzip347.63KiB;121 decision pointers pass. Docs scanner117 warnings vs112 baseline: five added references to four actual shared/Worker definitions outside scanner scope; not claimed PASS.
+blocker: final bounded read-only Free test35requests reproduces HTTP503/Error1102 on the31st valid1000-lot read; independent architecture NO-GO. Stop individual tuning and choose compute placement or bounded workflow architecture.
+safety: all temporary Workers removed; production settings/subdomain/deployments unchanged; no production inventory writes, main merge, deployment, paid service, new permission, Phase3 or UX implementation.
+
+Supporting CI change: full checkout history for existing immutable compatibility references; no test assertion change or new production trigger.

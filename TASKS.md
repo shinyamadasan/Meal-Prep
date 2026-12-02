@@ -1,5 +1,54 @@
 # Tasks
 
+### TASK-111 · Release capacity repair and Free-tier verification
+status: blocked
+blocker:
+  - Current single-request/full-inventory architecture failed isolated Workers Free enforcement
+    after the reviewed optimizations:35 total synthetic requests,30 successful large reads, then
+    large-read-steady-30 returned HTTP503/CloudflareError1102; adaptive metrics35requests/1error.
+    Temporary Worker deleted and all production metadata unchanged. Fullfunctional gates and
+    independent source reviews pass; stop minor tuning. Fundamental compute/workflow architecture
+    decision required; see planning/PROP-041-CAPACITY-BLOCKER.md. No paid fallback or production release.
+owner: Codex builder; separate fresh independent Codex reviewers
+source: Owner GOAL Finish the Meal Prep Release, 2026-12-02; supersedes routine task approval gates
+branch: prop041-release-repairs (held development only)
+objective:
+  Remove repeated safety/transport work preventing reliable Cloudflare Free headroom while
+  preserving exact food-safety, write-guard, concurrency, undo and replay behavior. Complete
+  full relevant regression gates, fresh independent review and representative isolated edge
+  capacity verification; no production activation.
+files:
+  - shared/foodSafety.js, workers/conversational-bridge/src/ (necessary capacity paths only)
+  - tests/ and workers/conversational-bridge/test/ (equivalence/performance regression evidence)
+  - .github/workflows/test.yml (checkout history required by immutable compatibility fixtures)
+  - TASKS.md, STATUS.md, REVIEW.md, CHANGELOG.md, TEST_REPORT.md
+  - planning/PROP-041-RELEASE.md, planning/PROP-041-RELEASE-SOURCES.md, docs/ARCHITECTURE.md, docs/DECISIONS.md, docs/DATA_MODEL.md
+  - planning/PROP-041-CAPACITY-BLOCKER.md
+acceptance:
+  - [x] Shared per-lot/date/name work is reused without global mutable verdict caching; retain
+        read versus registration semantics, all unknown/refusal/history/date rules and public APIs.
+  - [x] Complete old/new result equivalence includes generated synthetic data, malformed inputs,
+        dates/day boundaries, printed dates, quick thaw, ground/variety/cooked/preserved names,
+        mutation between evaluations and existing safety/history/parity cases.
+  - [x] Full npm test, bridge, ledger and recipe Worker suites, original R1/R2 assertions,
+        syntax, self-review/AI QA and deployment dry-run pass; no weakened/skipped assertions.
+  - [ ] Separate independent Codex review passes; integrate reviewed development only and
+        replace immutable candidate/runtime manifests after all repairs.
+  - [ ] Isolated Free cold/warm safety and representative full MCP/OAuth maximum-preview,
+        replay/undo/refusal/token paths establish CPU/startup/subrequest/size headroom.
+        If bounded meaningful attempts demonstrate an architectural blocker, record it and
+        stop for the owner's compute-placement/workflow decision; this release gate remains blocked.
+  - [x] Every diagnostic is synthetic, bounded and cleaned up; verify production unchanged.
+constraints:
+  - Firebase Spark, Cloudflare Free, no paid services/new permissions/production inventory writes.
+  - No main merge, production Worker deployment, production secret change, Phase3 or UX expansion.
+  - No safety threshold/word/date/guard weakening, discarded legitimate updates or altered replay/undo.
+  - Stop repeated symptom patches; assess smallest viable alternatives if free-tier architecture fails.
+verification:
+  - Baseline runtime895022f; complete result differential checks, full relevant suites and dry-run.
+  - Fresh independent review, isolated bounded synthetic edge tests and verified cleanup.
+  - Record exact evidence, runtime hashes and remaining operational gates; production held until owner approval.
+
 > **Handoff document.** Claude writes tasks; Codex checks them off.
 > Tasks must come from an approved item in `planning/BUILD_QUEUE.md`.
 > One task = one atomic, independently testable unit.

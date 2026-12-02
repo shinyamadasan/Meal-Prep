@@ -9,13 +9,18 @@
 import { InfrastructureError } from './firestore.js';
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+// Intl construction is expensive. A formatter is independent of the current instant:
+// retain only validated exact-zone instances, never a calendar day or verdict.
+const FORMATTER_CACHE_LIMIT = 8; // One configured household zone; bounded for changing test/env values.
+const formatters = new Map();
 
 function formatterFor(timeZone) {
   if (typeof timeZone !== 'string' || !timeZone.trim()) {
     throw new InfrastructureError('HOUSEHOLD_TIME_ZONE is not configured.');
   }
+  if (formatters.has(timeZone)) return formatters.get(timeZone);
   try {
-    return new Intl.DateTimeFormat('en-US', {
+    const formatter = new Intl.DateTimeFormat('en-US', {
       timeZone,
       calendar: 'gregory',
       numberingSystem: 'latn',
@@ -23,6 +28,9 @@ function formatterFor(timeZone) {
       month: '2-digit',
       day: '2-digit'
     });
+    if (formatters.size >= FORMATTER_CACHE_LIMIT) formatters.delete(formatters.keys().next().value);
+    formatters.set(timeZone, formatter);
+    return formatter;
   } catch (cause) {
     throw new InfrastructureError('HOUSEHOLD_TIME_ZONE is not a valid time zone.', cause);
   }

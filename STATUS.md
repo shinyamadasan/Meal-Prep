@@ -4847,3 +4847,9 @@ paste suite12/12 pass. See feature-evidence/task-079/REPORT.md and the independe
 Needs human verification: isolated real iOS Safari/Android checks for card tap targets/focus,
 scrolling, equipment-selector wrapping and refreshed clients recognizing air-fryer. Desktop/mobile
 Chromium screenshots are captured. No merge, deployment or production data writes performed.
+
+
+## 2026-12-02 · GOAL release readiness — genuine architecture blocker
+TASK-111 reviewed performance repairs pass app976/bridge721/ledger13/recipe9 and separate fresh Codex safety/MCP/calendar/streaming reviews. No food-safety/data-integrity/undo/replay rules weakened; no features/Phase3/UX expansion.
+Current architecture NO-GO: a bounded synthetic-only Free diagnostic reproduced HTTP503/CloudflareError1102 on the31st consecutive1000-lot read (35totalrequests including4auth/setup). See planning/PROP-041-CAPACITY-BLOCKER.md for evidence and smallest alternatives. This is an accepted larger-data workload, not a claim that the present household inventory failed.
+All temporary Workers removed; final original production settings/subdomain/deployment comparisons unchanged; no production inventory writes, main merge, production deploy, paid service or new permissions. Pause further symptom tuning pending fundamental compute-placement/workflow decision. Existing backups, sealed bindings, Spark/Free constraints, REST-retirement decision and production approval hold remain.

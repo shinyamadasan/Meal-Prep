@@ -1,8 +1,15 @@
 // Detached pantry batch folding. The individual tool plans own all business rules.
 import { readableId } from './inventory.js';
 import { UndoRefusedError } from './requests.js';
+import '../../../../shared/foodSafety.js';
+
+const FoodSafety = globalThis.MealPrepFoodSafety;
 
 export function planChanges(doc, plans, operations, operationError) {
+  return FoodSafety.withPantryEvaluation(() => foldChanges(doc, plans, operations, operationError));
+}
+
+function foldChanges(doc, plans, operations, operationError) {
   // Canonical operations copy changed records. Preserve untouched references so request
   // snapshots (and therefore undo conflict checks) include only affected records.
   let current = Object.assign({}, doc, { deletions: Object.assign({}, doc.deletions) });

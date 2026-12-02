@@ -151,6 +151,10 @@ export function useSoonLabel(daysLeft) {
 // raw lot refrozen after a cold-water or microwave thaw (refrozen-after-quick-thaw). The label of a
 // fridge lot with storage history says why it has the days it has.
 export function pantrySafety(record, today) {
+  return FoodSafety.withPantryEvaluation(() => evaluatePantrySafety(record, today));
+}
+
+function evaluatePantrySafety(record, today) {
   requireHouseholdDay(today);
   const p = fridgeCased(record);
   let signal;
@@ -159,9 +163,10 @@ export function pantrySafety(record, today) {
   let nameClock = null;
   let history = null;
   try {
-    signal = FoodSafety.pantryDateSignal(p, today);
-    available = FoodSafety.pantryLotAvailable(p, today);
-    fridge = FoodSafety.pantryFridgeSafety(p, today);
+    const evaluated = FoodSafety.evaluatePantryLot(p, today);
+    signal = evaluated.signal;
+    available = evaluated.available;
+    fridge = evaluated.fridge;
     const storage = p.storage || FoodSafety.defaultInferStorage(p.name);
     if (storage === 'fridge') {
       nameClock = stricterNameClock(p, today);
@@ -339,6 +344,10 @@ function readableLot(p) {
 }
 
 export function listInventoryWithSafety(pantry, today) {
+  return FoodSafety.withPantryEvaluation(() => evaluateInventoryWithSafety(pantry, today));
+}
+
+function evaluateInventoryWithSafety(pantry, today) {
   requireHouseholdDay(today);
   return (pantry || []).filter(isStoredRecord).map((p, index) => {
     const dates = {

@@ -450,7 +450,8 @@ otherwise it becomes `null` (unknown) rather than an invented number.
   `documents:commit` as the guarded `users/{uid}` update (create-only, `exists:false`), so it
   exists exactly when the write applied. Fields: `tool`, `argsHash` (SHA-256 of the canonical args
   without `requestId`/`expectedRevision`), `actor` (OAuth subject), `createdAt` and `expireAt`
-  (timestamps, +30 days, for an owner-set TTL policy on collection group `mcpRequests`),
+  (timestamps, +30 days for logical undo expiry; this Spark release enables no TTL cleanup and
+  retains request IDs/results for replay protection),
   `revisionBefore`, `revisionAfter`, `result` (the tool result, returned again with
   `replayed: true` on a retry), and `before` = `{ pantry: [...], cookedMeals: [...], deletions:
   { pantry?: { id: priorValue|null }, cookedMeals?: {...} } }` — full copies of the records the

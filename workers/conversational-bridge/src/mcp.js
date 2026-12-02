@@ -497,542 +497,598 @@ const REQUEST_ID_TEXT = ' requestId is required: generate a new unique id (8-128
   'returns the original result with replayed:true and changes nothing. Never reuse a requestId for a ' +
   'different change; that is refused as request_id_reused.';
 
-export function createReadServer(env = {}, deps = {}, ctx = {}) {
+// Tool schemas and descriptive metadata are static. Construct them once at isolate startup;
+// each request still creates its own server, callbacks and authorization context.
+const TOOL_DEFINITIONS = Object.freeze({
+  get_inventory: {
+    title: 'Get inventory',
+    description: 'Read the owner\'s current canonical pantry inventory. ' + TRACKING_TEXT + ' ' + SAFETY_RULES_TEXT,
+    inputSchema: z.strictObject({}),
+    outputSchema: z.strictObject({
+      ok: z.literal(true),
+      revision: z.number().int().nonnegative(),
+      items: z.array(inventoryReadItemSchema())
+    }),
+    _meta: { securitySchemes: READ_SECURITY_SCHEMES },
+    annotations: READ_ANNOTATIONS
+  },
+  get_ready_food: {
+    title: 'Get ready food',
+    description: 'Read the owner\'s current canonical ready-to-eat food. ' + SAFETY_RULES_TEXT,
+    inputSchema: z.strictObject({}),
+    outputSchema: z.strictObject({
+      ok: z.literal(true),
+      revision: z.number().int().nonnegative(),
+      items: z.array(readyFoodReadItemSchema())
+    }),
+    _meta: { securitySchemes: READ_SECURITY_SCHEMES },
+    annotations: READ_ANNOTATIONS
+  },
+  record_ready_food: {
+    title: 'Record ready food',
+    // Audit C3 (TASK-092): without a source the app still caps a fridge batch at its cooked
+    // fridge limit (null fridgeLife included), so "freshness unknown" was no longer true.
+    description: 'Create exactly one new ready-to-eat (cooked) food record. Append-only: ' +
+      'never edits, removes, or finishes any existing record. Optional source is leftovers or ' +
+      'takeout; with a source the record stores the shared ready-food shelf lives (' +
+      readyFood.READY_FOOD_DEFAULT_FRIDGE_LIFE + ' fridge days, ' + readyFood.READY_FOOD_DEFAULT_FREEZER_LIFE +
+      ' freezer days). Without a source no shelf life is stored, but freshness is NOT unknown: the ' +
+      'app still applies its ' + COOKED_FRIDGE_LIMIT + '-day fridge safety limit from cookedDate, so a ' +
+      'fridge record shows Expired after ' + COOKED_FRIDGE_LIMIT + ' days and the app can offer it for ' +
+      'removal; a freezer record without a source has no quality date. cookedDate is the day it was ' +
+      'cooked on the household calendar. Optional consume (TASK-100): the pantry lots the user NAMED as used for this ' +
+      'dish, 1-' + convert.MAX_CONSUME_LINES + ' lines { ingredientId (from get_inventory only; never guess), quantity, expectedUnit }, ' +
+      'each following consume_stock\'s rules (units, staples, presence_only, insufficient_stock; a lot used up is removed); ' +
+      'they are used up in the same write, all or nothing, and the result states each line before -> after. Never deduct ' +
+      'ingredients the user did not name. A lot that is expired or not usable now is refused (expired_input, input_not_usable). ' +
+      'Cooked food already in the pantry is moved to ready food this way: consume that lot, with a cookedDate on or before the ' +
+      'lot\'s bought date (later_cooked_date otherwise; ask the user what day it was cooked). undo_request reverses the ' +
+      'whole change.' + REQUEST_ID_TEXT,
+    inputSchema: recordReadyFoodInputSchema(),
+    outputSchema: z.strictObject({
+      ok: z.literal(true),
+      revision: z.number().int().nonnegative(),
+      replayed: REPLAYED_SCHEMA,
+      item: readyFoodItemSchema(),
+      // Present only when consume was sent.
+      consumed: z.array(consumedLineSchema()).optional()
+    }),
+    _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
+    annotations: WRITE_ANNOTATIONS
+  },
+  consume_ready_food: {
+    title: 'Consume ready food',
+    description: 'Consume N servings from one existing ready-to-eat record, identified by ' +
+      'cookedMealId (from get_ready_food). Consuming the final serving permanently removes the ' +
+      'record. NOT safe to replay: calling again with a freshly read revision consumes again. ' +
+      'Requires expectedRevision; on revision_conflict, re-read before deciding whether to retry.' + REQUEST_ID_TEXT,
+    inputSchema: consumeReadyFoodInputSchema(),
+    outputSchema: z.strictObject({
+      ok: z.literal(true),
+      revision: z.number().int().nonnegative(),
+      replayed: REPLAYED_SCHEMA,
+      item: readyFoodItemSchema().nullable(),
+      removed: z.boolean()
+    }),
+    _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
+    annotations: CONSUME_ANNOTATIONS
+  },
+  mark_out_of_stock: {
+    title: 'Mark inventory item out of stock',
+    description: 'Mark one existing pantry item out of stock using ingredientId from ' +
+      'get_inventory. Never guess or fuzzy-match an id; if multiple rows match the user\'s ' +
+      'words, ask which row. Staples remain as empty; non-staples are permanently removed ' +
+      'from ChatGPT (staple or not is the app\'s own rule: tracking "level" in get_inventory). On ' +
+      'invalid_record, ask the user to check the item in the app. Requires ' +
+      'expectedRevision; on revision_conflict, re-read before deciding whether to retry.' + REQUEST_ID_TEXT,
+    inputSchema: inventoryStockInputSchema(),
+    outputSchema: z.strictObject({
+      ok: z.literal(true),
+      revision: z.number().int().nonnegative(),
+      replayed: REPLAYED_SCHEMA,
+      item: inventoryItemSchema().nullable(),
+      unchanged: z.boolean(),
+      removed: z.boolean()
+    }),
+    _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
+    annotations: MARK_OUT_OF_STOCK_ANNOTATIONS
+  },
+  mark_in_stock: {
+    title: 'Mark staple inventory item in stock',
+    description: 'Mark one existing staple pantry item in stock using ingredientId from ' +
+      'get_inventory. Never guess or fuzzy-match an id; if multiple rows match the user\'s ' +
+      'words, ask which row. This does not create an item or restore a removed non-staple. ' +
+      'Requires expectedRevision; on revision_conflict, re-read before deciding whether to retry.' + REQUEST_ID_TEXT,
+    inputSchema: inventoryStockInputSchema(),
+    outputSchema: z.strictObject({
+      ok: z.literal(true),
+      revision: z.number().int().nonnegative(),
+      replayed: REPLAYED_SCHEMA,
+      item: inventoryItemSchema(),
+      unchanged: z.boolean()
+    }),
+    _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
+    annotations: MARK_IN_STOCK_ANNOTATIONS
+  },
+  set_stock_level: {
+    title: 'Set staple stock level',
+    description: 'Set the stock level of one existing staple pantry item (tracking "level" in get_inventory) to ' +
+      'full, ok, low or empty ("we are low on rice", "salt is full"). empty keeps the item listed as out of ' +
+      'stock (staples are never removed); low and empty are what the app puts on the Shop list. The same level ' +
+      'again changes nothing (unchanged:true). Tell the user the item, its previousLevel and the new level from ' +
+      'the result. mark_in_stock (full) and mark_out_of_stock (empty) still work. makeStaple: true turns an item ' +
+      'with tracking "presence" (recorded without an amount) into a staple at this level, ONLY when the user says ' +
+      'so ("salt is a staple, we have plenty" -> level full, makeStaple true); never on your own initiative, and ' +
+      'one item per call. Without makeStaple a presence item is refused as presence_only: ask the user whether it ' +
+      'is a staple or how much they have (for an amount, use set_inventory_quantity with unit). An item with ' +
+      'tracking "quantity" keeps its count and is refused as quantity_tracked, with or without makeStaple. A ' +
+      'conversion that would change or remove its food-safety check is refused as unsafe_conversion: keep ' +
+      'the item as it is and ask the user to check it in the app. Take ' +
+      'ingredientId ONLY from get_inventory; never guess or fuzzy-match, and ask which row if several match. On ' +
+      'invalid_record, ask the user to check the item in the app. undo_request can put back a change. Requires ' +
+      'expectedRevision; on revision_conflict, re-read before deciding whether to retry.' + REQUEST_ID_TEXT,
+    inputSchema: setStockLevelInputSchema(),
+    outputSchema: z.strictObject({
+      ok: z.literal(true),
+      revision: z.number().int().nonnegative(),
+      replayed: REPLAYED_SCHEMA,
+      item: inventoryItemSchema(),
+      // null = the item had no level (it was not a staple, or a staple with none recorded).
+      previousLevel: z.enum(inventory.STOCK_LEVELS).nullable(),
+      level: z.enum(inventory.STOCK_LEVELS),
+      // true = makeStaple turned a presence item into a staple in this request.
+      converted: z.boolean(),
+      unchanged: z.boolean()
+    }),
+    _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
+    annotations: SET_STOCK_LEVEL_ANNOTATIONS
+  },
+  set_inventory_quantity: {
+    title: 'Set inventory quantity',
+    description: 'Set the ABSOLUTE quantity of one existing non-staple pantry item ("I have 7 eggs", ' +
+      '"chicken is 650g"). Not for adding, buying, using or consuming: "I bought/used/added N" is ' +
+      'NOT supported. Required flow: 1) read get_inventory; 2) identify the stable row; 3) pass the ' +
+      'stored unit of the row as expectedUnit (a precondition only: it is never saved, never relabels the ' +
+      'row, and must match the stored unit exactly); 4) express quantity in that SAME stored unit; ' +
+      '5) call this tool. Stored unit g: "I have 650g chicken" -> quantity=650, expectedUnit="g". ' +
+      'Stored unit g: "I have 0.65kg chicken" -> do NOT send quantity=0.65 with expectedUnit="g"; ' +
+      'resolve or ask first. The tool never converts units; g vs kg, ml vs L, pieces vs cans are ' +
+      'rejected as unit_mismatch. For none left or out of milk, use mark_out_of_stock. Only items with ' +
+      'tracking "quantity" in get_inventory: staples (tracking "level") are refused (use ' +
+      'set_stock_level, mark_in_stock or mark_out_of_stock). An item with tracking "presence" (no amount recorded) is ' +
+      'refused as presence_only unless you also send unit: never invent an amount, ask the user. Only when the user ' +
+      'states the amount ("we have 200 g of paprika"), send quantity=200, unit="g" and expectedUnit="g" (unit is one ' +
+      'of ' + INVENTORY_UNITS.join(', ') + '; it must equal expectedUnit and, if the item already has a stored unit, that unit); ' +
+      'this records the quantity and unit and the item becomes tracking "quantity". unit is refused on any other item ' +
+      '(unit_not_allowed, or the staple refusal). Take ingredientId ONLY from ' +
+      'get_inventory; never guess or fuzzy-match, and ask which row if several match. On invalid_record, ' +
+      'ask the user to check the item in the app. Requires expectedRevision; on revision_conflict, re-read before deciding ' +
+      'whether to retry.' + REQUEST_ID_TEXT,
+    inputSchema: setInventoryQuantityInputSchema(),
+    outputSchema: z.strictObject({
+      ok: z.literal(true),
+      revision: z.number().int().nonnegative(),
+      replayed: REPLAYED_SCHEMA,
+      item: inventoryItemSchema()
+    }),
+    _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
+    annotations: SET_QUANTITY_ANNOTATIONS
+  },
+  consume_stock: {
+    title: 'Consume pantry stock',
+    description: 'Consume a quantity from one existing pantry row using ingredientId ONLY from ' +
+      'get_inventory; never guess or fuzzy-match, and ask which row if several match. Submit the ' +
+      'amount the user used and its stated unit as expectedUnit; only exact same-unit arithmetic ' +
+      'and g/kg or ml/L metric scaling are supported. Do not infer cups, density, pieces-to-mass, ' +
+      'or can/package conversions. Partial consumption is for items with tracking "quantity" in ' +
+      'get_inventory; a staple can only be marked empty when its exact current amount is consumed, and ' +
+      'an item with tracking "presence" (no amount recorded) is refused as presence_only: never invent ' +
+      'an amount, ask the user. If the user says “all”, ' +
+      'first read the current quantity, unit, and revision, then submit that exact amount against ' +
+      'that revision. On insufficient_stock, unit mismatch, presence_only, or invalid_record, stop and clarify. This is ' +
+      'a delta and is NOT safe to replay with a fresh revision; on revision_conflict, re-read before ' +
+      'deciding whether to retry.' + REQUEST_ID_TEXT,
+    inputSchema: consumeStockInputSchema(),
+    outputSchema: z.strictObject({
+      ok: z.literal(true),
+      revision: z.number().int().nonnegative(),
+      replayed: REPLAYED_SCHEMA,
+      item: inventoryItemSchema().nullable(),
+      removed: z.boolean()
+    }),
+    _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
+    annotations: CONSUME_STOCK_ANNOTATIONS
+  },
+  add_stock: {
+    title: 'Add pantry stock',
+    description: 'Add an exact purchased quantity to one existing pantry row using ingredientId ' +
+      'ONLY from get_inventory; never guess or fuzzy-match, and ask which row if several match. ' +
+      'State the exact amount and unit the user bought. The Worker adds this delta to the live ' +
+      'stored quantity; do not calculate or submit an absolute total. Only exact same-unit arithmetic ' +
+      'and g/kg or ml/L metric scaling are supported. Do not infer cups, density, pieces-to-mass, ' +
+      'or can/package conversions. New stock only joins a lot the shared safety verdict allows: a lot ' +
+      'that is expired, unknown, check, or has a printed date is refused, and the user must record the ' +
+      'new purchase separately in the app. For a fridge safety lot (raw meat, poultry, seafood, ground ' +
+      'or variety meat, sausage, cooked food) send boughtDate (YYYY-MM-DD, the day the NEW stock was ' +
+      'bought); it merges only when it equals the bought date of the lot, otherwise it must be recorded ' +
+      'separately in the app. On needs_bought_date, ask the user when they bought it; use today only ' +
+      'if they said "today" or "just bought", never guess. A future boughtDate is rejected. Other lots ' +
+      'keep their stored dates; stock bought BEFORE the bought date of the lot is refused. Tell the user the ' +
+      'bought date and storage of the lot from the result; when lot.storageSource is "inferred", say ' +
+      'the storage was not recorded and was guessed from the ingredient. ' +
+      'Stock-level-only staples and removed/tombstoned items must be handled in the app; use ' +
+      'mark_in_stock for a stock-level-only staple. An item with tracking "presence" in get_inventory (no ' +
+      'amount recorded) is refused as presence_only: never invent an amount, ask the user. This delta is NOT safe to replay with a fresh ' +
+      'revision; on revision_conflict, re-read before deciding whether to retry.' + REQUEST_ID_TEXT,
+    inputSchema: addStockInputSchema(),
+    outputSchema: z.strictObject({
+      ok: z.literal(true),
+      revision: z.number().int().nonnegative(),
+      replayed: REPLAYED_SCHEMA,
+      item: inventoryItemSchema(),
+      // TASK-094: stated back to the user ("bought 2026-11-27, stored in fridge").
+      lot: z.strictObject({
+        boughtDate: z.string().nullable(),
+        storage: z.string().nullable(),
+        // 'recorded' = stored on the lot; 'inferred' = no storage recorded, guessed from the
+        // ingredient (say so to the user); null = unknown.
+        storageSource: z.enum(['recorded', 'inferred']).nullable()
+      })
+    }),
+    _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
+    annotations: ADD_STOCK_ANNOTATIONS
+  },
+  add_pantry_item: {
+    title: 'Add a pantry item',
+    description: 'Register ONE new pantry lot the user explicitly asked to record: a grocery purchase, or (prepared: true) a ' +
+      'prepared ingredient such as frozen minced garlic or chopped onions. It creates a new record the same way the app\'s ' +
+      'own Add does and never changes an existing lot (to add to an existing lot use add_stock). name is used exactly as ' +
+      'given; the app\'s ingredient list (exact name) supplies shelf life, default unit and the staple flag, and the ' +
+      'category (exact name or alias). ' +
+      'foodType (raw-meat, raw-poultry, raw-seafood, cured-meat, cooked, produce, dairy, eggs, bread-grain, pantry, ' +
+      'condiment) says what kind of food it is. It is REQUIRED when the ingredient list does not know the name (by name or ' +
+      'alias): on needs_food_type ask the user what kind of food it is, listing the choices. Send foodType only when the ' +
+      'user\'s own words make the type plain ("raw chicken thighs" -> raw-poultry, "leftover adobo" -> cooked); otherwise ask; ' +
+      'never guess, and there is no "other". foodType "cooked" is refused here (use_ready_food): cooked ready-to-eat food ' +
+      '(cooked dishes, cooked rice, leftovers) is recorded with record_ready_food. A cooked lot already in the pantry is moved ' +
+      'with record_ready_food + consume. For a name the bridge does not recognise, the declared foodType governs, so ask the ' +
+      'user when unsure. ' +
+      'In the fridge, a canned or shelf name the ingredient list knows whose words read as meat or fish ("Tuna flakes", ' +
+      '"Corned beef", "Beef cubes") also needs foodType (an opened can is "cooked"). On unreadable_name (the name mixes ' +
+      'Latin letters with Cyrillic or Greek look-alikes) ask the user to retype the name. ' +
+      'raw-meat, raw-poultry, raw-seafood and cured-meat follow the raw meat rules below and their fridge limit ' +
+      '(2 days poultry and seafood, 3 meat and cured meat); the name can only make it stricter. ' +
+      'food_type_conflict means the type does not match the name (for example "pantry" for a name that reads as raw meat, ' +
+      'or "cooked" for Chicken Breast): ask the user what it is, or ask them to record it in the app. ' +
+      'Storage history (D-094): raw meat, poultry, fish and other foods with a fridge safety limit recorded in the freezer ' +
+      'start their freezer time today; if bought on an earlier day, send fridgeDaysBeforeFreeze (whole days it was in the ' +
+      'fridge before it was frozen, 0 = frozen the day it was bought; a day partly in the fridge counts as a whole day, so ' +
+      'from 0 to the days since it was bought + 1): on needs_storage_history ask the user, never guess. ' +
+      'Those fridge days still count after it thaws. ' +
+      'boughtDate defaults to today on the household calendar; a future boughtDate is refused. storage: send it when the ' +
+      'user said it; otherwise it is inferred from the ingredient list and the result says storageSource "inferred": tell ' +
+      'the user ("stored in the fridge - say if not"). For raw meat, poultry, fish, other foods with a fridge safety limit ' +
+      'and foods the bridge cannot classify, storage and bought date are never guessed: on needs_storage or ' +
+      'needs_bought_date ask the user (use today only if they said "today" or "just bought"); they are never kept on the ' +
+      'counter (unsafe_storage). A fridge lot already past its fridge safety limit is refused (past_safety_limit), and so ' +
+      'is a printed date that ends after that limit (unsafe_printed_date). A meat or fish word directly after canned or ' +
+      'tinned ("Canned corned beef", "Tuna (canned)"), or a fish word after jarred, is not treated as raw meat, unless the ' +
+      'name also says raw, uncooked or fresh. On unrecognized_food, unsafe_storage or unsafe_printed_date, ask for the ingredient\'s name as the app lists it, or ask the user to check ' +
+      'the item in the app. A prepared ingredient needs storage (fridge or freezer); in the freezer with no printed date ' +
+      'it gets the ready-food freezer life, in the fridge the ready-food fridge life, never longer than the raw ' +
+      'ingredient\'s; this tool ' +
+      'does NOT deduct the raw ingredients used (convert_stock does, when the user names them). printedDate is the date printed on the pack (printedDateKind "use-by", ' +
+      'the default, or "best-before"). staple: true makes it a staple tracked by level (default "full"). If the same ' +
+      'item with the same bought date, storage and printed date is already recorded, the result is ambiguous with its ' +
+      'ingredientId: ask the user, then use add_stock on that lot (offered only when neither lot has a printed date) or ' +
+      'call again with confirmNewLot: true and a new requestId. A different printed date is a new lot. Never ' +
+      'register items the user did not mention. State back the stored name, amount, storage, bought date, printed date ' +
+      'and safety label from the result. Requires expectedRevision; on revision_conflict, re-read before deciding ' +
+      'whether to retry.' + REQUEST_ID_TEXT,
+    inputSchema: addPantryItemInputSchema(),
+    outputSchema: z.strictObject({
+      ok: z.literal(true),
+      revision: z.number().int().nonnegative(),
+      replayed: REPLAYED_SCHEMA,
+      item: pantryItemReadBackSchema(),
+      storageSource: z.enum(['given', 'inferred']),
+      prepared: z.boolean()
+    }),
+    _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
+    annotations: ADD_PANTRY_ITEM_ANNOTATIONS
+  },
+  update_pantry_item: {
+    title: 'Correct a pantry item\'s storage or dates',
+    description: 'Correct the storage location, dates and/or foodType of ONE existing pantry lot, using ingredientId ONLY from ' +
+      'get_inventory (never guess or fuzzy-match; ask which row if several match). storage is fridge, freezer or ' +
+      'counter; boughtDate is the bought day (not in the future); printedDate is the date printed on the pack (null ' +
+      'clears it; a new printed date counts as use-by unless printedDateKind "best-before" is sent). ' +
+      'Freezing and thawing keep the lot\'s history (D-094): the bought date NEVER changes, fridge days used before freezing ' +
+      'still count after a thaw, and the thaw method sets how long it keeps. Freezing raw meat, poultry or fish (fridge -> ' +
+      'freezer) records the fridge days it used; an expired lot is refused (expired_cannot_freeze), and so is raw food last ' +
+      'thawed in cold water or the microwave (cook_before_refreezing: it must be cooked first). Thawing (freezer -> fridge) ' +
+      'raw meat, poultry or fish needs thawMethod ("fridge", "cold-water" or "microwave"; on needs_thaw_method ask the user ' +
+      'how it was thawed) and the thaw day (on needs_thaw_date: thawedToday: true if it moved today, else thawedOn, the day ' +
+      'it moved; never in the future or before it was frozen). Thawed in the fridge it keeps its remaining fridge days; in ' +
+      'cold water or the microwave it is usable on the thaw day only; raw food last thawed that way and refrozen in the app ' +
+      'is not thawed again (refrozen_after_quick_thaw). A lot frozen in the app (no recorded freezing) also ' +
+      'needs fridgeDaysBeforeFreeze, the whole days it was in the fridge before it was frozen (0 = frozen the day it was ' +
+      'bought); a lot thawed from chat and refrozen in the app needs the fridge days after that thaw instead (the message ' +
+      'says which): on needs_storage_history ask the user exactly that, never guess. A user count never lowers recorded ' +
+      'days. A freeze (fridge -> freezer) of a lot the app has changed since chat recorded its history may be refused ' +
+      'needs_storage_history too: ask the user how many days it was in the fridge since the thaw or freeze the message ' +
+      'names, counting today, and send the freeze again with fridgeDaysBeforeFreeze. A bought date corrected to an earlier ' +
+      'day on a lot with storage history adds days that history never counted: it is refused needs_storage_history; ask the ' +
+      'user how many days it was in the fridge between the two dates the message names (0 if it was frozen all that time) ' +
+      'and send the same boughtDate correction again with fridgeDaysBeforeFreeze (no storage; with a move it is ' +
+      'bought_date_with_move). If the app moved the bought date earlier, a freeze or thaw is refused the same way first: ' +
+      'send that correction with the current boughtDate the message names, then the move. Never send boughtDate with a thaw ' +
+      '(bought_date_not_thaw). Freezing and thawing on the same day is allowed. A frozen prepared ingredient (any lot whose ' +
+      'freezer shelf life is longer than its fridge life) also needs the thaw day, and its shelf life becomes the fridge ' +
+      'life counted from its bought date (a long-frozen one reads past its estimate: tell the user to check it). Tell the user the days left and the reason from the result\'s safety label. ' +
+      'Food safety refusals (raw meat, poultry, fish or a food the bridge cannot classify): ' +
+      'unsafe_storage (never the counter), expired_cannot_freeze or unknown_bought_date (a lot past its fridge limit, or with ' +
+      'no known bought date, is not moved to the freezer: freezing does not make it safe again), later_bought_date (its ' +
+      'bought date may only move earlier), past_safety_limit (a lot past its fridge limit is not recorded in the fridge), ' +
+      'unrecognized_food (a meat or fish name with no shared fridge limit never moves into the fridge), ' +
+      'frozen_printed_date (a lot with a printed date is not moved from the freezer to the fridge from chat, even with ' +
+      'the thaw day: its printed date no longer applies; nor is that printed date cleared while it is frozen), not_usable (a lot that is not usable now, for example ' +
+      'with no recorded storage, is not moved to the freezer), unsafe_printed_date (a passed printed date is never cleared, moved ' +
+      'later or made a best-before, nor moved past the fridge limit), unsafe_edit (no edit makes a lot that is not ' +
+      'usable, or has a warning, read as usable or clean; a lot whose only warning is an unrecorded storage may be ' +
+      'given its storage alone, with no date fields, when it reads with no warning there). On any of these, tell the user and ' +
+      'ask them to check the item in the app; never retry with a different date to get past it. foodType (same choices ' +
+      'as add_pantry_item, only from the user\'s words) can be set or changed only to a type that is the same or stricter ' +
+      '(food_type_conflict otherwise: a lot is never made to read as having more fridge time). A lot with no recorded ' +
+      'storage whose name the ingredient list does not know can only be given its storage once it has a foodType. Name, ' +
+      'amount, staple flag and level are not changed here. unchanged: true means nothing needed changing. On ' +
+      'invalid_record, ask the user to check the item in the app. Tell the user the new safety label from the result. ' +
+      'Requires expectedRevision; on revision_conflict, re-read before deciding whether to retry.' + REQUEST_ID_TEXT,
+    inputSchema: updatePantryItemInputSchema(),
+    outputSchema: z.strictObject({
+      ok: z.literal(true),
+      revision: z.number().int().nonnegative(),
+      replayed: REPLAYED_SCHEMA,
+      item: pantryItemReadBackSchema(),
+      storageSource: z.enum(['given', 'recorded', 'inferred']).nullable(),
+      unchanged: z.boolean(),
+      thawed: z.boolean()
+    }),
+    _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
+    annotations: UPDATE_PANTRY_ITEM_ANNOTATIONS
+  },
+  convert_stock: {
+    title: 'Convert pantry stock into a prepared ingredient',
+    description: 'Turn raw pantry stock into ONE new prepared-but-raw pantry lot (marinated chicken, minced garlic, chopped ' +
+      'onions) in ONE write, so nothing is counted twice or lost. consume lists the lots the user NAMED as used, 1-' +
+      convert.MAX_CONSUME_LINES + ' lines { ingredientId (from get_inventory only; never guess or fuzzy-match), quantity, ' +
+      'expectedUnit }, one line per lot; each follows consume_stock\'s rules exactly (units, staples, presence_only, ' +
+      'insufficient_stock; a lot used up is removed). produce is the new lot: name, foodType (required; never "cooked"), ' +
+      'storage (fridge or freezer, required), prepared: true, and optional quantity, unit, staple, level. Its bought date is ' +
+      'today; callers cannot set a printed date, and the earliest input use-by is inherited. All or nothing: any refusal changes nothing and the requestId stays unspent. ' +
+      'Food safety (D-094): the new lot is never safer than what it was made from. It keeps the strictest fridge safety ' +
+      'limit of its own type and every lot used, and it carries their fridge time: the most fridge days any raw input has ' +
+      'used still count (preparing never restarts a clock). A lot with raw meat, poultry or fish in it must be typed ' +
+      'raw-poultry, raw-seafood, raw-meat or cured-meat (food_type_conflict otherwise: ask the user). Refusals: ' +
+      'expired_input (an expired lot is never used), input_not_usable (not usable now or carries a warning), cooked_input ' +
+      '(cooked food goes to ready food: use record_ready_food with consume), thaw_first (raw food in the freezer: record ' +
+      'the thaw with update_pantry_item first), needs_storage_history (its history was changed in the app: ask the user to ' +
+      'check it in the app), cook_before_refreezing (raw food thawed in cold water or the microwave never goes back in the ' +
+      'freezer raw), expired_cannot_freeze, use_ready_food (produce foodType cooked), produce_not_usable, duplicate_line. ' +
+      'State back each consumed line (before -> after) and the new lot with its safety label from the result. undo_request ' +
+      'reverses the whole conversion or refuses as a whole (changed_since). A delta: NOT safe to replay with a fresh ' +
+      'revision; on revision_conflict, re-read before deciding whether to retry.' + REQUEST_ID_TEXT,
+    inputSchema: convertStockInputSchema(),
+    outputSchema: z.strictObject({
+      ok: z.literal(true),
+      revision: z.number().int().nonnegative(),
+      replayed: REPLAYED_SCHEMA,
+      consumed: z.array(consumedLineSchema()),
+      produced: z.strictObject({
+        item: pantryItemReadBackSchema(),
+        prepared: z.literal(true),
+        // The consumed lot whose fridge days the new lot carries (null = none).
+        carriedFrom: z.string().nullable()
+      })
+    }),
+    _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
+    annotations: CONVERT_STOCK_ANNOTATIONS
+  },
+  apply_changes: {
+    title: 'Apply routine pantry changes together',
+    description: 'Apply 1-10 pantry operations {tool,args} in order as one atomic, undoable request. ' +
+      'Each operation follows its individual tool rules. Use only ingredient ids returned by reads; never guess ids, ' +
+      'including ids for new lots in this batch. Nested requestId and expectedRevision are forbidden. ' +
+      'Any refusal names the failing operation and writes nothing. dryRun:true returns every readback and a ' +
+      'confirmToken with zero writes, without spending requestId. Removing two or more distinct pantry records ' +
+      'requires a preview first: send its confirmToken with the exact same operations and expectedRevision. ' +
+      'A changed revision requires a new read and preview. One removal needs no confirmation. State each readback ' +
+      'to the user. undo_request reverses the whole batch or refuses it as a whole.' + REQUEST_ID_TEXT,
+    inputSchema: applyChangesInputSchema(),
+    outputSchema: z.strictObject({
+      ok: z.literal(true), revision: z.number().int().nonnegative(), replayed: REPLAYED_SCHEMA,
+      dryRun: z.boolean(), confirmToken: z.string().optional(), removedCount: z.number().int().nonnegative(),
+      operations: z.array(z.strictObject({ index: z.number().int().positive(), tool: z.string(), result: z.record(z.string(), z.unknown()) }))
+    }),
+    _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
+  },
+  undo_request: {
+    title: 'Undo an earlier chat change',
+    description: 'Undo ONE earlier chat change (within 30 days) when the user asks to undo, reverse or ' +
+      'put back something chat did. requestId is the requestId of the change to undo (the one you sent ' +
+      'with it); undoRequestId is a NEW unique id for this undo (8-128 characters of A-Z, a-z, 0-9, _ or ' +
+      '-), and you send the SAME undoRequestId when you retry this undo after a timeout: a retried ' +
+      'undoRequestId never applies twice and returns the original result with replayed:true. Never ' +
+      'reuse an undoRequestId for a different undo (request_id_reused). Removed items come back with ' +
+      'the same id, changed items return to their earlier values, and ready food that change recorded is ' +
+      'removed again; a convert_stock or record_ready_food with consume is undone as a whole (every used lot back, the new ' +
+      'lot or batch removed) or not at all. The undo is refused and NOTHING changes when: the change is unknown or older than ' +
+      '30 days (request_not_found, undo_expired); it was already undone (already_undone); any affected ' +
+      'item changed since (changed_since; so to undo two changes to the same item, only the latest can ' +
+      'be undone - the earlier one is then refused) or a removed item\'s id is in use again (id_in_use); it was ' +
+      'itself an undo (undo_of_undo); it changed nothing (nothing_to_undo); it recorded food that was ' +
+      'eaten (undo_not_supported: eaten-meal history is permanent); putting back an update_pantry_item ' +
+      'edit would make the item read safer than it is (unsafe_restore: for example a thawed item now past its ' +
+      'fridge limit going back into the freezer, a thaw undone after its thaw day - ask the user where the item is ' +
+      'and record a real refreeze with update_pantry_item - or a later bought date); or its record is incomplete ' +
+      '(undo_record_incomplete). Tell the user the reason and suggest fixing it in the app. Requires ' +
+      'expectedRevision from a fresh read; on revision_conflict, re-read before deciding whether to retry. ' +
+      'Undo one change per call.',
+    inputSchema: undoRequestInputSchema(),
+    outputSchema: z.strictObject({
+      ok: z.literal(true),
+      revision: z.number().int().nonnegative(),
+      replayed: REPLAYED_SCHEMA,
+      undoneRequestId: z.string(),
+      undoneTool: z.string(),
+      restored: z.array(undoRecordRefSchema()),
+      removed: z.array(undoRecordRefSchema())
+    }),
+    _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
+    annotations: UNDO_ANNOTATIONS
+  },
+});
+
+// Preserve Zod's original validation while sharing the static JSON representation consumed
+// by the SDK. No callback, request, token or owner context is retained here.
+function precompiledToolSchema(schema, io) {
+  const standard = schema['~standard'];
+  const target = 'draft-2020-12'; // The pinned SDK's StandardJSONSchema target.
+  const json = standard.jsonSchema[io]({ target });
+  return { '~standard': {
+    ...standard,
+    jsonSchema: {
+      ...standard.jsonSchema,
+      [io]: (options) => options?.target === target ? json : standard.jsonSchema[io](options)
+    }
+  } };
+}
+
+for (const definition of Object.values(TOOL_DEFINITIONS)) {
+  definition.inputSchema = precompiledToolSchema(definition.inputSchema, 'input');
+  definition.outputSchema = precompiledToolSchema(definition.outputSchema, 'output');
+  Object.freeze(definition);
+}
+
+export function createReadServer(env = {}, deps = {}, ctx = {}, onDispatch) {
   const server = new McpServer({
     name: 'meal-prep-private-reads',
     version: '1.0.0'
   });
 
-  server.registerTool(
-    'get_inventory',
-    {
-      title: 'Get inventory',
-      description: 'Read the owner\'s current canonical pantry inventory. ' + TRACKING_TEXT + ' ' + SAFETY_RULES_TEXT,
-      inputSchema: z.strictObject({}),
-      outputSchema: z.strictObject({
-        ok: z.literal(true),
-        revision: z.number().int().nonnegative(),
-        items: z.array(inventoryReadItemSchema())
-      }),
-      _meta: { securitySchemes: READ_SECURITY_SCHEMES },
-      annotations: READ_ANNOTATIONS
-    },
-    async () => readTool(env, deps, ctx, (doc, today) => ({
-      ok: true,
-      revision: doc.revision,
-      items: inventory.listInventoryWithSafety(doc.pantry, today)
-    }))
-  );
+  // SDK-supported legacy batches may contain both discovery and tool calls. Mark the SDK's
+  // actual request-handler entry before its async tool validation, independently for discovery.
+  // Registration still installs the original SDK handlers and the original fresh tool callbacks.
+  const setRequestHandler = server.server.setRequestHandler;
+  if (onDispatch) server.server.setRequestHandler = function (method, handler, ...options) {
+    const callback = method === 'tools/list' || method === 'tools/call'
+      ? (...args) => onDispatch(method === 'tools/list' ? 'discovery' : 'tool', () => handler(...args))
+      : handler;
+    return setRequestHandler.call(this, method, callback, ...options);
+  };
+  try {
+    server.registerTool(
+      'get_inventory',
+      TOOL_DEFINITIONS.get_inventory,
+      async () => readTool(env, deps, ctx, (doc, today) => ({
+        ok: true,
+        revision: doc.revision,
+        items: inventory.listInventoryWithSafety(doc.pantry, today)
+      }))
+    );
 
-  server.registerTool(
-    'get_ready_food',
-    {
-      title: 'Get ready food',
-      description: 'Read the owner\'s current canonical ready-to-eat food. ' + SAFETY_RULES_TEXT,
-      inputSchema: z.strictObject({}),
-      outputSchema: z.strictObject({
-        ok: z.literal(true),
-        revision: z.number().int().nonnegative(),
-        items: z.array(readyFoodReadItemSchema())
-      }),
-      _meta: { securitySchemes: READ_SECURITY_SCHEMES },
-      annotations: READ_ANNOTATIONS
-    },
-    async () => readTool(env, deps, ctx, (doc, today) => ({
-      ok: true,
-      revision: doc.revision,
-      items: readyFood.listReadyFoodWithSafety(doc.cookedMeals, today)
-    }))
-  );
+    server.registerTool(
+      'get_ready_food',
+      TOOL_DEFINITIONS.get_ready_food,
+      async () => readTool(env, deps, ctx, (doc, today) => ({
+        ok: true,
+        revision: doc.revision,
+        items: readyFood.listReadyFoodWithSafety(doc.cookedMeals, today)
+      }))
+    );
 
-  server.registerTool(
-    'record_ready_food',
-    {
-      title: 'Record ready food',
-      // Audit C3 (TASK-092): without a source the app still caps a fridge batch at its cooked
-      // fridge limit (null fridgeLife included), so "freshness unknown" was no longer true.
-      description: 'Create exactly one new ready-to-eat (cooked) food record. Append-only: ' +
-        'never edits, removes, or finishes any existing record. Optional source is leftovers or ' +
-        'takeout; with a source the record stores the shared ready-food shelf lives (' +
-        readyFood.READY_FOOD_DEFAULT_FRIDGE_LIFE + ' fridge days, ' + readyFood.READY_FOOD_DEFAULT_FREEZER_LIFE +
-        ' freezer days). Without a source no shelf life is stored, but freshness is NOT unknown: the ' +
-        'app still applies its ' + COOKED_FRIDGE_LIMIT + '-day fridge safety limit from cookedDate, so a ' +
-        'fridge record shows Expired after ' + COOKED_FRIDGE_LIMIT + ' days and the app can offer it for ' +
-        'removal; a freezer record without a source has no quality date. cookedDate is the day it was ' +
-        'cooked on the household calendar. Optional consume (TASK-100): the pantry lots the user NAMED as used for this ' +
-        'dish, 1-' + convert.MAX_CONSUME_LINES + ' lines { ingredientId (from get_inventory only; never guess), quantity, expectedUnit }, ' +
-        'each following consume_stock\'s rules (units, staples, presence_only, insufficient_stock; a lot used up is removed); ' +
-        'they are used up in the same write, all or nothing, and the result states each line before -> after. Never deduct ' +
-        'ingredients the user did not name. A lot that is expired or not usable now is refused (expired_input, input_not_usable). ' +
-        'Cooked food already in the pantry is moved to ready food this way: consume that lot, with a cookedDate on or before the ' +
-        'lot\'s bought date (later_cooked_date otherwise; ask the user what day it was cooked). undo_request reverses the ' +
-        'whole change.' + REQUEST_ID_TEXT,
-      inputSchema: recordReadyFoodInputSchema(),
-      outputSchema: z.strictObject({
-        ok: z.literal(true),
-        revision: z.number().int().nonnegative(),
-        replayed: REPLAYED_SCHEMA,
-        item: readyFoodItemSchema(),
-        // Present only when consume was sent.
-        consumed: z.array(consumedLineSchema()).optional()
-      }),
-      _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
-      annotations: WRITE_ANNOTATIONS
-    },
-    async (args) => recordReadyFoodTool(env, deps, ctx, args)
-  );
+    server.registerTool(
+      'record_ready_food',
+      TOOL_DEFINITIONS.record_ready_food,
+      async (args) => recordReadyFoodTool(env, deps, ctx, args)
+    );
 
-  server.registerTool(
-    'consume_ready_food',
-    {
-      title: 'Consume ready food',
-      description: 'Consume N servings from one existing ready-to-eat record, identified by ' +
-        'cookedMealId (from get_ready_food). Consuming the final serving permanently removes the ' +
-        'record. NOT safe to replay: calling again with a freshly read revision consumes again. ' +
-        'Requires expectedRevision; on revision_conflict, re-read before deciding whether to retry.' + REQUEST_ID_TEXT,
-      inputSchema: consumeReadyFoodInputSchema(),
-      outputSchema: z.strictObject({
-        ok: z.literal(true),
-        revision: z.number().int().nonnegative(),
-        replayed: REPLAYED_SCHEMA,
-        item: readyFoodItemSchema().nullable(),
-        removed: z.boolean()
-      }),
-      _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
-      annotations: CONSUME_ANNOTATIONS
-    },
-    async (args) => consumeReadyFoodTool(env, deps, ctx, args)
-  );
+    server.registerTool(
+      'consume_ready_food',
+      TOOL_DEFINITIONS.consume_ready_food,
+      async (args) => consumeReadyFoodTool(env, deps, ctx, args)
+    );
 
-  server.registerTool(
-    'mark_out_of_stock',
-    {
-      title: 'Mark inventory item out of stock',
-      description: 'Mark one existing pantry item out of stock using ingredientId from ' +
-        'get_inventory. Never guess or fuzzy-match an id; if multiple rows match the user\'s ' +
-        'words, ask which row. Staples remain as empty; non-staples are permanently removed ' +
-        'from ChatGPT (staple or not is the app\'s own rule: tracking "level" in get_inventory). On ' +
-        'invalid_record, ask the user to check the item in the app. Requires ' +
-        'expectedRevision; on revision_conflict, re-read before deciding whether to retry.' + REQUEST_ID_TEXT,
-      inputSchema: inventoryStockInputSchema(),
-      outputSchema: z.strictObject({
-        ok: z.literal(true),
-        revision: z.number().int().nonnegative(),
-        replayed: REPLAYED_SCHEMA,
-        item: inventoryItemSchema().nullable(),
-        unchanged: z.boolean(),
-        removed: z.boolean()
-      }),
-      _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
-      annotations: MARK_OUT_OF_STOCK_ANNOTATIONS
-    },
-    async (args) => markOutOfStockTool(env, deps, ctx, args)
-  );
+    server.registerTool(
+      'mark_out_of_stock',
+      TOOL_DEFINITIONS.mark_out_of_stock,
+      async (args) => markOutOfStockTool(env, deps, ctx, args)
+    );
 
-  server.registerTool(
-    'mark_in_stock',
-    {
-      title: 'Mark staple inventory item in stock',
-      description: 'Mark one existing staple pantry item in stock using ingredientId from ' +
-        'get_inventory. Never guess or fuzzy-match an id; if multiple rows match the user\'s ' +
-        'words, ask which row. This does not create an item or restore a removed non-staple. ' +
-        'Requires expectedRevision; on revision_conflict, re-read before deciding whether to retry.' + REQUEST_ID_TEXT,
-      inputSchema: inventoryStockInputSchema(),
-      outputSchema: z.strictObject({
-        ok: z.literal(true),
-        revision: z.number().int().nonnegative(),
-        replayed: REPLAYED_SCHEMA,
-        item: inventoryItemSchema(),
-        unchanged: z.boolean()
-      }),
-      _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
-      annotations: MARK_IN_STOCK_ANNOTATIONS
-    },
-    async (args) => markInStockTool(env, deps, ctx, args)
-  );
+    server.registerTool(
+      'mark_in_stock',
+      TOOL_DEFINITIONS.mark_in_stock,
+      async (args) => markInStockTool(env, deps, ctx, args)
+    );
 
-  server.registerTool(
-    'set_stock_level',
-    {
-      title: 'Set staple stock level',
-      description: 'Set the stock level of one existing staple pantry item (tracking "level" in get_inventory) to ' +
-        'full, ok, low or empty ("we are low on rice", "salt is full"). empty keeps the item listed as out of ' +
-        'stock (staples are never removed); low and empty are what the app puts on the Shop list. The same level ' +
-        'again changes nothing (unchanged:true). Tell the user the item, its previousLevel and the new level from ' +
-        'the result. mark_in_stock (full) and mark_out_of_stock (empty) still work. makeStaple: true turns an item ' +
-        'with tracking "presence" (recorded without an amount) into a staple at this level, ONLY when the user says ' +
-        'so ("salt is a staple, we have plenty" -> level full, makeStaple true); never on your own initiative, and ' +
-        'one item per call. Without makeStaple a presence item is refused as presence_only: ask the user whether it ' +
-        'is a staple or how much they have (for an amount, use set_inventory_quantity with unit). An item with ' +
-        'tracking "quantity" keeps its count and is refused as quantity_tracked, with or without makeStaple. A ' +
-        'conversion that would change or remove its food-safety check is refused as unsafe_conversion: keep ' +
-        'the item as it is and ask the user to check it in the app. Take ' +
-        'ingredientId ONLY from get_inventory; never guess or fuzzy-match, and ask which row if several match. On ' +
-        'invalid_record, ask the user to check the item in the app. undo_request can put back a change. Requires ' +
-        'expectedRevision; on revision_conflict, re-read before deciding whether to retry.' + REQUEST_ID_TEXT,
-      inputSchema: setStockLevelInputSchema(),
-      outputSchema: z.strictObject({
-        ok: z.literal(true),
-        revision: z.number().int().nonnegative(),
-        replayed: REPLAYED_SCHEMA,
-        item: inventoryItemSchema(),
-        // null = the item had no level (it was not a staple, or a staple with none recorded).
-        previousLevel: z.enum(inventory.STOCK_LEVELS).nullable(),
-        level: z.enum(inventory.STOCK_LEVELS),
-        // true = makeStaple turned a presence item into a staple in this request.
-        converted: z.boolean(),
-        unchanged: z.boolean()
-      }),
-      _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
-      annotations: SET_STOCK_LEVEL_ANNOTATIONS
-    },
-    async (args) => setStockLevelTool(env, deps, ctx, args)
-  );
+    server.registerTool(
+      'set_stock_level',
+      TOOL_DEFINITIONS.set_stock_level,
+      async (args) => setStockLevelTool(env, deps, ctx, args)
+    );
 
-  server.registerTool(
-    'set_inventory_quantity',
-    {
-      title: 'Set inventory quantity',
-      description: 'Set the ABSOLUTE quantity of one existing non-staple pantry item ("I have 7 eggs", ' +
-        '"chicken is 650g"). Not for adding, buying, using or consuming: "I bought/used/added N" is ' +
-        'NOT supported. Required flow: 1) read get_inventory; 2) identify the stable row; 3) pass the ' +
-        'stored unit of the row as expectedUnit (a precondition only: it is never saved, never relabels the ' +
-        'row, and must match the stored unit exactly); 4) express quantity in that SAME stored unit; ' +
-        '5) call this tool. Stored unit g: "I have 650g chicken" -> quantity=650, expectedUnit="g". ' +
-        'Stored unit g: "I have 0.65kg chicken" -> do NOT send quantity=0.65 with expectedUnit="g"; ' +
-        'resolve or ask first. The tool never converts units; g vs kg, ml vs L, pieces vs cans are ' +
-        'rejected as unit_mismatch. For none left or out of milk, use mark_out_of_stock. Only items with ' +
-        'tracking "quantity" in get_inventory: staples (tracking "level") are refused (use ' +
-        'set_stock_level, mark_in_stock or mark_out_of_stock). An item with tracking "presence" (no amount recorded) is ' +
-        'refused as presence_only unless you also send unit: never invent an amount, ask the user. Only when the user ' +
-        'states the amount ("we have 200 g of paprika"), send quantity=200, unit="g" and expectedUnit="g" (unit is one ' +
-        'of ' + INVENTORY_UNITS.join(', ') + '; it must equal expectedUnit and, if the item already has a stored unit, that unit); ' +
-        'this records the quantity and unit and the item becomes tracking "quantity". unit is refused on any other item ' +
-        '(unit_not_allowed, or the staple refusal). Take ingredientId ONLY from ' +
-        'get_inventory; never guess or fuzzy-match, and ask which row if several match. On invalid_record, ' +
-        'ask the user to check the item in the app. Requires expectedRevision; on revision_conflict, re-read before deciding ' +
-        'whether to retry.' + REQUEST_ID_TEXT,
-      inputSchema: setInventoryQuantityInputSchema(),
-      outputSchema: z.strictObject({
-        ok: z.literal(true),
-        revision: z.number().int().nonnegative(),
-        replayed: REPLAYED_SCHEMA,
-        item: inventoryItemSchema()
-      }),
-      _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
-      annotations: SET_QUANTITY_ANNOTATIONS
-    },
-    async (args) => setInventoryQuantityTool(env, deps, ctx, args)
-  );
+    server.registerTool(
+      'set_inventory_quantity',
+      TOOL_DEFINITIONS.set_inventory_quantity,
+      async (args) => setInventoryQuantityTool(env, deps, ctx, args)
+    );
 
-  server.registerTool(
-    'consume_stock',
-    {
-      title: 'Consume pantry stock',
-      description: 'Consume a quantity from one existing pantry row using ingredientId ONLY from ' +
-        'get_inventory; never guess or fuzzy-match, and ask which row if several match. Submit the ' +
-        'amount the user used and its stated unit as expectedUnit; only exact same-unit arithmetic ' +
-        'and g/kg or ml/L metric scaling are supported. Do not infer cups, density, pieces-to-mass, ' +
-        'or can/package conversions. Partial consumption is for items with tracking "quantity" in ' +
-        'get_inventory; a staple can only be marked empty when its exact current amount is consumed, and ' +
-        'an item with tracking "presence" (no amount recorded) is refused as presence_only: never invent ' +
-        'an amount, ask the user. If the user says “all”, ' +
-        'first read the current quantity, unit, and revision, then submit that exact amount against ' +
-        'that revision. On insufficient_stock, unit mismatch, presence_only, or invalid_record, stop and clarify. This is ' +
-        'a delta and is NOT safe to replay with a fresh revision; on revision_conflict, re-read before ' +
-        'deciding whether to retry.' + REQUEST_ID_TEXT,
-      inputSchema: consumeStockInputSchema(),
-      outputSchema: z.strictObject({
-        ok: z.literal(true),
-        revision: z.number().int().nonnegative(),
-        replayed: REPLAYED_SCHEMA,
-        item: inventoryItemSchema().nullable(),
-        removed: z.boolean()
-      }),
-      _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
-      annotations: CONSUME_STOCK_ANNOTATIONS
-    },
-    async (args) => consumeStockTool(env, deps, ctx, args)
-  );
+    server.registerTool(
+      'consume_stock',
+      TOOL_DEFINITIONS.consume_stock,
+      async (args) => consumeStockTool(env, deps, ctx, args)
+    );
 
-  server.registerTool(
-    'add_stock',
-    {
-      title: 'Add pantry stock',
-      description: 'Add an exact purchased quantity to one existing pantry row using ingredientId ' +
-        'ONLY from get_inventory; never guess or fuzzy-match, and ask which row if several match. ' +
-        'State the exact amount and unit the user bought. The Worker adds this delta to the live ' +
-        'stored quantity; do not calculate or submit an absolute total. Only exact same-unit arithmetic ' +
-        'and g/kg or ml/L metric scaling are supported. Do not infer cups, density, pieces-to-mass, ' +
-        'or can/package conversions. New stock only joins a lot the shared safety verdict allows: a lot ' +
-        'that is expired, unknown, check, or has a printed date is refused, and the user must record the ' +
-        'new purchase separately in the app. For a fridge safety lot (raw meat, poultry, seafood, ground ' +
-        'or variety meat, sausage, cooked food) send boughtDate (YYYY-MM-DD, the day the NEW stock was ' +
-        'bought); it merges only when it equals the bought date of the lot, otherwise it must be recorded ' +
-        'separately in the app. On needs_bought_date, ask the user when they bought it; use today only ' +
-        'if they said "today" or "just bought", never guess. A future boughtDate is rejected. Other lots ' +
-        'keep their stored dates; stock bought BEFORE the bought date of the lot is refused. Tell the user the ' +
-        'bought date and storage of the lot from the result; when lot.storageSource is "inferred", say ' +
-        'the storage was not recorded and was guessed from the ingredient. ' +
-        'Stock-level-only staples and removed/tombstoned items must be handled in the app; use ' +
-        'mark_in_stock for a stock-level-only staple. An item with tracking "presence" in get_inventory (no ' +
-        'amount recorded) is refused as presence_only: never invent an amount, ask the user. This delta is NOT safe to replay with a fresh ' +
-        'revision; on revision_conflict, re-read before deciding whether to retry.' + REQUEST_ID_TEXT,
-      inputSchema: addStockInputSchema(),
-      outputSchema: z.strictObject({
-        ok: z.literal(true),
-        revision: z.number().int().nonnegative(),
-        replayed: REPLAYED_SCHEMA,
-        item: inventoryItemSchema(),
-        // TASK-094: stated back to the user ("bought 2026-11-27, stored in fridge").
-        lot: z.strictObject({
-          boughtDate: z.string().nullable(),
-          storage: z.string().nullable(),
-          // 'recorded' = stored on the lot; 'inferred' = no storage recorded, guessed from the
-          // ingredient (say so to the user); null = unknown.
-          storageSource: z.enum(['recorded', 'inferred']).nullable()
-        })
-      }),
-      _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
-      annotations: ADD_STOCK_ANNOTATIONS
-    },
-    async (args) => addStockTool(env, deps, ctx, args)
-  );
+    server.registerTool(
+      'add_stock',
+      TOOL_DEFINITIONS.add_stock,
+      async (args) => addStockTool(env, deps, ctx, args)
+    );
 
-  server.registerTool(
-    'add_pantry_item',
-    {
-      title: 'Add a pantry item',
-      description: 'Register ONE new pantry lot the user explicitly asked to record: a grocery purchase, or (prepared: true) a ' +
-        'prepared ingredient such as frozen minced garlic or chopped onions. It creates a new record the same way the app\'s ' +
-        'own Add does and never changes an existing lot (to add to an existing lot use add_stock). name is used exactly as ' +
-        'given; the app\'s ingredient list (exact name) supplies shelf life, default unit and the staple flag, and the ' +
-        'category (exact name or alias). ' +
-        'foodType (raw-meat, raw-poultry, raw-seafood, cured-meat, cooked, produce, dairy, eggs, bread-grain, pantry, ' +
-        'condiment) says what kind of food it is. It is REQUIRED when the ingredient list does not know the name (by name or ' +
-        'alias): on needs_food_type ask the user what kind of food it is, listing the choices. Send foodType only when the ' +
-        'user\'s own words make the type plain ("raw chicken thighs" -> raw-poultry, "leftover adobo" -> cooked); otherwise ask; ' +
-        'never guess, and there is no "other". foodType "cooked" is refused here (use_ready_food): cooked ready-to-eat food ' +
-        '(cooked dishes, cooked rice, leftovers) is recorded with record_ready_food. A cooked lot already in the pantry is moved ' +
-        'with record_ready_food + consume. For a name the bridge does not recognise, the declared foodType governs, so ask the ' +
-        'user when unsure. ' +
-        'In the fridge, a canned or shelf name the ingredient list knows whose words read as meat or fish ("Tuna flakes", ' +
-        '"Corned beef", "Beef cubes") also needs foodType (an opened can is "cooked"). On unreadable_name (the name mixes ' +
-        'Latin letters with Cyrillic or Greek look-alikes) ask the user to retype the name. ' +
-        'raw-meat, raw-poultry, raw-seafood and cured-meat follow the raw meat rules below and their fridge limit ' +
-        '(2 days poultry and seafood, 3 meat and cured meat); the name can only make it stricter. ' +
-        'food_type_conflict means the type does not match the name (for example "pantry" for a name that reads as raw meat, ' +
-        'or "cooked" for Chicken Breast): ask the user what it is, or ask them to record it in the app. ' +
-        'Storage history (D-094): raw meat, poultry, fish and other foods with a fridge safety limit recorded in the freezer ' +
-        'start their freezer time today; if bought on an earlier day, send fridgeDaysBeforeFreeze (whole days it was in the ' +
-        'fridge before it was frozen, 0 = frozen the day it was bought; a day partly in the fridge counts as a whole day, so ' +
-        'from 0 to the days since it was bought + 1): on needs_storage_history ask the user, never guess. ' +
-        'Those fridge days still count after it thaws. ' +
-        'boughtDate defaults to today on the household calendar; a future boughtDate is refused. storage: send it when the ' +
-        'user said it; otherwise it is inferred from the ingredient list and the result says storageSource "inferred": tell ' +
-        'the user ("stored in the fridge - say if not"). For raw meat, poultry, fish, other foods with a fridge safety limit ' +
-        'and foods the bridge cannot classify, storage and bought date are never guessed: on needs_storage or ' +
-        'needs_bought_date ask the user (use today only if they said "today" or "just bought"); they are never kept on the ' +
-        'counter (unsafe_storage). A fridge lot already past its fridge safety limit is refused (past_safety_limit), and so ' +
-        'is a printed date that ends after that limit (unsafe_printed_date). A meat or fish word directly after canned or ' +
-        'tinned ("Canned corned beef", "Tuna (canned)"), or a fish word after jarred, is not treated as raw meat, unless the ' +
-        'name also says raw, uncooked or fresh. On unrecognized_food, unsafe_storage or unsafe_printed_date, ask for the ingredient\'s name as the app lists it, or ask the user to check ' +
-        'the item in the app. A prepared ingredient needs storage (fridge or freezer); in the freezer with no printed date ' +
-        'it gets the ready-food freezer life, in the fridge the ready-food fridge life, never longer than the raw ' +
-        'ingredient\'s; this tool ' +
-        'does NOT deduct the raw ingredients used (convert_stock does, when the user names them). printedDate is the date printed on the pack (printedDateKind "use-by", ' +
-        'the default, or "best-before"). staple: true makes it a staple tracked by level (default "full"). If the same ' +
-        'item with the same bought date, storage and printed date is already recorded, the result is ambiguous with its ' +
-        'ingredientId: ask the user, then use add_stock on that lot (offered only when neither lot has a printed date) or ' +
-        'call again with confirmNewLot: true and a new requestId. A different printed date is a new lot. Never ' +
-        'register items the user did not mention. State back the stored name, amount, storage, bought date, printed date ' +
-        'and safety label from the result. Requires expectedRevision; on revision_conflict, re-read before deciding ' +
-        'whether to retry.' + REQUEST_ID_TEXT,
-      inputSchema: addPantryItemInputSchema(),
-      outputSchema: z.strictObject({
-        ok: z.literal(true),
-        revision: z.number().int().nonnegative(),
-        replayed: REPLAYED_SCHEMA,
-        item: pantryItemReadBackSchema(),
-        storageSource: z.enum(['given', 'inferred']),
-        prepared: z.boolean()
-      }),
-      _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
-      annotations: ADD_PANTRY_ITEM_ANNOTATIONS
-    },
-    async (args) => addPantryItemTool(env, deps, ctx, args)
-  );
+    server.registerTool(
+      'add_pantry_item',
+      TOOL_DEFINITIONS.add_pantry_item,
+      async (args) => addPantryItemTool(env, deps, ctx, args)
+    );
 
-  server.registerTool(
-    'update_pantry_item',
-    {
-      title: 'Correct a pantry item\'s storage or dates',
-      description: 'Correct the storage location, dates and/or foodType of ONE existing pantry lot, using ingredientId ONLY from ' +
-        'get_inventory (never guess or fuzzy-match; ask which row if several match). storage is fridge, freezer or ' +
-        'counter; boughtDate is the bought day (not in the future); printedDate is the date printed on the pack (null ' +
-        'clears it; a new printed date counts as use-by unless printedDateKind "best-before" is sent). ' +
-        'Freezing and thawing keep the lot\'s history (D-094): the bought date NEVER changes, fridge days used before freezing ' +
-        'still count after a thaw, and the thaw method sets how long it keeps. Freezing raw meat, poultry or fish (fridge -> ' +
-        'freezer) records the fridge days it used; an expired lot is refused (expired_cannot_freeze), and so is raw food last ' +
-        'thawed in cold water or the microwave (cook_before_refreezing: it must be cooked first). Thawing (freezer -> fridge) ' +
-        'raw meat, poultry or fish needs thawMethod ("fridge", "cold-water" or "microwave"; on needs_thaw_method ask the user ' +
-        'how it was thawed) and the thaw day (on needs_thaw_date: thawedToday: true if it moved today, else thawedOn, the day ' +
-        'it moved; never in the future or before it was frozen). Thawed in the fridge it keeps its remaining fridge days; in ' +
-        'cold water or the microwave it is usable on the thaw day only; raw food last thawed that way and refrozen in the app ' +
-        'is not thawed again (refrozen_after_quick_thaw). A lot frozen in the app (no recorded freezing) also ' +
-        'needs fridgeDaysBeforeFreeze, the whole days it was in the fridge before it was frozen (0 = frozen the day it was ' +
-        'bought); a lot thawed from chat and refrozen in the app needs the fridge days after that thaw instead (the message ' +
-        'says which): on needs_storage_history ask the user exactly that, never guess. A user count never lowers recorded ' +
-        'days. A freeze (fridge -> freezer) of a lot the app has changed since chat recorded its history may be refused ' +
-        'needs_storage_history too: ask the user how many days it was in the fridge since the thaw or freeze the message ' +
-        'names, counting today, and send the freeze again with fridgeDaysBeforeFreeze. A bought date corrected to an earlier ' +
-        'day on a lot with storage history adds days that history never counted: it is refused needs_storage_history; ask the ' +
-        'user how many days it was in the fridge between the two dates the message names (0 if it was frozen all that time) ' +
-        'and send the same boughtDate correction again with fridgeDaysBeforeFreeze (no storage; with a move it is ' +
-        'bought_date_with_move). If the app moved the bought date earlier, a freeze or thaw is refused the same way first: ' +
-        'send that correction with the current boughtDate the message names, then the move. Never send boughtDate with a thaw ' +
-        '(bought_date_not_thaw). Freezing and thawing on the same day is allowed. A frozen prepared ingredient (any lot whose ' +
-        'freezer shelf life is longer than its fridge life) also needs the thaw day, and its shelf life becomes the fridge ' +
-        'life counted from its bought date (a long-frozen one reads past its estimate: tell the user to check it). Tell the user the days left and the reason from the result\'s safety label. ' +
-        'Food safety refusals (raw meat, poultry, fish or a food the bridge cannot classify): ' +
-        'unsafe_storage (never the counter), expired_cannot_freeze or unknown_bought_date (a lot past its fridge limit, or with ' +
-        'no known bought date, is not moved to the freezer: freezing does not make it safe again), later_bought_date (its ' +
-        'bought date may only move earlier), past_safety_limit (a lot past its fridge limit is not recorded in the fridge), ' +
-        'unrecognized_food (a meat or fish name with no shared fridge limit never moves into the fridge), ' +
-        'frozen_printed_date (a lot with a printed date is not moved from the freezer to the fridge from chat, even with ' +
-        'the thaw day: its printed date no longer applies; nor is that printed date cleared while it is frozen), not_usable (a lot that is not usable now, for example ' +
-        'with no recorded storage, is not moved to the freezer), unsafe_printed_date (a passed printed date is never cleared, moved ' +
-        'later or made a best-before, nor moved past the fridge limit), unsafe_edit (no edit makes a lot that is not ' +
-        'usable, or has a warning, read as usable or clean; a lot whose only warning is an unrecorded storage may be ' +
-        'given its storage alone, with no date fields, when it reads with no warning there). On any of these, tell the user and ' +
-        'ask them to check the item in the app; never retry with a different date to get past it. foodType (same choices ' +
-        'as add_pantry_item, only from the user\'s words) can be set or changed only to a type that is the same or stricter ' +
-        '(food_type_conflict otherwise: a lot is never made to read as having more fridge time). A lot with no recorded ' +
-        'storage whose name the ingredient list does not know can only be given its storage once it has a foodType. Name, ' +
-        'amount, staple flag and level are not changed here. unchanged: true means nothing needed changing. On ' +
-        'invalid_record, ask the user to check the item in the app. Tell the user the new safety label from the result. ' +
-        'Requires expectedRevision; on revision_conflict, re-read before deciding whether to retry.' + REQUEST_ID_TEXT,
-      inputSchema: updatePantryItemInputSchema(),
-      outputSchema: z.strictObject({
-        ok: z.literal(true),
-        revision: z.number().int().nonnegative(),
-        replayed: REPLAYED_SCHEMA,
-        item: pantryItemReadBackSchema(),
-        storageSource: z.enum(['given', 'recorded', 'inferred']).nullable(),
-        unchanged: z.boolean(),
-        thawed: z.boolean()
-      }),
-      _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
-      annotations: UPDATE_PANTRY_ITEM_ANNOTATIONS
-    },
-    async (args) => updatePantryItemTool(env, deps, ctx, args)
-  );
+    server.registerTool(
+      'update_pantry_item',
+      TOOL_DEFINITIONS.update_pantry_item,
+      async (args) => updatePantryItemTool(env, deps, ctx, args)
+    );
 
-  server.registerTool(
-    'convert_stock',
-    {
-      title: 'Convert pantry stock into a prepared ingredient',
-      description: 'Turn raw pantry stock into ONE new prepared-but-raw pantry lot (marinated chicken, minced garlic, chopped ' +
-        'onions) in ONE write, so nothing is counted twice or lost. consume lists the lots the user NAMED as used, 1-' +
-        convert.MAX_CONSUME_LINES + ' lines { ingredientId (from get_inventory only; never guess or fuzzy-match), quantity, ' +
-        'expectedUnit }, one line per lot; each follows consume_stock\'s rules exactly (units, staples, presence_only, ' +
-        'insufficient_stock; a lot used up is removed). produce is the new lot: name, foodType (required; never "cooked"), ' +
-        'storage (fridge or freezer, required), prepared: true, and optional quantity, unit, staple, level. Its bought date is ' +
-        'today; callers cannot set a printed date, and the earliest input use-by is inherited. All or nothing: any refusal changes nothing and the requestId stays unspent. ' +
-        'Food safety (D-094): the new lot is never safer than what it was made from. It keeps the strictest fridge safety ' +
-        'limit of its own type and every lot used, and it carries their fridge time: the most fridge days any raw input has ' +
-        'used still count (preparing never restarts a clock). A lot with raw meat, poultry or fish in it must be typed ' +
-        'raw-poultry, raw-seafood, raw-meat or cured-meat (food_type_conflict otherwise: ask the user). Refusals: ' +
-        'expired_input (an expired lot is never used), input_not_usable (not usable now or carries a warning), cooked_input ' +
-        '(cooked food goes to ready food: use record_ready_food with consume), thaw_first (raw food in the freezer: record ' +
-        'the thaw with update_pantry_item first), needs_storage_history (its history was changed in the app: ask the user to ' +
-        'check it in the app), cook_before_refreezing (raw food thawed in cold water or the microwave never goes back in the ' +
-        'freezer raw), expired_cannot_freeze, use_ready_food (produce foodType cooked), produce_not_usable, duplicate_line. ' +
-        'State back each consumed line (before -> after) and the new lot with its safety label from the result. undo_request ' +
-        'reverses the whole conversion or refuses as a whole (changed_since). A delta: NOT safe to replay with a fresh ' +
-        'revision; on revision_conflict, re-read before deciding whether to retry.' + REQUEST_ID_TEXT,
-      inputSchema: convertStockInputSchema(),
-      outputSchema: z.strictObject({
-        ok: z.literal(true),
-        revision: z.number().int().nonnegative(),
-        replayed: REPLAYED_SCHEMA,
-        consumed: z.array(consumedLineSchema()),
-        produced: z.strictObject({
-          item: pantryItemReadBackSchema(),
-          prepared: z.literal(true),
-          // The consumed lot whose fridge days the new lot carries (null = none).
-          carriedFrom: z.string().nullable()
-        })
-      }),
-      _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
-      annotations: CONVERT_STOCK_ANNOTATIONS
-    },
-    async (args) => convertStockTool(env, deps, ctx, args)
-  );
+    server.registerTool(
+      'convert_stock',
+      TOOL_DEFINITIONS.convert_stock,
+      async (args) => convertStockTool(env, deps, ctx, args)
+    );
 
-  server.registerTool(
-    'apply_changes',
-    {
-      title: 'Apply routine pantry changes together',
-      description: 'Apply 1-10 pantry operations {tool,args} in order as one atomic, undoable request. ' +
-        'Each operation follows its individual tool rules. Use only ingredient ids returned by reads; never guess ids, ' +
-        'including ids for new lots in this batch. Nested requestId and expectedRevision are forbidden. ' +
-        'Any refusal names the failing operation and writes nothing. dryRun:true returns every readback and a ' +
-        'confirmToken with zero writes, without spending requestId. Removing two or more distinct pantry records ' +
-        'requires a preview first: send its confirmToken with the exact same operations and expectedRevision. ' +
-        'A changed revision requires a new read and preview. One removal needs no confirmation. State each readback ' +
-        'to the user. undo_request reverses the whole batch or refuses it as a whole.' + REQUEST_ID_TEXT,
-      inputSchema: applyChangesInputSchema(),
-      outputSchema: z.strictObject({
-        ok: z.literal(true), revision: z.number().int().nonnegative(), replayed: REPLAYED_SCHEMA,
-        dryRun: z.boolean(), confirmToken: z.string().optional(), removedCount: z.number().int().nonnegative(),
-        operations: z.array(z.strictObject({ index: z.number().int().positive(), tool: z.string(), result: z.record(z.string(), z.unknown()) }))
-      }),
-      _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
-    },
-    async (args) => applyChangesTool(env, deps, ctx, args)
-  );
+    server.registerTool(
+      'apply_changes',
+      TOOL_DEFINITIONS.apply_changes,
+      async (args) => applyChangesTool(env, deps, ctx, args)
+    );
 
-  server.registerTool(
-    'undo_request',
-    {
-      title: 'Undo an earlier chat change',
-      description: 'Undo ONE earlier chat change (within 30 days) when the user asks to undo, reverse or ' +
-        'put back something chat did. requestId is the requestId of the change to undo (the one you sent ' +
-        'with it); undoRequestId is a NEW unique id for this undo (8-128 characters of A-Z, a-z, 0-9, _ or ' +
-        '-), and you send the SAME undoRequestId when you retry this undo after a timeout: a retried ' +
-        'undoRequestId never applies twice and returns the original result with replayed:true. Never ' +
-        'reuse an undoRequestId for a different undo (request_id_reused). Removed items come back with ' +
-        'the same id, changed items return to their earlier values, and ready food that change recorded is ' +
-        'removed again; a convert_stock or record_ready_food with consume is undone as a whole (every used lot back, the new ' +
-        'lot or batch removed) or not at all. The undo is refused and NOTHING changes when: the change is unknown or older than ' +
-        '30 days (request_not_found, undo_expired); it was already undone (already_undone); any affected ' +
-        'item changed since (changed_since; so to undo two changes to the same item, only the latest can ' +
-        'be undone - the earlier one is then refused) or a removed item\'s id is in use again (id_in_use); it was ' +
-        'itself an undo (undo_of_undo); it changed nothing (nothing_to_undo); it recorded food that was ' +
-        'eaten (undo_not_supported: eaten-meal history is permanent); putting back an update_pantry_item ' +
-        'edit would make the item read safer than it is (unsafe_restore: for example a thawed item now past its ' +
-        'fridge limit going back into the freezer, a thaw undone after its thaw day - ask the user where the item is ' +
-        'and record a real refreeze with update_pantry_item - or a later bought date); or its record is incomplete ' +
-        '(undo_record_incomplete). Tell the user the reason and suggest fixing it in the app. Requires ' +
-        'expectedRevision from a fresh read; on revision_conflict, re-read before deciding whether to retry. ' +
-        'Undo one change per call.',
-      inputSchema: undoRequestInputSchema(),
-      outputSchema: z.strictObject({
-        ok: z.literal(true),
-        revision: z.number().int().nonnegative(),
-        replayed: REPLAYED_SCHEMA,
-        undoneRequestId: z.string(),
-        undoneTool: z.string(),
-        restored: z.array(undoRecordRefSchema()),
-        removed: z.array(undoRecordRefSchema())
-      }),
-      _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
-      annotations: UNDO_ANNOTATIONS
-    },
-    async (args) => undoRequestTool(env, deps, ctx, args)
-  );
+    server.registerTool(
+      'undo_request',
+      TOOL_DEFINITIONS.undo_request,
+      async (args) => undoRequestTool(env, deps, ctx, args)
+    );
+
+  } finally {
+    if (onDispatch) server.server.setRequestHandler = setRequestHandler;
+  }
 
   return server;
 }
@@ -1608,11 +1664,26 @@ async function readTool(env, deps, ctx, selectResult) {
 export async function handleMcpRequest(request, env = {}, deps = {}, ctx = {}) {
   const rejected = validateMcpRequestOrigin(request);
   if (rejected) return rejected;
-  const handler = createMcpHandler(() => createReadServer(env, deps, ctx), {
+  // This exchange owns its markers. No request preparse, shared dependency mutation or
+  // cached authentication context is needed to distinguish tool results from discovery.
+  const dispatched = { tool: false, discovery: false };
+  const pendingTools = [];
+  const handler = createMcpHandler(() => createReadServer(env, deps, ctx, (kind, invoke) => {
+    dispatched[kind] = true;
+    const result = invoke();
+    if (kind === 'tool') pendingTools.push(result);
+    return result;
+  }), {
     legacy: 'stateless',
     maxRequestBodySize: MAX_MCP_BODY_BYTES
   });
   const response = await handler.fetch(request);
+  if (dispatched.tool && !dispatched.discovery) {
+    // Preserve completion before returning a tool exchange, without copying/parsing its body.
+    // SDK handlers still map every rejection to the protocol response; do not rethrow it here.
+    await Promise.allSettled(pendingTools);
+    return response;
+  }
   return addToolSecuritySchemes(response);
 }
 

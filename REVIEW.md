@@ -4986,3 +4986,14 @@ Fresh independent Codex /root/edge_results_review PASS for bounded execution/cle
 
 ## TASK-108 focused capacity root cause · 2026-12-02
 Fresh independent Codex /root/capacity_root_cause confirms safety processing capacity contribution and repeated evaluation through pantrySafety/sharedsignal/availability/fridge/registration paths. Recommends one shared per-lot evaluation preserving distinct registration guard and public wrappers; avoid global verdict cache. Complete-result equivalence and fresh full suites/review/manifest plus representative end-to-end edge capacity required before release. Cleanup evidence PASS. Reviewer made no code/cloud changes. Proposal only; no accepted runtime optimization implemented.
+
+
+## TASK-111 · separate independent Codex reviews · source accepted, release NO-GO
+Safety /root/review111_safety PASS:229targeted, independent complete accepted-baseline oracle reproduction, throwing-getter7 and timestamp timezone parity; no lot-cache/safety/guard change.
+Static MCP /root/review111_mcp PASS:116targeted, independent15tool/420validation/30alternate-schema reproduction; fresh per-request server/callback/env/deps/auth scopes preserved.
+Calendar /root/review111_calendar PASS:13targeted and3031 complete outputs/errors across423zones/boundaries/invalid pairs; only validated formatter instances cached.
+Streaming /root/review111_streaming PASS after fixing actual await-completion regression:130targeted, deferred commits, valid legacy mixed/all-tool batches, metadata, size/auth/replay/undo and request isolation. No existing failing assertion weakened.
+Fixture isolation /root/review_e2e_isolation and /root/review_diverse_fixture PASS; synthetic-only gates/transports/bounds checked. Root captures final source/bundle hashes and cleanup; real remote I/O remains qualified.
+Architecture /root/capacity_architecture_audit NO-GO: final35-request steady diagnostic reproduces Error1102 within accepted uncapped1000lot model after structural optimizations. Stop incremental tuning. Recommended Free SQLite Durable Object route requires an architecture decision and bounded Free proof; alternative is pagination/continuation planning with one guarded atomic commit. No paid fallback or production change approved.
+
+Final independent consolidated evidence review /root/review_release_blocker PASS:35-request failure and metrics reproduced,22runtimehashes match, exact251423-byte synthetic size independently rebuilt, all5testnames absent and production metadata equality verified. Wording corrected to distinguish authorized temporary deployments and to avoid claiming ordinary household inventory/KV contents were unchanged. Final verdict currentarchitecture NO-GO, not mathematical impossibility or a present-household failure claim.

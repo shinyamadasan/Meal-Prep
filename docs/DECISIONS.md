@@ -3960,3 +3960,47 @@ aliases/normalization, date boundaries, printed dates, storage/thaw history, str
 intersections and false friends. Original release-readiness assertions and actual write/refusal,
 undo, deduplication and ledger expectations remain in force. No new persisted field, migration,
 feature, UX, framework, dependency, production access, billing or deployment is authorized.
+
+
+## D-097 — Reuse static and synchronous work without retaining safety or authorization verdicts
+
+Date: 2026-12-02 · Status: TASK-111 development; production held pending capacity acceptance.
+Owner authority: GOAL Finish the Meal Prep Release authorizes necessary repairs, performance work,
+independent review and bounded isolated Free diagnostics. Spark/Free and production holds remain.
+
+Measured problem: the shared safety path recomputed date signals, availability, fridge clocks,
+name classification and ingredient lookups for the same lot. Each MCP request also rebuilt all15
+static tool definitions and JSON schemas. Batch prechecks repeatedly constructed identical Intl
+formatters. Successful responses under CPU rollover did not establish10ms Free headroom.
+
+Decision: `evaluatePantryLot` reuses the existing signal/availability algorithms. The bridge consumes
+one per-lot result. `withPantryEvaluation` shares only primitive date/name/ingredient computations
+within a synchronous call/fold; `finally` always releases it. Each map is bounded128 entries and
+may evict, never truncate inventory. Timestamp calendar conversion remains uncached. Returned
+name-rule objects are independent. No lot verdict, quantity, history, authorization or day is
+retained between evaluations. Registration/write guards keep their separate accepted rules.
+
+`TOOL_DEFINITIONS` and supported StandardJSONSchema representations initialize at module startup.
+Original Zod validation remains authoritative; alternate targets retain original conversion.
+Every request creates a fresh server, callbacks, dependencies/environment and authorization
+context. Static schema reuse must never become a cached server, owner grant or scope decision.
+
+Tool-only HTTP exchanges return their original streaming response. Request-local dispatch markers
+distinguish actual SDK tool and discovery handlers; valid mixed legacy batches keep discovery
+decoration. Pending SDK tool-handler results settle before return to preserve the existing
+await-completion contract. No request preparse or SDK8KiB/classification/auth bypass is introduced.
+
+`formatterFor` retains at most8 validated exact-zone Intl instances. It formats each supplied
+instant anew; cached offsets, calendar days, invalid zones and clock results are forbidden. The
+bound limits memory, not supported zones; an evicted zone is validated and constructed again.
+
+Equivalence uses complete accepted-baseline results, malformed/history/date cases, mutation and
+undo between evaluations, cache eviction, distinct registration guards, full15-tool wire/validation
+oracles and concurrent authorization-context isolation. App/bridge/ledger/recipe gates and fresh
+independent review are necessary but do not replace representative edge CPU/startup verification.
+No persisted fields, safety vocabulary/thresholds, framework, dependency or paid service changed.
+
+Verify: shared/foodSafety.js contains "function withPantryEvaluation"
+Verify: workers/conversational-bridge/src/mcp.js contains "const TOOL_DEFINITIONS"
+Verify: workers/conversational-bridge/src/mcp.js contains "await Promise.allSettled(pendingTools)"
+Verify: workers/conversational-bridge/src/householdDay.js contains "const FORMATTER_CACHE_LIMIT = 8"

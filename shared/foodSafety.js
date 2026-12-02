@@ -18,6 +18,30 @@
 'use strict';
 
 var DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+// Synchronous evaluation scope only. Reuse primitive date/name work, never a lot
+// verdict; try/finally releases the scope before any asynchronous work can resume.
+var pantryEvaluation = null;
+var EVALUATION_CACHE_LIMIT = 128; // Per-map memory bound, not a limit on evaluated records.
+
+function withPantryEvaluation(evaluate) {
+  if (pantryEvaluation) return evaluate();
+  pantryEvaluation = { days: new Map(), exact: new Map(), ingredients: new Map(), names: new Map() };
+  try { return evaluate(); }
+  finally { pantryEvaluation = null; }
+}
+
+function rememberEvaluation(map, key, value) {
+  if (map.size >= EVALUATION_CACHE_LIMIT) map.clear();
+  map.set(key, value);
+  return value;
+}
+
+function exactIngredientEntry(name) {
+  var cache = pantryEvaluation && pantryEvaluation.exact;
+  if (cache && cache.has(name)) return cache.get(name);
+  var entry = INGREDIENT_DB.find(function(i) { return i.name.toLowerCase() === name; });
+  return cache ? rememberEvaluation(cache, name, entry) : entry;
+}
 
 // The household calendar day every verdict is computed for. A missing or malformed day
 // is a caller bug; failing loudly beats a silently wrong "safe to eat".
@@ -31,7 +55,7 @@ function requireToday(today) {
 // Default storage hook: INGREDIENT_DB's explicit storage for an exact name, else null.
 function defaultInferStorage(name) {
   var n = (name || '').toLowerCase().trim();
-  var dbEntry = INGREDIENT_DB.find(function(i) { return i.name.toLowerCase() === n; });
+  var dbEntry = exactIngredientEntry(n);
   return dbEntry && dbEntry.storage ? dbEntry.storage : null;
 }
 
@@ -357,6 +381,10 @@ function pantryDateSignalWithRule(p, today, inferStorage, fridgeSafety) {
 function pantryLotAvailableWithRule(p, today, inferStorage, fridgeSafety) {
   if (p.stockLevel === 'empty') return false;
   var signal = pantryDateSignalWithRule(p, today, inferStorage, fridgeSafety);
+  return pantryLotAvailableFromSignal(p, signal);
+}
+
+function pantryLotAvailableFromSignal(p, signal) {
   if (signal.safety) return false;
   // A printed use-by can end the window sooner for the same fridge safety lot.
   if (signal.kind === 'expired' && signal.safetyClass) return false;
@@ -372,6 +400,25 @@ function pantryDateSignal(p, today, inferStorage) {
 
 function pantryLotAvailable(p, today, inferStorage) {
   return pantryLotAvailableWithRule(p, today, inferStorage, pantryFridgeSafety);
+}
+
+// A read needs these three answers for the same immutable lot snapshot. Reuse the
+// governing fridge result and signal only within this synchronous evaluation; never
+// retain a lot verdict across writes, undo, storage changes or household days.
+function evaluatePantryLot(p, today, inferStorage) {
+  var evaluated = false;
+  var fridge;
+  function governingFridge(lot, day, infer) {
+    if (lot !== p) return pantryFridgeSafety(lot, day, infer);
+    if (!evaluated) {
+      fridge = pantryFridgeSafety(lot, day, infer);
+      evaluated = true;
+    }
+    return fridge;
+  }
+  var signal = pantryDateSignalWithRule(p, today, inferStorage, governingFridge);
+  var available = p.stockLevel === 'empty' ? false : pantryLotAvailableFromSignal(p, signal);
+  return { signal: signal, available: available, fridge: governingFridge(p, today, storageHook(inferStorage)) };
 }
 
 // D-096: bridge write-guard baseline ONLY, never a recommendation to eat.
@@ -395,8 +442,11 @@ const STOCK_CLASS_RULES = {
 };
 
 function stockIngredientEntry(name) {
-  return INGREDIENT_DB.find(i => i.name.toLowerCase() === name) ||
+  var cache = pantryEvaluation && pantryEvaluation.ingredients;
+  if (cache && cache.has(name)) return cache.get(name);
+  var entry = exactIngredientEntry(name) ||
     INGREDIENT_DB.find(i => (i.aliases || []).some(alias => alias.toLowerCase() === name));
+  return cache ? rememberEvaluation(cache, name, entry) : entry;
 }
 
 function stockFoodClass(record) {
@@ -429,11 +479,15 @@ function stockFoodClass(record) {
 function stockCalendarDay(value) {
   if (typeof value !== 'string' || !value) return null;
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  var cache = dateOnly && pantryEvaluation && pantryEvaluation.days;
+  if (cache && cache.has(value)) return cache.get(value);
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return null;
   if (dateOnly && date.toISOString().slice(0, 10) !== value) return null;
   const dayMs = 86400000;
-  return (dateOnly ? date.getTime() : Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())) / dayMs;
+  const day = (dateOnly ? date.getTime() : Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())) / dayMs;
+  if (cache) rememberEvaluation(cache, value, day);
+  return day;
 }
 
 // ── Cooked meal tracking ─────────────────────────────────────────────────────
@@ -444,7 +498,7 @@ function isStaple(p) {
   if (p.staple === true) return true;
   if (p.staple === false) return false;
   var n = (p.name || '').toLowerCase();
-  var dbEntry = INGREDIENT_DB.find(function(i) { return i.name.toLowerCase() === n; });
+  var dbEntry = exactIngredientEntry(n);
   if (dbEntry && dbEntry.isStaple != null) return !!dbEntry.isStaple;
   return (p.category || '').toLowerCase() === 'pantry';
 }
@@ -939,6 +993,11 @@ function nameWordRule(name) {
 
 // Keep ground evidence even when another accepted class supplies a shorter limit.
 function nameWordEvidence(name) {
+  var cache = typeof name === 'string' && pantryEvaluation && pantryEvaluation.names;
+  if (cache && cache.has(name)) {
+    var remembered = cache.get(name);
+    return { rule: remembered.rule && Object.assign({}, remembered.rule), ground: remembered.ground };
+  }
   let strictest = null;
   let ground = false;
   for (const variant of nameMatchVariants(name)) {
@@ -947,6 +1006,7 @@ function nameWordEvidence(name) {
     const rule = evidence.rule;
     if (rule && (!strictest || rule.days < strictest.days)) strictest = rule;
   }
+  if (cache) rememberEvaluation(cache, name, { rule: strictest && Object.assign({}, strictest), ground: ground });
   return { rule: strictest, ground };
 }
 
@@ -1013,6 +1073,8 @@ root.MealPrepFoodSafety = Object.freeze({
   pantryRegistrationGuardAvailable: pantryRegistrationGuardAvailable,
   pantryFridgeSafety: pantryFridgeSafety,
   pantryDateSignal: pantryDateSignal,
+  evaluatePantryLot: evaluatePantryLot,
+  withPantryEvaluation: withPantryEvaluation,
   pantryLotAvailable: pantryLotAvailable,
   isStaple: isStaple,
   cookedShelfLife: cookedShelfLife,
