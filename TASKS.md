@@ -161,6 +161,7 @@ objective:
   Remove app/bridge ground-meat verdict drift by sharing the governing existing safety rule,
   preserving strict limits, food-type conflicts and storage/thaw history rather than name patches.
 files: shared/foodSafety.js; workers/conversational-bridge/src/operations/nameSafety.js;
+  workers/conversational-bridge/src/operations/pantryItems.js (existing write-guard baseline call only);
   workers/conversational-bridge/test/*safety*.node.js and ground-safety regression tests;
   tests/ground-meat-safety.spec.js; tests/fixtures/food-safety-parity* (necessary boundary cases);
   docs/ARCHITECTURE.md, docs/DECISIONS.md; TASKS.md (this task), CHANGELOG.md, TEST_REPORT.md
