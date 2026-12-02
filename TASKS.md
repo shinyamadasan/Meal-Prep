@@ -81,8 +81,8 @@ blocker:
   - 2026-12-02: release-readiness tests reproduce stale app save overwriting newer chat quantity/thaw
     history and app/bridge ground-meat safety disagreement. Full local gate: 919 passed, 2 failed;
     neither failure is skipped or weakened. A prior-main/P1 reader also misinterprets new carried
-    clocks, so blanket post-write app rollback is unsafe. Domain repairs exceed D-090's unchanged-
-    rule allowance and require a bounded owner exception. Preparation, checklist and smoke/rollback
+    clocks, so blanket post-write app rollback is unsafe. Owner approved the bounded D-090 exception
+    on 2026-12-02; TASK-109/110 now execute the two repairs with fresh independent review. Preparation, checklist and smoke/rollback
     artifacts are complete; production release is NO-GO. Cloudflare login/current config and free-
     tier CPU evidence remain later readiness gates; no paid fallback, merge or deploy authorized.
 owner: Codex preparation; fresh independent Codex review

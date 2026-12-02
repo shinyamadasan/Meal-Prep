@@ -11,9 +11,11 @@ checklist is planning/PROP-041-RELEASE.md; the older Phase 1 guide is historical
 
 ## Release status and next action
 
-Preparation complete, current runtime NO-GO: Task-108 retains two real failing release tests.
-Owner must decide a bounded D-090 exception for stale sync and app/bridge safety repair before
-candidate approval. No domain fixes were made in release preparation. Current production auth/
+Preparation complete, current runtime NO-GO pending repair verification: the owner approved the
+bounded D-090 exception on 2026-12-02. TASK-109 repairs concurrent pantry saves, then TASK-110
+shares ground-meat safety rules; each requires fresh independent Codex review, followed by
+integrated verification and the combined checklist. No further scope approval is needed between
+these steps. No domain fixes were made in release preparation. Current production auth/
 IAM/bindings/rollback/CPU checks are enumerated, not asserted passed. TASK-066's missing historical
 artifacts alone do not veto a current evidence-based release. No redo of old provisioning.
 

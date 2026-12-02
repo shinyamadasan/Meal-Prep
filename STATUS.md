@@ -5,6 +5,18 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-02 — Bounded release repairs authorized; TASK-109 in progress
+
+Owner approved D-090 exception for R1 concurrent pantry saves and R2 shared ground-meat safety
+only. TASK-109 builder is repairing public persistence seams on task-109-concurrent-pantry-sync;
+TASK-110 follows independent R1 review. Original R1 gate now passes in work in progress; R2
+remains a real failing gate. Preserve separate fresh Codex reviews and final integrated review,
+full suites/dry-run and consolidated release checklist. No intermediate approval required.
+No production inventory, main merge, deployment, paid services, Phase 3 or UX implementation.
+Current operational/auth/rollback/free-CPU gates remain unverified; release remains held.
+
+---
+
 ## 2026-12-02 — Independent release-preparation review PASS; runtime remains NO-GO
 
 Fresh independent Codex Standards and STRICT Spec passed preparation candidate `ff1c033`;

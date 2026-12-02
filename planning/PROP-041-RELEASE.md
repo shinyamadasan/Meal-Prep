@@ -27,7 +27,8 @@ mask). The existing 913-case app gate did not exercise these cross-writer bounda
 | R3: rollback/old-client semantics | Both clients preserve new fields through local save/reload. However a carried two-day preparation clock is expired in the new app on the next day while prior main calls it usable. | Preserving JSON fields is not semantic compatibility. Do not run old clients against history-bearing records or blindly roll the app back after Phase 2 writes. |
 
 R1/R2 fixes change app sync/safety paths beyond D-090's unchanged-rule extraction allowance.
-They need an explicit, bounded owner exception; this preparation does not implement them. Additional
+The owner approved the bounded exception on 2026-12-02: TASK-109/110 implement only these repairs
+and necessary support, with fresh independent Codex review and integrated verification. Additional
 features, MCP Phase 3 and production redesign remain deferred. The UX prototype stays separately
 available at `ux-consolidation-prototype` / reviewed head `c19a6ef`; it is not part of this release.
 
@@ -39,7 +40,7 @@ with existing access; only missing interactive login/consent and owner decisions
 
 | ID | Gate / action | Current state | Who / authorization |
 |---|---|---|---|
-| C1 | Decide whether to authorize only R1/R2 release-blocking repairs, preserving the feature/Phase 3/UX freeze. Then independent review and all gates green. | **BLOCKED**, two failing tests retained. | Owner scope exception; agent implements only after it. |
+| C1 | Repair only R1/R2, preserving the feature/Phase 3/UX freeze. Then independent review and all gates green. | **AUTHORIZED / IN PROGRESS** under TASK-109/110; original failing assertions retained. | Owner exception approved 2026-12-02. Agent builds and fresh Codex sessions review without intermediate approval. Release approval remains separate. |
 | C2 | Name the final immutable candidate and runtime hashes; re-run combined app/Worker/ledger and compatibility gates after repairs. No unexplained failing tests. | **NO-GO** for assessed base; bridge 612 and ledger 13 pass, expanded app 919 pass / 2 fail. | Agent, local; no deployment permission needed. |
 | C3 | Keep Firebase **Spark**, no Blaze, TTL, PITR, managed backup, scheduler or paid service. Keep logical 30-day undo expiry, retained request IDs and replay protection. | **SETTLED**, D-092 and current owner direction; no billing choice requested. | Agent must enforce. If free quotas fail, stop/optimize/reduce scope, never upgrade. |
 | C4 | Verify actual current project/plan, effective service-account role/bindings, target UID mapping, active Worker/version, routes, Access policy, KV and secret **names**; capture metadata privately. | **PENDING**; historical values are not live proof. | Agent read-only with sufficient existing auth; no inventory read needed for these control-plane checks. |
