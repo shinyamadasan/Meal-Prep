@@ -5,6 +5,18 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-02 — TASK-109 re-review requires common fallback repair
+
+Candidate1e84913: Standards PASS; Spec FAIL for retained late memory overwritten by empty/error
+cloud-load fallback. Earlier cache-loss/offline-delete regressions pass; focused41/1, full954/1
+(sole test failure remains R2), ledger13. Fix all load acceptance/fallback outcomes, then fresh
+review; no original release assertions weakened. Google metadata reads also confirm no linked
+billing account and expected custom role get/update only, with one direct project binding; actual
+Worker identity/effective access remain unverified. All release holds remain; no owner action needed
+for this rework. TASK-110 follows accepted R1.
+
+---
+
 ## 2026-12-02 — TASK-109 independent Spec review requires rework
 
 Candidate100ab2d: Standards PASS; Spec FAIL despite 35 focused passes / one unchanged R2 failure.

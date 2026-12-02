@@ -121,7 +121,7 @@ verification:
     preparation branch only, status review/approved (held), never done or release approval.
 
 ### TASK-109 · Bounded D-090 repair R1 — concurrent pantry saves
-status: review
+status: codex
 owner: Codex builder; fresh independent Codex review
 source: Explicit owner exception 2026-12-02 for release blocker R1
 branch: task-109-concurrent-pantry-sync from task-108 ee93d1e

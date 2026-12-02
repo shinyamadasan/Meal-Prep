@@ -1,5 +1,31 @@
 # Review
 
+## TASK-109 — fresh independent Codex re-review — shared fallback rework (2026-12-02)
+
+Candidate `1e84913cbe95974c763f69625f10bbb7ca5736ff`, base `dfc5592`.
+
+### Standards — PASS
+
+No documented breach or actionable smell. Independent syntax/whitespace and six pure helper
+scenarios passed; no Playwright rerun by this axis. Memory-only baselines, existing global style,
+read guard, coupled history, undo and immutable facts remain within the bounded exception.
+
+### Spec — FAIL
+
+**P1, shared empty/error fallback:** start with cached quantity 1; while `getDoc` awaits, cache
+changes to 2 and memory to 3. `saveData()` correctly refuses the conflict. However,
+`loadUserData()` subsequently calls `loadFromLocalStorage()` for empty/error outcomes and erases
+memory 3. Empty-document outcome ends memory/cache/cloud 2/2/2, one cloud write; read-error outcome
+ends 2/2/1, no cloud write. Protection only inside the existing-document branch is insufficient.
+Preserve/reconcile pending pantry across the common acceptance/fallback boundary for every outcome,
+without converting a refusal into later data loss. This violates TASK-109 and D-095.
+
+Spec independently reran focused 41 passed / one unchanged TASK-110 R2 failure. Original R1 and
+both earlier review regression classes pass. Additional repros used synthetic public browser seams;
+temporary reviewer file removed. Full 954/1 and ledger13 remain builder evidence. No production,
+cloud data, main, deployment or billing changes. Axis findings: Standards 0; Spec 1 (pending-edit
+loss). R1 is not accepted; return TASK-109 to `codex` for authorized rework and fresh review.
+
 ## TASK-109 — fresh independent Codex review — rework required (2026-12-02)
 
 Candidate `100ab2d7967e054f3b5d21cf94ec77db1e1cf8f4`, fixed point `dfc5592`.
