@@ -81,13 +81,16 @@ blocker:
   - 2026-12-02: original preparation reproduced stale app saves and ground-meat safety disagreement
     (919 passed / 2 failed). TASK-109 R1 repair at 54d3d37 now independently passed both axes;
     integrated candidate 895022f now independently passes app976/bridge696/ledger13, including both repairs.
-    Remaining blockers are current Cloudflare access/configuration, Free-plan capacity, effective IAM/create,
-    canonical backup/compatible rollback, REST policy and explicit production release approval.
+    Release execution preparation update: Wrangler OAuth access restored; live Worker/version/KV/secret
+    names captured; private canonical snapshot and offline candidate round-trip passed; minimal custom
+    role create/get/update confirmed by fresh readback. Remaining gates: actual Workers plan/candidate
+    edge capacity, external REST dependencies, sealed identity/Access-policy qualification, controlled
+    writer pause/fresh snapshot and explicit release/containment approval. Post-write rollback is restricted.
     Neither original assertion is skipped or weakened. A prior-main/P1 reader also misinterprets new carried
     clocks, so blanket post-write app rollback is unsafe. Owner approved the bounded D-090 exception
     on 2026-12-02; TASK-109/110 now execute the two repairs with fresh independent review. Preparation, checklist and smoke/rollback
-    artifacts are complete; production release is NO-GO. Cloudflare login/current config and free-
-    tier CPU evidence remain later readiness gates; no paid fallback, merge or deploy authorized.
+    artifacts remain under final operational review; production release is NO-GO. Candidate edge CPU
+    evidence remains open; no paid fallback, merge or deploy authorized. No completed repair is reopened.
 owner: Codex preparation; fresh independent Codex review
 source: Owner release-readiness assignment, 2026-12-02
 branch: task-108-combined-release-readiness from prop041-p2 at d500510
@@ -115,6 +118,9 @@ constraints:
     production inventory mutation or authenticated production data-plane calls. Read-only control-plane
     metadata/auth-status checks may use existing access; never start login/consent or expose secret values.
     Never run production-writing tests.
+    Owner's later final-execution-preparation instruction supersedes the original restriction only
+    for prerequisite authentication, private read-only backup and the necessary minimal IAM create
+    addition. No other IAM change, secret retirement, main merge or deployment is authorized.
   - No feature/domain implementation changes; a compatibility defect is a release finding, not a silent fix.
   - Synthetic local data only; secrets never logged, persisted or requested in chat. No new paid dependency.
 verification:

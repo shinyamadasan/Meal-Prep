@@ -4970,3 +4970,7 @@ Air Fryer tagging, and older clients cannot recognize that slug until refreshed.
 Chromium viewports do not establish real iOS/Android, production sync or live MCP behavior. No
 broader UI redesign or existing security/recovery limitation is resolved by this task. No task
 status was changed by this reviewer.
+
+
+## TASK-108 operational preparation · 2026-12-02 · independent Codex PASS
+Fresh independent Codex session /root/release_ops_review reviewed the consolidated operational checkpoint against sanitized private manifests/reports, with no cloud actions, credentials or private inventory values accessed. Initial wording/containment findings were addressed; re-review PASS with no remaining must-fixes in scope. This accepts preparation documentation only. Existing development remains accepted; production remains NO-GO pending actual candidate edge capacity and recorded operational/owner gates. Main merge, upload/deployment, REST retirement and production inventory mutation remain held.

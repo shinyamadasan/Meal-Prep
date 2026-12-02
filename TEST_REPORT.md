@@ -2514,3 +2514,10 @@ untested: physical devices and live/production behavior; parent retains independ
 
 ## Combined release candidate · 2026-12-02 · independent acceptance
 Runtime: 895022ff5bcb77999f6258e7eadea0937399b667. Fresh independent Spec: full npm test976/976, ledger13/13, ground84/84. Fresh independent Standards: bridge696/696 and 1230 classifier comparisons pass; all six asset hashes and22-file Worker manifest reproduced. Parent recipe Worker9/9; final pinned release-readiness8/8. Wrangler4.169.0 deploy --dry-run:1853.53KiB/gzip346.27, expected bindings, no upload. Syntax/whitespace pass. Docs checker112 warnings remains qualified, not PASS. No live CPU/config/backup/rollback acceptance, named Guardian or production verification claimed. Overall production NO-GO per consolidated checklist; both code repairs approved held.
+
+
+## TASK-108 operations checkpoint · 2026-12-02
+Verification: saved Wrangler whoami confirms target account and encrypted credential storage; private backup hash/manifest and offline compatibility report PASS (zero existing-leaf changes/removals excluding operational timestamps/version); custom role separate fresh GET confirms exactly create/get/update after update reported500, no mutation retry. Private live version/config/source metadata captured. Independent operational review requested; no functional test rerun for this documentation-only checkpoint. Runtime diff against 895022f is empty; prior full independent suites remain applicable. git diff --check passes.
+Limitations: synthetic Node capacity timings are not edge CPU proof; current subscription/historical logs denied to saved OAuth scope, sealed identity/policy values unverified. No paid/API/role expansion to bypass denials. Production NO-GO; no production writing test or cloud deployment.
+
+Independent operational re-review: PASS, no remaining must-fixes; review limited to preparation docs/sanitized evidence, not production acceptance.

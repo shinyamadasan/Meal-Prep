@@ -3196,3 +3196,7 @@ self-review / AI QA: Code Health clean, common algorithms reused, no new persist
 
 ## TASK-109/110 — integrated release preparation, held
 Both bounded repairs independently accepted at runtime895022f; exact asset/Worker manifests, rollback floor, compatibility/smoke procedures and remaining owner/operational gates consolidated in planning/PROP-041-RELEASE.md. Source/tests remain reviewed; smoke runtime reference pinned. Production verdict NO-GO pending actual access/config/capacity/permission/backup/rollback/policy/release gates. Spark remains mandatory, no paid service, production inventory mutation, main merge, deployment, Phase3 or UX implementation.
+
+
+## TASK-108 — release execution preparation checkpoint (held)
+Existing Wrangler account access restored through encrypted device OAuth; no API token created. Consolidated checklist now records live metadata capture, private canonical backup/offline round-trip, minimal IAM create/get/update readback, capacity concern, REST dependency limitations and explicit approved-only containment. TASK-108 blocker reconciled; both accepted repairs remain closed to development. Runtime unchanged from 895022f. No main merge, Worker upload/deploy, secret retirement, paid service or production inventory write.

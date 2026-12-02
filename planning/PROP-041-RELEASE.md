@@ -1,7 +1,8 @@
 # PROP-041 Phase 1 + Phase 2 — consolidated release plan
 
-**2026-12-02: PREPARATION COMPLETE / CURRENT CANDIDATE NO-GO. No release approval, merge,
-upload, deployment, permission/secret/billing change or production inventory mutation.**
+**2026-12-02: RELEASE PREPARATION IN PROGRESS / CURRENT CANDIDATE NO-GO. No release approval,
+main merge, upload, deployment, secret/billing change or production inventory mutation. The authorized
+minimal IAM create permission was applied and verified by a separate fresh GET; details below.**
 This supersedes `PROP-041-P1-RELEASE.md`. All gates below apply to the final named candidate,
 not an older phase checklist. Runtime assessed: `895022ff5bcb77999f6258e7eadea0937399b667`;
 comparison main: `0aaa27064dfa05039a77adf0f2574b62dfaf5a89`. Neither is proof of current live bytes.
@@ -45,14 +46,14 @@ with existing access; only missing interactive login/consent and owner decisions
 | C1 | Repair only R1/R2, preserving the feature/Phase 3/UX freeze. Then independent review and all gates green. | **PASS — IMPLEMENTED AND INDEPENDENTLY VERIFIED** at 895022f. R1 independently accepted; original R1/R2 assertions pass unchanged. | Owner exception approved 2026-12-02. Agent builds and fresh Codex sessions review without intermediate approval. Release approval remains separate. |
 | C2 | Name the final immutable candidate and runtime hashes; re-run combined app/Worker/ledger and compatibility gates after repairs. No unexplained failing tests. | **LOCAL GATES AND INDEPENDENT REVIEW PASS**: app 976, bridge 696, ledger 13, recipe Worker 9; dry-run passes. Exact Git-blob manifest below. Overall release remains NO-GO for unresolved operational gates. | Agent, local; no deployment permission needed. |
 | C3 | Keep Firebase **Spark**, no Blaze, TTL, PITR, managed backup, scheduler or paid service. Keep logical 30-day undo expiry, retained request IDs and replay protection. | **SETTLED**, D-092 and current owner direction; no billing choice requested. | Agent must enforce. If free quotas fail, stop/optimize/reduce scope, never upgrade. |
-| C4 | Verify actual current project/plan, effective service-account role/bindings, target UID mapping, active Worker/version, routes, Access policy, KV and secret **names**; capture metadata privately. | **PARTIAL**: current Google billing and expected bridge-role/direct-binding metadata verified below. Effective inherited access, actual Worker secret identity/target and Cloudflare state remain pending. | Agent read-only with sufficient existing auth; no inventory read needed for these control-plane checks. |
-| C5 | Confirm free-tier capacity using representative cold/warm reads, maximum supported batch preview, serialization and OAuth flows; no production inventory writes. Check request/document/index sizes and current usage headroom. | **PENDING**. Local bundle fits; dry-run does not prove 10 ms request CPU or startup. | Agent local/profiling; any isolated cloud upload/execution needs explicit approval. No paid fallback. |
-| C6 | Operator access: GitHub repo/Pages, Cloudflare account/Worker, Google/Firebase IAM and backup access; correct accounts, no broad new roles. | GitHub CLI authenticated; Pages source verified `main:/`, legacy build, HTTPS, latest built commit `0aaa270`. This is build metadata, not live byte proof. Existing Firebase login successfully reads project/billing/role/direct-binding metadata; backup/permission-change authority remains unverified. `gcloud` absent. Wrangler reports unauthenticated. | Agent checks existing access first. Owner supplies only genuinely missing interactive login/consent, through secure UI; never credentials in chat. No `--temporary` preview account workaround. |
-| C7 | Decide REST policy. Recommended: retire legacy REST bearer access if no client is needed. Otherwise explicitly accept its missing safety/requestId/undo protections or defer release; do not silently add REST features. | **OWNER DECISION PENDING**; no current log audit proves absence of REST clients. | Owner identifies any client / selects policy; agent can inspect authorized metadata/logs without bodies or tokens. |
-| C8 | Plan the **only** IAM addition, if still absent: `datastore.entities.create` alongside existing `.get` and `.update`. Verify effective binding and fixed-target paths; no delete/list/query/admin/predefined broad role. | **PENDING APPROVAL / EFFECTIVE-ACCESS AUDIT**: current expected custom role has exactly get/update, no create; one unconditional direct project binding. Inherited access and actual Worker identity still need verification. | Agent can apply after explicit permission-change approval using existing authorized operator access; not inherently a manual owner chore. |
-| C9 | Validate unchanged OAuth issuer/resource/Access audience-owner mapping, pinned provider 1.2.1, `OAUTH_KV`, preview URLs disabled, and approved `HOUSEHOLD_TIME_ZONE=Asia/Manila`. Preserve grants. | **PREPARED**, local config inspected; live state pending. Machine timezone is not the household setting. | Agent; do not ask to re-decide already approved timezone unless actual drift is found. |
-| C10 | Close/quiesce signed-in writers for a controlled window; take a fresh canonical private user-document backup (not an in-memory stale client copy), validate JSON and hashes offline with final candidate. Include pantry, ready food, plans, tombstones, immutable facts/conflicts and other root fields. Record photo/request-subcollection preservation boundaries. | **PENDING**, no production data read in preparation. | Requires explicit read-only snapshot access authorization; agent can perform with access. Owner coordinates household clients only where necessary. No managed backup/billing feature. |
-| C11 | Capture a currently selectable, compatible known-good Worker version/config and exact app commit/assets. Check bindings/secrets validity and rollback safety against current record shapes. Prepare containment contacts. | **PENDING**; do not assume October version `4e0200cc...` is still selectable. | Agent after authorized control-plane access; owner approves incident authority. |
+| C4 | Verify actual current project/plan, effective service-account role/bindings, target UID mapping, active Worker/version, routes, Access policy, KV and secret **names**; capture metadata privately. | **PARTIAL**: Firebase Spark/freeTier, role/direct binding, operator-to-backup UID mapping, active Worker/version/content, KV and secret names verified. Workers subscription, effective inherited access, sealed Worker identity/target and Access policy detail remain qualified. | Agent uses existing auth; dashboard checks only where current API access is insufficient. No secret values exposed. |
+| C5 | Confirm free-tier capacity using representative cold/warm reads, maximum supported batch preview, serialization and OAuth flows; no production inventory writes. Check request/document/index sizes and current usage headroom. | **OPEN — CAPACITY CONCERN**. Local synthetic safety mapping and maximum-cardinality preview require substantial host CPU; this does not prove edge failure or success. Old live Worker analytics do not validate this candidate. Actual plan verification and an approved isolated edge preflight remain needed. | Agent local/profiling; any isolated cloud upload/execution needs explicit approval. No paid fallback. |
+| C6 | Operator access: GitHub repo/Pages, Cloudflare account/Worker, Google/Firebase IAM and backup access; correct accounts, no broad new roles. | **ACCESS RESTORED**. Existing Firebase/GitHub access reused. Wrangler device OAuth succeeded with encrypted Windows Credential Manager storage; correct Shinyamadasan account and Worker metadata/content reads verified. No API token created. Billing subscription and historical log APIs deny this grant; use existing dashboard where needed rather than expanding it. | Agent reuses saved access; no repeated login or generic broad-scope refresh. GitHub Pages metadata remains build evidence, not served-byte verification. |
+| C7 | Retire legacy REST token after verifying dependencies (owner reaffirmed final-execution preparation). | **DECISION SETTLED / DEPENDENCY AUDIT IN PROGRESS**. No deployed REST caller found in app/shared/recipe Worker/GitHub workflows/tools; smoke harness contains deliberate unauthorized REST GET. External clients and live usage remain to verify. | Agent verifies dependencies and prepares retirement; no secret deletion that would deploy before release approval. |
+| C8 | Apply the **only** IAM addition: `datastore.entities.create` alongside existing `.get` and `.update`. Verify binding and fixed-target paths; no delete/list/query/admin/predefined broad role. | **MINIMAL DELTA VERIFIED**. Etag-guarded role update reported HTTP500; fresh GET confirmed exactly create/get/update, so it was not repeated. One unconditional direct binding to the expected bridge SA. Inherited access and sealed live identity remain qualified; no production write used to test permission. | Authorized prerequisite work; no additional role/key/API enabled. Narrow impersonation check denied; no Token Creator granted to bypass it. |
+| C9 | Validate unchanged OAuth issuer/resource/Access audience-owner mapping, pinned provider 1.2.1, `OAUTH_KV`, preview URLs disabled, and approved `HOUSEHOLD_TIME_ZONE=Asia/Manila`. Preserve grants. | **PARTIAL LIVE VERIFICATION**: issuer/resource metadata, Access redirect, matching KV and preview setting verified. Sealed audience/owner values remain qualified. Candidate adds approved timezone absent in old v18. | Agent; preserve all existing grants. Do not ask to re-decide timezone or rotate sealed secrets without evidence of drift. |
+| C10 | Close/quiesce signed-in writers for a controlled window; take a fresh canonical private user-document backup (not an in-memory stale client copy), validate JSON and hashes offline with final candidate. Include pantry, ready food, plans, tombstones, immutable facts/conflicts and other root fields. Record photo/request-subcollection preservation boundaries. | **PREFLIGHT BACKUP / OFFLINE COMPATIBILITY PASS**. Server snapshot 2026-12-02T11:41:46.664234Z; all25 root fields, no immediate child collections at that readTime. Hash verified; isolated candidate round-trip changed/removed zero existing leaves, excluding operational timestamps/version. Refresh after household writer pause immediately before release. | Existing authorized Firebase access; private user-only storage outside Git. Owner coordinates clients at rollout; no managed backup/billing feature. |
+| C11 | Capture current Worker version/config and exact app commit/assets. Qualify rollback against record semantics and prepare containment. | **CAPTURED / POST-WRITE ROLLBACK RESTRICTED**. Current 100% version `4e0200cc-7e4d-4559-b9fe-00a2e2ef299f` remains selectable; source/config captured privately. It lacks new history/ledger semantics. Prior app/Worker are not approved post-Phase2-write rollback targets; preserve repaired app floor and contain/forward-repair. | Agent; final release approval must name incident authority. Do not restore stale backup over legitimate writes or silently re-enable retired REST access. |
 | C12 | Obtain explicit final approval naming candidate, app + Worker stages, IAM delta, REST policy, smoke boundaries and rollback/containment authority. | **NOT APPROVED**. This document is not approval. | Owner only. Approval of preparation/earlier development is not release approval. |
 | C13 | Publish combined app first, verify build completion and exact served blobs; update/reload every participating client, including stale/offline tabs and service-worker cache. Then stage and verify one Worker candidate with all code/config/secret choices before one 100% activation. | **PREPARED ONLY**. No main merge, version upload or activation attempted. | Agent after C1–C12. Each stage stops on mismatch; Pages build/90-second delay alone is not byte verification. |
 | C14 | Refresh ChatGPT tool discovery; verify exactly 15 reviewed tools, required requestId/expectedRevision and existing scopes. Reconnect/re-consent only if actually needed; do not delete KV or revoke all grants as a routine refresh. Run the smoke plan below before ordinary writes. | **PENDING**. | Agent for credential-free checks; owner only for personal ChatGPT UI/consent unavailable to the agent. |
@@ -60,19 +61,79 @@ with existing access; only missing interactive login/consent and owner decisions
 
 ### Spark and permission details
 
-**Current verdict: NO-GO for production release.** The local repairs and complete builder suites
-are green, but fresh integrated review and C4–C12 are not all satisfied. Missing Cloudflare access
-prevents proving the live identity/configuration and selectable compatible rollback. Free-plan CPU,
-current canonical backup and legacy REST policy are still unresolved. Do not treat release approval
-alone as evidence that these gates passed.
+#### Access reuse audit and consolidated Cloudflare scope (2026-12-02)
 
-Owner involvement is consolidated in the checklist above: C6 interactive Cloudflare access through
-secure UI; C7 identify legacy REST clients and choose retirement/retention; C5 authorize any isolated
-cloud profiling if needed; C10 authorize the private read-only snapshot and coordinate the household
-write pause; C8/C12 approve only the audited minimal permission delta and final named rollout,
-smoke and containment boundaries after missing evidence is collected. The agent performs the
-remaining audit, backup validation and preparation with authorized access. No credentials in chat,
-new paid service, production inventory mutation, main merge or deployment is authorized now.
+Restoration complete: device OAuth with `account:read user:read workers_scripts:write
+workers_tail:read` and automatic offline access succeeded. `whoami` confirms the correct
+Shinyamadasan account; live Worker metadata/content reads succeeded. Credentials use encrypted
+storage with the key in Windows Credential Manager; no API token was created. The earlier generic
+`workers:write` grant was insufficient; the callback retry timed out, so device authorization
+restored the same Wrangler access. Do not follow the generic missing-scopes warning by granting
+billing write, KV, DNS, Pages or unrelated products. No Worker upload/deployment was performed.
+
+The premature read-only-token request is withdrawn; do not create credentials per release step.
+Before restoration, Worker-directory `wrangler whoami` reported unauthenticated; `wrangler auth list` found no
+profiles; keyring mode is disabled and its resolved config/default.toml does not exist. No Cloudflare
+credential variables exist in process/user/machine environment, no alternate Wrangler/cf auth store
+was found, and root/Worker credential-file key checks across131 registered project worktrees found
+no Cloudflare entries. Values were never printed. The shared browser redirects to Cloudflare login.
+This proves no reusable access was found here, not that a historical token expired or was revoked.
+The October TASK-069 record separately reports an active session token denied this Worker's
+versions/settings/deployments; it is absent now and cannot be reused or recovered from old chat.
+
+The original recovery plan was to restore the existing account's sign-in and reuse appropriately
+scoped access. That restoration is now complete; reuse the saved grant. Required
+capabilities are existing-Worker metadata/content/observability now and Editor on **only**
+`meal-prep-conversational-bridge` for later approved version activation, secret retirement and
+rollback. Capability is not release authorization. Account Settings Read supports account checks;
+Account Analytics Read supports usage/dependency evidence; Access Apps and Policies Read supports
+the existing Access-policy audit; Billing Read is needed only for the subscription/Free-plan API
+check. Prefer existing signed-in dashboard verification where that avoids unnecessary token grants.
+No billing write, Access edit, Worker Admin/create/delete, direct KV-value access, DNS/route edit,
+R2/Queues/D1/Pages permissions or API-token-management permission is required by this release.
+The app is on GitHub Pages. Existing KV bindings do not themselves require KV permissions to
+deploy the existing Worker. Generic Wrangler OAuth bundles broader product access and does not
+provide the same per-Worker granular boundary; do not silently choose default broad scopes.
+
+Sources: [Workers roles and scope](https://developers.cloudflare.com/workers/authorization/workers/),
+[Wrangler authentication](https://developers.cloudflare.com/workers/wrangler/commands/general/),
+[subscription read permission](https://developers.cloudflare.com/api/resources/accounts/subresources/subscriptions/methods/get/).
+GitHub indexed dependency searches found only documentation references outside this repository
+(`ai-dev-os` README); this is not proof of absence of external callers. Live REST use remains to
+verify before retirement. No secrets, roles, deployments or production data were changed in this audit.
+
+**Current verdict: NO-GO for production release.** Development and independent review remain green.
+Access, preflight backup and the minimal IAM delta are now verified. Candidate edge capacity,
+external REST dependency confirmation, sealed live identity/Access-policy qualification and final
+controlled rollout remain open. Release approval is not a substitute for these checks.
+
+Remaining personal steps are handled one at a time: view the actual Workers plan in the existing
+dashboard (subscription API403); confirm any external legacy REST clients if logs cannot resolve
+them; authorize any concrete isolated edge preflight separately from production release; coordinate
+the household writer pause and final rollout approval. REST retirement is already the settled
+decision, subject to dependency verification. Login and backup authorization are not requested again.
+No credentials in chat, paid service, production inventory mutation, main merge or deployment.
+
+### Operational evidence checkpoint (2026-12-02)
+
+Private evidence is outside Git at `C:/Users/DevLabs-Test/.mealprep-release-private/20261202`,
+with inheritance removed and access restricted to the current Windows user. It contains no copied
+OAuth token or secret values. Backup manifest SHA256:
+`2313168b1e9af425c38b9244a16a603f780c5e13a29340eb80103d6959e8b305` (255618 bytes).
+The live Worker source capture SHA256 is
+`ee57a05a472e5796e819a581d5abc80f8e7ea81222941bc7d455de79235a47ad` (1627553 bytes).
+Do not publish the backup, decoded root or source capture.
+
+Live metadata confirms the existing KV binding, seven secret names, preview URLs disabled,
+workers.dev enabled and matching compatibility date/flag. No custom routes/domains or service
+binding callers were found among7 account Workers. Access login redirect and public OAuth issuer
+remain present. Sealed secret values/actual bound UID/SA cannot be inferred from secret names;
+an empty Access-app list under this OAuth grant is not proof of absent policies. Old v18 lacks the
+candidate timezone variable; the approved deployment adds Asia/Manila. No current setting changed.
+
+Historical log query403 and subscription403 are preserved as limitations, not bypassed with new
+scopes. Existing Worker24h metrics (8 requests,0 errors) describe old v18 only and do not close C5.
+Local synthetic capacity evidence excludes full edge OAuth/KV/JWKS and is not edge CPU proof.
 
 Restart recovery: the cancelled builder's unproven final run was not reused as evidence. The corrupt
 Git index was preserved and rebuilt from HEAD without changing working files; fresh full app/bridge
@@ -86,7 +147,7 @@ commit, not one network commit per operation. Monitor actual storage/index/read/
 free quotas rather than relying on November's 1–3 KB estimate. [Quota/billing/IAM and free Worker/KV
 sources](PROP-041-RELEASE-SOURCES.md) give current limits and exact qualification.
 
-### Current read-only Google metadata evidence (2026-12-02)
+### Google metadata and authorized IAM follow-up (2026-12-02)
 
 The existing Firebase CLI login successfully listed the app project `meal-prep-f8907`. Using the
 installed CLI's authenticated HTTP client (no credentials printed), direct read-only requests found:
@@ -94,17 +155,20 @@ installed CLI's authenticated HTTP client (no credentials printed), direct read-
 - Cloud Billing `GET projects/meal-prep-f8907/billingInfo`: `billingEnabled:false`, no billing account
   linked. This confirms the no-billing/Spark boundary; no plan or service was changed.
 - IAM `GET projects/meal-prep-f8907/roles/mealPrepBridgeFirestore`: active custom role, exactly
-  `datastore.entities.get` and `datastore.entities.update`; `create` is absent.
+  `datastore.entities.get` and `datastore.entities.update` initially; the authorized follow-up added
+  only `datastore.entities.create`, confirmed by a separate fresh GET after the update reported500.
 - Resource Manager `getIamPolicy` (read-only POST): the documented bridge service account has one
   unconditional direct project binding, to that custom role. Other principals were not published.
 - IAM service-account GET: the documented account exists and is not disabled. A separate project
   ancestry GET was not verified; inherited access remains unproven. Neither result identifies the
   secret actually bound to the live Worker.
 
-No API-enable helper, IAM mutation, service-account impersonation, inventory/document read or write,
-new login, deployment or billing change was performed. These checks prove expected-project metadata,
-not that the unaudited live Worker currently uses that identity, nor inherited/effective access or
-backup permission. Actual resource access remains an explicit gate. Billing interpretation follows
+The read-only snapshot subsequently succeeded using existing Firebase authentication. Firestore
+reports freeTier true, PITR disabled and no backup schedules. No API was enabled, key created,
+billing changed or production inventory written. A narrow SA impersonation check returned403;
+no permissions were added to bypass it. The custom-role delta is the only IAM change. Expected
+identity metadata does not independently prove the sealed identity bound to the live Worker.
+Project ancestry reads failed, so inherited access is not claimed verified. Billing interpretation follows
 [Google's billing-status guidance](https://docs.cloud.google.com/billing/docs/how-to/verify-billing-enabled)
 and [Firebase's plan definition](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans).
 
@@ -119,6 +183,14 @@ innocent pre-deploy setup step**. If REST retirement is approved, stage the chan
 versioned-secret workflow and final code/config version, inspect binding names, then activate that
 verified version once. Check rollback does not re-enable an old REST token or require a revoked
 service-account key. Retiring REST is not MCP grant revocation.
+
+Pinned Wrangler4.169.0 source confirms `versions secret delete` patches the server endpoint
+`versions/latest`; it has no explicit base-version argument. After approval, upload the pinned
+candidate first, verify it is the latest version, exclude concurrent uploads, then stage
+`versions secret delete BRIDGE_API_TOKEN --name meal-prep-conversational-bridge`. Inspect the
+resulting version's code/config and secret names against that exact candidate before deploying its
+explicit returned ID at100%. Stop on any unexpected head or mismatch; never assume latest means
+currently deployed or select by unverified API array order. These commands are preparation only.
 
 ## TASK-066: historical issue versus current release gates
 
@@ -171,6 +243,27 @@ been authorized/run. Metadata IAM checks plus local atomic tests are not represe
 create-permission test. Full undo and consumption flows remain synthetic until ordinary approved use.
 
 ## Rollback and containment
+
+**Prepared fail-closed operation — NOT authorized for execution yet.** Under C12 incident
+authority, first recheck there are still no alternate custom routes/domains or service-binding
+callers. In the correct account, use the existing in-memory Wrangler authorization with
+`POST https://api.cloudflare.com/client/v4/accounts/cfe71b380f1da708c0517e375804c619/workers/scripts/meal-prep-conversational-bridge/subdomain`
+and JSON `{"enabled":false,"previews_enabled":false}`. This changes availability only; it does
+not upload old code, delete KV/grants, rotate credentials or restore Firestore. Never put the
+authorization value into shell arguments/output. Alternatively, the same authorized operator can
+disable workers.dev under this Worker's Settings > Domains & Routes, preserving preview disabled.
+[Cloudflare subdomain operation](https://developers.cloudflare.com/api/resources/workers/subresources/scripts/subresources/subdomain/methods/create/).
+
+Read back the same endpoint with GET and require both booleans false. Check unauthenticated GETs
+to the public OAuth metadata and MCP URLs no longer reach the application; do not accept a lone
+HTTP error as proof without the control-plane readback. Confirm every discovered ingress is closed;
+if drift added another ingress, escalate rather than editing DNS/Access permissions ad hoc.
+Containment may not cancel already-running requests or stop signed-in app writers: coordinate the
+household pause, preserve the repaired app floor, inspect current state privately and assess
+in-flight effects before recovery. Re-enable only after reviewed compatibility/capacity/safety
+checks and explicit incident/release authority; verify both metadata and public read-only behavior.
+Before any new-history writes, leaving the repaired app published and keeping the bridge disabled
+is the conservative fallback if no eligible replacement Worker exists. Old v18 is not presumed safe.
 
 1. **Before new history-bearing writes:** if private before/after evidence proves no user-document
    mutation, a separately approved app/Worker rollback to captured compatible artifacts is possible.
