@@ -3154,3 +3154,17 @@ blockers: no remaining reproduced R1 failure; fresh independent review required 
 deviations: none; no persisted schema/key, word list, framework, feature/UX expansion, production access, commit/push, main merge or deployment. Previous review/evidence entries remain historical, not claims that the rejected candidate passed.
 self-review / AI QA: Code Health passes; helpers referenced, no dead/debug code or new handler/DOM/CSS, new state records actual read baselines only, cloud read-before-write and dual persistence retained. Syntax and whitespace pass. "Would I ship this?" yes for bounded R1 rework subject to fresh review; combined runtime remains NO-GO because R2 is still a real failing gate.
 → TASK-109 returned to `review`; parent owns the next pinned candidate commit and fresh review.
+
+## TASK-109 — second STRICT Spec rework and coordinator probes (branch: task-109-concurrent-pantry-sync)
+changed:
+  - app.js (`loadFromFirestore`, `loadUserData`, `rememberPantryCloud`, `pantryReadVersion`, `ownTombstone`, deletion dictionaries and filters; 62 added / 25 removed lines against reviewed candidate 1e84913).
+  - tests/concurrent-pantry-save.spec.js (173 added lines; 12 additional public-boundary cases, 46 total).
+  - docs/ARCHITECTURE.md and docs/DECISIONS.md D-095 (common load acceptance, account cancellation, own-key dictionaries and causally obsolete reads).
+  - Every cloud-read outcome passes pantry acceptance, including empty/error/conflict and unavailable SDK. Fallback preserves reconciled pending pantry; unresolved conflict cannot become an initial cloud seed. Compatible confirmed-empty additions persist through saveData before asynchronous seeding. Obsolete account continuations stop before fallback/readiness changes.
+  - Prototype-free marker/ID dictionaries and ownTombstone reads preserve ordinary string IDs without inherited phantom deletion markers; JSON/namespaces/mass-delete semantics remain unchanged.
+  - Confirmed account baselines now remember their actual existing root version in memory. A delayed older document cannot replace a newer accepted baseline; an old empty reply cannot seed after a causal advance during its await. Device cache versions are not authority for this decision.
+tests: focused pantry/namespace 68/68 (46 pantry cases); complete npm test 966 passed / 1 unchanged genuine R2 failure; ledger 13/13. Empty/error overwrite, account-version reset, prototype IDs and stale existing/empty read probes were run red then green. Original release assertions remain unchanged.
+blockers: fresh independent R1 review required again; R2 and all production release holds remain real blockers. Earlier reviewed candidates and intermediate runs remain historical evidence.
+deviations: none. Coordinator's prototype-ID and asynchronous-ordering probes were confirmed reproductions within R1; no additional feature/protocol, durable schema/key, ingredient list, paid service, production operation, main/deploy change or builder commit/push.
+self-review / AI QA: final Code Health and scoped AI QA pass; existing global architecture/helpers reused, no unused/debug code, no new handler/DOM/CSS or persisted field, dual persistence and actual-read guard retained. Syntax and whitespace pass. "Would I ship this?" yes for the bounded R1 candidate subject to fresh review; the combined runtime remains NO-GO for R2. Generated task-079 screenshots restored only after verification.
+→ TASK-109 returned to `review`; parent owns the pinned candidate commit and fresh independent review.

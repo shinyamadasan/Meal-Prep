@@ -63,6 +63,20 @@ Desktop is unchanged.
   back to an older cached copy. `saveData()` captures deletions before local persistence even offline;
   reconnect captures pending removals before cloud reconciliation. Existing tombstones therefore
   survive browser restart without a new durable schema or a relaxed mass-delete guard.
+  Pantry acceptance covers every load outcome, not only an existing cloud document: the reader
+  reconciles cache/memory even on empty or failed reads, and `loadUserData()` performs a final gate
+  for loaded/empty/error/conflict and unavailable-SDK paths. Its fallback preserves accepted pantry
+  while other collections retain their existing fallback. A conflicting empty result cannot seed
+  cloud; a read error cannot enable writes. Compatible empty results persist through `saveData()`
+  before asynchronous initial seeding. The outer continuation checks the initiating account before
+  fallback/readiness changes, including switches during the later photo-loading await.
+  Tombstone buckets and ID baselines are dictionaries without prototypes; `ownTombstone()` ignores
+  inherited properties. Prototype-named string IDs retain ordinary save/delete/restore behavior,
+  including `__proto__`, with the same persisted JSON and collection namespaces.
+  The account's confirmed baseline also remembers its actual root version. A delayed older document
+  cannot replace that accepted state; a delayed empty reply cannot seed after another accepted read,
+  transaction or listener advanced during its await. Cached device versions are not cloud authority,
+  and a genuine empty read without such an intervening advance retains normal initial seeding.
 - **Read on load:** `loadFromLocalStorage()` first; `loadUserData()` pulls Firestore when signed in.
   Real-time `onSnapshot` listener applies remote changes live across devices/tabs.
 - **Always after loading recipes:** call `patchMissingNutrition(AppState.recipes)` — old saved

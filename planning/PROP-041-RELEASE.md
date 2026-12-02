@@ -77,6 +77,9 @@ installed CLI's authenticated HTTP client (no credentials printed), direct read-
   `datastore.entities.get` and `datastore.entities.update`; `create` is absent.
 - Resource Manager `getIamPolicy` (read-only POST): the documented bridge service account has one
   unconditional direct project binding, to that custom role. Other principals were not published.
+- IAM service-account GET: the documented account exists and is not disabled. A separate project
+  ancestry GET was not verified; inherited access remains unproven. Neither result identifies the
+  secret actually bound to the live Worker.
 
 No API-enable helper, IAM mutation, service-account impersonation, inventory/document read or write,
 new login, deployment or billing change was performed. These checks prove expected-project metadata,

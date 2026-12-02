@@ -3888,3 +3888,30 @@ its coherent stock/history source policy. This is not a timestamp winner for dif
 `saveData()` records deletion intent before local persistence, including offline/pre-cloud-ready
 saves, and reconnect records removals before reconciliation. The existing namespaced markers survive
 reload; `MASS_DELETE_GUARD` remains conservative. No new durable field/key/collection was added.
+
+Second rework addendum (STRICT Spec re-review of `1e84913`, 2026-12-02): guarding only the existing-
+document branch left the common empty/error fallback able to erase a previously refused late
+memory edit. Cache reconciliation now precedes branching on a completed cloud read, including
+empty and thrown-read outcomes. `loadUserData()` adds a final common acceptance gate for every
+status and unavailable-SDK paths; fallback keeps that accepted pantry/deletion bucket while other
+collections retain their existing behavior. A conflict cannot become an empty-document seed.
+Confirmed-empty compatible additions persist through `saveData()` locally before asynchronous
+initial seeding; read errors cannot enable cloud writes. The outer load also checks its initiating
+UID after awaits so an obsolete load cannot replace a new account's pending state/version or set
+its readiness. This remains pantry synchronization and load cancellation, not a change to unrelated
+collection merge policies.
+
+Coordinator's concrete probe also found inherited object properties being treated as deletion
+markers by the new always-on cache filter. Tombstone buckets, pantry marker unions and ID baselines
+now use prototype-free dictionaries, and `ownTombstone()` reads only own keys even after JSON
+round-tripping. Prototype-named string IDs therefore survive normal save and retain explicit
+delete/restore evidence (including `__proto__`). Persisted JSON, namespaces and the aggregate
+mass-delete guard are unchanged; this is a dictionary lookup correction, not a name exception.
+
+The coordinator's asynchronous-ordering repro confirmed another obsolete-read boundary: a pending
+version-10 getDoc could replace already accepted realtime version 12, or an old empty reply could
+trigger a spurious seed. The account-scoped confirmed baseline now remembers the existing root
+version it actually read/committed. Older document replies retain that newer accepted baseline.
+An empty reply is suppressed only when this confirmed version advanced during its read; an old
+device cache's version cannot establish that authority. Genuine initial empty reads still seed,
+and the same two public-boundary cases verify subsequent unrelated saves retain the accepted thaw.

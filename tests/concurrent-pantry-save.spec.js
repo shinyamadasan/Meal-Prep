@@ -460,3 +460,176 @@ test('offline persistence keeps the aggregate mass-delete guard conservative', a
   });
   expect(result.pantry).toHaveLength(6); expect(result.deletions.pantry).toEqual({});
 });
+
+for (const outcome of ['empty', 'error']) {
+  test(`${outcome} cloud read cannot replace conflicting late memory from latest cache`, async ({ page }) => {
+    const result = await page.evaluate(async outcome => {
+      saveToLocalStorage();
+      AppState.cloudReady = false;
+      let attempted, reads = 0;
+      window.firebase.getDoc = async () => {
+        if (++reads > 1) return { exists: () => false }; // profile reads do not repeat the racing user edits
+        const cached = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        cached.pantry[0].quantity = 2;
+        cached.pantry[0].updatedAt = '2026-12-02T12:00:00.000Z';
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cached));
+        AppState.pantry[0].quantity = 3;
+        attempted = await saveData(); // local conflict is refused before the cloud read returns
+        if (outcome === 'error') throw new Error('Synthetic read failure');
+        return { exists: () => false };
+      };
+      await loadUserData();
+      const retried = await saveData();
+      return { attempted, retried, memory: AppState.pantry[0].quantity,
+        cache: JSON.parse(localStorage.getItem(STORAGE_KEY)).pantry[0].quantity,
+        cloud: window.syncCloud.pantry[0].quantity, writes: window.syncWrites, ready: AppState.cloudReady,
+        text: document.body.textContent };
+    }, outcome);
+    expect(result.attempted).toBe(false); expect(result.retried).toBe(false);
+    expect(result.memory).toBe(3); expect(result.cache).toBe(2); expect(result.cloud).toBe(1);
+    expect(result.writes).toBe(0); expect(result.ready).toBe(false); expect(result.text).toContain('Pantry sync conflict');
+  });
+}
+
+test('outer delayed load cannot replace pantry or readiness after switching accounts', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    saveToLocalStorage();
+    AppState.cloudReady = false;
+    let reads = 0;
+    window.firebase.getDoc = async () => {
+      if (++reads > 1) return { exists: () => false };
+      AppState.currentUser = { uid: 'new-pending-account' };
+      AppState.cloudReady = false;
+      AppState.dataVersion = 42;
+      AppState.pantry = [{ id: 'new-account-lot', name: 'Rice', quantity: 7 }];
+      return window.syncSnapshot();
+    };
+    await loadUserData();
+    return { uid: AppState.currentUser.uid, pantry: AppState.pantry, ready: AppState.cloudReady,
+      version: AppState.dataVersion, writes: window.syncWrites, cachedId: JSON.parse(localStorage.getItem(STORAGE_KEY)).pantry[0].id };
+  });
+  expect(result.uid).toBe('new-pending-account'); expect(result.ready).toBe(false); expect(result.writes).toBe(0);
+  expect(result.version).toBe(42);
+  expect(result.pantry).toEqual([{ id: 'new-account-lot', name: 'Rice', quantity: 7 }]);
+  expect(result.cachedId).toBe('sync-lot');
+});
+
+for (const outcome of ['empty', 'error']) {
+  test(`${outcome} cloud outcome retains disjoint latest-cache stock and late-memory notes`, async ({ page }) => {
+    const result = await page.evaluate(async outcome => {
+      saveToLocalStorage();
+      AppState.cloudReady = false;
+      let reads = 0;
+      window.firebase.getDoc = async () => {
+        if (++reads > 1) return { exists: () => false };
+        const cached = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        cached.pantry[0].quantity = 2;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cached));
+        AppState.pantry[0].notes = 'Late note';
+        if (outcome === 'error') throw new Error('Synthetic read failure');
+        window.syncCloud = { version: 0, pantry: [], recipes: [], cookedMeals: [], mealConsumptions: [], deletions: {} };
+        return { exists: () => false };
+      };
+      await loadUserData();
+      if (outcome === 'error') await saveData(); // retain late memory locally; read guard still forbids cloud writes
+      return { memory: AppState.pantry[0], cache: JSON.parse(localStorage.getItem(STORAGE_KEY)).pantry[0],
+        cloud: window.syncCloud.pantry[0], writes: window.syncWrites, ready: AppState.cloudReady };
+    }, outcome);
+    expect(result.memory).toMatchObject({ quantity: 2, notes: 'Late note' });
+    expect(result.cache).toMatchObject({ quantity: 2, notes: 'Late note' });
+    if (outcome === 'empty') {
+      expect(result.cloud).toMatchObject({ quantity: 2, notes: 'Late note' });
+      expect(result.writes).toBe(1); expect(result.ready).toBe(true);
+    } else {
+      expect(result.cloud.quantity).toBe(1); expect(result.writes).toBe(0); expect(result.ready).toBe(false);
+    }
+  });
+}
+
+test('unavailable cloud SDK still accepts the newest cache before fallback and local save', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    saveToLocalStorage();
+    const cached = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    cached.pantry[0].quantity = 2;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cached));
+    window.firebase = undefined;
+    AppState.cloudReady = false;
+    await loadUserData();
+    await saveData();
+    return { memory: AppState.pantry[0].quantity, cache: JSON.parse(localStorage.getItem(STORAGE_KEY)).pantry[0].quantity,
+      cloud: window.syncCloud.pantry[0].quantity, writes: window.syncWrites, ready: AppState.cloudReady };
+  });
+  expect(result).toEqual({ memory: 2, cache: 2, cloud: 1, writes: 0, ready: false });
+});
+
+test('a switch during the later photo await cannot enable the new account cloud writes', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    saveToLocalStorage();
+    AppState.cloudReady = false;
+    window.firebase.getDocs = async () => {
+      AppState.currentUser = { uid: 'new-photo-await-account' };
+      AppState.cloudReady = false;
+      AppState.dataVersion = 42;
+      AppState.pantry = [{ id: 'new-photo-account-lot', name: 'Rice', quantity: 7 }];
+      return { forEach() {} };
+    };
+    await loadUserData();
+    return { uid: AppState.currentUser.uid, pantry: AppState.pantry, version: AppState.dataVersion,
+      ready: AppState.cloudReady, writes: window.syncWrites };
+  });
+  expect(result).toEqual({ uid: 'new-photo-await-account', pantry: [{ id: 'new-photo-account-lot', name: 'Rice', quantity: 7 }],
+    version: 42, ready: false, writes: 0 });
+});
+
+for (const id of ['constructor', 'toString', '__proto__']) {
+  test(`prototype-named pantry ID ${id} survives ordinary save and explicit delete/restore`, async ({ page }) => {
+    const result = await page.evaluate(async ({ id, lot }) => {
+      window.syncCloud.pantry = [{ ...lot, id }, { ...lot, id: 'ordinary-control' }];
+      await loadFromFirestore();
+      snapshotIdBaseline();
+      const saved = await saveData();
+      const initially = window.syncCloud.pantry.map(row => row.id);
+      AppState.pantry = AppState.pantry.filter(row => row.id !== id);
+      const deleted = await saveData();
+      const afterDelete = window.syncCloud.pantry.map(row => row.id);
+      const marker = Object.hasOwn(window.syncCloud.deletions.pantry, id) ? window.syncCloud.deletions.pantry[id] : null;
+      AppState.pantry.push({ ...lot, id });
+      clearTombstone('pantry', id); // existing explicit restore intent; retains historical row metadata
+      const restored = await saveData();
+      return { saved, initially, deleted, afterDelete, marker, restored, final: window.syncCloud.pantry.map(row => row.id) };
+    }, { id, lot });
+    expect(result.saved).toBe(true); expect(result.initially).toEqual([id, 'ordinary-control']);
+    expect(result.deleted).toBe(true); expect(result.afterDelete).toEqual(['ordinary-control']);
+    expect(result.marker).toBe('2026-12-02T12:00:00.000Z');
+    expect(result.restored).toBe(true); expect(result.final).toEqual(['ordinary-control', id]);
+  });
+}
+
+for (const oldOutcome of ['existing', 'empty']) {
+  test(`obsolete ${oldOutcome} read cannot replace a newer accepted realtime baseline`, async ({ page }) => {
+    const result = await page.evaluate(async oldOutcome => {
+      saveToLocalStorage();
+      setupRealtimeListeners();
+      const old = JSON.parse(JSON.stringify(window.syncCloud));
+      let releaseRead, reads = 0;
+      const reply = new Promise(resolve => { releaseRead = resolve; });
+      window.firebase.getDoc = async () => ++reads === 1 ? reply : { exists: () => false };
+      const loading = loadUserData(); // actual pending getDoc began against accepted version 10
+      window.syncCloud.version = 12;
+      Object.assign(window.syncCloud.pantry[0], { quantity: 0.5, storage: 'fridge', fridgeDaysUsed: 1,
+        fridgeSince: '2026-12-01', thawMethod: 'cold-water', historyAt: '2026-12-01T12:00:00.000Z',
+        updatedAt: '2026-12-01T12:00:00.000Z' });
+      window.syncReceive(window.syncSnapshot()); // actual listener accepts and persists version 12 first
+      releaseRead(oldOutcome === 'empty' ? { exists: () => false } : { exists: () => true, data: () => old });
+      await loading;
+      const beforeSave = { version: AppState.dataVersion, row: JSON.parse(JSON.stringify(AppState.pantry[0])), writes: window.syncWrites };
+      AppState.nutritionGoals.calories = 2101;
+      const saved = await saveData();
+      return { beforeSave, saved, row: window.syncCloud.pantry[0], version: AppState.dataVersion };
+    }, oldOutcome);
+    expect(result.beforeSave.version).toBe(12); expect(result.beforeSave.writes).toBe(0);
+    for (const row of [result.beforeSave.row, result.row]) expect(row).toMatchObject({ quantity: 0.5,
+      storage: 'fridge', fridgeDaysUsed: 1, thawMethod: 'cold-water' });
+    expect(result.saved).toBe(true); expect(result.version).toBe(13);
+  });
+}
