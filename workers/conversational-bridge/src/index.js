@@ -13,18 +13,49 @@ import { getOAuthWorker } from './oauth.js';
 const MAX_BODY_BYTES = 8 * 1024;
 
 export default {
-  async fetch(request, env, ctx) {
-    const url = new URL(request.url);
-    if (url.pathname === '/mcp') {
-      const rejected = validateMcpRequestOrigin(request);
-      if (rejected) return rejected;
-    } else if (url.pathname === '/mcp/' || url.pathname.startsWith('/mcp-')) {
-      return handleRequest(request, env || {});
+  async fetch(request, env) {
+    try {
+      // Single-account compute placement only. Authorization is checked on every request
+      // inside the object; no user-controlled routing key or cached authorization crosses here.
+      const namespace = env.BRIDGE_COMPUTE;
+      const stub = namespace.get(namespace.idFromName('single-account'), {
+        retry: { maxRetries: 0 }
+      });
+      return await stub.fetch(request);
+    } catch {
+      // A lost response may follow a committed write. Never retry or fall back to local compute.
+      return errorResponse('infrastructure_error', 503, 'Bridge compute is temporarily unavailable.');
     }
-    const oauthWorker = await getOAuthWorker(handleRequest);
-    return oauthWorker.fetch(request, env || {}, ctx);
   }
 };
+
+// SQLite-backed by deployment declaration, but stores no canonical data or authorization.
+// Firestore CAS/request ledgers and OAuth KV remain the existing sources of truth.
+export class BridgeCompute {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+  }
+
+  fetch(request) {
+    // Give each provider invocation its own execution adapter and unmodified request.
+    return fetchBridgeRequest(request, this.env, {
+      waitUntil: (promise) => this.ctx.waitUntil(promise)
+    });
+  }
+}
+
+export async function fetchBridgeRequest(request, env, ctx) {
+  const url = new URL(request.url);
+  if (url.pathname === '/mcp') {
+    const rejected = validateMcpRequestOrigin(request);
+    if (rejected) return rejected;
+  } else if (url.pathname === '/mcp/' || url.pathname.startsWith('/mcp-')) {
+    return handleRequest(request, env || {});
+  }
+  const oauthWorker = await getOAuthWorker(handleRequest);
+  return oauthWorker.fetch(request, env || {}, ctx);
+}
 
 export function routeRequest(request, env = {}, deps = {}, ctx = {}) {
   const url = new URL(request.url);

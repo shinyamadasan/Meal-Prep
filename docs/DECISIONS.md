@@ -4004,3 +4004,27 @@ Verify: shared/foodSafety.js contains "function withPantryEvaluation"
 Verify: workers/conversational-bridge/src/mcp.js contains "const TOOL_DEFINITIONS"
 Verify: workers/conversational-bridge/src/mcp.js contains "await Promise.allSettled(pendingTools)"
 Verify: workers/conversational-bridge/src/householdDay.js contains "const FORMATTER_CACHE_LIMIT = 8"
+
+## D-098 — Durable Object compute, Firestore canonical; app release independent
+
+Date: 2026-12-02 · Status: approved for development by owner FINAL BUILD DAY; production held.
+
+The ordinary Free Worker reproducibly failed a supported1000-lot read with Error1102 after
+reviewed optimizations. The owner selects SQLite-backed Durable Object compute, keeping
+Firestore canonical and all safety, CAS, request ledger, replay and undo semantics.
+
+The public entry forwards the unchanged Request to one internal single-account BridgeCompute
+object. Its stub explicitly sets retry.maxRetries0. A transport failure returns sanitized503;
+there is no automatic retry or local-compute fallback because a write may already have committed.
+The object receives deployment bindings directly, not credentials or user identity in forwarding
+headers. Each invocation gets a fresh execution adapter; provider auth/props must never persist
+on shared object context. There are no object-storage writes or canonical-data migration.
+
+The class is declared SQLite in Wrangler exports. A production rollback must account for its
+namespace: restoring an older script/config alone is not namespace deletion. Preserve Firestore
+and OAuth KV; retire a class only through an explicit approved deleted-class declaration after
+checking dependencies. Free capacity, operational compatibility and production approval remain
+release gates. The frontend does not depend on this compute path and can release independently.
+
+Verify: workers/conversational-bridge/src/index.js contains "retry: { maxRetries: 0 }"
+Verify: workers/conversational-bridge/src/index.js contains "export class BridgeCompute"

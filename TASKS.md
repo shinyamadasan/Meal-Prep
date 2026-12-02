@@ -1,12 +1,59 @@
 # Tasks
 
+### TASK-113 · Final build day — MCP Durable Object integration
+status: blocked
+blocker: Independent capacity review NO-GO. SDK accepts100readcalls in8191bytes in one DO
+  invocation; each independently fetches Firestore. At least100external calls exceed Free50.
+  Synthetic transport bypasses this limit. Hold MCP separately; do not delay the app or weaken
+  supported behavior. Cloud70/94 functional passes and verified cleanup do not close this gate.
+owner: Codex builder; fresh independent Codex reviewer; separate from app delivery
+source: Owner FINAL BUILD DAY explicitly approves Durable Object compute, Firebase canonical
+objective: Integrate the proven compute placement with unchanged OAuth/MCP, safety and guarded
+  Firestore semantics. Finish representative Free verification; hold MCP separately if incomplete.
+files: workers/conversational-bridge/src/, workers/conversational-bridge/test/, workers/conversational-bridge/wrangler.jsonc; necessary deployment config and private isolated diagnostics
+acceptance:
+  - [x] Thin public entry delegates compute to SQLite-backed Durable Object without auth bypass,
+        cached authorization, automatic retries of writes or alternate canonical storage.
+  - [x] Existing safety, CAS, request ledger, duplicate protection, undo, scopes and ChronaSense
+        compatibility preserved; regression and representative concurrent/restart tests pass.
+  - [ ] Fresh independent review, complete relevant suites, deployment dry-run and bounded
+        synthetic Free capacity evidence pass; qualify telemetry gaps truthfully.
+  - [x] Temporary resources removed, production unchanged; namespace-aware containment recorded.
+constraints: Spark/Free only; no production writes, main merge, production deploy or paid/new scope;
+  no app/UI changes. App release must not depend on MCP completion. Root owns journals/task status.
+verification: bridge full tests, relevant ledger/compatibility tests, dry-run; fresh reviewer;
+  isolated bounded actual-entry capacity test with verified cleanup.
+
+### TASK-114 · Final build day — usable mobile app UX delivery
+status: codex
+owner: Codex app builder; fresh independent reviewer
+source: Owner FINAL BUILD DAY; UX implementation depends on quick prototype usability approval
+objective: Recover reviewed TASK-106 prototype, present for approval, then implement its simplified
+  interface over existing functionality and prepare an app-only release independent of MCP.
+files: index.html, app.js, style.css, sw.js, tests/; recovered prototypes/ux-consolidation/;
+  TASKS.md, STATUS.md, REVIEW.md, CHANGELOG.md, TEST_REPORT.md, necessary release evidence
+acceptance:
+  - [x] Reviewed prototype recovered and shown; Home direction accepted with compact layout,
+        easy inventory logging and mandatory safety restrictions. Cook/Kitchen/Shop shown
+        together and accepted by owner; implementation authorized under Final Build Day.
+  - [ ] Instant Food, Quick Cook, Meal Prep, Recipe/Flavor Libraries, prepared ingredients,
+        inventory, food safety and actionable shopping remain easily accessible on phone.
+  - [ ] All eight owner daily workflows verified; safety/data integrity/sync safeguards preserved.
+  - [ ] Relevant full regression, mobile checks, fresh independent review and app-only compatibility,
+        backup/rollback/deployment procedures pass; no MCP dependency introduced.
+constraints: Reuse existing behavior; no speculative features, paid services, production data writes,
+  main merge or deployment without final approval. UI implementation awaits prototype approval.
+verification: prototype selftest; essential mobile workflows and complete npm test; independent
+  review and app-only release compatibility audit. Production approval remains owner-only.
+
 ### TASK-112 · Disposable Free SQLite Durable Object capacity proof
 status: blocked
 blocker:
   - Functional/isolation/teardown independently PASS:53 representative requests and94 large
     requests including90 successful1000-lot reads. DO CPU datasets empty; class CPU/headroom
     remains unverified, not waived. Worker deleted, namespace set0 restored, production unchanged.
-    Permanent compute architecture decision still belongs to owner; see planning/PROP-041-DO-PROOF.md.
+    CPU qualification continues under TASK-113. Owner FINAL BUILD DAY now approves permanent
+    development integration; historical diagnostic did not close the full capacity gate.
 owner: Codex diagnostic builder; separate fresh independent Codex reviewer
 source: GOAL authorized bounded isolated Free diagnostics; architecture integration remains undecided
 branch: prop041-release-repairs (preparation only)

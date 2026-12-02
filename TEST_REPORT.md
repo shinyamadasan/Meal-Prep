@@ -2557,3 +2557,9 @@ suite: private isolated SQLite Durable Object proof (frozen actual production en
 result: local53/94 PASS; cloud53 representative and94 large requests PASS, including90 successive1000-lot reads. Cloud Worker metrics158requests/0errors, max groupP993.131ms; DO invocation/periodic datasets empty, CPU/headroom acceptance INCOMPLETE.
 untested: real KV/network/subrequest behavior, production concurrency/restart, maximum1000-lot writes. No app/runtime edits; complete existing976/721/13/9 suites were not repeated for private diagnostic wrappers.
 cleanup: fresh SQLite namespace retired; Worker DELETE200 then404; namespace set0 restored; production metadata byte-identical. Fresh independent preflight and result reviews PASS within stated scope. An earlier local63-request run was operator-interrupted; completed94 rerun retained. See planning/PROP-041-DO-PROOF.md.
+
+## TASK-113 · 2026-12-02
+suite: full bridge, fresh independent subsets, dry-run and isolated actual-entry Free diagnostics
+result:727/727 bridge PASS; independent6delegation+128domain/security PASS; local70/94 and cloud70/94 PASS. CloudcleanupWorker404/namespaces0/productionmetadataequality true.
+capacity: NO-GO. Supported100-call legacy batch in8191bytes requires>=100realFirestoreexternalrequests vsFree50, independently source-verified. Local100results99.3MB usesmocktransport and cannotproveFreecapacity. DOCPU/memory also unverified (DOgroups0,tail83statelessonly).
+untested: realbackendmaxbatch; noproductionwrites. Original4-request404 retained separately, correcteddiagnostic passed, notattributedtosource. See planning/FINAL-BUILD-DAY-MCP-HOLD.md.

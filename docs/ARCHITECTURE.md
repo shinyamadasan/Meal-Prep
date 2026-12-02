@@ -455,3 +455,13 @@ flowchart LR
   FS --- Photos[(photos subcollection)]
   State -->|read| UI
 ```
+
+## TASK-113 — held Durable Object compute integration
+
+The bridge public default entry forwards each unchanged request to BRIDGE_COMPUTE, using the
+internal single-account object name and retry.maxRetries0. BridgeCompute runs fetchBridgeRequest
+with a fresh execution adapter per request. Existing OAuth KV and Firestore adapters remain
+canonical; the object does not store inventory or authorization. Transport failures return503
+without retry/fallback. The class uses SQLite-backed exports declaration on Cloudflare Free.
+See D-098 for rollback and release gates. The static app has no dependency on this binding and
+its final-build-day release can proceed independently of MCP readiness.

@@ -3234,3 +3234,12 @@ tests: isolated cloud53/94 PASS; independent preflight/result review PASS for fu
 blockers: DO CPU telemetry empty; architecture selection and integrated release capacity remain open.
 deviations: none; no permanent resources, production writes, merge or production deployment.
 → status set to blocked in TASKS.md; no release acceptance inferred.
+
+## TASK-113 — development checkpoint; MCP held (branch: prop041-release-repairs)
+changed:
+  - Bridge public entry delegates unchanged requests to SQLite BridgeCompute, fresh auth context, maxRetries0 and sanitized503 without fallback.
+  - Six delegation regressions and deployment declaration; D-098 documents canonical Firestore and app independence.
+tests: bridge727PASS; fresh independent source/subsetreviewPASS; boundedcloud70/94PASSwithcleanup.
+blockers: validlegacybatch exceedsFreeexternalrequestbudget; DOCPU/memoryunproven.
+deviations: none;MCPheldseparately,no productiondeploy/merge/datawrites/paidservices.
+→ status set to blocked in TASKS.md.
