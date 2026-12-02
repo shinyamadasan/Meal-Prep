@@ -5,6 +5,22 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-02 — Independent release-preparation review PASS; runtime remains NO-GO
+
+Fresh independent Codex Standards and STRICT Spec passed preparation candidate `ff1c033`;
+both independently reproduced focused 6 passed / 2 real failures. No source/release approval.
+Full local gate 919/2, bridge 612 and ledger 13; Worker offline build passes. Failed gates remain
+active. Single checklist: planning/PROP-041-RELEASE.md; Spark/no paid service and all production
+holds remain. Task-108 blocked: owner decision on narrow sync/safety repair scope under D-090 is
+the next necessary involvement. Do not substitute Phase 1 splitting or historical TASK-066 redo
+for fixing current data/safety failures. UX remains separate for personal usability review.
+
+Preparation branch only is published; no merge into main or prop041-p2. No redesign/features/
+Phase 3. After repairs, replace runtime manifests, rerun/review gates and obtain explicit release
+approval before operational actions. Do not treat preparation PASS as permission to deploy.
+
+---
+
 ## 2026-12-02 — Release preparation complete; current combined candidate NO-GO
 
 Task-108 on task-108-combined-release-readiness, assessed runtime d500510. Single current checklist

@@ -1,5 +1,31 @@
 # Review
 
+## TASK-108 — fresh independent Codex Standards / STRICT Spec — preparation PASS; release NO-GO (2026-12-02)
+
+Candidate `ff1c03306847b9fdad1371b01af9248efb2ed174`, base `d500510`.
+Two fresh independent sessions returned PASS for preparation artifacts, no preparation must-fixes;
+coordinator relays reports. Neither verdict approves runtime integration, release or status done.
+
+Spec independently ran the focused release suite: 6 passed / 2 failed. Confirmed the stale-save
+fixture reads its mock cloud before enabling readiness and exercises the actual transaction path;
+local-first pantry collision handling replaces newer quantity/thaw history while preserving the
+immutable fact. Confirmed stricter bridge ground-meat expiry disagrees with the app. Prior-main
+and P1 carried-clock rollback hazards are demonstrated, not inferred from field preservation.
+Combined-after-repairs recommendation, historical/current TASK-066 distinction, Spark/no paid
+fallback, single checklist, staged activation, rollback/containment, owner action boundaries and
+separate UX review match scope. Public primary Worker limit/retention guidance checked.
+
+Standards independently ran the same suite: 6 passed / 2 genuine failures, no port conflict.
+No runtime/config/dependency change or weakened assertions. The GET-only tool has an explicit
+authorization gate, immutable SHA/Git-blob comparison, no credentials/body and manual redirects.
+Syntax and whitespace pass. Full 919/2, bridge 612/612, ledger 13/13 and offline dry-run are builder
+evidence, not independently repeated. Named Guardian checks were not run / NOT PASSED.
+
+TASK-108 remains blocked for bounded D-090 repair authorization, repaired independent review and
+green gates, then current operational prerequisites and explicit release approval. No domain
+repair, live inventory call, main merge, upload/deploy, IAM/secret/billing change or release smoke
+was performed. Only review/status evidence follows this reviewed preparation candidate.
+
 ## TASK-106 development status mirror, 2026-12-01
 
 Prototype branch `ux-consolidation-prototype` integrated approved head `c19a6ef`, reviewed source
