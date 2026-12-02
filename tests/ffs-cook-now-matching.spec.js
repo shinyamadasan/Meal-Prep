@@ -246,7 +246,7 @@ test('Recipes tab badges ready, swap and buy recipes in their own tiers', async 
     Object.assign(AppState, state);
     renderRecipes();
   }, { pantry, recipes });
-  await page.locator('.tab-btn[data-tab="recipes"]').click();
+  await page.evaluate(() => showTab('recipes'));
   const suggestions = page.locator('#cook-suggestions');
   await expect(suggestions.locator('.cs-tier-label')).toHaveText([
     'Can cook now', 'Cook with a swap', 'Missing 1 ingredient', 'Missing 2 ingredients'

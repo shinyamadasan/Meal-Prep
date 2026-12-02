@@ -7897,3 +7897,49 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 .dash-ideas[open] > summary, .dash-card--warn[open] > summary, .dash-history[open] > summary { margin-bottom: 0.75rem; }
 .dash-ideas .dash-card { box-shadow: none; }
 .dash-attn-summary { text-transform: none; font-weight: 500; letter-spacing: normal; color: var(--color-text-secondary); }
+
+/* Four primary destinations, with existing tools kept in their own views. */
+.app-header > .container { position: relative; }
+.app-header .tab-more { position: absolute; right: 16px; top: 4px; }
+.app-header .header-top { padding-right: 110px; }
+.tab-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; overflow: visible; }
+.tab-nav > .tab-btn { min-height: 48px; }
+.cook-navigation, .kitchen-navigation, .routine-log-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.cook-navigation .tab-btn { min-height: 44px; padding: 8px 12px; }
+.cook-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+.cook-choice, .cook-recipe-row { border: 1px solid var(--color-border); border-radius: var(--radius-base); background: var(--color-surface); color: var(--color-text); padding: 16px 12px; text-align: left; cursor: pointer; }
+.cook-choice strong, .cook-choice span, .cook-recipe-row strong, .cook-recipe-row span { display: block; }
+.cook-choice span, .cook-recipe-row span { color: var(--color-text-secondary); font-size: 12px; margin-top: 4px; }
+.cook-recipe-list { display: grid; gap: 8px; }
+#cooked-meals-section, #kitchen-prepped-guide, #pantry-section { scroll-margin-top: 110px; }
+@media (max-width: 768px) {
+  .tab-nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 100; margin: 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--color-surface); border-top: 1px solid var(--color-border); }
+  .tab-nav > .tab-btn { padding: 10px 6px; font-size: 14px; }
+  .app-main { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+  .cook-choice { padding: 12px 8px; min-height: 80px; }
+  .cook-choice strong { font-size: 14px; }
+  .app-header .tab-more { right: 8px; top: 0; }
+  .app-header .header-top { padding-right: 90px; }
+  .app-header .tab-more-btn { font-size: 13px; padding: 8px; }
+  .dash-greeting-block { margin-bottom: 8px; }
+}
+
+.cook-search-label { display: block; margin-bottom: 6px; }
+#cook-search { margin-bottom: 12px; font-size: 16px; }
+.kitchen-navigation button[aria-pressed="true"] { background: var(--color-primary); }
+#fridge[data-kitchen-view="ready"] #pantry-section,
+#fridge[data-kitchen-view="ready"] #kitchen-prepped-guide,
+#fridge[data-kitchen-view="ready"] #fridge-prepared-flavors-section,
+#fridge[data-kitchen-view="ingredients"] #cooked-meals-section,
+#fridge[data-kitchen-view="ingredients"] #fridge-prepared-flavors-section,
+#fridge[data-kitchen-view="ingredients"] #kitchen-prepped-guide,
+#fridge[data-kitchen-view="prepped"] #cooked-meals-section { display: none; }
+
+@media (max-width: 768px) {
+  .app-header .header-top { min-height: 36px; }
+}
+
+.cook-choice[aria-pressed="true"] { background: var(--color-secondary); border-color: var(--color-primary-active); }
+
+.cook-recipe-row { display: flex; align-items: center; gap: 12px; }
+.cook-recipe-details { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--color-text); text-align: left; cursor: pointer; padding: 0; }

@@ -5,6 +5,600 @@
 
 ---
 
+## TASK-099 · 2026-11-29 · STRICT review 8 rework (MF-A, MF-B, should-fixes 1-4; code de54bce, tests 631079a + 306b73a, README 28b5a92)
+Builder: Claude sub-agent standing in for Codex.
+syntax: `node --check` on `src/operations/nameSafety.js`, `pantryItems.js`, `src/mcp.js`,
+  `test/mcp-review8.node.js`, `test/mcp-review7.node.js`, `test/mcp-food-type.node.js`: clean.
+bridge: `npm run test:bridge` 512 passed, 0 failed (502 before; +10 in the new
+  `test/mcp-review8.node.js`; 3 existing tests changed for the intended MF-B / SF1 behaviour).
+  `D` = household day 2026-11-27. Every refusal asserts the code, zero commits, an unchanged store
+  and request map, and the requestId unspent.
+  1. MF-A readings: 14 spellings (ZWSP, WJ, BOM, ZWNJ, ZWJ, SHY joins; precomposed and combining
+     "Chickeń"; "Chícken", "Póllo", "Camarón" x2; all asserted unknown) read as their class
+     (poultry/2, ground/2 for Pork- and Ground-<ZWSP>, whole-cut/3 Beef<WJ>steak, seafood/2).
+     One case per spelling: "Chicken<U+0301> stock" (as typed only), "Ground<ZWSP>pork" (Cf as
+     space), "Chic<ZWSP>ken" (Cf deleted), "Chícken" (accents stripped), "ChickenThighs" (split),
+     "BeeF strips" (unsplit). "Chicken stock", "Chicken_stock", "Coconut meat", "Fish sauce" clear.
+  2. MF-A write: each spelling typed produce (fridge and counter) `food_type_conflict`; typed
+     cooked recorded with the name stored as given, `shelfLifeDays` = the raw limit, usable D..D+n,
+     expired / past-safety-limit D+n+1; bought D-(n+1) `past_safety_limit`.
+  3. MF-A read: app-shaped untyped (category Vegetable, shelfLifeDays 30; asserted no shared fridge
+     rule) fridge lot: the raw clock, expired at D+n+1.
+  4. MF-A update: freezer lot typed produce -> fridge with `thawedToday` refused
+     (`unrecognized_food`) for every spelling.
+  5. MF-B: "Not cooked chicken", "Chicken to be cooked", "Never cooked chicken", "Chicken, not yet
+     cooked", "Leftover salmon sashimi", "Leftover tuna poke", "Leftover kinilaw na tanigue",
+     "Leftover ceviche", "Leftover beef tartare" (shared rule asserted cooked-leftover): typed cooked
+     stored with 2 days, 2-day clock, bought D-3 `past_safety_limit` with the new note ("cooked
+     dishes containing meat or fish are held to the raw", "use record_ready_food"); app-shaped
+     ('' shelf 4 and Protein shelf 3, untyped and typed cooked): 2-day clock.
+  6. MF-B: "Leftover adobo", "Cooked rice" typed cooked: `shelfLifeDays` 4, 4-day clock.
+  7. MF-B: `tools/list` `add_pantry_item` description has the raw-clock / record_ready_food wording
+     and no longer the "unless the name itself says cooked" exception.
+  8. SF1: stored raw-poultry "Chicken thighs" -> cooked / raw-meat / cured-meat refused ("recorded
+     as foodType raw-poultry"), -> raw-seafood made; stored raw-poultry "Pork mince" -> raw-meat
+     refused; untyped "Chicken Curry" -> cooked / raw-meat refused ("reads as poultry food"), ->
+     raw-poultry made; untyped "Pork mince" -> cooked refused, -> raw-meat made (still 2 days left).
+  9. SF2: "Sabaw ng isda", "Sabaw ng hipon" seafood/2, typed produce / condiment refused; "Sabaw ng
+     baboy", "Sabaw ng buto", "Sabaw ng gulay" clear, typed condiment recorded.
+  10. SF3: "Buko meat", "Beyond meat", "Meat pie crust", "Siomai wrapper(s)", "Drumsticks
+     (moringa)", "Drumsticks (malunggay)", "Moringa drumsticks", "Kidney beans", "Red kidney beans"
+     clear and recorded with a non-safety type; still read: "Kidney" / "Pork kidney" variety/2,
+     "Kidney beans with pork" whole-cut/3, "Siomai" ground/2, "Beyond meat and chicken" poultry/2,
+     "Buko meat with shrimp" seafood/2, "Drumsticks" poultry/2, "Jarred liver spread" / "Liver
+     spread" variety/1, "Pork and beans" whole-cut/3, "Crab sticks" seafood/1.
+  Updated existing tests (intended): `mcp-review7.node.js` "MF-B: names that say cooked / leftover
+  and name meat run on the raw clock" (was the 4-day cooked pin), and its update test (untyped
+  "Chicken Curry" -> cooked now `food_type_conflict`); `mcp-food-type.node.js` "MF-B read: Cooked
+  chicken adobo / Leftover pork stew run on the raw clock (2 / 3 days)".
+mutation check (each guard disabled alone, full bridge suite of 512, source restored; tree clean
+  after):
+  | guard disabled | failing tests |
+  |---|---|
+  | MF-A spelling 1 (as typed) removed | 1 |
+  | MF-A spelling 2 (Cf / marks as a space) removed | 3 |
+  | MF-A spelling 3 (Cf deleted, NFKC) removed | 2 |
+  | MF-A spelling 4 (accents stripped, NFKC) removed | 4 |
+  | MF-A camelCase-split copy removed | 2 |
+  | MF-A unsplit copy removed | 1 |
+  | MF-B review 7 cooked-name yield restored | 3 |
+  | SF1 whole guard off | 2 |
+  | SF1 stored-type bound only off | 1 |
+  | SF1 name-class bound only off | 2 |
+  | SF2 "sabaw ng" any word again | 1 |
+  | SF3 buko / beyond clear off | 1 |
+  | SF3 meat pie crust clear off | 1 |
+  | SF3 siomai wrapper clear off | 1 |
+  | SF3 drumsticks (moringa) clear off | 1 |
+  | SF3 kidney beans clear off | 1 |
+  | "camaron" word off | 4 |
+full local: `npm test` (Playwright local, port 47813, free before the run) 910 passed, 2 failed
+  (2.3m):
+  - `tests/release-hardening.spec.js:292` "review expiry-plan imported handler arguments stay
+    literal" — the known Sunday failure (run day 2026-11-29 is a Sunday).
+  - `tests/tombstone-namespace.spec.js:426` "Firestore payload and load round-trip namespaced
+    tombstones" — the known failure.
+  No app, `shared/` or `tests/` file changed. `git checkout -- feature-evidence` run; tree clean.
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `git diff --check` clean.
+untested: production, live ChatGPT, `npx wrangler deploy --dry-run`, coverage instrumentation.
+
+## TASK-099 · 2026-11-29 · STRICT review 7 rework (MF-1, MF-2, should-fixes 1-5; code 0dd4dbd, tests 82ea452)
+Builder: Claude sub-agent standing in for Codex.
+syntax: `node --check` on `src/operations/nameSafety.js`, `pantryItems.js`, `inventory.js`,
+  `quantity.js`, `readyFood.js`, `requests.js` and `src/mcp.js`: clean.
+bridge: `npm run test:bridge` 502 passed, 0 failed (491 before; +11 in the new
+  `test/mcp-review7.node.js`). `D` = household day 2026-11-27. Every refusal asserts the code, zero
+  commits, an unchanged store and request map, and the requestId unspent.
+  1. MF-1 raw-named dishes: "Raw chicken adobo cut", "Raw shrimp for curry", "Uncooked chicken
+     adobo", "Marinated chicken adobo", "Chicken for curry", "Raw fish soup pack", "Chicken soup
+     bones", and cooked-word-but-raw names ("Leftover raw chicken", "Marinated chicken (cooked)",
+     "Half-cooked chicken adobo", "Leftover chicken for adobo", "Cooked fish soup pack", "Leftover
+     chicken soup bones", "Fresh chicken, cooked", "Cooked chicken cuts", "Leftover marinated
+     chicken"; shared rule asserted cooked-leftover for '' and Protein). Typed `cooked` via
+     `add_pantry_item`: stored `shelfLifeDays` 2, usable D..D+2 with 2-d days left, expired /
+     past-safety-limit / not usable D+3; bought D-3 `past_safety_limit` with the cooked note ("names
+     raw poultry, fish or meat", "record_ready_food"). App-shaped (category '' and Protein, untyped
+     and typed cooked): expired / not usable D+3.
+  2. MF-1 cooked names: "Cooked chicken curry", "Leftover pork stew", "Cooked chicken adobo",
+     "Leftovers chicken soup" typed cooked: `shelfLifeDays` 4, 4-day clock D..D+5; bought D-3
+     accepted (usable, 1 day left — the write agrees with the read); D-5 `past_safety_limit`;
+     app-shaped '' shelf 4: the same 4-day clock.
+  3. MF-1 update: untyped "Chicken Curry" -> foodType cooked made, still not usable D+3; typed
+     cooked bought D-3 -> freezer `past_safety_limit` with the cooked note.
+  4. MF-2 meat words: "Raw meat", "Meat", "Meats", "Mixed meat", "Meat for sinigang" whole-cut/3;
+     "Ground meat", "Minced meat", "Mince meat" ground/2; "Karne ng baka", "Karne ng baboy", "Baboy
+     adobo cut", "Hiniwang baka" whole-cut/3 — typed produce `food_type_conflict`, no type in the
+     fridge `needs_food_type`, raw-meat recorded with the name's days. Cleared: "Coconut meat",
+     "Young coconut meat" (produce), "Imitation meat", "Plant-based meat", "Meat substitute",
+     "Meat-free sausages", "Meatless burger" (pantry), "Meat tenderizer / tenderiser" (condiment).
+     Not cleared for another word: "Coconut meat and pork belly", "Meat tenderizer chicken".
+  5. MF-2 DB-derived: `DB_DERIVED_RULES` built; every raw-protein INGREDIENT_DB entry's name and
+     alias part, as "Market <part> portion" (asserted unknown), reads as raw protein at no more
+     than the entry's fridge limit (>80 names); "Baka strips", "Baboy cubes" whole-cut/3, "Sugpo
+     heads", "Calamares rings" seafood/2, "Alimasag claws", "Tahong meat" seafood/1, "Atay strips"
+     variety/1 typed produce `food_type_conflict`.
+  6. SF1 add: "Tuna flakes", "Tuna in oil", "Tuna in water", "Corned beef", "Karne norte", "Beef
+     cubes" (asserted known, no shared fridge rule): fridge no type `needs_food_type` ("reads as
+     seafood / whole-cut", "opened can of it is cooked"); counter and freezer recorded with no
+     type; fridge typed pantry `food_type_conflict`; typed cooked no date `needs_bought_date`;
+     typed cooked recorded, 4-day clock; raw-seafood 2 days; typed pantry on the counter recorded.
+     Not affected (fridge, no type, recorded): "Canned tuna", "Sardines", "Shrimp bagoong", "Bagoong
+     hipon", "Drumstick leaves", "Carabao mango", "Sabaw ng baka", "Fish sauce".
+  7. SF1 update: counter "Tuna flakes" -> fridge `needs_food_type`; with pantry
+     `food_type_conflict`; with cooked moved (foodType cooked, shelf 4, 4 days left); pantry type on
+     the counter made.
+  8. SF2 normalisation: "Chicken_thighs", "ChickenThighs", "Chic​ken", "Chic­ken",
+     "Chic⁠ken", full-width "chicken" and "Pork_belly", "pork_Mince" read as raw protein,
+     typed pantry `food_type_conflict`, no type `needs_food_type`, raw-meat recorded with the name
+     stored exactly as given; app-shaped untyped usable the day before its name clock ends and not
+     usable the day after. "Chicken_stock", full-width "CoconutMeat" cleared.
+  9. SF2 mixed script: Cyrillic-C "Chicken", Greek-omicron "Pork belly", "Beef <Cyrillic C>ubes",
+     "Mystery <Greek o>il" — no type, raw-poultry fridge, pantry counter — each `unreadable_name`
+     ("retype the name"); "Курица", "Κοτόπουλο", "Jalapeño peppers", "Crème fraîche" not unreadable;
+     "Crème fraîche" typed dairy recorded.
+  10. SF3: 57 new-word names (asserted unknown) read as their class (e.g. Spareribs whole-cut/3,
+     Drumsticks poultry/2, "Boneless skinless breasts" poultry/2, Bone marrow variety/2, Frog legs
+     seafood/2, "Crab meat" seafood/1, Uni / Roe / Sashimi seafood/2, Tartare / Kikiam fish-or-meat/2,
+     Embutido / Siomai / Lumpia filling ground/2, Hamonado cured-processed/2, the Filipino fish,
+     Pollo, Cerdo, Camarones, "Chicken wings sauce", "Chicken_wings") — typed pantry
+     `food_type_conflict`. Cleared (typed, in the fridge): "Unicorn sprinkles", "Tartar sauce",
+     "Breast milk", "Drumstick leaves", "Malunggay drumsticks", "Winged beans", "Wing beans", "Dried
+     dilis", "Carabao mangoes", "Roebuck tea", "Loxa honey".
+  11. SF4: raw — "Canned-style chicken", "Canned style chicken", "Tinned-style beef", "Jarred
+     chicken", "Chicken (jarred)", "Chicken thighs in a jar", "Jarred liver spread" (variety/1),
+     "Jarred pork", "Canned raw chicken", "Raw canned chicken", "Fresh tuna (canned)", "Uncooked
+     canned pork", "Tuna (canned) fresh"; cleared — "Jarred tuna", "Tuna (jarred)", "Anchovies in a
+     jar", "Jarred anchovies", "Canned corned beef", "Canned chicken", "Chicken (canned)", "Tinned
+     mackerel", "Canned pork and beans", "Canned liver spread".
+  Updated existing tests (intended changes): `mcp-food-type.node.js` Chicken Curry pin (typed
+  cooked: 2-day clock on write and read, D-3 `past_safety_limit` with the cooked note) and "Chicken
+  eggs and liver" variety/2 -> variety/1; `mcp-safety.node.js` parity (`stricterNameClock` without
+  the removed option; "Smoked Sausage" now has a cured-processed/7 bridge clock that is later than
+  the shared estimate on every fixture day, verdict unchanged); `mcp-pantry-items.node.js` "Jarred
+  liver spread" -> "Canned liver spread" in the cleared list.
+mutation check (each guard disabled alone, full bridge suite of 502, source restored; tree clean
+  after):
+  | guard disabled | failing tests |
+  |---|---|
+  | MF-1: stored foodType 'cooked' yields again | 3 |
+  | MF-1: raw / marinated / cut / pack / bones / "for" words no longer block a cooked name | 1 |
+  | MF-1: add-path shelf cap ignores the yield (writes and reads disagree) | 1 |
+  | MF-2: bare meat word removed | 1 |
+  | MF-2: INGREDIENT_DB-derived words removed | 9 |
+  | SF1: known-name foodType requirement removed (add) | 1 |
+  | SF1: known-name foodType requirement removed (update) | 1 |
+  | SF2: normalisation disabled (lowercase + trim only) | 1 |
+  | SF2: mixed-script refusal disabled | 1 |
+  | SF4: raw word no longer blocks the canned clear | 1 |
+  | SF4: jarred clears every class again | 1 |
+  | SF4: "-style" clears again | 1 |
+  | SF5: cooked-type refusal note removed | 3 |
+full local: `npm test` (Playwright local, port 47813) 910 passed, 2 failed (912 total, 2.1m):
+  - `tests/release-hardening.spec.js:292` "review expiry-plan imported handler arguments stay
+    literal" — the known Sunday failure (run day 2026-11-29 is a Sunday).
+  - `tests/tombstone-namespace.spec.js:426` "Firestore payload and load round-trip namespaced
+    tombstones" — the known date failure.
+  No app, `shared/` or `tests/` file changed. Rewritten `feature-evidence` screenshots restored
+  (`git checkout -- feature-evidence`).
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `git diff --check` clean.
+untested: production, live ChatGPT, `npx wrangler deploy --dry-run`, coverage instrumentation.
+
+## TASK-099 · 2026-11-29 · D-093 foodType + STRICT review 6, finished (on 13ccb91; tests ac15fcb)
+Builder: Claude sub-agent standing in for Codex.
+syntax: `node --check` on `src/operations/nameSafety.js` and `test/mcp-food-type.node.js`: clean.
+bridge: `npm run test:bridge` 491 passed, 0 failed (475 at 13ccb91; +16 in the new
+  `test/mcp-food-type.node.js`). `D` = household day 2026-11-27; every refusal below asserts the
+  code, zero commits, unchanged store and request map, and the requestId unspent.
+  1. 11 foodTypes on the unknown "Mystery item": stored `foodType`, `category` (type table),
+     `shelfLifeDays` (category default, capped at 2/2/3/3/4 in the fridge for the safety types),
+     `staple: false` only for pantry/condiment, stated back.
+  2. Safety types: no storage `needs_storage`, counter `unsafe_storage`, fridge/freezer with no
+     date `needs_bought_date`, fridge past the limit `past_safety_limit`, freezer D-30 recorded.
+     Non-safety types: no storage `needs_storage`; counter, fridge, freezer recorded usable.
+  3. No foodType on an unknown name (4 argument shapes) `needs_food_type` ("Ask the user", "never
+     guess"); known exact ("Soy Sauce") and alias ("Canned tuna") names need none; `foodType:
+     'other'` refused.
+  4. `food_type_conflict` both ways: "Chicken wings", "Pork mince", "Cream dory", "Luncheon meat" x
+     6 non-safety types refused, x 5 safety types recorded; "Chicken Breast" as cooked / raw-meat /
+     cured-meat / 6 non-safety types refused, as raw-poultry / raw-seafood recorded (2 days).
+  5. Behaviour: "Cod fillet", "Cream dory" (raw-seafood), "Kambing" (raw-meat), "Cornish hen"
+     (raw-poultry) recorded in the fridge with 2/2/3/2 days; "Beef jerky", "Bacon bits" typed
+     pantry `food_type_conflict`, typed cured-meat on the counter `unsafe_storage`.
+  6. Stored-foodType read clock: "Mystery item", category '', shelf 30, fridge, bought D, each
+     safety type: usable with limit-d days left D..D+limit, expired / past-safety-limit / not
+     usable on D+limit+1. A stored condiment type adds no clock (D+10: 20 days left).
+  7. Dish-word raw cuts ("Chicken adobo cut", "Chicken for curry", "Chicken for stew", "Chicken soup
+     cut", "Raw chicken for adobo", "Pork mince for curry", "Pork adobo cut"; shared rule asserted
+     cooked-leftover 4 days): bridge-created (typed raw-poultry / raw-meat) and app-shaped (category
+     'Protein' shelf 3, and '' shelf 7, no foodType), fridge, bought D: usable to D+2 (D+3 for pork
+     adobo cut) with the raw days left, expired / past-safety-limit / not usable on D+3 (D+4).
+  8. "Cooked chicken adobo", "Leftover pork stew" (Protein and ''): usable D+3, expired D+5 (4-day
+     cooked rule). "Chicken Curry" untyped: not usable D+3 (daysLeft -1); typed cooked: usable.
+     Chat-registered "Chicken Curry" typed cooked: `shelfLifeDays` 2, check on D+3, expired D+5
+     (see finding).
+  9. update foodType: raw-meat -> cooked / 6 non-safety `food_type_conflict`; -> raw-meat
+     `unchanged: true`; -> cured-meat made; -> raw-poultry made (shelf <= 2, 2 days left); then ->
+     raw-meat / cured-meat / cooked / pantry refused. Untyped no-limit lot -> raw-meat made (shelf
+     3), -> condiment refused. "Chicken Breast" -> cooked / raw-meat / produce refused, ->
+     raw-poultry made. Untyped "Pork mince" -> pantry refused, -> raw-meat made (still 2 days).
+  10. Storage-only exception: untyped unknown name to counter/fridge/freezer `unsafe_edit`; stored
+     condiment type placed; known "Eggs" placed; type sent in the same call placed (stored);
+     stored raw-poultry to counter `unsafe_storage`, to fridge placed (2 days).
+  11. undo: cooked -> raw-poultry undone `unsafe_restore` ("fridge limit"); untyped -> raw-meat
+     undone `unsafe_restore`; both leave the lot, undoRequestId unspent, original not marked
+     undone. raw-meat -> cured-meat (equal) undone and restored.
+  12. MF-2: cleared — "Canned tuna" (alias, counter, no type), "Canned tuna flakes", "Tinned
+     mackerel", "Jarred anchovies", "Chicken thighs (canned)", "Tuna chunks (tinned)", "Chicken
+     thighs in a can", "Canned corned beef", "Canned pork and beans" (typed pantry on the counter);
+     raw — "Canned corn and chicken thighs", "Raw chicken (jarred sauce)", "Chicken and corn
+     (canned)", "Chicken with rice (canned)", "Chicken thighs in BBQ sauce (canned)" poultry/2,
+     "Canned beans with pork belly" whole-cut/3 (pantry `food_type_conflict`).
+  13. MF-3: "Vegetarian-fed chicken thighs" poultry/2 (no type `needs_food_type`, pantry conflict),
+     "Vegan-fed pork belly" whole-cut/3; cleared — "Veggie burger", "Veggie burger patties", "Vegan
+     chicken nuggets", "Plant-based ground beef", "Meatless meatballs".
+  14. MF-4 (each asserted unknown to INGREDIENT_DB): Cream dory, Dory, Pangasius, Basa, Pompano,
+     Grouper, Talaba, Kani seafood/2; Hen, Cornish hen, Pato poultry/2; Kambing whole-cut/3;
+     Luncheon meat, Deli meat, Bologna cured-processed/3; Fillet, Filet, Pork fillets
+     fish-or-meat/2 — each pantry conflict, no type `needs_food_type`, raw-meat counter
+     `unsafe_storage`, raw-meat fridge recorded with min(name, 3) days. "Canned luncheon meat"
+     clears.
+  15. Vague friends: cleared at the end — "Fish oil", "Chicken eggs", "Quail eggs", "Chicken
+     butter", "Chicken cream", "Beef milk", "Chicken mushroom", "Oyster mushrooms and garlic"; raw
+     — "Chicken butter masala", "Fish oil marinated tilapia", "Chicken eggs and liver" (variety/2),
+     "Chicken cream stew", "Pork milk braise", "Chicken mushroom rice", "Beef oil drizzle".
+  16. Dried: cleared — "Dried squid", "Dried fish", "Dried shrimp", "Dehydrated squid"; raw —
+     "Dried pork", "Dried chicken", "Dried beef strips", "Dehydrated chicken breast".
+mutation check (each guard disabled alone, full bridge suite of 491, reverted; tree clean after):
+  | guard disabled | failing tests |
+  |---|---|
+  | `needs_food_type` | 14 |
+  | `food_type_conflict`, unknown name + non-safety type | 18 |
+  | `food_type_conflict`, known name + looser type | 3 |
+  | safety-type counter / storage / date refusal (`noFridgeLimit` ignores `foodType`) | 14 |
+  | stored-foodType read clock (read path ignores `foodType`) | 3 |
+  | `yieldToCooked` restriction (dish words yield again) | 5 |
+  | update looser-type refusal | 1 |
+  | storage-only exception tightening (known name / foodType) | 2 |
+  | undo looser-type refusal | 1 |
+  | MF-2: a preserved word anywhere clears | 1 |
+  | MF-2: no plain-word check between | 1 |
+  | MF-2: "(canned)" only directly after (13ccb91 behaviour) | 1 |
+  | MF-3: veggie word anywhere before | 1 |
+  | MF-4 fish words (dory ... kani) | 2 |
+  | MF-4 hen / pato | 1 |
+  | MF-4 kambing | 1 |
+  | MF-4 luncheon / deli meat / bologna | 1 |
+  | MF-4 fillet / filet | 1 |
+  | should-fix: vague friends clear anywhere | 1 |
+  | should-fix: dried clears any meat | 1 |
+full local: `npm test` (Playwright local, port 47813) 910 passed, 2 failed (912 total, 2.1m):
+  - `tests/tombstone-namespace.spec.js:426` "Firestore payload and load round-trip namespaced
+    tombstones" — the known date failure (received ["5"] for recipes).
+  - `tests/release-hardening.spec.js:292` "review expiry-plan imported handler arguments stay
+    literal" — date-dependent, not this change: the test plans the recipe for `Sunday` dinner and
+    the run day (2026-11-29) is a Sunday, and with today's dinner planned the dashboard does not render the
+    expiry-plan button (`querySelector(...)` null). Fails alone too; with the plan moved to
+    Monday (temporary local edit, reverted) it passes. No app, `shared/` or `tests/` file changed on
+    this branch this round.
+  Rewritten `feature-evidence/task-079` screenshots restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `git diff --check` clean.
+findings: the typed-cooked "Chicken Curry" write path (CHANGELOG); the app keeps `foodType` through
+  edits and sync (CHANGELOG).
+untested: production, live ChatGPT, `npx wrangler deploy --dry-run`, coverage instrumentation.
+
+## TASK-099 · 2026-11-28 · STRICT review 5 (MF-A..MF-C, should-fixes)
+Builder: Claude sub-agent standing in for Codex.
+syntax: `node --check` on `nameSafety.js`, `pantryItems.js`, `inventory.js`, `mcp.js`,
+  `test/mcp-pantry-items.node.js`: clean.
+bridge: `npm run test:bridge` 435 passed, 0 failed (428 before). `test/mcp-pantry-items.node.js`
+  55 tests (48 before). New (`T` = 2026-11-27):
+  MF-A 16 bypass forms ("Chicken wings w/ BBQ sauce", "+", "/", " - ", ";", "(BBQ sauce)", plain,
+  "BBQ sauce chicken wings", "on", "plus marinade", "Pork chops w/ rub", "Salmon fillet w/ butter",
+  "Pork belly + seasoning", "Beef strips (oyster sauce)", "Chicken thighs marinade", "Chicken n
+  gravy"): counter `unsafe_storage`, freezer/fridge without a date `needs_bought_date`, no storage
+  `needs_storage` (each with explicit requestId asserted unspent, zero writes), plus the R4 raw
+  protein checks. Storage-only exception, category Protein and '': unknown-storage lot to counter
+  `unsafe_storage` (dated and undated), undated to freezer `unknown_bought_date`, past-limit to
+  freezer `past_safety_limit`. 36 non-meat/preserved names accepted on the counter (Steak sauce,
+  Fish balls, Fish sauce, Chicken stock, Beef broth, Goat cheese, Oyster mushrooms, Oyster sauce,
+  Tuna mayo, Chicken-flavored ramen, Hamburger buns, Lamb's lettuce (both apostrophes), Hearts of
+  palm, Artichoke hearts, Quail eggs, Eel sauce, Gooseberries, Veggie burger patties, Vegan chicken
+  nuggets, Plant-based ground beef, Meatless meatballs, Dried Fish (Tuyo), Dried squid, Canned /
+  Tinned / Jarred names...). Still raw: "Chicken wings with vegan dip", "Artichoke hearts with
+  chicken", "Chicken wings with dried herbs", "Beef balls", "Beef steak sauce", "Pork rib, oyster
+  sauce", "Fish sauce chicken".
+  Should-fix friction: "Mackerel in tomato sauce", "Pork and beans", "Vienna sausage", "Liver
+  spread" counter `unsafe_storage`; "Canned ..." versions accepted on the counter; "Cod fillet"
+  fridge `unrecognized_food`.
+  MF-B lot {Chicken wings in BBQ sauce, Protein, fridge, T-1, shelf 7} (shared rule asserted null):
+  printedDate T+30, T+30 best-before, T+2 refused `unsafe_printed_date` (requestId unspent, record
+  unchanged); T+1 made. Pork mince {fridge, T-1}: T+2 and T+30 best-before refused, T+1 made; add
+  Pork mince fridge bought T printed T+30 refused, T+2 made; Chicken Breast (shared rule) T+30 made.
+  MF-C get_inventory: Pork/Beef/Lamb mince, Beef patties, Pork meatballs fridge bought T-3, three
+  shapes each (bridge Protein shelf 2, app Protein shelf 3, app no category shelf 7): expired,
+  past-safety-limit, "ground, 2-day limit", daysLeft -1, not usable; T-1 daysLeft 1 usable; freezer
+  not past-safety-limit. Chicken wings in BBQ sauce fridge: no date `no-bought-date` not usable;
+  T-3 past-safety-limit; T-1 daysLeft 1; printed T+30 daysLeft 1. Ground pork T-1 daysLeft equals
+  the shared ground rule, usable. Parity fixtures (incl. chicken-curry-past-cooked-limit,
+  dried-fish-excluded) unchanged.
+  SF "Fridge" / " FRIDGE " Chicken Breast bought T-4 shelf 30 (shared alone asserted usable): read
+  expired past-safety-limit not usable; stored storage reported and unchanged.
+  Updated: R4 MF-2 fixture now asserts the shared rules alone call the T-3 Pork mince usable and the
+  bridge read is expired / past-safety-limit (MF-C); its refusals are unchanged.
+mutations (each applied in place, `npm run test:bridge`, reverted with `git checkout`):
+  false friend anywhere after the meat word -> 11 fail; any false friend anywhere in the name -> 7
+  fail; veggie word anywhere -> 1 fail; balls after any meat -> 1 fail; "dried" anywhere in the
+  name -> 4 fail; a fixed form anywhere clears the whole name -> 23 fail; MF-B update guard off -> 1
+  fail; MF-B add guard off -> 1 fail; MF-C read clock off -> 2 fail; MF-C without the cooked
+  parity yield -> 3 fail; "Fridge" normalisation off -> 1 fail.
+app: `npm test` (port 47813 free) 911 passed, 1 failed — only the known
+  `tests/tombstone-namespace.spec.js` "Firestore payload and load round-trip namespaced tombstones"
+  date failure. Rewritten `feature-evidence/task-079/home-*.png` restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+diff: `git diff --check` clean.
+result: all gates as expected. TASK-099 stays `review`.
+
+## TASK-099 · 2026-11-28 · STRICT review 4 (MF-1..MF-3, should-fixes)
+Builder: Claude sub-agent standing in for Codex.
+bridge: `npm run test:bridge` 428 passed, 0 failed (424 before the new tests).
+  `test/mcp-pantry-items.node.js` 48 tests (42 before). New (`T` = 2026-11-27):
+  MF-1 "Chicken wings in BBQ sauce", "Pork chops with rub", "Chicken thighs in marinade", "Beef
+  strips in oyster sauce", "Salmon fillet with butter", "Pork belly with seasoning", "Chicken in
+  black bean sauce", "Pork chops, rub", "Chicken & gravy", "Beef and broth": `needs_storage`,
+  counter `unsafe_storage`, freezer and fridge without a date `needs_bought_date`, fridge bought
+  past the limit refused (`past_safety_limit`, or `unrecognized_food` with no shared limit), fridge
+  bought T accepted with daysLeft <= limit and Protein (or `unrecognized_food`, then freezer
+  accepted as Protein); 18 non-meat names incl. "Fish balls in sauce", "Goat cheese and crackers",
+  "Canned tuna in oil", "Black bean sauce", "Bread and butter pickles" accepted, not Protein.
+  SF mutton, goose, venison, crayfish, crawfish, carabao meat, pheasant, goose breast, venison steak
+  same rules; gooseberries, gooseberry jam, mutton curry paste, crayfish sauce not Protein.
+  MF-2 Pork mince / Beef patties / Lamb mince (shared limit asserted 3): fridge bought T-3 refused
+  `past_safety_limit` ("2-day ... (ground)"), T-2 accepted with daysLeft 0 and shelfLifeDays 2;
+  app lot {fridge, T-3, shelf 3} freeze refused `past_safety_limit`, printed date T refused
+  (shared read "usable" asserted first), bought date T-4 made (reads expired); frozen lot thaw
+  with boughtDate T-3 refused, `thawedToday` made with shelfLifeDays 2 and a warning 3 days later;
+  freeze on T-1 then undo on T refused `unsafe_restore` (ids unspent).
+  MF-3 Yogurt {fridge, purchaseDate T-20, shelfLifeDays 14, use-by T-1} reads expired (cleared
+  read asserted usable): `printedDate: null` and `printedDateKind: 'best-before'` refused
+  `unsafe_edit`, record unchanged; frozen chicken past its estimate given printedDate T-1, then
+  `undo_request` refused `unsafe_restore`.
+  SF frozen Chicken Breast printed 2027-01-01: clear refused `frozen_printed_date`, thaw refused;
+  prepared garlic clear still made. SF storage-only on unknown-storage Chicken wings: counter
+  `unsafe_storage`; fridge made (usable, daysLeft <= 2); freezer made; T-5 to freezer
+  `past_safety_limit`, to fridge made reading `past-safety-limit`; no bought date to freezer
+  `unknown_bought_date`, to counter `unsafe_storage`, to fridge made reading `no-bought-date`;
+  passed use-by to freezer `not_usable`; storage + printed date `unsafe_edit`; Cod fillet to fridge
+  `unrecognized_food`; Pork mince T-3 to fridge `past_safety_limit`; relish T-2 placed on counter,
+  fridge, freezer (usable); relish T-20 refused `unsafe_edit` in all three. Updated: review 3
+  frozen clear now `frozen_printed_date`; review 3 unknown-storage relish now past its estimate.
+  Every refusal asserts zero writes, `requestId` unspent and the "check the item in the app" text.
+mutation check (each guard disabled alone in the source, suite run, source restored; failing
+  tests): MF-1 per-part split 1; new meat words 1; `fridgeClock` stricter choice 2; add check on
+  the shared rule only 1; thaw cap name-only min 1; update stricter-limit fridge check 2; undo
+  stricter-limit fridge check 1; `readsSaferThan` usable clause 3 (it survived in review 3);
+  frozen printed-date clear 2; storage-only placement off 1; placement without the destination
+  warning check 2; freezer placement judged as stored instead of as fridge 1.
+full local: `npm test` (Playwright local, port 47813 free) 911 passed, 1 failed: the known
+  `tests/tombstone-namespace.spec.js` "Firestore payload and load round-trip namespaced tombstones"
+  date failure (TASK-102). Rewritten `feature-evidence/task-079` screenshots restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `node --check` on `src/operations/pantryItems.js`, `src/mcp.js`,
+  `test/mcp-pantry-items.node.js`; `git diff --check` clean.
+self-review/qa: app.js, shared/, index.html, style.css and the ledger untouched; no stored-shape
+  change; every new refusal throws before the commit. No deploy.
+untested: production Firestore, live ChatGPT, deploy (none done).
+result: bridge and ledger pass; the one known Playwright failure is TASK-102. TASK-099 stays
+  `review`.
+
+## TASK-099 · 2026-11-28 · STRICT review 3 (MF-A, MF-B, SF-1..SF-3)
+Builder: Claude sub-agents standing in for Codex (first builder `f9a1a7a` + `66fd92d`, verified
+and completed by a second builder, `7a7367e`).
+bridge: `npm run test:bridge` 422 passed, 0 failed (416 before). `test/mcp-pantry-items.node.js` 42
+  tests (36 before). New: MF-A Chicken Breast {fridge, bought 2026-11-26, printed 2026-11-25} on
+  2026-11-27 -> `printedDate: null`, `printedDate: '2026-12-20'`, `printedDateKind: 'best-before'`
+  each refused `unsafe_printed_date`; Chicken Thigh same dates -> `storage: 'freezer'` refused
+  `not_usable`; in-date breast bought 2026-11-27: printed 2026-11-30 (past the 2-day limit)
+  refused, 2026-11-27 (earlier), 2026-11-29 (within the limit), best-before, and clear all made;
+  frozen chicken printed 2027-01-01 moved later refused, cleared made (reads `check`); `unsafe_edit`
+  on a soy sauce past its best-before (later or cleared printed date) and on a lot with no recorded
+  storage (`unknown`) given storage counter or fridge; in-date sauce edit and the frozen
+  estimate-passed thaw still made; `unsafeRestoreReason` refuses freezing a not-usable lot and a
+  restore that reads safer, allows a stricter one. MF-B add Minced garlic {freezer, prepared,
+  printed 2027-03-01} stores 90 -> clear printed date -> fridge without thaw day `needs_thaw_date`
+  -> with `thawedToday` capped at min(defaultFridgeLife, raw), bought date today. SF-2 10 names
+  (needs_storage, counter refused, needs_bought_date with the SF-3 text, Protein; fridge refused
+  where no shared limit), 13 non-meat names not Protein, sardines / anchovies accepted on the
+  counter. Every new refusal asserts zero writes, `requestId` unspent and the "check the item in the
+  app" text.
+mutation check (each guard disabled alone in a scratch copy, reverted): update `not_usable` 1 fail;
+  `unsafe_printed_date` 2; `unsafe_edit` 1; undo `not_usable` 1; MF-B 90-with-printed-date 2;
+  SF-2 tocino/tapa 1, eel/herring 1, pata/oxtail/rabbit 1, gizzard 1, quail 1; SF-3 text 1; thaw
+  restart exception 7; undo `readsSaferThan` call 2; `readsSaferThan` warning clause 2. The
+  `readsSaferThan` usable clause alone survives (0 fails): an equivalent mutant today, since every
+  not-usable verdict an edit can flip (expired, unknown) is also a warning status and the other
+  not-usable case (out of stock) cannot be changed by these tools; kept as defence in depth.
+full local: `npm test` (Playwright local, port 47813 free) 911 passed, 1 failed: the known
+  `tests/tombstone-namespace.spec.js` "Firestore payload and load round-trip namespaced tombstones"
+  date failure (TASK-102). Rewritten `feature-evidence/task-079` screenshots restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `node --check` on `src/operations/pantryItems.js`, `src/mcp.js`,
+  `test/mcp-pantry-items.node.js`; `git diff --check` clean.
+self-review/qa: app.js, shared/, index.html, style.css and the ledger untouched; no stored-shape
+  change; every new refusal throws before the `requestWriteTool()` commit. No deploy.
+untested: production Firestore, live ChatGPT, deploy (none done).
+result: bridge and ledger pass; the one known Playwright failure is TASK-102. TASK-099 stays
+  `review`.
+
+## TASK-099 · 2026-11-27 · STRICT re-review round 2 (MF1, MF2, SF1-SF3; SF4-SF5 docs)
+Builder: Claude sub-agent standing in for Codex.
+bridge: `npm run test:bridge` 416 passed, 0 failed (406 before). `test/mcp-pantry-items.node.js` 36
+  tests (26 before). New: MF1 week-old thaw undo refused (Chicken Breast frozen 2026-10-01, thawed
+  2026-11-20 with `thawedToday`, undone 2026-11-27); MF1 later-bought-date undo refused (2026-11-26
+  corrected to 2026-11-20); MF1 general rule (prepared garlic thawed a week ago); MF1 counter and
+  unknown-meat-into-fridge restores refused; MF1 safe undos exact (storage edit, printed-date edit,
+  same-day thaw) and undo of `add_pantry_item` a week later still removes the lot; MF2 Rice / Peanut
+  Butter / Pasta prepared freezer -> fridge; MF2 Chopped onions printed 2027-02-27 freezer -> fridge
+  (`needs_thaw_date`, then `frozen_printed_date`); SF1 Milk `expiryDate 2026-12-05` + undated Milk
+  -> ambiguous, only confirmNewLot; SF2 the 12 named foods accepted in the fridge (shared limit
+  asserted for each, Protein, needs_storage / unsafe_storage / needs_bought_date), Pork mince 2
+  days, Bratwurst refused with no rename advice; SF3 15 names (storage stated, counter refused,
+  Protein) and 9 non-meat names pass. Updated: Venison Steak cases now accepted via Protein (cod
+  used for the unplaced-name case); the printed-date split test now expects `ambiguous` for one
+  missing printed date. Every refusal goes through `refused()` (no commit; user document and
+  request records byte-identical); undo refusals also assert `undoRequestId` absent and the
+  original record has no `undoneBy`, and one test reuses the refused undo id for a later safe undo.
+mutation check: each new guard disabled alone fails tests: MF1 hook 4; restore freezer past-limit
+  1; restore later date 1; restore general rule 1; restore counter 1; restore unknown food into
+  fridge 1; MF2 90-day signature 1; MF2 frozen printed date 1; SF1 unknown printed date 2; SF2
+  Protein category 4; SF3 extra words 4; SF3 ground words 2; ground-before-whole-cut 1; name-only
+  shelf-life cap 1; veggie false friend 1.
+full local: `npm test` (Playwright local, port 47813 free) 911 passed, 1 failed: the known
+  `tests/tombstone-namespace.spec.js` "Firestore payload and load round-trip namespaced tombstones"
+  date failure (fixed separately as TASK-102). Rewritten `feature-evidence/task-079` screenshots
+  restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `node --check` on `src/mcp.js`, `src/operations/pantryItems.js`,
+  `test/mcp-pantry-items.node.js`; `git diff --check` clean.
+self-review/qa: app.js, shared/, index.html, style.css and the ledger untouched; no stored-shape
+  change; every write still one `requestWriteTool()` commit; undo refusals throw inside `apply`,
+  before the commit. No deploy.
+untested: production Firestore, live ChatGPT, deploy (none done).
+result: bridge and ledger pass; the one known Playwright failure is TASK-102. TASK-099 stays
+  `review`.
+
+## TASK-099 · 2026-11-27 · STRICT review fixes (M1, M2a-d, should-fix 1-5)
+Builder: Claude sub-agent standing in for Codex.
+bridge: `npm run test:bridge` 406 passed, 0 failed. `test/mcp-pantry-items.node.js` 26 tests (17
+  before): new M1, M2a, M2b-c, M2b unknown-date, requestId-unspent, SF1, SF2, SF3, SF4 cases;
+  the prepared-life test updated (freezer = `defaultFreezerLife`, no longer `min(90, 7)`); the
+  tools/list test asserts every new refusal code is named in the descriptions. Every refusal case
+  goes through `refused()`: no commit, user document and request records byte-identical.
+mutation check: disabling each new guard fails tests: move-into-fridge `unrecognized_food` 1;
+  update counter refusal 1; add counter refusal 1; leave-fridge past-limit/unknown-date 3;
+  later-bought-date 1; freezer->fridge shelf-life cap 1; printed-date lot split 1; false-friend
+  exclusions 1; alias category 2.
+full local: `npm test` (Playwright local, port 47813 waited for until free, never killed) 911
+  passed, 1 failed: `tests/tombstone-namespace.spec.js` "Firestore payload and load round-trip
+  namespaced tombstones", 3/3 on re-run. Pre-existing date time bomb, not this change: the
+  fixture `TOMB = '2026-06-01T00:00:00.000Z'` is now older than `purgeOldTombstones()`'s 180-day
+  cutoff (today minus 180 days = 2026-06-01T04:19Z), so the app purges it on load. That spec loads
+  no bridge code, and this task may not touch app tests, so it is left for Claude to schedule
+  (fixture date relative to today). Rewritten `feature-evidence/` screenshots restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `node --check` on `src/operations/pantryItems.js`, `src/mcp.js`; `git diff --check` clean.
+self-review/qa: app.js, shared/, index.html, style.css and the ledger are untouched; no stored-shape
+  change (only `shelfLifeDays` is newly edited, and the app already reads it); every write is still
+  one `requestWriteTool()` commit with its request record; undo restores `shelfLifeDays`.
+untested: production Firestore, live ChatGPT, deploy (none done).
+result: bridge and ledger pass; one unrelated, pre-existing Playwright failure recorded above.
+  TASK-099 stays `review`.
+
+## TASK-099 · 2026-11-27 · add_pantry_item + update_pantry_item (PROP-041 P2-1, P2-2)
+Builder: Claude sub-agent standing in for Codex.
+suite: `npm run test:bridge` 397/397 PASS (baseline on prop041-p2 99a4bce: 380; +17 in
+`test/mcp-pantry-items.node.js`; 8 existing test files updated for the two new tools, see CHANGELOG);
+`npm test` (local) 912/912 PASS; `npm run test:ledger-contract` 13/13 PASS; `node --check` on every
+changed Worker src/test file; `git diff --check` clean. No deploy, no production call.
+covered: tools/list schemas (strict keys, required fields, storage enum), write scope, annotations,
+descriptions; 16 malformed calls refused with zero Firestore access (blank name, quantity 0, `Fridge`,
+future and impossible boughtDate, kind without date, prepared without/with counter storage, unknown key,
+update with nothing to change, thawedToday false / without fridge / with boughtDate, kind while clearing,
+future boughtDate, bad storage); a known item (`Tomato (Kamatis)`) stored with the exact app record shape
+(id, category, purchaseDate today, DB shelf life/storage/unit, `staple: false`, updatedAt), inferred storage
+stated back, result item deep-equal to the `get_inventory` item (+ shelfLifeDays); unknown name ->
+needs_storage, then category '' + category shelf life, staple unset; DB staple (Salt) and explicit staple +
+level; level on non-staple refused; best-before stored, use-by stores no kind (daysLeft 5); raw chicken /
+salmon / ground pork: needs_storage, needs_bought_date (also in the freezer), accepted with both (poultry
+2-day limit, use-soon); fridge lot past its limit refused, same lot in the freezer recorded; unknown meat
+name refused in the fridge (unrecognized_food), alias name accepted, freezer accepted; prepared: freezer
+unknown name = min(90, 7), DB name = min(90, 180), fridge = 3, raw chicken prepared = 2, raw lots untouched;
+duplicate same name/day/storage ambiguous naming the id, confirmNewLot adds, different day or storage adds;
+replay of add (1 lot), undo of add (removed + tombstone at undo time); update storage + boughtDate (exact
+stored record, read-back = get_inventory), printed best-before, new date resets kind, null clears all three,
+amount untouched; freezer -> fridge raw chicken needs_thaw_date, thawedToday sets today (2 days), boughtDate
+sets that day, eggs move freely; not_found, invalid_record, unchanged (revision and store unchanged); undo of
+an edit restores the exact earlier record (updatedAt restamped), undo after a later edit -> changed_since;
+pure op does not mutate input and avoids an id collision. Every refusal: no commit, store and request
+records byte-identical.
+result: all pass. TASK-099 set to `review`.
+
+## TASK-098 · 2026-11-27 · re-review fixes (MF-1b, should-fix 1-2)
+suite: `npm run test:bridge` 419/419 PASS (416 + 3). Mutation: removing the `dropsFridgeLimit` refusal → 1 failure. `node --check` + `git diff --check` clean. App suite unaffected (bridge-only change); last full run 911/912 with the known TASK-102 date failure.
+
+## TASK-098 review fixes · 2026-11-27 · commit abf7373
+suite: `npm run test:bridge` 416/416 PASS; `npm run test:ledger-contract` 13/13 PASS; `npm test` (local)
+911/912 — the 1 failure is `tests/tombstone-namespace.spec.js` "Firestore payload and load round-trip
+namespaced tombstones", a date-dependent fixture (tombstone dated 2026-06-01 is purged by the app's
+180-day rule after 2026-11-28 UTC). It fails identically on `main`; the branch changes no app file.
+Fixed separately as TASK-102 (test-only). `node --check` and `git diff --check` clean.
+
+## TASK-098 · 2026-11-27 · staple stock levels + items with no amount (PROP-041 P2-3 + P2-0b)
+Builder: Claude sub-agent standing in for Codex.
+suite: `npm run test:bridge` 406/406 PASS (baseline on prop041-p2 99a4bce: 380; +26 in
+`test/mcp-stock-level.node.js`; 9 existing test files updated for the new tool / optional `unit`, see
+CHANGELOG); `npm test` (local) 912/912 PASS; `npm run test:ledger-contract` 13/13 PASS; `node --check` on
+every changed Worker src/test file; `git diff --check` clean. No deploy, no production call.
+mutation check (each restored after): dropping the presence-without-makeStaple refusal fails 1 test; the
+stored-unit relabel check 1; `unit` on a counted item 2; the same-level no-op 1; `quantity_tracked` 1.
+covered: set_stock_level schema (level enum, makeStaple const true, strict keys, write scope, annotations,
+description) and schema refusals with zero Firestore calls; every level on a flagged staple, `empty` kept
+with no tombstone and read as not usable; same level = unchanged, record-only commit, replay, undo
+`nothing_to_undo`; INGREDIENT_DB staple by name and a staple with no level (`previousLevel: null`);
+mark_in_stock / mark_out_of_stock unchanged; makeStaple conversions keep every other field and add no
+storage or date (raw chicken with stored `staple:false`); presence without makeStaple, counted item with /
+without makeStaple, invalid_record (3 shapes), not_found, stale revision — each byte-identical store, 0
+commits, requestId unspent; set_inventory_quantity `unit` on presence items (none, stray quantity, stored
+unit kept, other unit / expectedUnit mismatch refused) and then the ordinary rule; `unit_not_allowed`,
+staple + unit, presence without unit; undo restores each change exactly (level, conversion incl. stored
+`staple:false`, quantity + unit removed), `changed_since` after a later chat or app write, `already_undone`.
+result: all pass. TASK-098 set to `review`.
+
+## TASK-097 · 2026-11-27 · staple parity + tracking (PROP-041 P2-0a)
+Builder: Claude sub-agent standing in for Codex.
+suite: `npm run test:bridge` 378/378 PASS (baseline on prop041-p2 bb7e8dd: 362/362; +14 in
+`test/mcp-staple-parity.node.js`, +2 split-out refusal tests in `operations.node.js` / `security.node.js`;
+12 existing tests updated, see CHANGELOG); `npm test` (local) 912/912 PASS (no `feature-evidence` churn);
+`npm run test:ledger-contract` 13/13 PASS; `node --check` on every changed Worker src/test file;
+`git diff --check` clean. No deploy, no production call.
+covered: bridge `classifyStaple` and get_inventory `staple`/`tracking` equal `MealPrepFoodSafety.isStaple`
+on 23 fixtures (flag true/false/null/missing/"true", INGREDIENT_DB staple exact + case-folded name,
+alias/trailing-space/no-parentheses near misses, DB entry without isStaple, category Pantry in three cases
+plus untrimmed, empty/null/missing/other category, unreadable fields the flag makes irrelevant); six
+unreadable records throw in the shared rule and are `invalid` in the bridge (invalid-record, tracking null,
+other lots still load); tracking level/quantity (incl. zero)/presence (no qty, no unit, blank unit,
+negative qty); per tool on a formerly ambiguous lot: set_inventory_quantity, consume_stock (partial g/kg
+and exact-zero removal + tombstone), add_stock, mark_out_of_stock (non-staple removed, INGREDIENT_DB staple
+kept empty), mark_in_stock (INGREDIENT_DB staple filled; non-staple still refused); INGREDIENT_DB staple
+still refused for counts; presence-only lot refused by all three quantity tools for four row shapes
+(`presence_only:`, byte-identical store, 0 commits, 0 request records, requestId not spent);
+`invalid_record` on all five write tools with zero writes; stale revision, requestId replay (1 commit) and
+undo on a formerly ambiguous lot.
+result: all pass. TASK-097 set to `review`. Claude's private real-export count (read-only) is still due at review.
+
+## TASK-095 · 2026-11-27 · undo_request (PROP-041 P1-5)
+Builder: Claude standing in for Codex.
+suite: `npm run test:bridge` 358/358 PASS (330 before + 28 in `test/mcp-undo.node.js`); `npm test` (local)
+912/912 PASS (port 47813 free; rewritten `feature-evidence` screenshots restored with
+`git checkout -- feature-evidence`); `npm run test:ledger-contract` 13/13 PASS; `node --check` on every
+Worker src/test JS file; `git diff --check` clean; `tools/Verify-Decisions.ps1` 117/117;
+`npx wrangler deploy --dry-run` builds (dry run only, nothing deployed).
+covered: undo of set_inventory_quantity, consume_stock (partial and to zero, revived with the same id,
+tombstone cleared, other tombstones kept), add_stock, mark_out_of_stock (staple and removed non-staple),
+mark_in_stock, record_ready_food (batch removed + tombstone, facts untouched); consume_ready_food refused
+(`undo_not_supported`, facts byte-identical); stale-after-edit (app edit and later chat change),
+tombstone changed/cleared, removed id reused (`id_in_use`), batch eaten from/edited/named by a fact,
+unrelated later changes kept; expired (at expireAt refused, 1 ms before allowed); missing record;
+incomplete record (no `after`, no `before`, bad `after`, no `expireAt`); no-op original; double undo
+sequential and concurrent (one commit lands, loser `already_undone`, no loser record); original-record
+precondition alone; undo-of-undo; replay of the undo (stale revision too), reused undoRequestId, self id;
+stale expectedRevision then retry with the same id; validation before any Firestore access; exact
+three-write commit body; `after` stored on new records; pure planner tombstone restore. Every refusal
+asserts zero commits and a byte-identical user document and request store.
+result: all pass. TASK-095 set to `review`.
+
 ## TASK-096 · 2026-11-26 · production smoke refresh
 suite: `npx playwright test tests/production-smoke-kitchen-truth.spec.js tests/production-smoke-low-effort.spec.js --project=prod` 17/17 PASS against https://shinyamadasan.github.io/Meal-Prep/ (signed-out fresh contexts; no sign-in, no account write); full `npm run test:prod` 155 passed, 4 skipped (pre-existing conditional skips), 0 failed; `npm test` (local) 905/905 PASS, `suite-classification` included; `git diff --check` clean.
 result: the four previously failing prod specs pass and assert shipped D-088/D-089/TASK-079 behaviour; no assertion weakened. TASK-096 set to `review`.
@@ -1247,3 +1841,735 @@ qa: Verified local and Firestore payloads carry `plannedNeed`, the 390px Shop co
   are visible, and only one pantry tombstone is written for per-row safety removal. Restored
   the generated TASK-079 PNGs. Code Health and applicable AI checks passed.
 untested: A second full local run, production, real mobile devices, and coverage instrumentation.
+
+## TASK-091 · 2026-11-26
+baseline: before editing app.js, `expected` verdicts for all 76 fixture cases × 3 todays were
+  generated from the unmodified app (`origin/prop041-p1` 48c8ec2) in Playwright with
+  `page.clock.setFixedTime`.
+full local: `npm test` (Playwright local) passed 909 and failed 0, with no flaky tests: the 905
+  existing tests plus 4 new in `tests/food-safety-parity.spec.js`. No existing expectation was
+  edited.
+ledger: `npm run test:ledger-contract` passed 13/13.
+bridge: `npm run test:bridge` passed 262/262 (254 existing + 8 new in
+  `test/food-safety-parity.node.js`).
+parity: browser (app wrappers, shared module + app storage, shared module + default storage) and
+  Node (shared module via the Worker's own import, default storage) all equal the fixture for
+  2026-11-26, 2026-12-31 and 2028-02-29.
+mutation: setting FRESHNESS_WARN_DAYS to 3, the cooked-leftover limit to 5, or staple:true to
+  non-staple each failed 2/4 browser and 3–4/8 Node parity tests. Changing the poultry limit
+  from 2 to 3 correctly changed nothing, because INGREDIENT_DB `fridgeDays: 2` caps it
+  (`Math.min`). The file was restored byte-for-byte afterwards.
+static: `node --check` passed on app.js, shared/foodSafety.js, sw.js, both new tests, the
+  evaluator and inventory.js. `git diff --check` was clean. The moved INGREDIENT_DB block,
+  FRIDGE_SAFETY_LIMITS, STOCK_CLASS_RULES and six function bodies are byte-identical to HEAD
+  (scripted comparison).
+self-review/qa: Code Health and the applicable AI checks in `QA.md` passed. There are no
+  handler, CSS, persisted-field, saveData/cloudReady, tombstone, auth or Firestore changes, and
+  no secrets or debug leftovers.
+untested: `npx wrangler deploy --dry-run` (wrangler is not installed locally; the import
+  pattern matches the bundled `readyFoodContract.js`), the offline service-worker install in a
+  real browser, the private release-fixture round trip (Claude runs it), production, real
+  devices and coverage instrumentation.
+
+## TASK-092 · 2026-11-27
+baseline: the ready-food fixture `expected` (29 cases × 3 todays) was generated from the
+  unmodified app (`origin/prop041-p1` b5b97da) in Playwright with `page.clock.setFixedTime`,
+  before app.js changed.
+full local: `npm test` (Playwright local), run twice.
+  - Run 1: 911 passed, 1 failed. The failure was `meal-prep-first.spec.js` "regeneration
+    identity is exact: a checked Rice never lends its state to Rice Vinegar", a shopping-list
+    test the diff does not touch. Rerun alone with `--repeat-each=3`: 57/57 passed.
+  - Run 2: 912 passed, 0 failed (909 existing + 3 new in `tests/ready-food-parity.spec.js`).
+  - No existing app-suite expectation was edited. The `feature-evidence/task-079` screenshots
+    the suite rewrites were restored.
+ledger: `npm run test:ledger-contract` passed 13/13.
+bridge: `npm run test:bridge` passed 283/283 (262 existing + 21 new: household-day 5,
+  mcp-safety 11, ready-food-parity 5). The two existing `test/mcp.node.js` read-shape assertions
+  were updated for the new fields.
+parity: the response verdict equals the shared verdict for all 52 TASK-091 pantry cases and all
+  8 TASK-091 cooked + 29 ready-food cases at 2026-11-26, 2026-12-31 and 2028-02-29. The
+  browser (app and shared) and Node match the ready-food fixture.
+boundary: Asia/Manila turns the day at 16:00:00 UTC (15:59:59 = same day). Raw chicken at its
+  2-day limit and a 4-day adobo flip from usable to expired at 16:00 UTC.
+static: `node --check` passed on every changed JS file. `git diff --check` was clean.
+self-review/qa: Code Health and the applicable AI checks in `QA.md` passed:
+  - one shared calendar-day check;
+  - no app handler, CSS, persisted-field, saveData/cloudReady, tombstone, auth, OAuth, route,
+    secret or Firestore change;
+  - write tools and REST unchanged;
+  - no secrets or debug leftovers.
+untested: `npx wrangler deploy --dry-run` (wrangler not installed), a live ChatGPT read
+  (deploy held), production, real devices, coverage instrumentation.
+
+## TASK-093 · 2026-11-27
+Builder: Claude standing in for Codex.
+bridge: `npm run test:bridge` 315 passed, 0 failed (291 existing, all now sending a requestId,
+  + 24 new in `test/mcp-request-ids.node.js`).
+mutation check: reverting the `readableId()` lookup fix fails 1 new test; removing the
+  request-record replay branch fails 4 new tests.
+full local: `npm test` (Playwright local) 912 passed, 0 failed (2.4m). No app expectation edited;
+  the rewritten `feature-evidence/task-079` screenshots were restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+static: `node --check` on every changed/new JS file; `git diff --check` clean.
+self-review/qa: Code Health and the applicable AI checks in `QA.md` passed: app.js, index.html,
+  style.css untouched; no saveData/cloudReady, tombstone-merge, OAuth, route or secret change;
+  every existing guard kept (expectedRevision, updateTime precondition, ambiguous refusal, OAuth
+  scope); one commit per write; no secrets or debug leftovers.
+untested: `npx wrangler deploy --dry-run` (wrangler not installed); real Firestore
+  `documents:commit` and its IAM permission (`datastore.entities.create` not yet granted —
+  owner step); TTL policy; production; live ChatGPT; coverage instrumentation.
+
+## TASK-094 · 2026-11-27
+Builder: Claude standing in for Codex.
+bridge: `npm run test:bridge` 328 passed, 0 failed (315 before; add_stock suites 13 + 16 cases,
+  old UTC-window cases replaced).
+mutation check: disabling the different-day refusal fails 2 tests; the future-date check 2; the
+  needs_bought_date branch 2; the printed-date refusal 3; the status allow-list 5.
+full local: `npm test` (Playwright local) 912 passed, 0 failed (2.3m). Rewritten
+  `feature-evidence/task-079` screenshots restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+dry run: `npx wrangler deploy --dry-run --outdir <scratch>` built (1675.40 KiB, bindings
+  OAUTH_KV and HOUSEHOLD_TIME_ZONE "Asia/Manila"); nothing deployed.
+static: `node --check` on changed JS; `git diff --check` clean.
+self-review/qa: Code Health and the applicable AI checks in `QA.md` passed: app.js, index.html,
+  style.css, shared/ untouched; no saveData/cloudReady, tombstone, OAuth, route or secret change;
+  requestId, expectedRevision and updateTime guards unchanged; every refusal throws before the
+  commit (zero writes, no request record); no debug leftovers; removed helpers have no callers.
+untested: production Firestore, live ChatGPT, coverage instrumentation.
+
+## TASK-099 — STRICT review 9 must-fix (Claude, 2026-11-29)
+
+- `node --check` nameSafety.js: clean. `git diff --check`: clean.
+- `npm run test:bridge`: 512 passed, 0 failed.
+- Mutation: restoring the a/8f7d35b `nameSafety.js` (broad wrapper clear, kidney clear without the meat-word
+  guard) → 1 failing test (the extended SF3 test); restored fix → 512/512.
+- `npm run test:ledger-contract`: 13 passed. The two Playwright specs that read bridge files
+  (`food-safety-parity.spec.js`, `ready-food-parity.spec.js`): 7 passed. Full `npm test` not re-run for this
+  two-file bridge change (round 8 run on 8f7d35b: 910/912, only the two known failures).
+
+## TASK-103 · 2026-11-29
+Builder: Claude sub-agent standing in for Codex. Branch `task-103-thaw-history` (base `c2ddd28`).
+static: `node --check` on every changed/new JS file (shared/foodSafety.js, mcp.js, pantryItems.js,
+  inventory.js, nameSafety.js, the new/changed tests and fixture generator): clean.
+  `git diff c2ddd28 --check`: clean. No `app.js` / `index.html` / `style.css` change.
+bridge: `npm run test:bridge` 535 passed, 0 failed (512 on `prop041-p2`; +18 storage-history,
+  +5 Node history-parity tests).
+property: `test/storage-history.node.js` seeded (0x7A5C103) 10,000 sequences, every D-093 safety type
+  (raw-poultry, raw-seafood, raw-meat, cured-meat, cooked) by a known name and a typed unknown name,
+  start in fridge / chat freezer / app freezer, 1-6 steps with day gaps 0..10, freeze and thaw by
+  each method (thawedToday or thawedOn). Checked every step: `purchaseDate` unchanged; expired
+  exactly when the model's total fridge days exceed the limit, `fridgeDaysUsed` >= limit, or a
+  cold-water/microwave thaw day has passed (so never later than the limit); days left equal the
+  model; a quick thaw is expired the next day; bridge read (`readBackItem`) = shared read
+  (`pantryDateSignal` / `pantryLotAvailable`, or `pantryFridgeClock` at the type limit). Reached:
+  726 freezes, 2366 / 1695 / 1699 fridge / cold-water / microwave thaws, refusals
+  expired_cannot_freeze 12952, needs_storage_history 4422, past_safety_limit 3913 (typed unknown
+  names thawed past their clock), cook_before_refreezing 70; 28551 expired and 26213 usable reads.
+parity: `tests/fixtures/food-safety-parity-history.json` 281 cases x 3 todays; regenerating it gives
+  no diff; `tests/fixtures/food-safety-parity.json` unchanged. Browser spec
+  (`tests/food-safety-parity.spec.js`) 5 passed; Node `test/food-safety-parity.node.js` 13 passed.
+mutation (`npm run test:bridge` per mutant, file restored after each; failing-test count):
+  | mutant (one guard / clock branch disabled) | fails |
+  |---|---|
+  | S1 history: fridgeSince after today accepted | 4 |
+  | S2 history: fridgeSince before purchase accepted | 4 |
+  | S3 history: unknown thawMethod accepted | 4 |
+  | S4 clock: history branch off (purchase clock) | 19 |
+  | S5 clock: quick-thaw one-day cap off | 6 |
+  | S6 clock: unsafe-before-freeze off | 9 |
+  | S7 clock: unsafe daysLeft clamp (<= -1) off | 4 |
+  | S8 estimate: history start off | 12 |
+  | S9 estimate: quick-thaw end off | 4 |
+  | S10 signal: out-of-fridge unsafe read off | 7 |
+  | S11 signal: `|| unsafeBeforeFreeze` in expired condition off | 0 (equivalent, see below) |
+  | S12 signal: `unsafe-before-freeze` safety off | 6 |
+  | N1 name/type clock: history off | 4 |
+  | N2 name/type clock: unsafe flag off | 2 |
+  | I1 read: frozen lot unsafe by name/type clock off | 2 |
+  | I2 read: `|| unsafeBeforeFreeze` in name expired condition off | 0 (equivalent) |
+  | I3 read: history label note off | 3 |
+  | P1 read-back `storageHistory` off | 7 |
+  | P2 add: fridgeDaysBeforeFreeze without freezer accepted | 2 |
+  | P3 add: fridgeDaysBeforeFreeze > days since bought accepted | 2 |
+  | P4 add: needs_storage_history off | 3 |
+  | P5 add: fridgeDaysBeforeFreeze not recorded | 3 |
+  | P6 validate: future thawedOn accepted | 2 |
+  | P7 validate: thaw fields without storage fridge accepted | 2 |
+  | P8 validate: bought_date_not_thaw (thaw fields + boughtDate) off | 2 |
+  | P9 update: thaw fields on a lot not in the freezer accepted | 1 |
+  | P10 update: bought_date_not_thaw (storage-only thaw) off | 6 |
+  | P11 freeze: expired_cannot_freeze (clock) off | 2 |
+  | P12 freeze: `|| unsafeBeforeFreeze` in the clock guard off | 0 (equivalent) |
+  | P13 freeze: expired_cannot_freeze (expired read) off | 3 |
+  | P14 freeze: cook_before_refreezing off | 2 |
+  | P15 freeze: cooked-dish exception off | 2 |
+  | P16 freeze: current stint not added | 3 |
+  | P17 freeze: fridgeDaysUsed not written | 5 |
+  | P18 thaw: needs_thaw_method off | 2 |
+  | P19 thaw: day before frozenOn / purchase accepted | 1 |
+  | P20 thaw: needs_storage_history off | 3 |
+  | P21 thaw: history conflict accepted | 1 |
+  | P22 thaw: smaller user count taken | 1 |
+  | P23 thaw: fridgeSince = today, not the thaw day | 4 |
+  | P24 thaw: thawMethod not written | 5 |
+  | P25 thaw: non-safety shelf shift off | 1 |
+  | P26 undo: `|| unsafeBeforeFreeze` in restore-to-freezer guard off | 0 (equivalent) |
+  | P27 undo: quick-thaw restore allowed | 1 |
+  Equivalent mutants: `pantryFridgeClock` clamps `daysLeft` to <= -1 (or leaves it null) whenever
+  `unsafeBeforeFreeze` is set, so `daysLeft < 0 || daysLeft == null` already covers the flag in
+  S11 / I2 / P12 / P26. Double mutants with the clamp also off: S7+S11 6, S7+I2 5 (more than S7 alone,
+  4), S7+P12 4, S7+P26 4 (the expired-read refusal P13 still refuses). The checks are kept as
+  defence in depth. All mutants reverted; `git status` clean after the run.
+full local: `npm test` (Playwright local, port 47813, Sunday 2026-11-29) 911 passed, 2 failed — the
+  two known failures only: `tombstone-namespace.spec.js:426` (until TASK-102) and
+  `release-hardening.spec.js:292` (Sunday, until TASK-105). `feature-evidence/` restored.
+ledger: `npm run test:ledger-contract` 13 passed.
+self-review/qa: Code Health and the applicable AI checks in `QA.md`: app.js, index.html, style.css
+  untouched; `shared/` change additive (only records with history fields take new paths); no
+  ingredient-name words added; every write through `requestWriteTool()`; every refusal throws before
+  the commit (zero writes, `requestId` unspent, tested through MCP); no saveData/cloudReady,
+  tombstone, OAuth, route or secret change; no debug leftovers.
+untested: production Firestore, live ChatGPT, the app's own UI on history records (app unchanged;
+  shared verdicts checked in the browser by the parity spec), wrangler dry run, coverage
+  instrumentation.
+
+## TASK-103 rework 1 (STRICT review 1) · 2026-11-29
+Builder: Claude sub-agent standing in for Codex. Branch `task-103-thaw-history` (from `3361514` +
+merge of `origin/prop041-p2` docs).
+static: `node --check` on shared/foodSafety.js, pantryItems.js, inventory.js, nameSafety.js, mcp.js,
+  storage-history.node.js, food-safety-parity.node.js, the fixture generator and the parity spec:
+  clean. `git diff --check`: clean. No `app.js` / `index.html` / `style.css` change.
+bridge: `npm run test:bridge` 542 passed, 0 failed (535 before; +MF-1, MF-2, MF-3, S1, S3 shared, S3
+  write, fixture-coverage tests; the property test rewritten).
+property (seed 0x7A5C103, 10,000 sequences, 1-8 steps, gap 0 about 35% else 1..10; every D-093
+  safety type by a known and a typed name; start fridge / chat freezer / app freezer): chat freeze,
+  chat thaw (each method, thawedToday / thawedOn), undo of the latest chat write, app storage flips
+  keeping every history field, user counts below recorded. Checked at every step: bought date fixed;
+  counted days >= actual days (same-day thaw stints closed by chat = 1) minus app-invisible days;
+  never usable past the limit (wherever the bridge has a count), after a raw quick-thaw day, or in
+  the freezer once refrozen raw after a quick thaw; a late thaw undo and a raw quick-thaw undo always
+  refused; a user count never lowers recorded days; bridge read = shared read; exact counts and days
+  left while only chat moved the lot. Reached: 1519 freezes; thaws 2297 fridge / 2213 cold-water /
+  2296 microwave; refusals expired_cannot_freeze 11742, needs_storage_history 5206, past_safety_limit
+  2178 (typed unknown names), cook_before_refreezing 511, refrozen_after_quick_thaw 1179; app moves
+  6734 freeze / 4938 thaw; undo 234 allowed / 1736 refused (1418 late thaws); 654 stale-stint thaws;
+  316 counts below recorded; 463 same-day bumps; 3324 refrozen-quick reads; 34635 expired / 42637
+  usable reads; 3362 unsafe-before-freeze reads; 662 sequences with app-invisible days (README Known
+  gap, for Claude's decision).
+parity: history fixture 482 cases x 3 todays (was 281); regenerating gives no diff; original
+  `food-safety-parity.json` unchanged. Browser `tests/food-safety-parity.spec.js` 5 passed; Node
+  `test/food-safety-parity.node.js` 14 passed.
+mutation (full bridge suite per mutant, file restored after each; failing tests / 542):
+  | mutant | fails |
+  |---|---|
+  | M1 MF-1 late-thaw undo guard off | 2 |
+  | M2a MF-2 user count replaces recorded (`used = given`) | 3 |
+  | M2b MF-2 stale stint min 1 off | 2 |
+  | M2c MF-2 thaw before earlier thaw accepted | 1 |
+  | M2d MF-2 count fit from bought date, not fridgeSince | 1 |
+  | M2e MF-2 stale-stint question off | 1 |
+  | M3a MF-3 thaw refusal off | 2 |
+  | M3b MF-3 shared read off | 5 |
+  | M3c MF-3 bridge read (typed names) off | 2 |
+  | M3d MF-3 raw-class check off (cooked flagged) | 5 |
+  | M3e MF-3 "no later frozenOn" off | 4 |
+  | M4a S1 same-day thaw stint +1 off (history) | 4 |
+  | M4b S1 +1 off (app-thawed fallback) | 2 |
+  | M5 S2 back to `>=` | 10 |
+  | M6a S3 conflict read off | 5 |
+  | M6b S3 frozenOn-before-bought off | 4 |
+  | M6c recorded days in the fallback clock off | 4 |
+  | M6d freeze fallback from bought date only | 1 |
+  M4b and M6d first survived the hand tests (caught only by the property test / not at all); direct
+  tests added, then re-run: 2 and 1.
+app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the known
+  `tombstone-namespace.spec.js:426` and `release-hardening.spec.js:292` (Sunday 2026-11-29).
+  `feature-evidence/` restored with `git checkout`.
+ledger: `npm run test:ledger-contract` 13 passed.
+refusals: every new refusal (refrozen_after_quick_thaw, both needs_storage_history forms, the thaw-day
+  bound, unsafe_restore after the thaw day) checked through MCP: zero commits, store unchanged,
+  requestId / undoRequestId unspent, message says what to ask the user.
+untested: production Firestore, live ChatGPT, the app's own UI on history records (app unchanged),
+  wrangler dry run.
+
+## TASK-103 round 3 (historyAt detection) · 2026-11-29
+Builder: Claude sub-agent standing in for Codex. Branch `task-103-thaw-history`, base `ee20444`, code
+commit `8e7c9d5`.
+static: `node --check` on every `src/operations/*.js` (new `historyStamp.js`, `pantryItems.js`,
+  `inventory.js`, `requests.js`) and `storage-history.node.js`: clean. `git diff --check`: clean. No
+  `app.js` / `index.html` / `style.css` / `shared/` / fixture change.
+bridge: `npm run test:bridge` 547 passed, 0 failed (542 before; +5 round-3 tests; 4 older tests needed
+  fixture/expectation updates: chat-written history fixtures now carry `historyAt = updatedAt`,
+  app-refrozen fixtures `APP_TOUCHED`, two undo expectations include the restamped `historyAt`).
+property (seed 0x7A5C103, 10,000 sequences): app steps now stamp `updatedAt` like `stampUpdated()`
+  (3512 from a clock behind the Worker's; 2384 edits that are not moves; 5430 app freezes / 3812 app
+  thaws); `hidden` removed - counted >= actual over ALL fridge days, and every chat thaw records >=
+  every closed fridge day. 630 app trips over a chat freeze, 619 touched thaws asked
+  (`needs_storage_history` "since it was frozen on") and answered with the true count. Other counts:
+  1494 freezes; thaws fridge 2414 / cold-water 2184 / microwave 2181; refusals needs_storage_history
+  5703, expired_cannot_freeze 11983, past_safety_limit 2241, cook_before_refreezing 486,
+  refrozen_after_quick_thaw 1013; undo 252 allowed / 1707 refused (1417 late thaws); 618 stale-stint
+  thaws; 285 counts below recorded; 475 same-day bumps.
+mutation (full bridge suite per mutant, file restored and compared after each; failing tests / 547):
+  | mutant | fails |
+  |---|---|
+  | M1 detection off (`touchedFreeze = false`) | 5 (property + 4 round-3 tests) |
+  | M2 user count replaces instead of adds (`used = given`) | 2 (property + added-not-replaced) |
+  | M3 `stampWrite` always marks current (a chat write hides an app edit) | 25 (incl. 2 round-3 tests) |
+  | M4 "later than" instead of equality (`updatedAt <= historyAt` = current) | 2 (property + skewed-clock test) |
+parity: Node `test/food-safety-parity.node.js` 14 passed; browser `tests/food-safety-parity.spec.js`
+  5 passed (in `npm test`). Shared module and fixtures unchanged this round.
+app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the known
+  `tombstone-namespace.spec.js:426` and `release-hardening.spec.js:292` (Sunday 2026-11-29).
+  `feature-evidence/` restored with `git checkout`.
+ledger: `npm run test:ledger-contract` 13 passed.
+untested: production Firestore, live ChatGPT, the real app writing a record that chat then thaws
+  (simulated with the app's own stamp rule), wrangler dry run.
+
+## TASK-103 rework 2 (STRICT review 2) · 2026-11-29
+Builder: Claude sub-agent standing in for Codex. Branch `task-103-thaw-history`, base `ec0018d`, code
+commits `9c691ec` (MF-A), `ad23c95` (S-2), `f3822df` (S-3).
+static: `node --check` on every `src/operations/*.js`, `shared/foodSafety.js`,
+  `tests/fixtures/food-safety-parity-history-gen.js`, `storage-history.node.js`,
+  `food-safety-parity.node.js`: clean. `git diff --check`: clean. No `app.js` / `index.html` /
+  `style.css` change.
+bridge: `npm run test:bridge` 551 passed, 0 failed (547 before; +2 MF-A tests, +1 S-2 bridge test,
+  +1 S-2 parity coverage test; 3 older expectations updated for the wider range: round-3 fit check
+  4 -> 5, MF-2 stale fit 6 -> 7, bought-day fit 39 -> 40, each now asserting the stated range).
+MF-A route parity (hand-computed, chicken bought D-1, chat freeze D0 -> 1 used, out and back D0, thaw
+  D0): all-chat 2 / staleSince answer 0 -> 2 / answer 1 -> 2 / touchedFreeze answer 1 -> 2; D+1 read
+  expired (bridge and shared) on every route; touchedFreeze same day 2 refused "at most 1 day ...
+  (from 0 to 1), not 2"; overnight 2 accepted (3 used -> unsafe before freeze), 3 refused.
+property (seed 0x7A5C103, 10,000 sequences): calendar count binds every read; trip count (app-ended
+  thaw stints count every touched day, at least 1, each day once) binds every chat-recorded count.
+  427 same-day and 112 overnight app trips; 568 chat thaws where trips > calendar, all recorded >=
+  trips; 590 touched thaws asked and answered; 544 stale thaws. Bought-date edits: 410 with history
+  (all invariants held; 154 read looser than their purchase-date fallback, never below the true
+  days), 338 without history (excluded), 9 thaws refused because the edited date leaves no room for
+  the true count. Counter: 247 with history (not usable that day, +1, +5), 212 without. Save-merge
+  overwrite (S-1, excluded): 227 overwrites, 70 where a following chat thaw would ask nothing, 584 of
+  908 reads usable while past the limit by the calendar (the known exception). Freeze-path residual:
+  `tripsLostAtChatFreeze` 1 (asserted <= 1 day, only after an unrecorded app move). Other counts:
+  1479 freezes; thaws fridge 2328 / cold-water 2220 / microwave 2191; refusals needs_storage_history
+  5373, expired_cannot_freeze 11683, past_safety_limit 1937, cook_before_refreezing 514,
+  refrozen_after_quick_thaw 859; undo 249 allowed / 1674 refused (1412 late thaws); 467 same-day
+  bumps; 266 counts below recorded; app moves 4443 freeze / 2990 thaw / 2316 touch; 3292 skewed stamps.
+mutation (full bridge suite per mutant, file restored and diffed after each; failing tests / 551):
+  | mutant | fails |
+  |---|---|
+  | MF-A touched bound back to old (thaw - frozenOn) | 4 (property + 2 MF-A tests + round-3 fit test) |
+  | bought-day range back to old (thaw - bought) | 2 (property + bought-day fit test) |
+  | S-2 off in the shared read | 4 (3 history-fixture parity runs + S-2 bridge test) |
+  | S-2 off in the bridge name/type clock only | 1 (S-2 bridge test: typed Item Q1) |
+  (First mutation pass, before the property rework: MF-A old bound -> 3 fails.)
+parity: Node `test/food-safety-parity.node.js` 15 passed; browser `tests/food-safety-parity.spec.js`
+  5 passed (also in `npm test`). Fixture 523 cases (482 + 41), regenerated diff is additions only.
+app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the known
+  `tombstone-namespace.spec.js:426` and `release-hardening.spec.js:292` (Sunday 2026-11-29).
+  `feature-evidence/` restored with `git checkout`.
+ledger: `npm run test:ledger-contract` 13 passed.
+untested: production Firestore, live ChatGPT, the real app's `mergeCloudConflict()` (simulated only),
+  the app UI on a counter lot with history (app shows its existing safety label), wrangler dry run.
+
+## TASK-103 round 4 (stale-history chat freeze) · 2026-11-29
+Builder: Claude sub-agent standing in for Codex. Branch `task-103-thaw-history`, base `374c91f`, code
+commit `5a1da8f`.
+static: `node --check` on `src/operations/pantryItems.js`, `src/mcp.js`, `test/storage-history.node.js`:
+  clean. `git diff --check`: clean. No `app.js` / `index.html` / `style.css` / `shared/` change.
+bridge: `npm run test:bridge` 557 passed, 0 failed (551 before; +5 hand tests, +1 short-gap property
+  test; S3 updated: its app-touched freeze now asks, answer 1 keeps the calendar 3).
+hand tests (Pork Chop, 3-day limit, bought and chat-frozen D0): exact example chat thaw D13, app freeze
+  D15, app thaw D15, chat freeze D15 -> asked "from 0 to 3 between 2026-12-10 and today 2026-12-12";
+  4 refused with the range; 3 recorded = all-chat 3; next thaw reads identical to all chat (0 left);
+  answers 0/1/2 keep the calendar 2. Chicken Breast same route: 3 -> expired_cannot_freeze, nothing
+  written; 2 accepted. Overnight: thaw D14 + app trip D15 -> 0..2, 2 = all chat 2; thaw D15 + app
+  freeze D15 / thaw D16 -> 0..2, 2 = all chat 2; chat freeze D0 + app trips D0/D1 (frozenOn stint) ->
+  0..2, 2 = all chat 2. Same-day (everything D15): not asked, records 1 (all chat 2: by-design limit,
+  see CHANGELOG). Unasked `fridgeDaysBeforeFreeze` with `storage: 'freezer'` refused (current history,
+  no history, already frozen, non-safety lot).
+property (seed 0x7A5C103, 10,000 sequences): allowance tightened to 0 - every chat freeze records
+  >= trips and >= calendar. staleFreeze asked 30, derived 72, expired by the answer 16, trips >
+  calendar 2 (the old residual, now recorded in full). Other counts as before: 1478 freezes, thaws
+  fridge 2297 / cold-water 2187 / microwave 2183, needs_storage_history 5360, expired_cannot_freeze
+  11663, touched thaws 606, stale thaws 506, same-day app trips 418, merge overwrites 226.
+property (short gaps, seed 0x5F2EE2E, 4,000 sequences): 3756 chat freezes, 6176 chat thaws, 15001 app
+  steps (2500 same-day app trips); freeze asked 1273, derived 558, expired by the answer 254; thaw
+  asked 3635; 890 freezes where trips > calendar; every freeze and thaw recorded >= trips and >=
+  calendar; bridge = shared on every read of a shared-placed name.
+mutation (`storage-history.node.js` per mutant, file restored and compared after the run):
+  | mutant | failing tests |
+  |---|---|
+  | M1 freeze never treats history as stale | 7 (both property tests: "recorded 3 < trips 4"; S3; 4 hand) |
+  | M2 never ask (always derive) | 5 (both property tests; S3; exact; overnight) |
+  | M3 answer replaces the calendar count | 2 (exact "answer 0: the calendar count stays"; S3) |
+  | M4 no range check | 2 (exact; same-day) |
+  | M5 no expiry check after the answer | 3 (expiry hand test; both property coverage) |
+  | M6 always ask (no derivation) | 4 (S1; same-day; both property coverage) |
+  | M7 accept unasked field (no stint) | 1 (field test) |
+  | M8 accept field on a non-freeze | 1 (field test) |
+  | M9 answer not added to recorded days | 2 (both property tests: "recorded 3 < trips 4") |
+  (`max(1, given)` dropped as dead code: the calendar count of a thawed stint is already >= 1.)
+parity: Node `test/food-safety-parity.node.js` 15 passed; browser `tests/food-safety-parity.spec.js`
+  5 passed (also in `npm test`).
+app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the known
+  `release-hardening.spec.js:292` and `tombstone-namespace.spec.js:426`. `feature-evidence/` checked
+  and restored with `git checkout` (no change left).
+ledger: `npm run test:ledger-contract` 13 passed.
+untested: production Firestore, live ChatGPT, the real app round trip (simulated by stamping
+  `updatedAt` as `stampUpdated()` does), wrangler dry run.
+## TASK-103 rework 3 (STRICT review 3, MF-1 bought-date corrections) · 2026-11-29
+Builder: Claude sub-agent standing in for Codex. Branch `task-103-thaw-history`, base `55c95b8`, code
+commit `19c2155`.
+static: `node --check` on `shared/foodSafety.js`, `src/operations/pantryItems.js`,
+  `src/operations/historyStamp.js`, `src/mcp.js`, the four touched/new test files and the fixture
+  generator: clean. `git diff --check`: clean. No `app.js` / `index.html` / `style.css` change.
+repro (reviewer's probe, before -> after): add Chicken Breast to the freezer bought today, then
+  `boughtDate` 6 days earlier: accepted with no question -> `needs_storage_history` "between
+  2026-11-21 and 2026-11-27 ... from 0 to 7"; answer 5 -> `fridgeDaysUsed` 5, reads
+  `unsafe-before-freeze` in the freezer and after the thaw (was: 2 days left, usable). Same via the app
+  (purchaseDate edited earlier after a chat freeze): the chat thaw was asked only about days since the
+  freeze -> now refused until the uncounted days are answered by a correction with the current bought
+  date; meanwhile the shared read counts them as fridge days.
+bridge: `npm run test:bridge` 568 passed, 0 failed (557 before; +10 in
+  `test/storage-history-bought-date.node.js`, +1 parity meaning test; 3 updated for should-fix 1 and 3).
+property (new, seed 0xB0A6D7, 6,000 sequences, 5,715 run after 285 adds refused past_safety_limit):
+  chat corrections earlier 5,258 (asked 3,718; on lots without recorded days 1,518), later 1,620 (all
+  `later_bought_date`); app bought-date edits earlier 3,937 / later 1,119; chat freezes 2,001, chat
+  thaws 5,035, of which the app-route span was asked first at 648 / 532; app moves 4,743; reads usable
+  35,393 / expired 42,905 / unsafe-before-freeze 19,429 / with uncounted days 7,926. No usable fridge
+  read past the true calendar fridge days, `fridgeDaysUsed` >= them after every chat freeze and thaw,
+  bridge = shared on every read.
+property (existing): seed 0x7A5C103 10,000 sequences and short-gap seed 0x5F2EE2E 4,000 sequences:
+  pass, counts unchanged from round 4.
+mutation (four test files per mutant: bought-date, storage-history, mcp-pantry-items, Node parity; file
+  restored after each, fixture regenerated before the run):
+  | mutant | failing tests |
+  |---|---|
+  | M1 chat correction never asks | 7 (repro, fridge lot, app routes, property ...) |
+  | M2 shared uncounted days = 0 | 6 (shared, app route, Node parity x3, property) |
+  | M3 thaw does not ask the span | 2 (app route thaw, property) |
+  | M4 freeze does not ask the span | 2 (app route freeze, property) |
+  | M5 no historyPurchaseDate written | 5 |
+  | M6 answer replaces the recorded days | 2 (added-not-replaced, property) |
+  | M7 correction keeps the old counted-from day | 5 |
+  | M8 span range not enforced | 1 (repro: answer 8 of 0..7) |
+  | M9 correction allowed with a move | 1 (refusals) |
+  | M10 incomplete-history floor ignores uncounted days | 3 (Node parity x3) |
+  | M11 no relaxed comparison for the answering correction | 1 (property: truthful answer refused unsafe_edit) |
+  | M12 relaxed comparison removed entirely | 0 - SURVIVED (equivalent in reachable states, see CHANGELOG) |
+  | M13 should-fix 1: add range back to 0..days | 2 (add test, property) |
+  | M14 should-fix 3: shelf life stretched again | 1 (should-fix 1 thaw test) |
+  | M15 unasked answer on a correction stored | 1 (refusals) |
+parity: fixture 523 -> 603 cases (additions only; original fixture unchanged). Node
+  `test/food-safety-parity.node.js` 16 passed; browser `tests/food-safety-parity.spec.js` 5 passed
+  (also in `npm test`).
+app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the known
+  `release-hardening.spec.js:292` and `tombstone-namespace.spec.js:426`. `feature-evidence/` changed by
+  the run and restored with `git checkout` (no change left).
+ledger: `npm run test:ledger-contract` 13 passed.
+untested: production Firestore, live ChatGPT, the real app editing a bought date (simulated by
+  editing `purchaseDate` and stamping `updatedAt`), wrangler dry run.
+## TASK-103 review 4 should-fixes (STRICT review 4, APPROVE with should-fixes 1-6) · 2026-11-29
+Builder: Claude sub-agent standing in for Codex. Branch `task-103-thaw-history`, base `37af407`, code
+commit `271f3ea`.
+static: `node --check` on `src/operations/pantryItems.js`, `src/operations/historyStamp.js`,
+  `src/operations/inventory.js`, `test/storage-history-bought-date.node.js` and the fixture generator:
+  clean. `git diff --check`: clean. No `shared/foodSafety.js` / `app.js` / `index.html` / `style.css`
+  change.
+repro (should-fix 1, before -> after): chat adds Chicken Breast to the freezer bought today; the app
+  moves the bought date to yesterday; next day chat answers the correction (`boughtDate` yesterday,
+  `fridgeDaysBeforeFreeze` 2 -> `fridgeDaysUsed` 2); `undo_request`: succeeded and restored 0 -> now
+  `unsafe_restore: ... has 2 fridge days recorded, and the undo would lower that to 0`, nothing
+  written. Answered 0: the undo is still made and the thaw asks again.
+repro (should-fix 2): bought D-2 (1 day), the app moves the bought date to D0, chat thaw:
+  `historyPurchaseDate` D0 -> D-2; the app moves it back to D-2: 0 uncounted days, and the chat
+  refreeze records 2 (1 + the same-day stint) with no question about D-2..D0.
+bridge: `npm run test:bridge` 571 passed, 0 failed (568 before; +3 in
+  `test/storage-history-bought-date.node.js`). The three property tests (seeds 0x7A5C103,
+  0x5F2EE2E, 0xB0A6D7) pass.
+mutation (bought-date, storage-history, mcp-undo, mcp-pantry-items; file restored after each):
+  | mutant | failing tests |
+  |---|---|
+  | M16 undo rule removed | 1 (should-fix 1) |
+  | M17 stampHistoryWrite ignores `prior` | 1 (should-fix 2) |
+  | M18 no uncounted-days note | 1 (should-fix 3) |
+  | M19 undo rule for every storage (no `from === to`) | 2 (round 3 undo test, 10,000-sequence property) |
+parity: generator now compares day numbers; fixture regenerated: 603 cases, 25 `note` fields changed,
+  0 changes to ids, records or `expected` (checked case by case against the previous file). Node
+  `test/food-safety-parity.node.js` 16 passed; browser `tests/food-safety-parity.spec.js` 5 passed.
+app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the known
+  `release-hardening.spec.js:292` and `tombstone-namespace.spec.js:426`. `feature-evidence/` changed by
+  the run (task-079 home PNGs) and restored with `git checkout` (no change left).
+ledger: `npm run test:ledger-contract` 13 passed.
+untested: production Firestore, live ChatGPT, the real app editing a bought date (simulated by
+  editing `purchaseDate` and stamping `updatedAt`), wrangler dry run.
+## TASK-100 convert_stock, record_ready_food consume, use_ready_food refusal · 2026-11-29
+Builder: Claude sub-agent standing in for Codex. Branch `task-100-convert`, base `7805e11`.
+static: `node --check` on `src/operations/convert.js`, `src/operations/pantryItems.js`, `src/mcp.js`,
+  `test/mcp-convert.node.js`, `test/storage-history.node.js`: clean. `git diff --check`: clean. No
+  `shared/foodSafety.js` / `app.js` / `index.html` / `style.css` change.
+bridge: `npm run test:bridge` 590 passed, 0 failed (571 before; +19 in the new
+  `test/mcp-convert.node.js`; 17 existing tests adapted for the 14th tool and the `use_ready_food`
+  refusal, none removed). Highlights:
+  - refusal table (insufficient_stock, not_found, unit, presence_only, staple partial, expired_input,
+    thaw_first, needs_storage_history, cooked_input, unsafe_storage, input_not_usable,
+    cook_before_refreezing, expired_cannot_freeze, duplicate_line, food_type_conflict,
+    use_ready_food, unknown produce field, counter produce, prepared false, 0 / 11 lines, no
+    foodType): every case zero commits, store unchanged, the requestId still unspent (no request
+    record).
+  - an expired input on any of 3 lines refused whole; duplicate requestId replays, reuse with other
+    arguments refused; stale `expectedRevision` refused.
+  - undo restores every consumed lot (history fields included) and removes the new lot; any later
+    change to an input or the new lot -> `changed_since`, nothing written.
+  - class matrix: every D-093 type x fridge / freezer / counter x 0..5 days used x fridge / freezer
+    produce x every produce type: the new lot is never looser than any input (fridge lots: days left
+    and usable, day by day D+0..D+8; freezer lots: recorded days and days left), or the call is
+    refused; expired inputs always refused. Known names
+    (Chicken Breast, Crab, Pork Liver, Bacon, Ground Pork, Mussels (Tahong), Spinach, Eggs) likewise.
+  - D-094 clock: largest days used, multi-input, raw-meat offset, 1-day crab, quick-thaw carried,
+    freezer produce (S1 count, 90-day freezer life, a thaw a week later reads 0 days left), uncounted
+    span asks.
+  - record_ready_food consume: frozen input deducted, undo, cooked lot moved, `later_cooked_date`,
+    refusals; without `consume` the result and write are unchanged.
+  - property: 400 seeded random pantries (typed, known-name, thawed, stale-history, vegetable lots;
+    seed 0x7A5100) and random conversions + undo: every refusal writes nothing with the requestId
+    unspent; every commit is one commit, amounts conserved line by line, the new lot never looser
+    than any input (fridge lots checked day by day D+0..D+8); undo restores the pantry exactly.
+mutation (mcp-convert, mcp-food-type, mcp-pantry-items, storage-history; file restored after each):
+  | mutant | failing tests |
+  |---|---|
+  | M1 expired_input check removed | 5 |
+  | M1b usable gate removed | 3 |
+  | M2 carried days ignore input.used | 2 |
+  | M3 no days-left offset | 4 |
+  | M4 food_type_conflict removed | 4 |
+  | M5 thaw_first removed | 2 |
+  | M6 cooked_input removed | 2 |
+  | M7 stale-history question removed | 1 |
+  | M8 later_cooked_date removed | 1 |
+  | M9 quick-thaw method not carried | 1 |
+  | M10 quick-thaw refreeze allowed | 1 |
+  | M11 produce_not_usable guard removed | 1 |
+  | M12 use_ready_food removed | 9 |
+  | M13 counter raw input allowed | 2 |
+  | M14 freezer lot uses fridge count (no S1) | 2 |
+  | M15 estimate cap removed | 3 |
+  | M16 check-status gate off for convert | 3 |
+  | M17 uncounted-span question removed | 1 (survived first; test added) |
+  | M18 duplicate_line removed | 2 |
+  | M19 freezer past-limit allowed | 1 (survived first; test added) |
+  | M20 history marker not stamped | 1 |
+  | M21 fridgeSince not set | 5 |
+  22/22 killed.
+parity: no shared-module change. Node `test/food-safety-parity.node.js` 16 passed; browser
+  `tests/food-safety-parity.spec.js` passed inside `npm test`.
+app: `npm test` (port 47813, no other listener) 911 passed, 2 failed - only the known
+  `release-hardening.spec.js:292` and `tombstone-namespace.spec.js:426`. `feature-evidence/` changed by
+  the run (task-079 home PNGs, task-088 pantry PNG) and restored with `git checkout`.
+ledger: `npm run test:ledger-contract` 13 passed.
+untested: production Firestore, live ChatGPT, wrangler dry run, the app's display of a lot carrying
+  `fridgeDaysUsed` from a conversion (read through the shared module in the bridge tests only).
+
+## TASK-100 · 2026-12-01 · review rework
+regression-first: `node --test workers/conversational-bridge/test/mcp-convert.node.js workers/conversational-bridge/test/mcp-consume.node.js`
+  before fixes: 46 passed, 2 failed. Inherited hard use-by absent; record_ready_food destructiveHint false.
+  after fixes: 48 passed, 0 failed. Additional focused Chicken Breast/date regressions: 3 passed, 0 failed.
+  Initial invocation could not resolve bridge dependencies; `npm ci --prefix workers/conversational-bridge --ignore-scripts` restored the lockfile dependencies before the regression run.
+coverage: every consumed input considered, earliest hard use-by survives fridge/freezer conversion;
+  get_inventory D+0/D+1 usable and D+2/D+4 expired; advisory best-before never promoted;
+  Chicken Breast hard date ends before raw clock, later update_pantry_item freeze retains date;
+  changed_since refuses whole undo, successful undo restores all original printed-date fields.
+bridge: first full run 591 passed, 1 failed (old record_ready_food metadata expectation in test/mcp.node.js);
+  expectation updated, standalone file 10 passed, 0 failed.
+  Final `npm run test:bridge`: 593 passed, 0 failed, 0 skipped (62.6 seconds).
+app (parent verification): `npm test -- --reporter=line` 913 passed, 0 failed.
+ledger (parent verification): `npm run test:ledger-contract` 13 passed, 0 failed.
+static: node --check on changed JS files and git diff --check pass.
+self-review / QA: applicable AI checks pass; Code Health clean, "Would I ship this?" yes.
+untested: production Firestore, live ChatGPT; no UI change or deployment in this rework.
+
+## TASK-101 · 2026-12-01
+regression-first: new apply_changes integration case failed before implementation (tool absent; 0 passed, 1 failed), then passed after implementation.
+suite: npm run test:bridge — 608 passed, 0 failed, 0 skipped on final source (114.8 seconds); preceding semantic-source run also 608/608. New mcp-apply-changes.node.js: 15/15 passed within this suite.
+app: npm test — 913 passed, 0 failed, 0 skipped (2.7 minutes; local synthetic app only).
+ledger: npm run test:ledger-contract — 13 passed, 0 failed (11.0 seconds). An earlier concurrent attempt refused because the app suite owned port 47813; the sequential rerun passed.
+focused: mcp-request-ids.node.js — 26 passed, 0 failed; batch coverage consists of 15 tests including 120 deterministic seeded batches, all nine allowlisted tools, 12 raw-type/thaw combinations, and 12 edited-then-removed thaw/consume-or-convert undo refusals.
+coverage: ordered readbacks equal sequential canonical tool readbacks at a fixed clock, final pantry/deletions equal; successful undo restores all substantive fields and purchase/history values, with existing updatedAt/historyAt/tombstone semantics; cookedMeals and mealConsumptions unchanged. Confirmation binds canonical operations + expectedRevision, counts distinct removed ids and convert_stock consumption, but excludes emptied staples; preview writes no user/request document and reports the current revision. Provisional new ids cannot be used as future lot ids. Failed schema, authorization, operation, confirmation, stale-revision and commit-race paths leave the batch uncommitted; same-id races replay exactly once. Unrelated edits survive undo; affected edits and unsafe history restorations refuse the whole undo.
+intermediate failures resolved: exact tool-list expectations needed the fifteenth tool; shared write-tool fixture needed apply_changes valid args and atomic field mask. Domain-layer guards correctly rejected pantry-array folding in mcp.js; folding and batch-specific undo safety now live in operations/applyChanges.js, preserving the original guards. Fixture Soy Sauce was corrected to an explicit staple; repeated removal was confirmed to be the canonical idempotent no-op. Existing monotonic fridge-day undo refusal is preserved and asserted rather than relaxed.
+static: node --check on every changed/new JS file and git diff --check pass; one style.css :root unchanged; no app/shared/ledger/UI code change.
+self-review / QA: applicable AI checks pass; Code Health clean, "Would I ship this?" yes. Independent review is the next gate.
+untested: production Firestore, live ChatGPT/connector behavior and real-device UI (bridge-only change); no live writes, deployment or production access.
+
+## TASK-104 · 2026-12-01
+suite: node --test workers/conversational-bridge/test/household-scenarios.node.js — final 4 passed, 0 failed, 0 skipped/todo; npm run test:bridge — 612 passed, 0 failed, 0 skipped/todo (146.1 seconds).
+app: npm test — 913 passed, 0 failed (local project, 2.6 minutes).
+ledger: npm run test:ledger-contract — 13 passed, 0 failed; run sequentially after npm test finished, without a concurrent Playwright server.
+coverage: four realistic stories use real MCP routeRequest, synthetic authorization and in-memory Firestore. Every mutation, refusal, preview, replay and explicit day advance reads both get_inventory/get_ready_food and compares shared foodSafety status/daysLeft/usability; reads preserve the document and request ledger. Hand-computed assertions cover quantities, whole fridge days, original purchase date through freeze/thaw, inherited prepared-raw history, cookedDate preservation, last usable day and expiry, one guarded atomic commit/revision, no-write refusals/replays/stale revisions and exact stock undo. Labels/reasons are validated as present; wording is presentation, not a shared API field.
+ledger shapes: cookedMeals have tracked integer initial/remaining portions, stable cooked date and nullable recipe id; only actual consume_ready_food appends a closed six-field mc_UUID fact with exact portions, pre-mutation meal/recipe snapshots and the pinned household instant. Prior facts are byte-identical after every step; cooking/transfers/stock operations do not fabricate eaten portions.
+intermediate fixture corrections: mark_in_stock sets full; prepared is a conversion readback flag rather than a stored field; a new prepared lot has today's purchase date with inherited fridge history; next-day quick-thaw refreeze is refused expired_cannot_freeze; global Date must follow deps.now for deterministic consumedAt. These expectations were reconciled against the existing approved contracts, without product edits or weakened safety/count assertions.
+static: node --check on the new file and git diff --check pass; delta secret/debug/trailing-whitespace scan clean. Existing single style.css :root and light-only invariant unchanged.
+self-review / QA: applicable AI checks pass; Code Health clean, "Would I ship this?" yes. No product bug established and no test.todo finding. Independent review is the next gate.
+untested: production Firestore, live connector/ChatGPT and device rendering; synthetic test-only task, no product behavior change or production access.
+
+## TASK-107 · 2026-12-01
+suite: documentation verification, source identity, independent historical evidence audit.
+result: git diff --check clean; 117 decision pointers pass; docs checker 99 existing warnings (unchanged from 9fbfb92).
+runtime: `git diff --exit-code 9fbfb92 -- . ':(exclude)*.md' ':(exclude)**/*.md'` exits 0; all non-Markdown runtime/tests/configuration are identical. No new product tests or rerun for prose-only changes; source-identical reviewed base gates remain bridge 612/612, npm test 913/913 and ledger 13/13. These are inherited gate results, not fresh runs.
+sources: official Google key deletion/disable guidance and Cloudflare rollback guidance checked 2026-12-01; local getFirestoreAccessToken cache inspected. No operational command executed.
+self-review / AI QA: scope, citations, compatibility/authorization limits and honest evidence qualifications checked; no secrets/debug/runtime changes. Code Health clean; "Would I ship this?" yes for docs. Independent documentation review next.
+untested: live state, bootstrap revocation, secret-delete capability, complete historical production-field parity and original targeted provisioning review remain unproven. No new production access or authorization.
+
+## TASK-108 · 2026-12-02
+suite: final `npm test` 919 passed, 2 failed (921 total, 2.1 minutes). Both failures are active release gates in release-readiness.spec.js: real saveToFirestore mock transaction restores stale freezer/quantity/history over newer chat data; ground-meat app usability differs from stricter bridge. No test.skip/todo/fail annotation or domain repair masks them.
+compatibility: current and recorded prior-main clients preserve all new history fields through saveData/reload; current reader expires a carried preparation clock while recorded prior-main and P1 shared readers call it usable. Signed-in conflict repro performs an actual mock cloud read before cloudReady, then the real transaction path; remote immutable ledger fact survives, pantry stock/history do not.
+smoke: mocked runner requires explicit authorization/full runtime SHA, pins six assets to Git blobs (avoids Windows CRLF mismatch), and uses only credential-free GETs with redirects manual. It verifies tokenless boundaries and OAuth/resource metadata; no production invocation. Hash/authorization rejection tested. Focused new suite before P1 comparison:5 passed/2 failed; origin-contract combination9 passed/2 failed; final full includes the additional P1 comparison.
+intermediate harness correction: initial full run917 passed/3 failed; local-origin guard caught Node pathToFileURL imports even though browser navigation was HTTP. Replaced imports with ordinary relative ES imports without weakening the guard; final guard passes, only the two real product gates remain. Test-generated PNGs restored to their tracked originals.
+bridge: npm run test:bridge612/612, zero failure/skip/todo,120.3 seconds. Ledger:npm run test:ledger-contract13/13,7.4 seconds. No production code/shared/contract/package/config changes from d500510.
+build: npx --yes wrangler@4.169.0 deploy --dry-run --outdir temporary-directory passes,1849.29KiB uncompressed/345.63KiB gzip, expected OAUTH_KV/timezone bindings; no upload/deploy. Not proof of deployed startup/Free CPU/actual secrets or account plan.
+control-plane: existing GitHub auth and Pages source/main build metadata read; Firebase normal login:list (never JSON, which can expose account objects) lists stored login; gcloud absent; Wranglerwhoami unauthenticated. No interactive login, secret values, production inventory API, IAM/billing/secret mutation or live smoke.
+static/QA: JS syntax and whitespace pass;117 decision pointers;99 unchanged docs warnings. Immutable manifest hashes Git blobs, not OS-filtered checkout bytes. Code Health passes for preparation artifacts; "Would I ship current runtime?" no. Preparation captures blockers rather than waiving failing checks. Independent review next.
+untested: actual live byte/config/target/permission parity, selectable rollback version, startup/Free10msCPU, fresh canonical user backup and personal ChatGPT discovery/smoke. These are explicit later gates, not owner-only work if an authorized agent has access. Spark/noTTL remains settled; no paid service enabled.
+
+independent preparation review: fresh Codex Standards and Spec each ran the focused suite (6 passed / 2 failed) and confirmed genuine R1/R2 defects, correct guard/transaction setup, rollover compatibility risk and unchanged production runtime. Both PASS preparation quality only; current release NO-GO and TASK-108 blocked. Syntax/whitespace pass. No source or tool changes after reviewed ff1c033; only review/status evidence. Named Guardian/production checks not run.
+
+## TASK-109 · 2026-12-02 · R1 concurrent pantry repair
+suite: `npx playwright test tests/concurrent-pantry-save.spec.js --project=local --workers=1 --reporter=line`
+result: 28 passed, 0 failed; coverage percentage not measured.
+red/green: first remote-stock/local-notes case failed with quantity 1/freezer/0 fridge days instead of 0.5/fridge/1. Subsequent vertical regressions independently caught realtime losing a local addition; cached sign-in replacing cloud quantity 0.5 with local 2; an awaited deletion resurrecting; merged notes advancing updatedAt beyond accepted historyAt; delayed previous-account read applying; overlapping completion regressing accepted version 12 to 11; and timestamp-only restores disappearing. Each was run red before its corresponding change and rerun green. Original release R1 also went green unchanged. Baseline release-readiness evidence remains in the owner run's `task109110-baseline.log` temporary artifact.
+classes: actual cloud read before cloudReady; multiple local/remote additions; legacy timestamp-free baseline and genuine edits; equal/missing/future timestamps; disjoint opposite write order; one coupled stock/level/staple/unit/classification/printed-date/history group; same-version transaction retry; in-flight metadata, quantity and delete; overlapping saves; account reads/listeners; sign-in unknown baseline, pristine cache and explicit comparison/edit recovery; remote tombstone/undo-style state; explicit observed marker clear, timestamp-only restore and ambiguous restore refusal; immutable consumption facts. Real bridge `planUndo` accepts its unchanged written record but rejects a merged app note despite retained coherent history timestamp.
+related intermediate suite: `npx playwright test tests/concurrent-pantry-save.spec.js tests/tombstone-namespace.spec.js tests/meal-consumption-durability.spec.js --project=local --workers=1 --reporter=line` passed 53/53 before the final added pantry cases; the final complete suite reran all these files.
+suite: `npm test` (complete local app suite)
+result: 948 passed, 1 failed, 0 skipped, 949 total, 2.1 minutes. Sole failure is the unchanged TASK-110 R2 ground-meat release gate: bridge says unusable, app says usable. This is a real failing gate, not an expected-failure annotation, waiver or overall QA pass. Log: temporary `task109-full.log`. R1's real transaction assertion passes unchanged.
+suite: `npm run test:ledger-contract` (serialized after complete app suite)
+result: 13 passed, 0 failed, 7.3 seconds. Log: temporary `task109-ledger.log`.
+static/self-review: `node --check app.js`, `node --check tests/concurrent-pantry-save.spec.js`, `git diff --check` pass. Scoped Code Health review confirms reuse checked, helpers referenced, no dead/debug code, no schema/handler/DOM/CSS additions, no added secrets, unchanged recipe normalization/read guard and saveData dual persistence. Exactly one :root and no dark-theme markers in app/index/style. D-095 documents pantry-only precedence, coherent history markers, conservative ambiguity and recovery; unrelated collection precedence and immutable source facts remain unchanged. Intended task branch confirmed; parent owns the final candidate commit and fresh independent review.
+untested: real cross-device/cloud behavior, production smoke/release gates, real-device rendering. Bridge runtime unchanged; full bridge/Worker/dry-run gates will run on the final integrated R1/R2 candidate. Current combined runtime remains NO-GO until R2 and all subsequent gates pass. No production/cloud data, paid service, deploy or main merge performed.
+
+## TASK-109 · 2026-12-02 · STRICT Spec rework after rejected candidate 100ab2d
+review findings: delayed getDoc followed by a latest-cache pantry quantity 2 was ignored and the next save silently wrote quantity 1 to memory/cache/cloud; offline deletion was not tombstoned before local persistence and cloud reload resurrected the lot. Both review reproductions were added at the actual public boundaries and run red before fixing.
+red/green: cache-race literal expectation changed from actual memory/cache/cloud 1 to required 2 after reconciliation. Offline deletion initially reappeared as the full original lot; after moving deletion capture before persistence it remains absent and its exact existing marker persists. A third red test demonstrated cache quantity 2 versus a late memory quantity 3 being collapsed by fallback; final code preserves memory 3/cache 2/cloud 1, zero writes and visible conflict, including subsequent save refusal.
+suite: `npx playwright test tests/concurrent-pantry-save.spec.js --project=local --workers=1 --reporter=line`
+result: 34 passed, 0 failed, 9.4 seconds. Six new cases cover latest-cache edit plus next save, offline reconnect deletion, conflicting cache/memory overlap, a real browser restart before reconnect, disjoint cache stock plus late-memory notes, and conservative aggregate mass-delete handling. Log: temporary `task109-rework-focused.log`.
+related intermediate suite: concurrent-pantry-save, tombstone-namespace, meal-consumption-durability and reliability-recovery-v1 with one worker: 118 passed / 1 failed. The existing restore-clears-restored-ids assertion caught identical cached stock replacing a freshly authored restore timestamp with its old stamp. Cache-only identical-content timestamp retention repaired this; the unchanged affected assertion then passed alone. All four files were rerun in the final full suite with no remaining failure.
+suite: `npm test` (complete local suite on final unchanged rework runtime)
+result: 954 passed, 1 failed, 0 skipped, 955 total, 2.1 minutes; process exit 1. Sole failure is unchanged TASK-110 R2 ground-meat release gate, with bridge unusable/app usable. Original R1 remains unchanged and passes. No test was marked expected-failure or weakened. Log: temporary `task109-rework-full.log`.
+suite: `npm run test:ledger-contract` (serialized after full app suite)
+result: 13 passed, 0 failed, 7.3 seconds. Log: temporary `task109-rework-ledger.log`.
+self-review / AI QA: syntax checks on app.js and the new spec, plus git diff --check, pass. Code Health checked the final rework diff: one device-local memory-only baseline, shared group/deletion merge helpers reused, no new durable state or collection, no dead/debug code, no handler/DOM/CSS/contract additions, no secrets. saveData still persists local before guarded cloud writes; deletion intent now precedes that local write even offline. Cloud history markers, namespace separation, MASS_DELETE_GUARD, immutable facts, recipe normalization and unrelated collection precedence remain intact. Only known generated task-079 screenshots were restored. TASK-109 returns to review; fresh independent review required, not self-approval.
+untested: production sync, real multi-device/tab execution, deployment and physical devices. Synthetic SDK/cache changes exercise the actual asynchronous boundaries deterministically. Bridge runtime remains unchanged and its integrated Worker/dry-run gates await TASK-110. R2 remains a genuine release blocker and overall release QA remains NO-GO. No builder commit/push, production call, paid service, main merge or deploy.
+
+## TASK-109 · 2026-12-02 · second STRICT Spec rework after 1e84913
+review: Standards passed; Spec rejected common empty/error fallback replacing a late memory quantity 3 with cache quantity 2 after saveData correctly refused their conflict. Historical candidate/evidence entries remain intact and are not claims of acceptance.
+red/green: both single-root-getDoc empty/error cases reproduced memory 2 instead of 3 before the fix; final cases retain memory 3/cache 2/cloud 1, zero writes, false readiness and visible refusal, including a subsequent save retry. Additional disjoint cases retain cache stock plus late memory notes; confirmed-empty seeding remains allowed after a real read, while failed reads do not enable cloud writes. Root-read mocks isolate the one racing read so later profile reads do not repeat synthetic user actions.
+account boundary: outer loadUserData initially reset a newly selected account's pending version 42 to old cached version 10 despite inner load cancellation. The public delayed-account regression went red then green with the outer initiating-UID guard. A second case switches during the later photo await and verifies new account pantry/version/readiness remain untouched. An unavailable-SDK public case also went red (memory/cache 1 replacing cache 2) then green through the same final acceptance gate.
+intermediate verification: combined pantry/reliability suite 80 passed / 1 failed. The strengthened compatible-empty assertion found late notes missing from local cache until asynchronous cloud completion; initial seeding now uses saveData for immediate local durability. The unchanged strengthened cases then passed; focused pantry 41/41 and full app 961 passed / 1 unchanged R2 failed before coordinator probes.
+prototype-ID probe: Node evaluation of the actual empty-bucket filter retained an ordinary ID but removed constructor/toString despite no own marker. Three actual public save/load/delete/restore cases for constructor, toString and __proto__ all failed before the dictionary fix, then passed. Prototype-free deletion buckets, marker union and ID baselines plus own-key reads preserve exact explicit deletion markers and marker-clearing restores, with unchanged JSON. Focused pantry/namespace 66/66 and full app 964/1 passed/failed before the subsequent ordering probe; sole full failure remained R2.
+ordering probe: actual pending version-10 getDoc followed by actual realtime version-12 acceptance/persistence, then delayed old existing/empty reply. Existing case went red with version 10 replacing 12; empty case went red with one spurious cloud seed. Both now retain version-12 quantity 0.5/fridge/one used day/cold-water history with zero extra writes, and a subsequent unrelated save succeeds at version 13. The fence uses account-confirmed baseline version, with causal advancement required for suppressing an empty reply; cached versions do not suppress genuine initial-empty seeding.
+suite: `npx playwright test tests/concurrent-pantry-save.spec.js tests/tombstone-namespace.spec.js --project=local --workers=1 --reporter=line`
+result: 68 passed, 0 failed, 21.0 seconds; 46 pantry regressions plus 22 namespace/guard checks. Log: temporary `task109-rework2-causal-focused.log`.
+suite: `npm test` (complete local suite on final frozen runtime)
+result: 966 passed, 1 failed, 0 skipped, 967 total, 2.1 minutes; process exit 1. Sole failure is the original unchanged TASK-110 R2 ground-meat gate (bridge unusable/app usable); R1 passes unchanged. No expected-failure annotation or assertion weakening. Log: temporary `task109-rework2-causal-full.log`.
+suite: `npm run test:ledger-contract` (serialized after final complete app suite)
+result: 13 passed, 0 failed, 7.3 seconds. Log: temporary `task109-rework2-causal-ledger.log`.
+self-review / AI QA: final app/spec syntax and git diff --check pass. Code Health reviewed the complete rework diff: only actual load acceptance/cancellation, own-key dictionary handling and confirmed-version ordering; shared merge helpers reused; no dead/debug code, new handler/DOM/CSS or durable schema/key. The baseline version is memory-only metadata from existing actual root versions. JSON, immutable facts, namespaces, mass-delete guard, recipe normalization and unrelated collection merge/fallback contracts remain intact. Local-first saveData seeding retains the actual-read cloud guard. Only known generated task-079 screenshots restored; intended task branch retained. TASK-109 returns to review for a fresh pinned candidate review, not self-approval.
+untested: actual live cloud/multi-device execution, physical devices, production and integration/deployment gates. Bridge runtime unchanged; integrated bridge/Worker/dry-run gates await TASK-110. R2 remains a real failing release gate and the combined runtime is NO-GO. No builder commit/push, main merge, paid service, deploy or production data operation.
+
+
+## TASK-110 · 2026-12-02 · R2 shared ground-meat safety
+suite: original R2 red/green; public app/shared/bridge ground matrix; existing write/refusal/type/history/undo/dedup regressions; complete npm test and npm run test:bridge.
+result: complete local npm test 976 passed, 0 failed, 0 skipped (2.4m); complete bridge 692 passed, 0 failed, 0 skipped (127.8s). Coverage percentage not instrumented.
+
+red / green evidence:
+  - Before source edits: npx playwright test tests/release-readiness.spec.js --project=local --grep 'bridge-created ground meat' --reporter=line: 0 passed, 1 failed; app usable=true versus literal bridge false for Pork mince bought November 29 on December 2. The original assertion/file is unchanged. After shared governing repair: 1/1 passed.
+  - New public bridge/shared ground-variety test before implementation: 0 passed, 1 failed; Minced pork liver shared limit 2 versus literal accepted limit 1. After shared occurrence ground evidence/minimum: 1/1 passed, including Pork liver meatballs.
+  - Early complete bridge run: 606 passed, 7 failed out of 613 (612 prior plus the first new intersection test). Failures: mcp-food-type raw-dish shared cooked-class setup; mcp-pantry-items R4 ground-limit setup; mcp-pantry-items R4 unknown-storage placement refusal; mcp-pantry-items R5 printed-date clock refusal; mcp-review8 shared-null setup; mcp-review8 conflicting-produce thaw refusal; storage-history shared days-left setup. Four setup assertions intentionally encoded the old app/shared drift and were updated to literal common limits without changing actual bridge expectations. Genuine guard regressions were repaired, not waived: changed read availability/comparator had implicitly removed existing write eligibility gates.
+  - Focused intermediate write/type/normalization run: 78 passed, 3 failed out of 81. The retained hard failures showed an expired mince printed-date edit, unknown-storage-to-fridge move and printed date beyond the ground clock being accepted. Shared registration/default guards and the tiny pastStricterLimit call repair restore all three refusals while preserving permitted earlier-date corrections. Final same focused command: 81/81 passed. Existing conflicting-type thaw refusal now additionally checks complete valid thaw method/history, with zero writes and requestId unspent.
+  - Focused browser release/parity/ground run initially 21/22: new test mistakenly referenced a nonexistent app cookedMealAvailable global. It now calls the existing public MealPrepFoodSafety.cookedMealAvailable with the household day; no product change. New ground suite 9/9; final combined focused command npx playwright test tests/ground-meat-safety.spec.js tests/food-safety-parity.spec.js tests/release-readiness.spec.js --project=local --reporter=line: 22/22.
+  - Parser-boundary control development briefly used the wrong literal 1-day expectation for Pork kidney beans; accepted pre-R2 behavior is variety/2. Corrected that test fixture only; no food rule changed. Final bridge total includes all 80 new ground tests passing.
+
+matrix: tests/fixtures/food-safety-parity-ground.json has 14 existing names/aliases/normalization spellings at bought-day, exact 2-day and 3-day boundaries, plus 36 literal scenarios. Covers stricter ground+variety intersections; typed/untyped/cooked-named pantry ground; missing/invalid date; complete/partial/invalid/conflicting/uncounted history; same-day thaw, quick-thaw next day/refreeze, unsafe-before-freeze and counter history; printed deadlines; stock zero; garlic/spices/plants/wrappers/canned/buns; malformed Protein metadata retaining its old stricter floor; unchanged whole-cut/poultry/seafood/cooked controls. Actual ready food remains on its separate cooked clock. Original parity fixtures unchanged.
+compatibility: 2,016 public classifier/normalization comparisons against HEAD pre-R2 source all identical after replacing the two moved lookbehind expressions with equivalent occurrence context checks. An additional 234 row/day comparisons show pantryRegistrationGuardAvailable identical to pre-R2 pantryLotAvailable; public edible/read APIs use the new governing rule, never the guard baseline.
+static checks: 9 changed/new JS files pass node --check; new fixture JSON valid; git diff --check passes; added tracked lines have zero detected credential/private-key patterns; app.js and tests/release-readiness.spec.js unchanged. Verify-Decisions.ps1: 117/117 pointers pass.
+docs check: Check-DocsConsistency.ps1 exits 1 with 112 warnings versus exact HEAD baseline 94, no removals. Its ARCH scope is app.js/index.html/style.css; DECISIONS additionally includes automation, but neither scans shared/Worker sources. All 18 added warnings reference 13 unique identifiers defined in shared/foodSafety.js, nameSafety.js or pantryItems.js: DB_DERIVED_RULES, isUnreadableName, nameMatchVariants, nameWordRule, noFridgeLimit, normalizeNameForMatch, pantryRegistrationFridgeSafety, pantryRegistrationGuardAvailable, pastStricterLimit, stricterNameClock, unrecognizedSafetyFood, unrecognizedSafetyRule, pantryFridgeClock. Definitions independently checked (13/13); checker not described as passing or edited to hide warnings.
+self-review / AI QA: final scoped diff checked against SELF_REVIEW.md and AI-verifiable QA.md. Common parser/clock and private signal/availability algorithm reused; no new state, module system, dependency, schema, migration, handler/DOM/CSS, persistence writes or debug leftovers. DB initialization reads only the unchanged default rule. Shared frozen classic export and Worker facade load via existing paths. Branch/task ownership and exact existing app/R1/release-gate sources retained; generated task-079 screenshots restored. Would ship this bounded implementation: yes, subject to independent review/release gates.
+untested: no real Safari/Android device run or production/cloud call; parent owns final integrated Worker, ledger, dry-run, immutable manifest and fresh independent review. No coverage percentage claimed, no commit/push/merge/deploy/paid operation. Full suites ran after runtime freeze; only comment accuracy/rewrapping changed source afterward. TASK-110 is review-ready, not approved/released.
+
+## TASK-110 · 2026-12-02 · descriptor intersection and restart recovery verification
+
+Earlier 976-app/692-bridge counts above are intermediate evidence, not final acceptance. Coordinator subsequently reproduced Ground liver and Minced liver retaining a shared 2-day limit while the bridge correctly applied its existing 1-day variety-meat limit. The four literal cases (also Cooked ground liver and Leftover minced liver) failed before the repair, then passed by reusing the unchanged shared ground/minced descriptor as evidence-only in the common occurrence scan. It never creates a raw classification without an existing accepted raw rule; no ingredient words were added. D-096/architecture record this class repair.
+
+The T3 restart cancelled the previous builder before its last full runs were proven. Parent preserved/rebuilt the corrupt Git index without changing working files. Resume verified no inherited test process, then ran current frozen source from scratch:
+
+suite: npm test (complete local app suite)
+result: 976 passed, 0 failed, 2.5 minutes; exit 0. Log: temporary task110-resumed-app.log.
+suite: npm run test:bridge (complete conversational bridge)
+result: 696 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo; 137.4 seconds; exit 0. Includes 84 ground cases, four more than the earlier intermediate run. Log: temporary task110-resumed-bridge.log.
+suite: npm run test:ledger-contract (serialized after complete app suite)
+result: 13 passed, 0 failed, 7.3 seconds; exit 0. Log: temporary task110-resumed-ledger.log.
+
+Static/self-review: shared source, bridge facade/write guard and both new JS regression files pass node --check; git diff --check passes. app.js, the R1 regression file and original release-readiness assertions remain unchanged. Verify-Decisions rerun: all 117 pointers hold. Docs checker still reports 112 potential drift warnings (exit 1), with the exact baseline/delta and verified shared/Worker-definition limitations recorded above; it is not claimed as passing. Code Health and scoped AI QA pass: common algorithms reused, evidence-only descriptor does not alter public raw-name classification, no state/schema/dependency/UI/persistence-path change. Would ship the bounded repair subject to independent review. Only the three known test-generated task-079/task-088 screenshots were restored after verification.
+
+untested: physical devices and live/production behavior; parent retains independent review, final manifest, integrated Worker/dry-run and release checklist. No source edits during resumed complete runs, no commit/push, main merge, deploy, billing change or production data operation. TASK-110 returns to review; this is builder evidence, not independent acceptance.
+
+
+## Combined release candidate · 2026-12-02 · independent acceptance
+Runtime: 895022ff5bcb77999f6258e7eadea0937399b667. Fresh independent Spec: full npm test976/976, ledger13/13, ground84/84. Fresh independent Standards: bridge696/696 and 1230 classifier comparisons pass; all six asset hashes and22-file Worker manifest reproduced. Parent recipe Worker9/9; final pinned release-readiness8/8. Wrangler4.169.0 deploy --dry-run:1853.53KiB/gzip346.27, expected bindings, no upload. Syntax/whitespace pass. Docs checker112 warnings remains qualified, not PASS. No live CPU/config/backup/rollback acceptance, named Guardian or production verification claimed. Overall production NO-GO per consolidated checklist; both code repairs approved held.
+
+
+## TASK-108 operations checkpoint · 2026-12-02
+Verification: saved Wrangler whoami confirms target account and encrypted credential storage; private backup hash/manifest and offline compatibility report PASS (zero existing-leaf changes/removals excluding operational timestamps/version); custom role separate fresh GET confirms exactly create/get/update after update reported500, no mutation retry. Private live version/config/source metadata captured. Independent operational review requested; no functional test rerun for this documentation-only checkpoint. Runtime diff against 895022f is empty; prior full independent suites remain applicable. git diff --check passes.
+Limitations: synthetic Node capacity timings are not edge CPU proof; current subscription/historical logs denied to saved OAuth scope, sealed identity/policy values unverified. No paid/API/role expansion to bypass denials. Production NO-GO; no production writing test or cloud deployment.
+
+Independent operational re-review: PASS, no remaining must-fixes; review limited to preparation docs/sanitized evidence, not production acceptance.
+
+
+## TASK-108 capacity preparation · 2026-12-02
+Node and local workerd: four fixed synthetic scenarios each PASS, ungated404, zero mock commits/request records. Wrangler4.169.0 dry-run1579.70KiB/gzip287.69KiB; no upload. Local process stopped. Accepted runtime diff empty; git diff --check PASS. Harness SHA256263b8dd48e73b05c5d1d30723bf8134240ccd904302f7a66f31c568a15591941. Full provider OAuth/KV/Access and actual edge CPU remain untested; synthetic harness failure requires attribution and pass alone cannot close C5.
+
+
+## TASK-108 edge capacity screen · 2026-12-02
+Bounded approved test: client81requests,33successfulscenarioresponses,1expectedunauthorized404,47resource-limit503. GraphQL captured79 adaptive requests at querytime,47exceededResources,0external subrequests; no exact per-request reconciliation claimed. Wrangler tail yielded no connection confirmation/events, no tail CPU evidence. Temporary version84819785-fe8c-4241-b381-be33be249c62 disabled/deleted; absence404/code10007, production deployments identical. Independent execution/cleanup PASS, production NO-GO.
+Local CPU sampling identifies shared safety processing as substantial; not edge proof. Core-only100-row diagnostic local100items/ungated404 PASS, offline build102.29KiB/gzip21.64, independent isolation preparation PASS. Initial dry-run invocation rejected unsupported log-level flag before any action; corrected offline invocation passed. No new core cloud test executed.
+
+
+## TASK-108 focused safety edge test · 2026-12-02
+Core artifact48745bfe9e88fb2dfea544977cacfa60c7460d98db54572da839e1f49d4f5f74; deployed only to temporary meal-prep-capacity-core-20261202 version41edc06d-bf39-4015-a3e6-bb69ff6592ce. Exactly40requests:39authorized200,1unauthorized404. GraphQL initial query0rows, later complete adaptive40requests/0errors/0external subrequests, group median17.583–28.532ms/p99 30.526–34.936ms; API schema confirmsCPUquantilesmicroseconds. Rollover means successful calls do not prove10ms capacity. Temporary disable readbackfalse/false; DELETE200, GET404/10007; production deployment metadata equal. No production data/credentials/bindings in Worker, new permissions or paid services. Accepted runtime unchanged.
+
+
+## TASK-111 · 2026-12-02 · integrated engineering and capacity evidence
+runtime: held source checkpoint pinned in consolidated release checklist after commit; baseline895022f.
+suites: app npm test976/976; final npm run test:bridge721/721; ledger13/13; recipe Worker9/9. No skipped/weakened original R1/R2 assertions. Initial app harness launch collided with ledger's fixed port before tests; serialized rerun passed. Known own generated screenshots restored only after clean initial state confirmed.
+regression: first response-copy repair717/718 found genuine await-completion regression (unconsumed response before commit). Fixed via per-request SDK-handler promise settlement; untouched original duplicate-name assertion and final721 pass. New regression suites: safety6, schema5, calendar4, streaming10. CI oracles are immutable files with no Git/network dependency.
+independent: safety229targeted + complete2055records x4days x7resultpaths oracle reproduction; MCP116targeted + complete15tool/420validation/30alternate-schema reproduction; calendar13targeted +3031 full output/error comparisons; corrected streaming130targeted and deferred-commit/batch/context checks PASS.
+static: node syntax/diff checks pass;121 decision pointers pass. Docs scanner117 warnings (baseline112), five new references to evaluatePantryLot/withPantryEvaluation/formatterFor/TOOL_DEFINITIONS outside app-only scanner, definitions verified. Scanner is not claimed passing.
+worker: pinned Wrangler4.169.0 deploy --dry-run passes1859.19KiB/gzip347.63KiB with existing OAUTH_KV and approved Asia/Manila variable; no production upload/deploy. Synthetic full-bundle startup was53ms before final streaming delta; no inference of per-request CPU headroom from startup.
+cloud: optimizedcore39requests PASS; fullOAuth/MCP45PASS; diverse+steady53PASS before streaming and SAME53PASS after streaming, including maximum10x10preview/replay/refusal/undo. Source frozen/hash-manifest checked. Sampled CPU remained above10ms, successful responses under rollover not readiness proof. All fixtures synthetic, fake-only KV/Firestore/network; no real KV/network enforcement claimed.
+decisive: final read-only steady test stops after35requests:4setup/auth +30successful1000lotreads, then31st read HTTP503/explicitCloudflareError1102. GraphQL35requests/1exceededResources; observed successful-read CPU groups roughly62-97ms. Exact synthetic Firestore document size251423bytes by official formula, below1MiB (index storage separate); REST458953B/MCP993143B. No fake commits in this failure path. Independent architecture NO-GO, not a claim present household data failed.
+cleanup: all5temporarynames GET404/code10007; final production settings/subdomain/deployment equality checks true. No production inventory writes, secret/billing changes or new permissions from diagnostics. Evidence/fixtures private outside Git. Production remains blocked for fundamental architecture decision.
+
+Final diagnostic full-bundle startup168ms (not exact production cold-entry acceptance); source uses provider initialization differently in fixture as qualified in blocker report. Supplemental synthetic document-size harness initially lacked a stub and was corrected before producing the independently reproduced251423-byte result; no production action.
+CI supporting fix: checkout fetch-depth0 preserves immutable prior/candidate Git blobs needed by existing release compatibility tests; production trigger remains main-only. Optional YAML parser absent; exact indentation/option/unchanged-trigger static checks pass, no dependency installed.
+
+Held runtime pinned9de34e37723fbebcfa73fe9e5c2b20a473156a60;22-file Worker Git-blob manifesta352a50ae97d46b6a23bc33ae6404119e3d89f25e63a67d4b63d39e63f391e51. Updated smoke-test fixture reference only; reran release-readiness8/8 with original R1/R2 assertions unchanged. Runtime source unchanged after pin. Architecture capacity remains blocked.
+
+## TASK-112 · 2026-12-02
+suite: private isolated SQLite Durable Object proof (frozen actual production entry, synthetic I/O only)
+result: local53/94 PASS; cloud53 representative and94 large requests PASS, including90 successive1000-lot reads. Cloud Worker metrics158requests/0errors, max groupP993.131ms; DO invocation/periodic datasets empty, CPU/headroom acceptance INCOMPLETE.
+untested: real KV/network/subrequest behavior, production concurrency/restart, maximum1000-lot writes. No app/runtime edits; complete existing976/721/13/9 suites were not repeated for private diagnostic wrappers.
+cleanup: fresh SQLite namespace retired; Worker DELETE200 then404; namespace set0 restored; production metadata byte-identical. Fresh independent preflight and result reviews PASS within stated scope. An earlier local63-request run was operator-interrupted; completed94 rerun retained. See planning/PROP-041-DO-PROOF.md.
+
+## TASK-113 · 2026-12-02
+suite: full bridge, fresh independent subsets, dry-run and isolated actual-entry Free diagnostics
+result:727/727 bridge PASS; independent6delegation+128domain/security PASS; local70/94 and cloud70/94 PASS. CloudcleanupWorker404/namespaces0/productionmetadataequality true.
+capacity: NO-GO. Supported100-call legacy batch in8191bytes requires>=100realFirestoreexternalrequests vsFree50, independently source-verified. Local100results99.3MB usesmocktransport and cannotproveFreecapacity. DOCPU/memory also unverified (DOgroups0,tail83statelessonly).
+untested: realbackendmaxbatch; noproductionwrites. Original4-request404 retained separately, correcteddiagnostic passed, notattributedtosource. See planning/FINAL-BUILD-DAY-MCP-HOLD.md.
+
+## TASK-114 · development gate checkpoint · 2026-12-02
+suite: npm test, targeted daily/mobile, ledger, independent review and realSW update/rollback
+result: full985/985PASS beforefinalCookedaction+canonicalordering; finalfocused27/27 and daily12/12PASS; ledger13/13; decisionpointers125/125. Initial961/14 and subsequent984/1 failures recorded/fixed; no domainassertions weakened (oldexpiryacknowledgement cases moved to explicitadvisoryquality). Source frozenforfinalapp-onlyartifactfullgate.
+independent: sourcePASS afterfixes;14daily/mobile/SW plus70R1/R2/sync/ledger/ChronaSense checksPASS beforefinalexistingCookedaction exposure. Finalartifactreviewwillcoverlatestsource andimmutabletest-onlybridgehelper.
+backup: freshcanonical25fields/0children at20:30UTC; privatechecksumverified, isolatedcurrent-app load/serialize changes0existingleaves,writes0, browserexternalrequestsdenied. VerifiedrepairedUIrollback usesfreshv7cache,preservespantryhistoryandunsafefoodverdict offline.
+
+TASK114finalsafetyextension: explicitexpiredUseBy staplewasavailable andfreshpurchasecouldmergeintoit. Minimalcommonavailability/purchasemergeguardsfixed; actualnewregressionsred5thenPASS. Browseravailability/parity19PASS, Nodeparity16PASS, frozenfixturesretainedwithoneexactnamedexpectedcorrection. Currentcanonicalbackuproundtripagainchanges0existingleaves/writes0. RootSW+immutablebridgefixture/R1R2/concurrencysubset64PASS. RepairedpreUXrollbackretainsmandatoryacknowledgement/purchaseguardsandstrictsharedengine;artifactfullgatepending.
+
+Post-safety fullbridge727/727PASS. Immutablepreoptimizationoraclebytesretained; accepted9debaseline reproducesall4originaldigests. Currentcompletecasesdifferonlyby121availability+124registration booleans true→false for validpastprintedhardexpiry staples, checkedscoped/unscoped. Explicitnamedparitycorrectionleavesallotherfrozenexpectationsunchanged. MCPstillNO-GOexternalrequestcapacity, notfailedfunctionaltests.

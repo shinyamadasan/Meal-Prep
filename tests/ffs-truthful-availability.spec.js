@@ -76,7 +76,8 @@ test('availability handles empty, depleted, expired, untracked and staple lots',
     [lot('Carrot', printedDate('')), true],
     [lot('Carrot', printedDate('2026-02-31')), true],
     [lot('Carrot', { quantity: null }), true],
-    [lot('Soy Sauce', { ...yesterday, quantity: 0, staple: true, stockLevel: 'low' }), true],
+    [lot('Soy Sauce', { ...yesterday, quantity: 0, staple: true, stockLevel: 'low' }), false],
+    [lot('Soy Sauce', { ...yesterday, printedDateKind: 'best-before', quantity: 0, staple: true, stockLevel: 'low' }), true],
     [lot('Soy Sauce', { staple: true, stockLevel: 'empty' }), false]
   ];
   const available = await page.evaluate(lots => lots.map(pantryLotAvailable), cases.map(([p]) => p));
@@ -248,4 +249,52 @@ test('Home Attention and Fridge display expired stock, and rendering Home, Shop 
   expect(result.attention).toContain('Chicken Breast');
   await expect(page.locator('#pantry-list').getByText('Chicken Breast', { exact: true })).toBeVisible();
   expect(result.after).toEqual(result.before);
+});
+
+
+for (const printedDateKind of ['use-by', undefined]) {
+  test(`expired staple ${printedDateKind || 'legacy use-by'} cannot satisfy shared reads, Cook or Shop`, async ({ page }) => {
+    const expired = lot('Soy Sauce', { id:'expired-soy',category:'Pantry',storage:'counter',staple:true,stockLevel:'full',quantity:1,...yesterday,...(printedDateKind ? {printedDateKind} : {}) });
+    const result = await page.evaluate(({expired,meal}) => {
+      AppState.pantry=[expired,{id:'carrot',name:'Carrot',category:'Vegetable',storage:'fridge',purchaseDate:todayISO(),quantity:200,unit:'g',staple:false}];
+      AppState.recipes=[meal];
+      AppState.groceryList=[{id:81,name:'Soy Sauce',category:'Pantry',quantity:1,unit:'bottle',checked:false}];
+      showTab('cook');
+      const shared=MealPrepFoodSafety;
+      return {signal:shared.pantryDateSignal(expired,todayISO()).kind, publicAvailable:shared.pantryLotAvailable(expired,todayISO()),
+        evaluated:shared.evaluatePantryLot(expired,todayISO()).available,appAvailable:pantryLotAvailable(expired),
+        missing:getCookableRecipes()[0].missingIngredients,inStock:isInPantry('Soy Sauce'),checked:groceryItemChecked(AppState.groceryList[0])};
+    },{expired,meal:recipe('soy-carrots','Soy carrots',['Carrot','Soy Sauce'])});
+    expect(result).toEqual({signal:'expired',publicAvailable:false,evaluated:false,appAvailable:false,missing:['Soy Sauce'],inStock:false,checked:false});
+    await expect(page.locator('#cook .cook-recipe-row')).toContainText('Missing 1');
+    await page.locator('.tab-nav [data-tab="grocery"]').click();
+    await expect(page.locator('#grocery-list .grocery-item')).toHaveAttribute('aria-pressed','false');
+    await expect(page.locator('#grocery-list .pantry-badge')).toHaveCount(0);
+  });
+  test(`a fresh purchase stays separate from an expired ${printedDateKind || 'legacy use-by'} staple and undo preserves the old lot`, async ({ page }) => {
+    const old=lot('Soy Sauce',{id:'expired-soy',category:'Pantry',storage:'counter',staple:true,stockLevel:'low',quantity:1,...yesterday,...(printedDateKind ? {printedDateKind} : {})});
+    const result=await page.evaluate(old=>{
+      AppState.pantry=[structuredClone(old)];
+      const receipt=stockPurchasedGroceryItem({name:'Soy Sauce',category:'Pantry',quantity:1,unit:'bottle'});
+      const after=structuredClone(AppState.pantry);
+      unstockPurchasedGroceryItem(receipt);
+      return {mode:receipt.mode,after,restored:AppState.pantry};
+    },old);
+    expect(result.mode).toBe('created');
+    expect(result.after).toHaveLength(2);
+    expect(result.after[0]).toEqual(old);
+    expect(result.after[1]).toMatchObject({name:'Soy Sauce',purchaseDate:'2026-11-25'});
+    expect(result.restored).toEqual([old]);
+  });
+}
+
+test('best-before remains advisory and shared public/evaluated staple level semantics agree', async ({ page }) => {
+  const result=await page.evaluate(()=>{
+    const shared=MealPrepFoodSafety;
+    return ['full','low','empty'].map(stockLevel=>{
+      const lot={name:'Soy Sauce',category:'Pantry',storage:'counter',staple:true,stockLevel,quantity:0,dateMode:'expiry',printedDateKind:'best-before',expiryDate:'2026-11-24'};
+      return {kind:shared.pantryDateSignal(lot,todayISO()).kind,available:shared.pantryLotAvailable(lot,todayISO()),evaluated:shared.evaluatePantryLot(lot,todayISO()).available};
+    });
+  });
+  expect(result).toEqual([{kind:'check',available:true,evaluated:true},{kind:'check',available:true,evaluated:true},{kind:'check',available:false,evaluated:false}]);
 });

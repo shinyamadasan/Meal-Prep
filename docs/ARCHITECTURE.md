@@ -16,19 +16,19 @@ re-rendered imperatively by `render*()` functions that read `AppState` and write
 ## Tabs and their render entry points
 Each tab is a `<section class="tab-content">`; `showTab(name)` toggles visibility.
 
-Nav order follows the meal-prep flow (D-076): Home · Plan · Shop · Prep · Fridge · Recipes · More.
-At phone width (≤768px, D-079) the primary row shows only the five meal-prep tabs plus "More" —
-Recipes is `display:none`-d there and reachable through a second, `data-tab`-less entry inside the
-More menu (`.tab-more-recipes-link`) instead, so the row never needs its own horizontal scroll.
-Desktop is unchanged.
+Primary navigation is Home · Cook · Kitchen · Shop (D-099), fixed at the bottom on phones.
+Cook exposes Instant Food, Quick Cook, Meal Prep Plan, Prep Session, Recipes and Flavors.
+Existing section IDs and domain actions remain the compatibility boundaries; Settings exposes
+secondary tools. Navigation and mode state live only in the DOM, not the persisted model.
 
 | Tab | Section id | Entry render fn |
 |---|---|---|
-| Home / Dashboard | `#dashboard` | `renderDashboard()` → `renderMealPrepFlowCard()` first; the "what to cook/eat" cards sit in the collapsed `#dash-ideas` |
+| Home / Dashboard | `#dashboard` | `renderDashboard()` → ready food, direct cooking choices and routine logging; secondary plan/favorites/ideas are disclosed on demand |
+| Cook | `#cook` | `renderCookHub()` → Instant Food / Quick Cook; existing plan, prep and library sections remain reachable through `#cook-navigation` |
 | Plan / Weekly Planner | `#planner` | `renderWeeklyPlanner()` (ends with `renderPlannedBatches()`); the "By day" scheduler is a collapsed `<details>`; `renderBatchPickerResults()` fills the "+ Add meals" picker modal |
 | Shop / Grocery | `#grocery` | `renderGroceryList()` → `renderNoPlanGrocery()` for the open `#no-plan-grocery` card |
 | Prep | `#prep` | `renderPrepTab()` |
-| Fridge (was "Inventory") | `#fridge` | `renderPantry()`, `renderCookedMeals()`, `renderPreparedFlavors()` (mirrors the Flavor Library's prepared-stock cards — D-075) |
+| Kitchen | `#fridge` | `renderPantry()`, `renderCookedMeals()`, `renderPreparedFlavors()`; Ready / Prepped / Ingredients views reuse canonical stock and existing actions |
 | Recipes (was "Cook") | `#recipes` | `renderRecipes()` |
 | Nutrition | `#nutrition` | `renderNutritionTab()` → `renderWeeklyNutritionTotals()`, `renderWeeklyNutritionChart()`, `renderDailyNutritionBreakdown()`, `filterRecipesByNutrition()` |
 | Price Book | `#ingredients` | `renderIngredientsTab()` |
@@ -40,7 +40,43 @@ Desktop is unchanged.
 - **Write:** `saveData()` → `saveToLocalStorage()` **always** + `saveToFirestore()` when signed-in & online.
   This dual-write is the offline-first core — see [DECISIONS.md](DECISIONS.md) D-003.
 - **Firestore write** uses `runTransaction` with an optimistic-concurrency `version` field; on
-  conflict it **union-merges by ID** so no device loses data (D-004).
+  conflict it **union-merges by ID** (D-004). Pantry uses a read-baseline three-way merge on
+  every transaction attempt, including unchanged root versions (TASK-109, D-095).
+- **Pantry concurrency:** `pantryCloudBaseline` holds the last confirmed rows and pantry deletion
+  bucket for the current account in memory only. `mergePantryCopies()` preserves additions and
+  reconciles edits relative to that read. Quantity, level/staple tracking, identity/classification,
+  dates, storage and thaw history form one coupled group; other record fields merge independently.
+  Competing changes in one group, or different duplicate records without a baseline after restart,
+  stop sync visibly and retain local/cloud copies. `updatedAt` never chooses between different
+  pantry content; the chosen stock/history source retains its timestamp (`historyAt` contract).
+  `mergePantryDeletions()` retains D-020 ordering and confirmed explicit marker clears; timestamp-only
+  restores survive identical older duplicates. Ambiguous restore races stop visibly.
+  `loadUserData()` preflights pantry before replacement; realtime uses the same policy and preserves
+  pending additions/deletions. Transaction completion replays edits made during its await and cannot
+  regress a newer accepted version. Cloud baselines, reads, writes and listeners are account-scoped.
+  Existing consumption canonicalization, deletion namespaces and `MASS_DELETE_GUARD` remain in force.
+  `pantryCacheBaseline` separately remembers this tab's actual device-cache reads/writes.
+  `reconcilePantryCache()` checks the latest cache after a cloud read and before any local overwrite;
+  it preserves independent cache/memory changes or visibly refuses competing edits. A `conflict`
+  load result preserves pending memory instead of loading the conflicting cache over it. Cache-only
+  reconciliation retains the newer timestamp for identical stock so authored restores are not aged
+  back to an older cached copy. `saveData()` captures deletions before local persistence even offline;
+  reconnect captures pending removals before cloud reconciliation. Existing tombstones therefore
+  survive browser restart without a new durable schema or a relaxed mass-delete guard.
+  Pantry acceptance covers every load outcome, not only an existing cloud document: the reader
+  reconciles cache/memory even on empty or failed reads, and `loadUserData()` performs a final gate
+  for loaded/empty/error/conflict and unavailable-SDK paths. Its fallback preserves accepted pantry
+  while other collections retain their existing fallback. A conflicting empty result cannot seed
+  cloud; a read error cannot enable writes. Compatible empty results persist through `saveData()`
+  before asynchronous initial seeding. The outer continuation checks the initiating account before
+  fallback/readiness changes, including switches during the later photo-loading await.
+  Tombstone buckets and ID baselines are dictionaries without prototypes; `ownTombstone()` ignores
+  inherited properties. Prototype-named string IDs retain ordinary save/delete/restore behavior,
+  including `__proto__`, with the same persisted JSON and collection namespaces.
+  The account's confirmed baseline also remembers its actual root version. A delayed older document
+  cannot replace that accepted state; a delayed empty reply cannot seed after another accepted read,
+  transaction or listener advanced during its await. Cached device versions are not cloud authority,
+  and a genuine empty read without such an intervening advance retains normal initial seeding.
 - **Read on load:** `loadFromLocalStorage()` first; `loadUserData()` pulls Firestore when signed in.
   Real-time `onSnapshot` listener applies remote changes live across devices/tabs.
 - **Always after loading recipes:** call `patchMissingNutrition(AppState.recipes)` — old saved
@@ -341,6 +377,68 @@ shared/readyFoodContract.js: index.html loads it as a classic script and the Wor
 record_ready_food. This keeps the app's existing leftovers/takeout values and freshness defaults
 canonical without adding a build step.
 
+### Shared food-safety rules (`shared/foodSafety.js`, TASK-091, D-090)
+The pure "safe to eat" rules live in one classic script exposed as the frozen
+`globalThis.MealPrepFoodSafety`: the data `INGREDIENT_DB`, `STOCK_CLASS_RULES`,
+`FRIDGE_SAFETY_LIMITS`, `COOKED_FRIDGE_LIMIT`, `FRIDGE_SAFETY_EXCLUSIONS`, `FRESHNESS_WARN_DAYS`
+and the functions `categoryShelfLife`, `stockIngredientEntry`, `stockFoodClass`, `stockCalendarDay`,
+`daysLeftFrom`, `pantryDaysLeft`, `pantryFridgeSafety`, `pantryDateSignal`, `pantryLotAvailable`,
+`isStaple`, `cookedShelfLife`, `cookedDateSignal`. `index.html` loads it before `app.js` (and `sw.js`
+`STATIC` caches it); the Worker imports it by side effect from `src/operations/inventory.js`.
+No shared function reads the clock: each takes `today` (`YYYY-MM-DD`, household calendar day) and
+throws on a missing or malformed one. Storage comes from the lot, else an optional
+`inferStorage(name, category)` hook. `app.js` keeps every old global name as a one-line wrapper
+that passes `todayISO()` and the app's own `inferStorage()` (INGREDIENT_DB → PANTRY_KNOWLEDGE →
+category), which always answers, so app verdicts are unchanged. Without a hook (the Worker) the
+default is INGREDIENT_DB's explicit storage, else none, and no storage makes
+`pantryDateSignal()` return `kind: 'unknown'`, `safety: 'unknown-storage'` (never usable).
+`tests/fixtures/food-safety-parity.json` holds the pre-move verdicts; the browser spec
+(`tests/food-safety-parity.spec.js`) and the Worker test (`test/food-safety-parity.node.js`) must
+both reproduce them. The ready-food suggestion filter in `getReadyFoodSuggestions()` stays in
+`app.js` (an inline predicate over `AppState`); its freshness part is the shared
+`daysLeftFrom()` + `cookedShelfLife()`.
+
+D-096 / TASK-110 adds the existing bridge name engine to this same frozen shared export.
+`nameWordRule`, `unrecognizedSafetyRule`, `unrecognizedSafetyFood`, `normalizeNameForMatch`,
+`nameMatchVariants`, `isUnreadableName` and `DB_DERIVED_RULES` retain the bridge's accepted
+vocabulary and contextual clears; `nameSafety.js` exports their ESM facade. The common occurrence
+scan keeps ground evidence even when a stricter class wins. Existing broad ground/minced
+descriptors supply evidence only alongside an accepted raw rule, preserving minced vegetables.
+Unknown ground pantry names use the
+shortest accepted clock before the dry-goods shortcut, preserving every original stricter result.
+Non-ground defaults and cooked ready food remain unchanged. Ingredient-derived rules initialize
+after `INGREDIENT_DB` using the original `pantryRegistrationFridgeSafety`, avoiding recursion.
+`pantryRegistrationGuardAvailable` reuses the private signal/availability algorithm with that
+original default rule solely for bridge write eligibility. These registration guard APIs never
+supply edible/read recommendations; public reads use `pantryFridgeSafety`, `pantryDateSignal`
+and `pantryLotAvailable`. `noFridgeLimit`, `stricterNameClock` and `pastStricterLimit` preserve
+prior move/printed-date/edit refusals while allowing the same earlier-date corrections.
+`tests/fixtures/food-safety-parity-ground.json` supplies independent literal expectations to the
+browser ground spec and bridge ground-safety test. Existing parity fixtures remain unchanged.
+
+D-097 / TASK-111 removes repeated pure work without changing those results. `evaluatePantryLot`
+returns signal, availability and governing fridge result together. `withPantryEvaluation` shares
+bounded primitive date/name/ingredient calculations only through a synchronous read or batch fold;
+`finally` releases the scope. It retains no lot verdict across mutations, undo, requests or days.
+MCP static definitions and supported JSON schema conversion occur at module startup; servers,
+callbacks, environment/dependencies and authorization context remain fresh for every request.
+`householdDay.js` reuses bounded exact-zone Intl formatter instances, never dates or offsets.
+Complete-result differential oracles and independent review protect the original public APIs and
+distinct registration/write guards. Edge CPU capacity is a separate release gate.
+
+### Chat write requests (`src/operations/requests.js`, TASK-093, PROP-041 P1-3)
+Every MCP write tool requires a caller-generated `requestId` and runs through one adapter in
+`src/mcp.js` (`requestWriteTool()`): auth → `requestId` shape → read
+`users/{uid}/mcpRequests/{requestId}` (present: same tool + `argsHash` returns the stored result
+with `replayed: true`, otherwise `request_id_reused`; zero writes either way) → read the user
+document → `expectedRevision` → the canonical operation → ONE `documents:commit`
+(`firestore.js` `commitRequestWrite()`) holding the guarded user-document update and the
+create-only request record. Both apply or neither. A commit that loses to the same `requestId` is
+read back and answered as a replay. `expireAt` limits undo to30 days logically; this Spark release
+does not enable automatic TTL cleanup. Request IDs/results and `before` snapshots remain stored
+for replay protection; see `docs/DATA_MODEL.md` Firestore layout and the release retention limits.
+REST routes keep `patchUserDocument()` and take no `requestId`.
+
 ## Safety / cross-cutting
 - All user strings pass `escapeHtml()` before `innerHTML`.
 - Global error handler: `window.addEventListener('error', …)` shows a dismissable banner.
@@ -357,3 +455,13 @@ flowchart LR
   FS --- Photos[(photos subcollection)]
   State -->|read| UI
 ```
+
+## TASK-113 — held Durable Object compute integration
+
+The bridge public default entry forwards each unchanged request to BRIDGE_COMPUTE, using the
+internal single-account object name and retry.maxRetries0. BridgeCompute runs fetchBridgeRequest
+with a fresh execution adapter per request. Existing OAuth KV and Firestore adapters remain
+canonical; the object does not store inventory or authorization. Transport failures return503
+without retry/fallback. The class uses SQLite-backed exports declaration on Cloudflare Free.
+See D-098 for rollback and release gates. The static app has no dependency on this binding and
+its final-build-day release can proceed independently of MCP readiness.

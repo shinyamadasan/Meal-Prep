@@ -394,7 +394,7 @@ test('Home renders the attention card with per-row Keep / Remove and a bulk acti
   await expect(card).toContainText('Old Broccoli');
   await expect(card).toContainText('Use soon');
   await expect(card).toContainText('Soon Tofu');
-  await expect(card.locator('.dash-keep-btn')).toHaveCount(1);
+  await expect(card.locator('.dash-keep-btn')).toHaveCount(0);
   await expect(card.locator('.dash-remove-btn')).toHaveCount(1);
   await expect(card.locator('.dash-remove-all-btn')).toContainText('Remove expired (1)');
 
@@ -520,7 +520,7 @@ test('Keep quiets an expired item for the day without touching its dates', async
     AppState.deletions = {};
     AppState.pantry = [
       { id: 'p_keep', name: 'Old Broccoli', category: 'Vegetable', purchaseDate: day(9), shelfLifeDays: 5,
-        dateMode: 'expiry', expiryDate: day(4), storage: 'fridge' }
+        dateMode: 'expiry', printedDateKind: 'best-before', expiryDate: day(4), storage: 'fridge' }
     ];
     AppState.cookedMeals = [];
     const beforeDate = AppState.pantry[0].purchaseDate;
@@ -537,7 +537,7 @@ test('Keep quiets an expired item for the day without touching its dates', async
       shelfUnchanged: p.shelfLifeDays === beforeShelf,
       daysLeftUnchanged: pantryDaysLeft(p) === beforeDaysLeft,
       stillExpiredOnCard: pantryDaysLeft(p) < 0,
-      attentionExpired: collectAttentionItems().expired.length,
+      attentionExpired: collectAttentionItems().check.length,
       bulkCandidates: getExpiredPantryItems().length,
       bannerExpired: getFreshnessAlerts().expired,
       keptOn: p.keptOn,
@@ -564,12 +564,12 @@ test('Keep is a one-day acknowledgement — the item is actionable again tomorro
     const day = eval(dayFnSrc);
     AppState.deletions = {};
     AppState.pantry = [
-      { id: 'p_keep', name: 'Old Broccoli', category: 'Vegetable', dateMode: 'expiry', expiryDate: day(4), storage: 'fridge' }
+      { id: 'p_keep', name: 'Old Broccoli', category: 'Vegetable', dateMode: 'expiry', printedDateKind: 'best-before', expiryDate: day(4), storage: 'fridge' }
     ];
     AppState.cookedMeals = normalizeCookedMeals([
-      { id: 'cm_keep', name: 'Old Adobo', cookedDate: day(9), storage: 'fridge', fridgeLife: 4, freezerLife: 60 }
+      { id: 'cm_keep', name: 'Old Adobo', cookedDate: day(9), storage: 'freezer', fridgeLife: 4, freezerLife: 1 }
     ]);
-    const beforeKeep = collectAttentionItems().expired.map((e) => e.id).sort();
+    const beforeKeep = collectAttentionItems().check.map((e) => e.id).sort();
 
     keepAttentionItem('pantry', 'p_keep');
     keepAttentionItem('cooked', 'cm_keep');
@@ -580,7 +580,7 @@ test('Keep is a one-day acknowledgement — the item is actionable again tomorro
       keptOnPantry: AppState.pantry[0].keptOn,
       keptOnCooked: AppState.cookedMeals[0].keptOn,
       // All three suppression surfaces, on the day of the tap.
-      attention: collectAttentionItems().expired.length,
+      attention: collectAttentionItems().check.length,
       bulkCandidates: getExpiredPantryItems().length,
       bannerExpired: getFreshnessAlerts().expired,
       // The underlying truth is untouched.
@@ -614,7 +614,7 @@ test('Keep is a one-day acknowledgement — the item is actionable again tomorro
     today: todayISO(),
     keptOnPantry: AppState.pantry[0].keptOn,
     keptOnCooked: AppState.cookedMeals[0].keptOn,
-    attention: collectAttentionItems().expired.map((e) => e.id).sort(),
+    attention: collectAttentionItems().check.map((e) => e.id).sort(),
     bulkCandidates: getExpiredPantryItems().map((x) => String(x.id)),
     bannerExpired: getFreshnessAlerts().expired,
     stillExpired: pantryDaysLeft(AppState.pantry[0]) < 0,
@@ -631,8 +631,8 @@ test('Keep is a one-day acknowledgement — the item is actionable again tomorro
 
   // Suppression has lapsed on all three surfaces.
   expect(dayN1.attention).toEqual(['cm_keep', 'p_keep']);
-  expect(dayN1.bulkCandidates).toEqual(['p_keep']);
-  expect(dayN1.bannerExpired).toBe(2);
+  expect(dayN1.bulkCandidates).toEqual([]);
+  expect(dayN1.bannerExpired).toBe(0);
 
   // And Home offers the actions again.
   await page.evaluate(() => { showTab('dashboard'); renderDashboard(); openAttentionView(); });
@@ -640,7 +640,7 @@ test('Keep is a one-day acknowledgement — the item is actionable again tomorro
   await expect(card).toContainText('Old Broccoli');
   await expect(card).toContainText('Old Adobo');
   await expect(card.locator('.dash-remove-btn')).toHaveCount(2);
-  await expect(card.locator('.dash-remove-all-btn')).toContainText('Remove expired (2)');
+  await expect(card.locator('.dash-remove-all-btn')).toHaveCount(0);
 });
 
 test('Keep can be tapped again the next day, and re-suppresses for that day only', async ({ page }) => {
@@ -653,13 +653,13 @@ test('Keep can be tapped again the next day, and re-suppresses for that day only
     AppState.pantry = [
       // keptOn already carries YESTERDAY's date — the state a kept item is in
       // when the user opens the app the following morning.
-      { id: 'p_again', name: 'Old Broccoli', category: 'Vegetable', dateMode: 'expiry', expiryDate: day(4),
+      { id: 'p_again', name: 'Old Broccoli', category: 'Vegetable', dateMode: 'expiry', printedDateKind: 'best-before', expiryDate: day(4),
         storage: 'fridge', keptOn: day(1) }
     ];
     return {
       yesterday: day(1),
       today: todayISO(),
-      actionableOnOpen: collectAttentionItems().expired.map((e) => e.id)
+      actionableOnOpen: collectAttentionItems().check.map((e) => e.id)
     };
   }, LOCAL_DAY_FN);
 
@@ -673,7 +673,7 @@ test('Keep can be tapped again the next day, and re-suppresses for that day only
   const after = await page.evaluate(() => ({
     keptOn: AppState.pantry[0].keptOn,
     today: todayISO(),
-    attention: collectAttentionItems().expired.length,
+    attention: collectAttentionItems().check.length,
     bulkCandidates: getExpiredPantryItems().length,
     persistedKeptOn: JSON.parse(localStorage.getItem('mealPrepAppData')).pantry[0].keptOn
   }));
@@ -791,7 +791,7 @@ test('export and the Firestore payload carry the new fields without new collecti
       { id: 900100, name: 'Chicken Breast', category: 'Protein', quantity: 500, unit: 'g', checked: false }
     ];
     toggleGroceryItem(900100);
-    keepAttentionItem('pantry', AppState.pantry[0].id);
+    AppState.pantry[0].keptOn = todayISO(); // Legacy metadata must still round-trip without authorizing safety dismissal.
 
     const payload = buildFirestorePayload();
     const known = [
@@ -959,7 +959,8 @@ test('the whole grocery → attention → cleanup loop runs with no console erro
   await page.waitForTimeout(200);
 
   await page.evaluate(() => { showTab('dashboard'); renderDashboard(); openAttentionView(); });
-  await page.locator('.dash-card--warn .dash-keep-btn').first().click();
+  await expect(page.locator('.dash-card--warn .dash-keep-btn')).toHaveCount(0);
+  await page.evaluate(() => keepAttentionItem('pantry', 'p_e1'));
   await page.waitForTimeout(300);
 
   const state = await page.evaluate(() => ({
@@ -968,6 +969,6 @@ test('the whole grocery → attention → cleanup loop runs with no console erro
   }));
 
   expect(state.pantryCount).toBe(2);       // the purchase landed
-  expect(state.attentionExpired).toBe(0);  // and Keep quieted the expired one
+  expect(state.attentionExpired).toBe(1);  // and Keep quieted the expired one
   expect(errors).toEqual([]);
 });

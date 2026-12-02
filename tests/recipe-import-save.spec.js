@@ -45,7 +45,7 @@ const cleanEnvelope = {
 
 test('clean URL import saves a canonical recipe with provenance and no transient draft fields', async ({ page }) => {
   await loadLocalApp(page, cleanEnvelope);
-  await page.locator('.tab-btn[data-tab="recipes"]').click();
+  await page.evaluate(() => showTab('recipes'));
   const startingRecipeCount = await page.evaluate(() => AppState.recipes.length);
 
   await page.getByRole('button', { name: /Import Recipe/ }).click();
@@ -96,7 +96,7 @@ test('review save requires corrected servings and ingredients before persisting'
     },
     warnings: []
   });
-  await page.locator('.tab-btn[data-tab="recipes"]').click();
+  await page.evaluate(() => showTab('recipes'));
   const startingRecipeCount = await page.evaluate(() => AppState.recipes.length);
   await page.getByRole('button', { name: /Import Recipe/ }).click();
   await page.locator('#recipe-import-url').fill('https://example.com/simple-soup/');
@@ -146,7 +146,7 @@ test('duplicate source URL warns before save and import-anyway persists only aft
   });
   const startingRecipeCount = await page.evaluate(() => AppState.recipes.length);
 
-  await page.locator('.tab-btn[data-tab="recipes"]').click();
+  await page.evaluate(() => showTab('recipes'));
   await page.getByRole('button', { name: /Import Recipe/ }).click();
   await page.locator('#recipe-import-url').fill('https://panlasangpinoy.com/paksiw-na-baboy/');
   await page.locator('#recipe-import-url-btn').click();
@@ -163,7 +163,7 @@ test('duplicate source URL warns before save and import-anyway persists only aft
 
 test('normal editing an imported recipe preserves provenance while manual recipes stay untagged', async ({ page }) => {
   await loadLocalApp(page, cleanEnvelope);
-  await page.locator('.tab-btn[data-tab="recipes"]').click();
+  await page.evaluate(() => showTab('recipes'));
   await page.getByRole('button', { name: /Import Recipe/ }).click();
   await page.locator('#recipe-import-url').fill('https://panlasangpinoy.com/paksiw-na-baboy/');
   await page.locator('#recipe-import-url-btn').click();

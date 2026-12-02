@@ -76,7 +76,11 @@ function recordRecentRecipe(recipeId) {
 }
 
 // ── Freshness tracking (pantry expiry + cooked-meal shelf life) ───────────────
-var FRESHNESS_WARN_DAYS = 2; // warn when this many days or fewer remain
+// The food-safety rules live in shared/foodSafety.js (TASK-091, D-090), loaded before this
+// file and shared with the conversational Worker. The names below are thin wrappers that
+// pass the household day (todayISO()) and this app's inferStorage(), so every call site
+// and every verdict is exactly what it was before the move.
+var FRESHNESS_WARN_DAYS = MealPrepFoodSafety.FRESHNESS_WARN_DAYS; // warn when this many days or fewer remain
 
 function todayISO() {
   var d = new Date();
@@ -88,15 +92,7 @@ function todayISO() {
 // Rough default shelf life (days) by ingredient category — last-resort fallback only.
 // Per-ingredient values in INGREDIENT_DB always take priority via ingredientShelfLife().
 function categoryShelfLife(category) {
-  switch ((category || '').toLowerCase()) {
-    case 'protein': return 3;
-    case 'vegetable': return 7;
-    case 'fruit': return 5;
-    case 'dairy': return 7;
-    case 'grain': return 180;
-    case 'pantry': return 365;
-    default: return 7;
-  }
+  return MealPrepFoodSafety.categoryShelfLife(category);
 }
 
 // Returns the per-ingredient shelf life from INGREDIENT_DB, or falls back to
@@ -153,109 +149,30 @@ function inferStorage(name, category) {
 
 // Whole days remaining until (startDate + shelfLifeDays). Negative = expired.
 function daysLeftFrom(startDateStr, shelfLifeDays) {
-  if (!startDateStr || shelfLifeDays == null || isNaN(shelfLifeDays)) return null;
-  var start = new Date(startDateStr + 'T00:00:00');
-  if (isNaN(start.getTime())) return null;
-  var expiry = start.getTime() + Number(shelfLifeDays) * 86400000;
-  var today = new Date(todayISO() + 'T00:00:00').getTime();
-  return Math.round((expiry - today) / 86400000);
+  return MealPrepFoodSafety.daysLeftFrom(startDateStr, shelfLifeDays, todayISO());
 }
 
-// Days left for a pantry item. Two modes: by printed expiry date (dateMode
-// 'expiry' — for canned/packaged staples), or bought date + shelf life.
+// Days left for a pantry item: printed expiry date (dateMode 'expiry') or bought date + shelf life.
 function pantryDaysLeft(p) {
-  if (p.dateMode === 'expiry') return daysLeftFrom(p.expiryDate, 0);
-  var shelf = (p.shelfLifeDays != null) ? p.shelfLifeDays : categoryShelfLife(p.category);
-  return daysLeftFrom(p.purchaseDate, shelf);
+  return MealPrepFoodSafety.pantryDaysLeft(p, todayISO());
 }
 
-// FDA Refrigerator & Freezer Storage Chart (40°F / 4°C): https://www.fda.gov/media/74435/download
-// First matching rule wins. Use the conservative end for whole cuts and opened deli meats.
-const FRIDGE_SAFETY_LIMITS = [
-  { safetyClass: 'cooked-leftover', days: 4, match: /\b(?:cooked|leftovers?|adobo|curry|stews?(?![ -]+meat)|soups?)\b/i },
-  { safetyClass: 'cured-processed', days: 7, match: /\b(?:bacon|smoked links?|hot[ -]?dogs?)\b/i },
-  { safetyClass: 'cured-processed', days: 3, match: /\b(?:ham|luncheon(?: meat)?|lunch meat|deli meat|spam)\b/i },
-  { safetyClass: 'raw-sausage', days: 2, match: /\b(?:sausages?|longganisa|longanisa|chorizo)\b/i, exclude: /\bsmoked\b/i },
-  { safetyClass: 'ground', days: 2, match: /\b(?:ground|minced|giniling|hamburgers?|stew[ -]+meats?)\b/i },
-  { safetyClass: 'variety', days: 2, match: /\b(?:liver|kidney|heart|tongue|giblet|tripe|atay|isaw)s?\b/i },
-  { safetyClass: 'poultry', days: 2, match: /\b(?:chicken|turkey|duck|manok)s?\b/i },
-  { safetyClass: 'seafood', days: 2, match: /\b(?:fish|bangus|tilapia|salmon|tuna|galunggong|shrimp|prawn|hipon|squid|pusit|crab|mussel|clam|scallop|oyster|isda)s?\b/i },
-  { safetyClass: 'whole-cut', days: 3, match: /\b(?:beef|pork|lamb|veal|goat|steak|chop|roast|rib|brisket|sirloin|liempo|kasim)s?\b/i }
-];
-const COOKED_FRIDGE_LIMIT = FRIDGE_SAFETY_LIMITS[0].days;
-const FRIDGE_SAFETY_EXCLUSIONS = /\b(?:eggs?|itlog|tofu|tokwa|tempeh|beans?|lentils?|canned|tinned|dried|powder)\b/i;
+// Food-specific fridge limits (FDA chart, D-089): FRIDGE_SAFETY_LIMITS in shared/foodSafety.js.
+const FRIDGE_SAFETY_LIMITS = MealPrepFoodSafety.FRIDGE_SAFETY_LIMITS;
+const COOKED_FRIDGE_LIMIT = MealPrepFoodSafety.COOKED_FRIDGE_LIMIT;
+const FRIDGE_SAFETY_EXCLUSIONS = MealPrepFoodSafety.FRIDGE_SAFETY_EXCLUSIONS;
 const THAWED_FOOD_DATE_HELP = 'Frozen until recently? Set its bought date to the day it went in the fridge.';
 
 function pantryFridgeSafety(p) {
-  // Fridge limits only: frozen food is quality-only, and counter food is shelf-stable
-  // (canned luncheon meat, instant soup). Condiments and dry goods never take this path.
-  if ((p.storage || inferStorage(p.name, p.category)) !== 'fridge') return null;
-  if (stockFoodClass(p) !== 'perishable') return null;
-  var name = (p.name || '').trim().toLowerCase();
-  if (FRIDGE_SAFETY_EXCLUSIONS.test(name)) return null;
-  var entry = stockIngredientEntry(name);
-  var names = [name, entry?.name || '', ...(entry?.aliases || [])];
-  if (names.some(value => FRIDGE_SAFETY_EXCLUSIONS.test(value))) return null;
-  var category = (p.category || entry?.category || '').toLowerCase();
-  // The lot's wording takes precedence over broad aliases (e.g. Hotdog lists "sausage").
-  var rule;
-  for (var value of names) {
-    rule = FRIDGE_SAFETY_LIMITS.find(candidate =>
-      (category === 'protein' || (candidate.safetyClass === 'cooked-leftover' &&
-        !['vegetable', 'fruit', 'dairy', 'pantry', 'grain'].includes(category))) &&
-      candidate.match.test(value) && !candidate.exclude?.test(name));
-    if (rule) break;
-  }
-  if (!rule) return null;
-  var limitDays = Math.min(rule.days, entry?.fridgeDays ?? rule.days);
-  var boughtDay = /^\d{4}-\d{2}-\d{2}$/.test(p.purchaseDate) ? stockCalendarDay(p.purchaseDate) : null;
-  var daysLeft = boughtDay == null ? null : boughtDay + limitDays - stockCalendarDay(todayISO());
-  return { daysLeft, limitDays, safetyClass: rule.safetyClass };
+  return MealPrepFoodSafety.pantryFridgeSafety(p, todayISO(), inferStorage);
 }
 
 function pantryDateSignal(p) {
-  var printed = p.dateMode === 'expiry';
-  var bestBefore = printed && p.printedDateKind === 'best-before';
-  var daysLeft = pantryDaysLeft(p);
-  // A malformed printed date must never authorize a deletion.
-  if (printed && (!/^\d{4}-\d{2}-\d{2}$/.test(p.expiryDate) || stockCalendarDay(p.expiryDate) == null)) {
-    daysLeft = null;
-  }
-  var fridge = pantryFridgeSafety(p);
-  if (fridge && (fridge.daysLeft == null || fridge.daysLeft < 0)) {
-    var safety = fridge.daysLeft == null ? 'unknown-date' : 'past-limit';
-    if (printed && daysLeft < 0) daysLeft = Math.min(daysLeft, fridge.daysLeft ?? Infinity);
-    else daysLeft = fridge.daysLeft;
-    return { kind: 'expired', daysLeft, printed, bestBefore, safety,
-      limitDays: fridge.limitDays, safetyClass: fridge.safetyClass };
-  }
-  var kind = null;
-  if (daysLeft != null) {
-    if (daysLeft < 0) {
-      if (printed) kind = bestBefore ? 'check' : 'expired';
-      // Safety checks are for refrigerated perishables; counter produce past an
-      // estimate (onions, bananas) is a quality note on the Fridge card only.
-      else if (stockFoodClass(p) === 'perishable' &&
-               (p.storage || inferStorage(p.name, p.category)) !== 'counter') kind = 'check';
-    } else if (daysLeft <= FRESHNESS_WARN_DAYS) kind = 'use-soon';
-  }
-  var signal = { kind: kind, daysLeft: daysLeft, printed: printed, bestBefore: bestBefore };
-  if (fridge) {
-    signal.limitDays = fridge.limitDays;
-    signal.safetyClass = fridge.safetyClass;
-  }
-  return signal;
+  return MealPrepFoodSafety.pantryDateSignal(p, todayISO(), inferStorage);
 }
 
 function pantryLotAvailable(p) {
-  if (p.stockLevel === 'empty') return false;
-  var signal = pantryDateSignal(p);
-  if (signal.safety) return false;
-  // A printed use-by can end the window sooner for the same fridge safety lot.
-  if (signal.kind === 'expired' && signal.safetyClass) return false;
-  if (isStaple(p)) return true;
-  if (Number.isFinite(p.quantity) && p.quantity <= 0) return false;
-  return signal.kind !== 'expired';
+  return MealPrepFoodSafety.pantryLotAvailable(p, todayISO(), inferStorage);
 }
 
 // The calendar date pantryDaysLeft() is actually counting down to, and whether
@@ -282,16 +199,7 @@ function pantryExpiryInfo(p) {
 
 // Stock health (D-087). The first matching rule wins. Food class is separate
 // from the pantry staple flag, which controls how the app tracks quantity.
-const STOCK_CLASS_RULES = {
-  order: ['cooked-meal', 'frozen', 'fresh-herb', 'condiment', 'dry-goods', 'perishable', 'pantry-staple'],
-  herbs: /\b(?:herbs?|basil|parsley|cilantro|coriander leaf|mint|dill|chives|oregano|thyme|rosemary|sage|tarragon)\b/,
-  dried: /\b(?:dry|dried|ground|powder(?:ed)?|flakes?)\b/,
-  fresh: /\bfresh\b/,
-  condiment: /\b(?:sauces?|oils?|vinegars?|spices?|seasonings?|pastes?|dressings?|condiments?|ketchup|catsup|mayonnaise|mayo|mustard|pesto|salsa|salt|peppercorns?|(?:black|white) pepper|paprika|cumin|turmeric|cinnamon|nutmeg|cardamom|allspice|annatto|masala|bay leaves|garlic powder|onion powder|chili flakes|chili powder|curry powder|gochujang|bagoong|miso|tahini|vanilla extract)\b|^cloves?$/,
-  dryGoods: /\b(?:canned|tinned|rice|pasta|flours?|oats|oatmeal|quinoa|couscous|lentils|cornstarch)\b/,
-  rawCategories: ['protein', 'vegetable', 'fruit', 'dairy'],
-  shelfCategories: ['pantry', 'grain']
-};
+const STOCK_CLASS_RULES = MealPrepFoodSafety.STOCK_CLASS_RULES;
 
 const STOCK_REVIEW_POLICY = {
   perishable: { label: 'Perishable', reviewAfterDays: 7, safetyNote: 'Based on the shelf-life estimate.' },
@@ -312,45 +220,16 @@ const STOCK_REVIEW_POLICY = {
 };
 
 function stockIngredientEntry(name) {
-  return INGREDIENT_DB.find(i => i.name.toLowerCase() === name) ||
-    INGREDIENT_DB.find(i => (i.aliases || []).some(alias => alias.toLowerCase() === name));
+  return MealPrepFoodSafety.stockIngredientEntry(name);
 }
 
 function stockFoodClass(record) {
-  const rules = STOCK_CLASS_RULES;
-  const name = (record.name || '').trim().toLowerCase();
-  const entry = stockIngredientEntry(name);
-  const dbName = (entry?.name || '').toLowerCase();
-  const category = (record.category || entry?.category || '').toLowerCase();
-  const herb = rules.herbs.test(name) || rules.herbs.test(dbName);
-  const freshHerb = herb && !rules.dried.test(name) &&
-    (rules.fresh.test(name) || record.storage === 'fridge' || category === 'vegetable');
-  const matches = {
-    'cooked-meal': 'cookedDate' in record || 'portionsRemaining' in record || 'fridgeLife' in record,
-    frozen: record.storage === 'freezer',
-    'fresh-herb': freshHerb,
-    condiment: rules.condiment.test(name.replace(/\bin oil\b/g, '')) || rules.condiment.test(dbName) || herb,
-    'dry-goods': rules.dryGoods.test(name) || rules.dryGoods.test(dbName),
-    perishable: rules.rawCategories.includes(category) ||
-      (!rules.shelfCategories.includes(category) && record.storage !== 'counter' && record.staple !== true),
-    'pantry-staple': true
-  };
-  const match = rules.order.find(key => matches[key]);
-  if (match === 'fresh-herb') return 'perishable';
-  if (match === 'dry-goods') return 'pantry-staple';
-  return match;
+  return MealPrepFoodSafety.stockFoodClass(record);
 }
 
-// Compare calendar days without daylight-saving rounding. Stored timestamps
-// use the same local calendar as todayISO(); date-only values keep their day.
+// Calendar day number for a date-only value or a local timestamp (no DST rounding).
 function stockCalendarDay(value) {
-  if (typeof value !== 'string' || !value) return null;
-  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return null;
-  if (dateOnly && date.toISOString().slice(0, 10) !== value) return null;
-  const dayMs = 86400000;
-  return (dateOnly ? date.getTime() : Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())) / dayMs;
+  return MealPrepFoodSafety.stockCalendarDay(value);
 }
 
 function stockUnitKey(value) {
@@ -729,6 +608,7 @@ function ensureStarterRecipes() {
 
 function saveToLocalStorage() {
   try {
+    reconcilePantryCache(); // another tab may have saved since this tab last read the cache
     const dataToSave = {
       recipes: AppState.recipes,
       weeklyPlan: AppState.weeklyPlan,
@@ -756,13 +636,14 @@ function saveToLocalStorage() {
       lastSaved: new Date().toISOString()
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToSave));
+    rememberPantryCache(dataToSave);
     AppState.localSavedAt = dataToSave.lastSaved;
     markInitialized(); // a save means we're past first run — never auto-seed samples again
     console.log('Data saved to local storage');
     return true;
   } catch (error) {
     console.error('Error saving to local storage:', error);
-    showErrorMessage('Failed to save data. Please check your browser storage settings.');
+    showErrorMessage(error.pantrySyncConflict ? error.message : 'Failed to save data. Please check your browser storage settings.');
     return false;
   }
 }
@@ -772,6 +653,7 @@ function loadFromLocalStorage() {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       const data = JSON.parse(saved);
+      rememberPantryCache(data);
       AppState.recipes = data.recipes || [];
       patchMissingNutrition(AppState.recipes); // R2: do NOT re-seed samples over a saved (possibly empty) record
       AppState.weeklyPlan = data.weeklyPlan || {
@@ -4446,21 +4328,18 @@ function cancelCopyDay() {
 
 // Tab management
 function showTab(tabId) {
+  window.scrollTo(0, 0);
+  var cookFamily = ['cook', 'planner', 'prep', 'recipes', 'flavors'].includes(tabId);
+  document.getElementById('cook-navigation').classList.toggle('hidden', !cookFamily);
   // Update tab buttons
   document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tab === tabId);
+    btn.classList.toggle('active', btn.dataset.tab === tabId || (btn.closest('.tab-nav') && btn.dataset.tab === 'cook' && cookFamily));
   });
 
   // Reflect "More" section state + close its menu after navigating
   const moreBtn = document.querySelector('.tab-more-btn');
   const moreMenu = document.querySelector('.tab-more-menu');
-  // Recipes only counts as "inside More" at the same max-width:768px breakpoint
-  // where style.css hides the primary Recipes tab — at that width the primary
-  // button still gets .active (line above, by data-tab), but it's invisible, so
-  // nothing shows a current-tab indicator unless More claims it here too. On
-  // desktop the primary Recipes tab stays visible and already carries .active.
-  const recipesInMore = tabId === 'recipes' && window.matchMedia('(max-width: 768px)').matches;
-  if (moreBtn) moreBtn.classList.toggle('active', tabId === 'ingredients' || tabId === 'hacks' || tabId === 'flavors' || recipesInMore);
+  if (moreBtn) moreBtn.classList.toggle('active', ['nutrition', 'ingredients', 'hacks'].includes(tabId));
   if (moreMenu) {
     moreMenu.classList.add('hidden');
     if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
@@ -4472,7 +4351,9 @@ function showTab(tabId) {
   });
   
   // Special handling for different tabs
-  if (tabId === 'dashboard') {
+  if (tabId === 'cook') {
+    renderCookHub();
+  } else if (tabId === 'dashboard') {
     renderDashboard();
   } else if (tabId === 'planner') {
     updateWeeklyStats();
@@ -4499,8 +4380,90 @@ function showTab(tabId) {
   } else if (tabId === 'ingredients') {
     renderIngredientsTab();
   } else if (tabId === 'recipes') {
+    renderRecipes();
     renderGettingStarted();
   }
+}
+
+// Navigation is view state only; the existing collection renderers own all stock/actions.
+function renderCookChoices(mode) {
+  return '<div class="cook-choices" aria-label="How do you want to eat?">' +
+    '<button class="cook-choice" aria-pressed="' + String(mode === 'instant') + '" onclick="openCookMode(\'instant\')"><strong>Instant Food</strong><span>No cook · assemble &amp; eat</span></button>' +
+    '<button class="cook-choice" aria-pressed="' + String(mode === 'quick') + '" onclick="openCookMode(\'quick\')"><strong>Quick Cook</strong><span>Under 30 min total</span></button>' +
+    '<button class="cook-choice" onclick="showTab(\'planner\')"><strong>Meal Prep</strong><span>Plan · shop · prep</span></button></div>';
+}
+
+function openCookMode(mode) {
+  showTab('cook');
+  renderCookHub(mode);
+}
+
+function renderCookHub(mode) {
+  mode = mode === 'instant' ? 'instant' : 'quick';
+  var el = document.getElementById('cook');
+  el.dataset.cookMode = mode;
+  var filtered = (AppState.recipes || []).filter(function(recipe) {
+    if (mode === 'instant') return normalizeEffort(recipe.effort) === 'assembly' || recipeHasEquipment(recipe, ['no-cook']);
+    if (mode === 'quick') return recipeTotalMinutes(recipe) > 0 && recipeTotalMinutes(recipe) < 30;
+    return false;
+  });
+  var cookable = getCookableRecipes();
+  var availability = new Map(cookable.map(function(pick) { return [String(pick.recipe.id), pick]; }));
+  var rank = new Map(cookable.map(function(pick, index) { return [String(pick.recipe.id), index]; }));
+  filtered.sort(function(a, b) {
+    return (rank.get(String(a.id)) ?? cookable.length) - (rank.get(String(b.id)) ?? cookable.length);
+  });
+  var rows = filtered.map(function(recipe) {
+    var pick = availability.get(String(recipe.id));
+    var notes = [];
+    if (pick) {
+      if (pick.missing) notes.push('Missing ' + pick.missing + ' ingredient(s)');
+      if ((pick.needsCheck || []).length) notes.push(cookCheckNote(pick.needsCheck));
+      if ((pick.swaps || []).length) notes.push('Swap: ' + pick.swaps.map(function(swap) { return 'use ' + swap.use + ' for ' + swap.need; }).join('; '));
+    }
+    var note = notes.length ? notes.join(' · ') : pick ? 'Ingredients on hand' : 'Check ingredients';
+    var id = escJAttr(String(recipe.id));
+    return '<div class="cook-recipe-row"><button class="cook-recipe-details" onclick="openRecipeDetailsModal(\'' + id + '\')"><strong>' + escapeHtml(recipe.name) + '</strong><span>' + recipeTotalMinutes(recipe) + ' min total · ' + escapeHtml(note) + '</span></button>' +
+      '<button class="btn btn--secondary btn--sm" onclick="markRecipeCooked(\'' + id + '\', this)">Cooked → Kitchen</button></div>';
+  }).join('');
+  var title = mode === 'instant' ? 'Instant Food' : mode === 'quick' ? 'Quick Cook' : 'Cook';
+  el.innerHTML = '<div class="section-header"><h2>' + title + '</h2></div>' + renderCookChoices(mode) +
+    (mode === 'instant' ? renderReadyFoodCard() + '<p>No-cook recipes may use already cooked components. Check ingredients before assembling.</p>' : '') +
+    '<label class="cook-search-label" for="cook-search">Search recipes</label><input id="cook-search" class="form-control" type="search" placeholder="Search these recipes…" oninput="filterCookResults(this.value)"><div class="cook-recipe-list">' + (rows || '<p>No matching recipes yet. Add one in Recipes.</p>') + '</div>';
+}
+
+function refreshActiveCookHub() {
+  var el = document.getElementById('cook');
+  if (!el.classList.contains('active')) return;
+  var query = document.getElementById('cook-search').value;
+  renderCookHub(el.dataset.cookMode);
+  document.getElementById('cook-search').value = query;
+  filterCookResults(query);
+}
+
+function filterCookResults(value) {
+  var query = value.trim().toLowerCase();
+  document.querySelectorAll('#cook .cook-recipe-row').forEach(function(row) {
+    row.classList.toggle('hidden', !row.textContent.toLowerCase().includes(query));
+  });
+}
+
+function openKitchenSection(section) {
+  showTab('fridge');
+  document.getElementById('fridge').dataset.kitchenView = section;
+  document.querySelectorAll('.kitchen-navigation button').forEach(function(button) {
+    button.setAttribute('aria-pressed', String(button.dataset.kitchenSection === section));
+  });
+  if (section !== 'ready') {
+    document.getElementById('pantry-body').classList.remove('hidden');
+    document.getElementById('pantry-toggle-icon').textContent = '▼';
+  }
+  window.scrollTo(0, 0);
+}
+
+function openInventoryLogging() {
+  openKitchenSection('ingredients');
+  document.getElementById('pantry-input').focus();
 }
 
 // Recipe management functions
@@ -6727,7 +6690,7 @@ function renderDashboard() {
       return '<div class="dash-attn-row dash-attn-row--' + state + '">' +
         '<span class="dash-attn-name">' + escapeHtml(e.name) + '</span>' +
         '<span class="dash-expiry-tag dash-expiry-tag--' + state + (e.safety ? ' dash-expiry-tag--safety' : '') + '">' + escapeHtml(label) + '</span>' +
-        '<button class="dash-inline-btn dash-keep-btn" onclick="keepAttentionItem(' + args + ')">' + (check ? 'Still good' : 'Keep') + '</button>' +
+        (check && !e.safety ? '<button class="dash-inline-btn dash-keep-btn" onclick="keepAttentionItem(' + args + ')">Still good</button>' : '') +
         '<button class="dash-inline-btn dash-remove-btn" onclick="removeAttentionItem(' + args + ')">' + (check ? 'Toss' : 'Remove') + '</button>' +
         '</div>';
     }
@@ -6957,6 +6920,8 @@ function renderDashboard() {
   // is ready now lead. The "what should I cook/eat today?" cards are still here, one
   // tap away, but no longer the primary path.
   // Keep it open across re-renders (e.g. after Used 1 inside it). View state only.
+  var prevFavorites = document.getElementById('home-favorites-details');
+  var favoritesOpen = !!(prevFavorites && prevFavorites.open);
   var prevIdeas = document.getElementById('dash-ideas');
   var ideasOpen = !!(prevIdeas && prevIdeas.open);
   var ideasCard = '<details class="dash-card dash-ideas" id="dash-ideas"' + (ideasOpen ? ' open' : '') + '>' +
@@ -6970,15 +6935,18 @@ function renderDashboard() {
   // (ready food) -> what needs my attention -> everything else, secondary.
   el.innerHTML = '<div class="dashboard">' +
     '<div class="dash-greeting-block"><div class="dash-greeting">Good ' + timeOfDay + (name ? ', ' + name : '') + '&nbsp;👋</div></div>' +
-    renderMealPrepFlowCard() +
-    renderReadyFoodCard() +
+    (renderReadyFoodCard() || '<div class="dash-card"><h2>Ready to eat</h2><p>No ready food logged yet.</p><button class="btn btn--secondary btn--sm" onclick="openManualCookedModal()">+ Log ready food</button></div>') +
+    renderCookChoices() +
+    '<div class="routine-log-actions"><button class="btn btn--outline btn--sm" onclick="openManualCookedModal()">+ Ready food</button><button class="btn btn--outline btn--sm" onclick="openInventoryLogging()">+ Ingredients / used stock</button><button class="btn btn--outline btn--sm" onclick="showTab(\'grocery\')">Shop list</button></div>' +
     level1Card +
+    '<details class="dash-card" id="home-meal-prep"><summary>This week’s meal prep</summary>' + renderMealPrepFlowCard() + '</details>' +
     leftoverPromptCard +
-    '<section class="dash-card" id="home-favorites" aria-labelledby="home-favorites-title"></section>' +
+    '<details class="dash-card" id="home-favorites-details"' + (favoritesOpen ? ' open' : '') + '><summary>My Favorites</summary><section id="home-favorites" aria-labelledby="home-favorites-title"></section></details>' +
     ideasCard +
     historyCard +
     '</div>';
   renderHomeFavorites();
+  refreshActiveCookHub();
 }
 
 // This week at a glance, in flow order. Every number is derived from existing state:
@@ -9514,7 +9482,7 @@ function isTombstoneCollection(collection) {
 
 function emptyDeletionMap() {
   var out = {};
-  TOMBSTONE_KEYS.forEach(function(key) { out[key] = {}; });
+  TOMBSTONE_KEYS.forEach(function(key) { out[key] = Object.create(null); });
   return out;
 }
 
@@ -9572,7 +9540,11 @@ function writeTombstone(collection, id, when) {
 function readTombstone(collection, id) {
   if (!isTombstoneCollection(collection) || id == null) return null;
   var bucket = deletionBucket(collection);
-  return bucket[String(id)] || null;
+  return ownTombstone(bucket, id) || null;
+}
+
+function ownTombstone(bucket, id) {
+  return bucket && Object.prototype.hasOwnProperty.call(bucket, String(id)) ? bucket[String(id)] : undefined;
 }
 
 function clearTombstone(collection, id) {
@@ -9591,7 +9563,7 @@ function tombstoneCount(deletions) {
 function collectSyncedIds() {
   var s = {};
   TOMBSTONE_KEYS.forEach(function (key) {
-    s[key] = {};
+    s[key] = Object.create(null);
     (AppState[key] || []).forEach(function (it) { if (it && it.id != null) s[key][String(it.id)] = true; });
   });
   return s;
@@ -9654,7 +9626,7 @@ function applyTombstones() {
     if (!Object.keys(bucket).length) return;
     AppState[key] = (AppState[key] || []).filter(function (it) {
       if (!it || it.id == null) return true;
-      var tombAt = bucket[String(it.id)];
+      var tombAt = ownTombstone(bucket, it.id);
       if (!tombAt) return true;        // no tombstone — keep
       if (!it.updatedAt) return false; // legacy item without timestamp — tombstone wins
       return it.updatedAt > tombAt;    // LWW: keep item only if it's newer than the tombstone
@@ -9741,6 +9713,128 @@ function unionByIdLWW(cloudArr, localArr, stats) {
 // (unionByIdLWW) can tell this device's fresh edit from an older cloud copy. Call in
 // every in-place mutator of a synced item (pantry, cooked meals) right before saveData().
 function stampUpdated(item) { if (item) item.updatedAt = new Date().toISOString(); }
+
+// A read baseline is account-scoped and memory-only. Without one, different
+// copies of the same lot are ambiguous (including cached offline edits).
+var pantryCloudBaseline = null;
+var pantryCacheBaseline = null;
+var PANTRY_STOCK_FIELDS = ['quantity', 'stockLevel', 'staple', 'unit', 'name', 'category', 'foodType',
+  'storage', 'purchaseDate', 'shelfLifeDays', 'expiryDate', 'dateMode', 'printedDateKind', 'fridgeDaysUsed',
+  'fridgeSince', 'frozenOn', 'thawMethod', 'historyPurchaseDate', 'historyAt'];
+function pantrySyncCopy(value) { return JSON.parse(JSON.stringify(value)); }
+function rememberPantryCache(data) {
+  pantryCacheBaseline = { rows: pantrySyncCopy(data.pantry || []),
+    deletions: pantrySyncCopy(normalizeDeletions(data.deletions).pantry) };
+}
+function reconcilePantryCache() {
+  var cached = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  var baseline = pantryCacheBaseline || { rows: [], deletions: {} };
+  var deletions = mergePantryDeletions(normalizeDeletions(cached.deletions).pantry,
+    normalizeDeletions(AppState.deletions).pantry, baseline.deletions);
+  var rows = mergePantryCopies(cached.pantry || [], AppState.pantry || [], baseline.rows, deletions, true);
+  rows = rows.filter(function(row) {
+    var deletedAt = ownTombstone(deletions, row.id);
+    return !deletedAt || (row.updatedAt && row.updatedAt > deletedAt);
+  });
+  // Assign only after every group passes. On conflict, live memory and the
+  // other tab's durable cache remain separate and neither is overwritten.
+  AppState.pantry = rows;
+  ensureDeletions().pantry = deletions;
+  rememberPantryCache(cached);
+}
+function pantrySyncEqual(a, b) {
+  function ordered(value) {
+    if (Array.isArray(value)) return value.map(ordered);
+    if (!value || typeof value !== 'object') return value;
+    var out = Object.create(null);
+    Object.keys(value).sort().forEach(function(key) { out[key] = ordered(value[key]); });
+    return out;
+  }
+  return JSON.stringify(ordered(a)) === JSON.stringify(ordered(b));
+}
+function pantryReadBaseline() {
+  return pantryCloudBaseline && AppState.currentUser && pantryCloudBaseline.uid === AppState.currentUser.uid
+    ? pantryCloudBaseline.rows : [];
+}
+function rememberPantryCloud(rows, deletions, version) {
+  pantryCloudBaseline = { uid: AppState.currentUser.uid, rows: pantrySyncCopy(rows || []),
+    deletions: pantrySyncCopy(normalizeDeletions(deletions).pantry), version: version || 0 };
+}
+function pantryReadVersion() {
+  return pantryCloudBaseline && AppState.currentUser && pantryCloudBaseline.uid === AppState.currentUser.uid
+    ? pantryCloudBaseline.version : 0;
+}
+function mergePantryDeletions(remote, local, baseline) {
+  var out = Object.create(null);
+  Object.keys(Object.assign(Object.create(null), remote, local, baseline)).forEach(function(id) {
+    var r = ownTombstone(remote, id), l = ownTombstone(local, id), b = ownTombstone(baseline, id);
+    // A confirmed clear on either side retains explicit import/restore intent.
+    var chosen = r === b ? l : l === b ? r : (r || '') > (l || '') ? r : l;
+    if (chosen) out[id] = chosen;
+  });
+  return out;
+}
+function pantryReadDeletions() {
+  return pantryCloudBaseline && AppState.currentUser && pantryCloudBaseline.uid === AppState.currentUser.uid
+    ? pantryCloudBaseline.deletions : {};
+}
+function pantrySyncConflict(id) {
+  var error = new Error('Pantry sync conflict for ' + id + '. Local and cloud copies retained. Export a backup, compare this lot on the other device, then make both copies agree and retry.');
+  error.pantrySyncConflict = true;
+  return error;
+}
+function mergePantryCopies(remoteRows, localRows, baselineRows, deletions, preserveEqualTimestamp) {
+  var remote = Object.create(null), local = Object.create(null), baseline = Object.create(null), ids = Object.create(null);
+  [[remoteRows, remote], [localRows, local], [baselineRows, baseline]].forEach(function(pair) {
+    (pair[0] || []).forEach(function(row) { if (row && row.id != null) {
+      var id = String(row.id); pair[1][id] = row; ids[id] = true;
+    } });
+  });
+  return Object.keys(ids).map(function(id) {
+    var r = remote[id], l = local[id], b = baseline[id];
+    // Absence alone is not deletion: only the existing tombstone protocol deletes.
+    if (!r || !l) return r || l;
+    var keys = Object.keys(Object.assign({}, b, r, l)).filter(function(key) { return key !== 'updatedAt'; });
+    var groups = [PANTRY_STOCK_FIELDS].concat(keys.filter(function(key) {
+      return PANTRY_STOCK_FIELDS.indexOf(key) < 0;
+    }).map(function(key) { return [key]; }));
+    var out = Object.assign({}, r);
+    groups.forEach(function(group) {
+      function values(row) { var value = {}; group.forEach(function(key) {
+        if (row && Object.prototype.hasOwnProperty.call(row, key)) value[key] = row[key];
+      }); return value; }
+      var rv = values(r), lv = values(l), bv = values(b);
+      if (pantrySyncEqual(rv, lv)) {
+        // Cache copies of identical stock retain an authored restore/edit stamp.
+        // Cloud merges still keep their accepted stock/history source timestamp.
+        if (group === PANTRY_STOCK_FIELDS && preserveEqualTimestamp && (l.updatedAt || '') > (r.updatedAt || '')) {
+          out.updatedAt = l.updatedAt;
+        }
+        // D-020 also permits a timestamp-only explicit restore. Keep its stamp
+        // when the stock is identical and the older duplicate would be deleted.
+        var deletedAt = ownTombstone(deletions, id);
+        if (group === PANTRY_STOCK_FIELDS && deletedAt && l.updatedAt > deletedAt && !(r.updatedAt > deletedAt)) {
+          out.updatedAt = l.updatedAt;
+        }
+        return;
+      }
+      if (b && pantrySyncEqual(lv, bv)) return;
+      if (!b || !pantrySyncEqual(rv, bv)) {
+        throw pantrySyncConflict(id);
+      }
+      group.forEach(function(key) { delete out[key]; });
+      Object.assign(out, lv);
+      if (group === PANTRY_STOCK_FIELDS) {
+        if (l.updatedAt === undefined) delete out.updatedAt; else out.updatedAt = l.updatedAt;
+      }
+    });
+    // Keep the timestamp of the stock/history source: historyAt === updatedAt is
+    // meaningful. A merged notes edit must not invalidate accepted thaw history.
+    var deletedAt = ownTombstone(deletions, id);
+    if (deletedAt && l.updatedAt > deletedAt && !(out.updatedAt > deletedAt)) throw pantrySyncConflict(id);
+    return out;
+  }).filter(Boolean);
+}
 
 // ── Consumption fact identity + canonical append-only merge ──────────────────
 // mealConsumptions is an append-only "ate one portion" fact log (see
@@ -9960,6 +10054,10 @@ async function saveToFirestore() {
 
   const userDocRef = window.firebase.doc(window.firebase.db, 'users', AppState.currentUser.uid);
   const loadedVersion = AppState.dataVersion || 0;
+  const savingUserId = AppState.currentUser.uid;
+  const pantryBaseline = pantrySyncCopy(pantryReadBaseline());
+  const pantryDeletionBaseline = pantrySyncCopy(pantryReadDeletions());
+  const pendingPayload = pantrySyncCopy(buildFirestorePayload());
 
   try {
     // A plain root setDoc can overwrite a fact that this client never read. Immutable
@@ -9979,8 +10077,12 @@ async function saveToFirestore() {
     // because Firestore may retry after another writer races this transaction.
     await window.firebase.runTransaction(window.firebase.db, async function(tx) {
       const snap = await tx.get(userDocRef);
-      let payload = buildFirestorePayload();
+      if (!AppState.currentUser || AppState.currentUser.uid !== savingUserId) throw new Error('Account changed during pantry sync.');
+      let payload = pantrySyncCopy(pendingPayload);
       var remote = snap.exists() ? snap.data() : {};
+      var pantryDeletions = mergePantryDeletions(normalizeDeletions(remote.deletions).pantry,
+        pendingPayload.deletions.pantry, pantryDeletionBaseline);
+      var mergedPantry = mergePantryCopies(remote.pantry || [], payload.pantry || [], pantryBaseline, pantryDeletions);
       var remoteVersion = remote.version || 0;
       var consumptionResult = mergeMealConsumptions(remote.mealConsumptions || [], payload.mealConsumptions || []);
       payload.mealConsumptions = consumptionResult.merged;
@@ -9991,18 +10093,22 @@ async function saveToFirestore() {
 
       if (snap.exists()) {
         if (remoteVersion > loadedVersion) {
-          mergeDeletions(remote.deletions);       // combine tombstones from the concurrent writer
+          mergeDeletions(remote.deletions, payload); // retries never mutate local state
           payload = mergeCloudConflict(remote, payload);
-          payload.deletions = normalizeDeletions(AppState.deletions); // carry the merged tombstones
           TOMBSTONE_KEYS.forEach(function (key) { // same LWW rule as applyTombstones(), including explicit restores
             payload[key] = (payload[key] || []).filter(function (it) {
-              var deletedAt = it && it.id != null && readTombstone(key, it.id);
+              var deletedAt = it && it.id != null && ownTombstone(payload.deletions[key], it.id);
               return !deletedAt || (it.updatedAt && it.updatedAt > deletedAt);
             });
           });
           console.warn('Concurrent edit detected (cloud v' + remoteVersion + ') — merged, no data lost');
         }
       }
+      payload.deletions.pantry = pantryDeletions;
+      payload.pantry = mergedPantry.filter(function(it) {
+        var deletedAt = ownTombstone(payload.deletions.pantry, it.id);
+        return !deletedAt || (it.updatedAt && it.updatedAt > deletedAt);
+      });
       payload.version = remoteVersion + 1;
 
       // Firestore rejects `undefined`; round-trip strips undefined + functions.
@@ -10013,44 +10119,83 @@ async function saveToFirestore() {
       tx.set(userDocRef, JSON.parse(JSON.stringify(payload)));
       committed = payload;
     });
+    if (!AppState.currentUser || AppState.currentUser.uid !== savingUserId) return false;
+    if (committed.version < AppState.dataVersion) return true; // a newer save/snapshot already reconciled this account
     // Only a successful transaction advances the client version. Reconcile rather
     // than assign so an action that occurred while the transaction awaited remains local.
     AppState.dataVersion = committed.version;
-    var factsChanged = reconcileMealConsumptions(committed.mealConsumptions || [], true);
-    var conflictsChanged = reconcileMealConsumptionConflicts(committed.mealConsumptionConflicts || []);
+    // Replay only edits made while the transaction was pending onto its result.
+    // If those edits conflict too, keep local state and the old read baseline so
+    // the next retry cannot quietly promote the unresolved local copy.
+    recordLocalDeletions();
+    var pendingPantryDeletions = normalizeDeletions(AppState.deletions).pantry;
+    mergeDeletions(committed.deletions);
+    AppState.deletions.pantry = mergePantryDeletions(committed.deletions.pantry,
+      pendingPantryDeletions, pendingPayload.deletions.pantry);
+    AppState.pantry = mergePantryCopies(committed.pantry || [], AppState.pantry || [], pendingPayload.pantry || [], AppState.deletions.pantry);
+    applyTombstones();
+    rememberPantryCloud(committed.pantry || [], committed.deletions, committed.version);
+    snapshotIdBaseline();
+    reconcileMealConsumptions(committed.mealConsumptions || [], true);
+    reconcileMealConsumptionConflicts(committed.mealConsumptionConflicts || []);
     // A transaction can discover collision evidence that was not present in the
     // pre-transaction local snapshot. Persist that neutral ledger immediately.
-    if ((factsChanged || conflictsChanged) && !saveToLocalStorage()) {
+    if (!saveToLocalStorage()) {
       AppState.syncStatus = 'local'; updateSyncIndicator();
       return false;
     }
     console.log('Data saved to Firestore (v' + AppState.dataVersion + ')');
-    AppState.syncStatus = 'synced'; updateSyncIndicator();
+    AppState.syncStatus = pantrySyncEqual(AppState.pantry, committed.pantry) &&
+      pantrySyncEqual(AppState.deletions.pantry, committed.deletions.pantry) ? 'synced' : 'local';
+    updateSyncIndicator();
     return true;
   } catch (error) {
+    if (!AppState.currentUser || AppState.currentUser.uid !== savingUserId) return false;
     console.error('Error saving to Firestore:', error);
     reportError(error, 'saveToFirestore');
-    showErrorMessage('Failed to sync data to cloud. Changes saved locally.');
+    showErrorMessage(error.pantrySyncConflict ? error.message : 'Failed to sync data to cloud. Changes saved locally.');
     AppState.syncStatus = 'local'; updateSyncIndicator();
     return false;
   }
 }
 
 // Returns 'loaded' (cloud data applied), 'empty' (no cloud doc yet), or
-// 'error' (offline / read failed). The caller seeds the cloud only on 'empty'.
-async function loadFromFirestore() {
+// 'error' (offline / read failed), or 'conflict' (retain pending memory/cache).
+// The caller seeds the cloud only on 'empty'.
+async function loadFromFirestore(mergeLocalPantry) {
   // Don't gate the cloud READ on navigator.onLine — iOS Safari reports it unreliably (often false
   // right after login), which silently skipped the read and left a device showing empty/seeded data
   // while the real data sat in the cloud. Attempt the read; a genuine offline/failure is caught below
   // and returns 'error', so cloudReady stays false and we never overwrite the cloud doc (D-010 holds).
   if (!AppState.currentUser || !window.firebase) return 'error';
+  const readingUserId = AppState.currentUser.uid;
+  const readingVersion = pantryReadVersion();
 
   try {
     const userDocRef = window.firebase.doc(window.firebase.db, 'users', AppState.currentUser.uid);
-    const docSnap = await window.firebase.getDoc(userDocRef);
+    var docSnap, readError;
+    try { docSnap = await window.firebase.getDoc(userDocRef); } catch (error) { readError = error; }
+    if (!AppState.currentUser || AppState.currentUser.uid !== readingUserId) return 'error';
+    // Accept local state before branching on ANY read outcome. Empty and failed
+    // reads must not route around the same cache/memory conflict check.
+    if (mergeLocalPantry) reconcilePantryCache();
+    if (readError) throw readError;
+    const cloudExists = docSnap.exists();
+    const data = cloudExists ? docSnap.data() : null;
+    const confirmedVersion = pantryReadVersion();
+    // Keep a newer accepted account baseline. An empty reply is obsolete only
+    // when a confirmed read/write/listener advanced while this read awaited.
+    if ((cloudExists && (data.version || 0) < confirmedVersion) ||
+        (!cloudExists && confirmedVersion > readingVersion)) return 'loaded';
     
-    if (docSnap.exists()) {
-      const data = docSnap.data();
+    if (cloudExists) {
+      // Sign-in must reconcile cached edits before replacing anything. There is
+      // no durable baseline in old caches, so ambiguous duplicate lots fail closed.
+      var pantryDeletions = !mergeLocalPantry ? normalizeDeletions(data.deletions).pantry :
+        mergePantryDeletions(normalizeDeletions(data.deletions).pantry,
+          normalizeDeletions(AppState.deletions).pantry, pantryReadDeletions());
+      var mergedPantry = !mergeLocalPantry ? data.pantry || [] :
+        mergePantryCopies(data.pantry || [], AppState.pantry || [], pantryReadBaseline(), pantryDeletions);
       AppState.dataVersion = data.version || 0;
       AppState.cloudSavedAt = data.lastSaved || data.lastUpdated || null;
       AppState.recipes = data.recipes || [];
@@ -10084,7 +10229,7 @@ async function loadFromFirestore() {
       // key. It loads as empty stock — never auto-fabricated from Flavor Library
       // entries. See D-074.
       AppState.preparedFlavors = normalizePreparedFlavors(data.preparedFlavors || []);
-      AppState.pantry = data.pantry || [];
+      AppState.pantry = mergedPantry;
       AppState.userIngredients = data.userIngredients || [];
       AppState.ingredientPrices = data.ingredientPrices || {};
       AppState.myStores = data.myStores || [];
@@ -10099,6 +10244,7 @@ async function loadFromFirestore() {
       AppState.recentRecipes = data.recentRecipes || [];
       AppState.prepModeSession = data.prepModeSession || null;
       AppState.deletions = normalizeDeletions(data.deletions);
+      AppState.deletions.pantry = pantryDeletions;
       // An account whose cloud doc predates this feature has no key — reads as
       // "never verified", never fabricated from another field.
       AppState.inventoryVerifiedAt = data.inventoryVerifiedAt || null;
@@ -10118,6 +10264,7 @@ async function loadFromFirestore() {
         });
       });
       applyTombstones(); // LWW: tombstone wins only if newer than item's updatedAt
+      rememberPantryCloud(data.pantry || [], data.deletions, data.version);
       markInitialized(); // the account's cloud doc exists → not first run, never auto-seed samples
 
       // Photos: legacy data may have them inline in this doc; new photos live in
@@ -10144,11 +10291,13 @@ async function loadFromFirestore() {
       console.log('Data loaded from Firestore');
       return 'loaded';
     }
+    rememberPantryCloud([]);
     return 'empty'; // signed in, but no data saved to the cloud yet
   } catch (error) {
     console.error('Error loading from Firestore:', error);
     reportError(error, 'loadFromFirestore');
-    showErrorMessage('Failed to load cloud data. Using local data.');
+    showErrorMessage(error.pantrySyncConflict ? error.message : 'Failed to load cloud data. Using local data.');
+    if (error.pantrySyncConflict) return 'conflict';
   }
   return 'error';
 }
@@ -10162,20 +10311,41 @@ async function initializeUserData() {
 }
 
 async function loadUserData() {
+  const loadingUserId = AppState.currentUser && AppState.currentUser.uid;
+  recordLocalDeletions(); // capture pending removals before any cloud/cache reconciliation
   AppState.isOnline = navigator.onLine; // refresh the (iOS-flaky) flag — it's only read once at startup
   // Try to load from Firestore first, fallback to local storage
-  const status = await loadFromFirestore();
+  let status = await loadFromFirestore(true);
+  if ((AppState.currentUser && AppState.currentUser.uid) !== loadingUserId) return;
+  // One final acceptance gate covers loaded/empty/error/conflict, including
+  // an unavailable SDK and edits during the loader's later photo await.
+  try { reconcilePantryCache(); } catch (error) {
+    reportError(error, 'loadUserData pantry acceptance');
+    showErrorMessage(error.pantrySyncConflict ? error.message : 'Failed to reconcile saved pantry. Local copies retained.');
+    AppState.syncStatus = 'local'; updateSyncIndicator();
+    status = 'conflict';
+  }
   // We now know the cloud baseline (its data, or that it's confirmed-empty) → writes are safe.
   // On 'error' (offline / read failed) we deliberately leave cloudReady false so a later save
   // can't overwrite the cloud doc we were never able to read.
   if (status === 'loaded' || status === 'empty') AppState.cloudReady = true;
   if (status !== 'loaded') {
-    loadFromLocalStorage();
+    if (status !== 'conflict') {
+      // Keep the reconciled pantry while applying the existing fallback for
+      // other collections. The durable cache need not contain late memory edits.
+      var pendingPantry = AppState.pantry;
+      var pendingPantryDeletions = normalizeDeletions(AppState.deletions).pantry;
+      loadFromLocalStorage();
+      AppState.pantry = pendingPantry;
+      ensureDeletions().pantry = pendingPantryDeletions;
+    }
     // First sign-in on an account that has no cloud data yet → push this
     // device's local data up so it reaches your other devices. Only on a
     // confirmed-empty doc (not a transient error) to avoid overwriting good data.
-    if (status === 'empty') saveToFirestore();
+    if (status === 'empty') saveData(); // persist accepted late pantry edits locally before the asynchronous initial cloud seed
   } else {
+    var pantryNeedsSync = !pantrySyncEqual(AppState.pantry, pantryReadBaseline()) ||
+      !pantrySyncEqual(normalizeDeletions(AppState.deletions).pantry, pantryReadDeletions());
     // Firestore loaded. UNION this device's local data into the cloud copy so signing in can
     // never SHADOW or lose data you built on this device (e.g. items added while signed out, or
     // before the account's cloud doc existed). Mirrors the Import merge: union list fields by id
@@ -10198,7 +10368,7 @@ async function loadUserData() {
           // fresh local edit made offline / signed out (newer updatedAt) survives sign-in
           // instead of being overwritten by the older cloud copy. Do this BEFORE the stamp
           // below, so the synthetic localNow can't fake an edit and win the union.
-          AppState[key] = unionByIdLWW(AppState[key] || [], local[key] || [], mergeStats);
+          if (key !== 'pantry') AppState[key] = unionByIdLWW(AppState[key] || [], local[key] || [], mergeStats);
           // Stamp any still-untimestamped survivors (legacy local-only items) so LWW can
           // compare them against tombstones. Firestore items already carry updatedAt from
           // the firestoreSavedAt patch in loadFromFirestore(); the union keeps those.
@@ -10218,11 +10388,13 @@ async function loadUserData() {
         // dropped by sign-in reconciliation the way an omitted key previously would be.
         var consumptionsChanged = reconcileMealConsumptions(local.mealConsumptions || []);
         var consumptionConflictsChanged = reconcileMealConsumptionConflicts(local.mealConsumptionConflicts || []);
-        mergeDeletions(local.deletions); // safe now: LWW in applyTombstones() means stale tombstones lose to newer items
+        var localDeletions = normalizeDeletions(local.deletions);
+        localDeletions.pantry = AppState.deletions.pantry; // pantry already reconciled against its read baseline
+        mergeDeletions(localDeletions); // LWW in applyTombstones() means stale tombstones lose to newer items
         applyTombstones(); // LWW: tombstone wins only if newer than item's updatedAt (D-020)
         let after = 0;
         UKEYS.forEach(function (key) { after += (AppState[key] || []).length; });
-        if (after !== before || mergeStats.localWins > 0 || tombstoneCount(AppState.deletions) !== cloudDelN || consumptionsChanged || consumptionConflictsChanged) {
+        if (pantryNeedsSync || after !== before || mergeStats.localWins > 0 || tombstoneCount(AppState.deletions) !== cloudDelN || consumptionsChanged || consumptionConflictsChanged) {
           console.log('loadUserData: reconciled local data/tombstones — syncing the merged set up');
           saveData(); // persist the reconciled superset to BOTH local + cloud so the account has everything
         }
@@ -10316,6 +10488,7 @@ function closeUsernameModal() {
 // posting to the community feed so we never share as a raw email.
 // Enhanced save function that saves to both local storage and Firestore
 function saveData() {
+  recordLocalDeletions(); // persist deletion intent even offline or before the first cloud read
   var localSaved = saveToLocalStorage();
   AppState.lastLocalSaveSucceeded = localSaved;
   if (!localSaved) {
@@ -10334,11 +10507,12 @@ function saveData() {
 // Setup real-time listeners
 function setupRealtimeListeners() {
   if (!AppState.currentUser || !AppState.isOnline) return;
+  const listeningUserId = AppState.currentUser.uid;
   
   const userDocRef = window.firebase.doc(window.firebase.db, 'users', AppState.currentUser.uid);
   
   window.firebase.onSnapshot(userDocRef, (doc) => {
-    if (doc.exists() && AppState.currentUser) {
+    if (doc.exists() && AppState.currentUser && AppState.currentUser.uid === listeningUserId) {
       AppState.cloudReady = true; // we've observed this account's cloud doc → writes are safe
       const data = doc.data();
       // Apply only when the cloud VERSION advanced — i.e. a real change from
@@ -10348,6 +10522,18 @@ function setupRealtimeListeners() {
       // "different" forever, causing constant re-syncs.)
       var remoteVersion = data.version || 0;
       if (remoteVersion > AppState.dataVersion) {
+        var mergedPantry, pantryDeletions;
+        try {
+          recordLocalDeletions();
+          pantryDeletions = mergePantryDeletions(normalizeDeletions(data.deletions).pantry,
+            normalizeDeletions(AppState.deletions).pantry, pantryReadDeletions());
+          mergedPantry = mergePantryCopies(data.pantry || [], AppState.pantry || [], pantryReadBaseline(), pantryDeletions);
+        } catch (error) {
+          reportError(error, 'realtime pantry sync');
+          showErrorMessage(error.message);
+          AppState.syncStatus = 'local'; updateSyncIndicator();
+          return; // no part of a conflicting snapshot replaces pending local state
+        }
         AppState.dataVersion = remoteVersion;
         AppState.recipes = data.recipes || [];
         patchMissingNutrition(AppState.recipes);
@@ -10361,7 +10547,7 @@ function setupRealtimeListeners() {
         AppState.customHacks = data.customHacks || [];
         AppState.flavors = normalizeFlavors(data.flavors || []);
         AppState.preparedFlavors = normalizePreparedFlavors(data.preparedFlavors || []);
-        AppState.pantry = data.pantry || [];
+        AppState.pantry = mergedPantry;
         AppState.userIngredients = data.userIngredients || [];
         AppState.ingredientPrices = data.ingredientPrices || {};
         AppState.myStores = data.myStores || [];
@@ -10376,14 +10562,17 @@ function setupRealtimeListeners() {
         AppState.cookHistory = data.cookHistory || [];
         AppState.recentRecipes = data.recentRecipes || [];
         AppState.prepModeSession = data.prepModeSession || null;
-        AppState.deletions = normalizeDeletions(data.deletions); // adopt the remote tombstones...
+        mergeDeletions(data.deletions); // retain pending local deletions as well
+        AppState.deletions.pantry = pantryDeletions;
         applyTombstones();                          // ...so a delete made on another device lands here too
+        rememberPantryCloud(data.pantry || [], data.deletions, remoteVersion);
         AppState.inventoryVerifiedAt = data.inventoryVerifiedAt || AppState.inventoryVerifiedAt;
         // Whole-field like weeklyPlan: the remote doc's plan is the plan — but only when the
         // remote doc HAS the key. A save from an older app version (no plannedBatches in its
         // payload) must not read as "the user cleared the plan". A real clear arrives as [].
         if (Array.isArray(data.plannedBatches)) AppState.plannedBatches = normalizePlannedBatches(data.plannedBatches);
         snapshotIdBaseline();
+        saveToLocalStorage(); // retain the reconciled pantry and pending edits across reload
 
         // Update UI
         renderRecipes();
@@ -12904,7 +13093,7 @@ function renderPantry() {
   AppState.pantry.forEach(function(p) {
     if (isStaple(p) && p.stockLevel === 'low') lowCount++;
     var kind = pantryDateSignal(p).kind;
-    if (kind === 'expired' && !isKeptToday(p)) expiredCount++;
+    if (kind === 'expired') expiredCount++;
     else if (kind === 'check' && !isKeptToday(p)) checkCount++;
     else if (kind === 'use-soon') expiringCount++;
   });
@@ -13156,7 +13345,7 @@ function findPantryByExactName(name) {
 //   - the record tracks a printed expiry date (that date belongs to one pack)
 //   - the record is already expired (merging would silently revive old food)
 function canMergePurchase(p) {
-  if (!p) return false;
+  if (!p || pantryDateSignal(p).kind === 'expired') return false;
   if (isStaple(p)) return true;               // staples carry a level, not a date
   if (p.dateMode === 'expiry') return false;
   var dl = pantryDaysLeft(p);
@@ -13724,12 +13913,7 @@ window.setBrowserItemLevel = setBrowserItemLevel;
 // Staples (spices, condiments, salt, sugar, oil) are "always stocked" and never
 // deducted when cooking. Default = Pantry category; per-item `staple` overrides.
 function isStaple(p) {
-  if (p.staple === true) return true;
-  if (p.staple === false) return false;
-  var n = (p.name || '').toLowerCase();
-  var dbEntry = INGREDIENT_DB.find(function(i) { return i.name.toLowerCase() === n; });
-  if (dbEntry && dbEntry.isStaple != null) return !!dbEntry.isStaple;
-  return (p.category || '').toLowerCase() === 'pantry';
+  return MealPrepFoodSafety.isStaple(p);
 }
 
 // Fuzzy-match a recipe ingredient name to a pantry item (same matching style as
@@ -14035,6 +14219,7 @@ function saveManualCookedMeal() {
   saveData();
   closeManualCookedModal();
   renderCookedMeals();
+  renderDashboard();
   refreshFreshnessAlerts();
   showSuccessMessage('Added "' + name + '" to your stored meals.');
 }
@@ -14051,19 +14236,13 @@ function saveManualCookedMeal() {
 // BOTH null = an untracked batch, which behaves exactly as it did before this
 // existed. Portions are whole meals, never grams, never per-person. See D-056.
 
-var PORTION_COUNT_MAX = 99;
+// The portion rules live in shared/foodSafety.js (TASK-092) so the conversational Worker
+// gives the same ready-food answers; these names are thin wrappers.
+var PORTION_COUNT_MAX = MealPrepFoodSafety.PORTION_COUNT_MAX;
 
-// A portion count, or null for "not tracked". Fractions are floored — half a
-// meal portion is not a concept this app has, and pretending otherwise would
-// invite exactly the weighing behaviour this wave is meant to avoid.
+// A portion count, or null for "not tracked". Fractions are floored.
 function portionCountOrNull(value, min) {
-  if (value == null || value === '') return null;
-  var n = Number(value);
-  if (!Number.isFinite(n)) return null;
-  n = Math.floor(n);
-  if (n < min) return null;
-  if (n > PORTION_COUNT_MAX) return PORTION_COUNT_MAX;
-  return n;
+  return MealPrepFoodSafety.portionCountOrNull(value, min);
 }
 
 // ── Ready-food protein identity ──────────────────────────────────────────────
@@ -14457,7 +14636,7 @@ function findCookedMeal(id) {
 
 // Does this batch track portions at all?
 function cookedMealTracksPortions(meal) {
-  return !!meal && portionCountOrNull(meal.portionsRemaining, 0) != null;
+  return MealPrepFoodSafety.cookedMealTracksPortions(meal);
 }
 
 function formatPortions(n) {
@@ -14584,12 +14763,9 @@ function readyFoodBucket(meal) {
 // attention card already flag those for disposal, and recommending someone eat
 // food that is past its date would be actively harmful.
 function getReadyFoodSuggestions(limit) {
+  // The availability rule is shared with the conversational Worker (TASK-092).
   var meals = (AppState.cookedMeals || []).filter(function(m) {
-    if (!m || !m.name) return false;
-    if (cookedMealTracksPortions(m) && m.portionsRemaining <= 0) return false;
-    var daysLeft = daysLeftFrom(m.cookedDate, cookedShelfLife(m));
-    if (daysLeft != null && daysLeft < 0) return false; // expired — not a meal suggestion
-    return true;
+    return MealPrepFoodSafety.cookedMealAvailable(m, todayISO());
   });
 
   meals.sort(function(a, b) {
@@ -14649,8 +14825,7 @@ function readyFoodMetaLine(meal) {
 }
 
 function cookedShelfLife(m) {
-  if (m.storage === 'freezer') return m.freezerLife ?? null;
-  return Math.min(m.fridgeLife ?? COOKED_FRIDGE_LIMIT, COOKED_FRIDGE_LIMIT);
+  return MealPrepFoodSafety.cookedShelfLife(m);
 }
 
 function setCookedStorage(id, storage) {
@@ -14845,19 +15020,16 @@ function renderCookedMeals() {
 // Deliberately not one data model — each keeps its own shape and its own
 // shelf-life rule; only the presentation is unified. See DECISIONS D-057.
 
-// "Kept" suppresses an expired record from the attention list for the rest of
-// today without touching its dates. The app cannot know a new expiry, so it
-// does not invent one: the Inventory tab still shows the item as expired.
-function isKeptToday(rec) { return !!rec && rec.keptOn === todayISO(); }
+// A same-day acknowledgement applies only to advisory quality checks. Existing
+// saved acknowledgements cannot hide mandatory safety or printed use-by limits.
+function isKeptToday(rec) {
+  if (!rec || rec.keptOn !== todayISO()) return false;
+  var signal = rec.cookedDate != null ? cookedDateSignal(rec) : pantryDateSignal(rec);
+  return signal.kind === 'check' && !signal.safety;
+}
 
 function cookedDateSignal(meal) {
-  var daysLeft = daysLeftFrom(meal.cookedDate, cookedShelfLife(meal));
-  var kind = null;
-  if (daysLeft != null) {
-    if (daysLeft < 0) kind = meal.storage === 'freezer' ? 'check' : 'expired';
-    else if (daysLeft <= FRESHNESS_WARN_DAYS) kind = 'use-soon';
-  }
-  return { kind: kind, daysLeft: daysLeft };
+  return MealPrepFoodSafety.cookedDateSignal(meal, todayISO());
 }
 
 function findAttentionRecord(kind, id) {
@@ -14875,7 +15047,7 @@ function collectAttentionItems() {
   function scan(kind, list) {
     (list || []).forEach(function(rec) {
       var signal = kind === 'cooked' ? cookedDateSignal(rec) : pantryDateSignal(rec);
-      if (!signal.kind || (signal.kind !== 'use-soon' && isKeptToday(rec))) return;
+      if (!signal.kind || (signal.kind === 'check' && !signal.safety && isKeptToday(rec))) return;
       var entry = attentionEntry(kind, rec);
       entry.daysLeft = signal.daysLeft;
       if (signal.safety) {
@@ -14897,10 +15069,15 @@ function collectAttentionItems() {
   return { expired: buckets.expired, check: buckets.check, useSoon: buckets['use-soon'], low: low };
 }
 
-// Keep: "I looked, it's fine." Costs one tap and no date entry.
+// Advisory quality acknowledgement; never overrides a mandatory safety limit.
 function keepAttentionItem(kind, id) {
   var rec = findAttentionRecord(kind, id);
   if (!rec) return;
+  var signal = kind === 'cooked' ? cookedDateSignal(rec) : pantryDateSignal(rec);
+  if (signal.kind !== 'check' || signal.safety) {
+    showErrorMessage('This safety limit cannot be dismissed. Review the food and its dates.');
+    return;
+  }
   rec.keptOn = todayISO();
   stampUpdated(rec);
   saveData();
@@ -15041,7 +15218,7 @@ function dismissFreshnessBanner() {
 
 function goToFreshnessTab() {
   dismissFreshnessBanner();
-  showTab('fridge');
+  openKitchenSection('ready');
 }
 
 // The global banner's own "View" action — distinct from goToFreshnessTab(),
@@ -16861,184 +17038,9 @@ function applyNutritionResult(cal, pro, carb, fat) {
 // Each entry carries storage location, per-ingredient shelf life, and an
 // isStaple flag so inferStorage() / ingredientShelfLife() / isStaple() all
 // have correct answers without falling back to coarse category defaults.
+// The data lives in shared/foodSafety.js so the Worker reads the same entries.
 
-const INGREDIENT_DB = [
-  // Proteins
-  { name: 'Chicken Breast', unit: 'kg', category: 'Protein', price: '₱200/kg', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 2, aliases: ['chicken', 'manok', 'raw chicken', 'chicken fillet'], fridgeDays: 2, freezerDays: 270, trackExpiry: true, priceValue: 200, minStockQty: null },
-  { name: 'Chicken Thigh', unit: 'kg', category: 'Protein', price: '₱180/kg', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 2, aliases: ['chicken thigh', 'manok', 'dark meat chicken'], fridgeDays: 2, freezerDays: 270, trackExpiry: true, priceValue: 180, minStockQty: null },
-  { name: 'Chicken Leg', unit: 'kg', category: 'Protein', price: '₱160/kg', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 2, aliases: ['chicken leg', 'drumstick', 'chicken drumstick', 'manok'], fridgeDays: 2, freezerDays: 270, trackExpiry: true, priceValue: 160, minStockQty: null },
-  { name: 'Ground Chicken', unit: 'kg', category: 'Protein', price: '₱220/kg', store: 'Supermarket', storage: 'fridge', shelfLifeDays: 2, aliases: ['ground chicken', 'minced chicken', 'chicken giniling'], fridgeDays: 2, freezerDays: 90, trackExpiry: true, priceValue: 220, minStockQty: null },
-  { name: 'Whole Chicken', unit: 'kg', category: 'Protein', price: '₱160/kg', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 2, aliases: ['whole chicken', 'buong manok', 'manok'], fridgeDays: 2, freezerDays: 270, trackExpiry: true, priceValue: 160, minStockQty: null },
-  { name: 'Pork Belly (Liempo)', unit: 'kg', category: 'Protein', price: '₱280/kg', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 3, aliases: ['liempo', 'pork belly', 'baboy', 'pork'], fridgeDays: 3, freezerDays: 180, trackExpiry: true, priceValue: 280, minStockQty: null },
-  { name: 'Ground Pork', unit: 'kg', category: 'Protein', price: '₱230/kg', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 2, aliases: ['ground pork', 'minced pork', 'pork giniling', 'giniling na baboy'], fridgeDays: 2, freezerDays: 90, trackExpiry: true, priceValue: 230, minStockQty: null },
-  { name: 'Pork Chop', unit: 'kg', category: 'Protein', price: '₱260/kg', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 3, aliases: ['pork chop', 'pork chops', 'baboy'], fridgeDays: 3, freezerDays: 180, trackExpiry: true, priceValue: 260, minStockQty: null },
-  { name: 'Pork Ribs', unit: 'kg', category: 'Protein', price: '₱300/kg', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 3, aliases: ['pork ribs', 'ribs', 'baby back ribs', 'baboy'], fridgeDays: 3, freezerDays: 180, trackExpiry: true, priceValue: 300, minStockQty: null },
-  { name: 'Pork Shoulder', unit: 'kg', category: 'Protein', price: '₱220/kg', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 3, aliases: ['pork shoulder', 'kasim', 'baboy', 'pork kasim'], fridgeDays: 3, freezerDays: 180, trackExpiry: true, priceValue: 220, minStockQty: null },
-  { name: 'Pork Liver', unit: 'kg', category: 'Protein', price: '₱120/kg', store: 'Wet Market', storage: 'fridge', shelfLifeDays: 1, aliases: ['pork liver', 'liver', 'atay', 'atay ng baboy'], fridgeDays: 1, freezerDays: 90, trackExpiry: true, priceValue: 120, minStockQty: null },
-  { name: 'Ground Beef', unit: 'kg', category: 'Protein', price: '₱320/kg', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 2, aliases: ['ground beef', 'minced beef', 'beef giniling', 'giniling na baka'], fridgeDays: 2, freezerDays: 90, trackExpiry: true, priceValue: 320, minStockQty: null },
-  { name: 'Beef', unit: 'kg', category: 'Protein', price: '₱350/kg', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 3, aliases: ['beef', 'baka', 'karne', 'beef steak'], fridgeDays: 3, freezerDays: 180, trackExpiry: true, priceValue: 350, minStockQty: null },
-  { name: 'Beef Brisket', unit: 'kg', category: 'Protein', price: '₱380/kg', store: 'Supermarket', storage: 'fridge', shelfLifeDays: 3, aliases: ['beef brisket', 'brisket', 'baka'], fridgeDays: 3, freezerDays: 180, trackExpiry: true, priceValue: 380, minStockQty: null },
-  { name: 'Beef Sirloin', unit: 'kg', category: 'Protein', price: '₱450/kg', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 3, aliases: ['beef sirloin', 'sirloin', 'sirloin steak', 'baka'], fridgeDays: 3, freezerDays: 180, trackExpiry: true, priceValue: 450, minStockQty: null },
-  { name: 'Shrimp', unit: 'kg', category: 'Protein', price: '₱350/kg', store: 'Wet Market / Seafood Market', storage: 'fridge', shelfLifeDays: 2, aliases: ['shrimp', 'hipon', 'prawns', 'sugpo'], fridgeDays: 2, freezerDays: 90, trackExpiry: true, priceValue: 350, minStockQty: null },
-  { name: 'Bangus (Milkfish)', unit: 'kg', category: 'Protein', price: '₱140/kg', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 2, aliases: ['bangus', 'milkfish', 'isda'], fridgeDays: 2, freezerDays: 180, trackExpiry: true, priceValue: 140, minStockQty: null },
-  { name: 'Tilapia', unit: 'kg', category: 'Protein', price: '₱120/kg', store: 'Wet Market', storage: 'fridge', shelfLifeDays: 2, aliases: ['tilapia', 'isda'], fridgeDays: 2, freezerDays: 180, trackExpiry: true, priceValue: 120, minStockQty: null },
-  { name: 'Salmon', unit: 'kg', category: 'Protein', price: '₱600/kg', store: 'Supermarket / S&R', storage: 'fridge', shelfLifeDays: 2, aliases: ['salmon', 'salmon fillet', 'isda'], fridgeDays: 2, freezerDays: 90, trackExpiry: true, priceValue: 600, minStockQty: null },
-  { name: 'Tuna', unit: 'kg', category: 'Protein', price: '₱200/kg', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 2, aliases: ['tuna', 'fresh tuna', 'isda', 'yellowfin tuna'], fridgeDays: 2, freezerDays: 90, trackExpiry: true, priceValue: 200, minStockQty: null },
-  { name: 'Galunggong', unit: 'kg', category: 'Protein', price: '₱90/kg', store: 'Wet Market', storage: 'fridge', shelfLifeDays: 2, aliases: ['galunggong', 'round scad', 'mackerel scad', 'isda'], fridgeDays: 2, freezerDays: 180, trackExpiry: true, priceValue: 90, minStockQty: null },
-  { name: 'Squid (Pusit)', unit: 'kg', category: 'Protein', price: '₱200/kg', store: 'Wet Market', storage: 'fridge', shelfLifeDays: 2, aliases: ['pusit', 'squid', 'calamari', 'calamares'], fridgeDays: 2, freezerDays: 90, trackExpiry: true, priceValue: 200, minStockQty: null },
-  { name: 'Crab', unit: 'kg', category: 'Protein', price: '₱250/kg', store: 'Wet Market / Seafood Market', storage: 'fridge', shelfLifeDays: 1, aliases: ['crab', 'alimango', 'alimasag', 'blue crab'], fridgeDays: 1, freezerDays: 90, trackExpiry: true, priceValue: 250, minStockQty: null },
-  { name: 'Mussels (Tahong)', unit: 'kg', category: 'Protein', price: '₱60/kg', store: 'Wet Market', storage: 'fridge', shelfLifeDays: 1, aliases: ['tahong', 'mussels', 'green mussels'], fridgeDays: 1, freezerDays: 90, trackExpiry: true, priceValue: 60, minStockQty: null },
-  { name: 'Clams (Halaan)', unit: 'kg', category: 'Protein', price: '₱80/kg', store: 'Wet Market', storage: 'fridge', shelfLifeDays: 1, aliases: ['halaan', 'clams', 'tulya', 'manila clams'], fridgeDays: 1, freezerDays: 90, trackExpiry: true, priceValue: 80, minStockQty: null },
-  { name: 'Eggs', unit: 'pieces', category: 'Protein', price: '₱10/pc', store: 'Grocery / Supermarket', storage: 'fridge', shelfLifeDays: 35, aliases: ['egg', 'itlog', 'eggs', 'chicken egg'], fridgeDays: 35, freezerDays: null, trackExpiry: true, priceValue: 10, minStockQty: 6 },
-  { name: 'Tofu (Tokwa)', unit: 'g', category: 'Protein', price: '₱35/block', store: 'Wet Market / Grocery', storage: 'fridge', shelfLifeDays: 5, aliases: ['tokwa', 'tofu', 'bean curd', 'firm tofu'], fridgeDays: 5, freezerDays: 90, trackExpiry: true, priceValue: 35, minStockQty: null },
-  { name: 'Longganisa', unit: 'pack', category: 'Protein', price: '₱80/pack', store: 'Supermarket / Grocery', storage: 'fridge', shelfLifeDays: 7, aliases: ['longganisa', 'longanisa', 'Filipino sausage', 'sweet sausage'], fridgeDays: 7, freezerDays: 60, trackExpiry: true, priceValue: 80, minStockQty: null },
-  { name: 'Hotdog', unit: 'pack', category: 'Protein', price: '₱60/pack', store: 'Supermarket / Grocery', storage: 'fridge', shelfLifeDays: 7, aliases: ['hotdog', 'hot dog', 'franks', 'sausage'], fridgeDays: 7, freezerDays: 60, trackExpiry: true, priceValue: 60, minStockQty: null },
-  { name: 'Bacon', unit: 'g', category: 'Protein', price: '₱250/200g', store: 'Supermarket', storage: 'fridge', shelfLifeDays: 7, aliases: ['bacon', 'bakon', 'crispy bacon', 'streaky bacon'], fridgeDays: 7, freezerDays: 30, trackExpiry: true, priceValue: 250, minStockQty: null },
-  { name: 'Ham', unit: 'kg', category: 'Protein', price: '₱300/kg', store: 'Supermarket', storage: 'fridge', shelfLifeDays: 7, aliases: ['ham', 'jamon', 'cooked ham'], fridgeDays: 7, freezerDays: 60, trackExpiry: true, priceValue: 300, minStockQty: null },
-  { name: 'Sardines (Canned)', unit: 'can', category: 'Protein', price: '₱30/can', store: 'Any Store', storage: 'counter', shelfLifeDays: 1095, isStaple: true, aliases: ['sardines', 'canned sardines', 'ligo', 'sardinas'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 30, minStockQty: null },
-  { name: 'Tuna (Canned)', unit: 'can', category: 'Protein', price: '₱55/can', store: 'Any Store', storage: 'counter', shelfLifeDays: 1095, isStaple: true, aliases: ['canned tuna', 'tuna flakes', 'tuna in oil', 'tuna in water'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 55, minStockQty: null },
-  { name: 'Corned Beef (Canned)', unit: 'can', category: 'Protein', price: '₱75/can', store: 'Any Store', storage: 'counter', shelfLifeDays: 1095, isStaple: true, aliases: ['corned beef', 'cornbeef', 'karne norte', 'palm corned beef'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 75, minStockQty: null },
-
-  // Vegetables
-  { name: 'Garlic (Bawang)', unit: 'g', category: 'Vegetable', price: '₱80/100g', store: 'Wet Market / Grocery', storage: 'counter', shelfLifeDays: 180, isStaple: true, aliases: ['bawang', 'garlic', 'garlic cloves', 'garlic clove', 'minced garlic'], fridgeDays: 14, freezerDays: 365, trackExpiry: false, priceValue: 80, minStockQty: null },
-  { name: 'Onion (Sibuyas)', unit: 'kg', category: 'Vegetable', price: '₱80/kg', store: 'Wet Market / Grocery', storage: 'counter', shelfLifeDays: 60, isStaple: true, aliases: ['sibuyas', 'onion', 'onions', 'white onion', 'yellow onion'], fridgeDays: 60, freezerDays: 365, trackExpiry: false, priceValue: 80, minStockQty: null },
-  { name: 'Red Onion', unit: 'kg', category: 'Vegetable', price: '₱90/kg', store: 'Wet Market / Grocery', storage: 'counter', shelfLifeDays: 60, isStaple: true, aliases: ['red onion', 'sibuyas pula', 'bombay onion'], fridgeDays: 60, freezerDays: 365, trackExpiry: false, priceValue: 90, minStockQty: null },
-  { name: 'Shallots', unit: 'kg', category: 'Vegetable', price: '₱60/kg', store: 'Wet Market', storage: 'counter', shelfLifeDays: 30, isStaple: true, aliases: ['shallots', 'sibuyas tagalog', 'echalotes', 'eschalots'], fridgeDays: 30, freezerDays: 365, trackExpiry: false, priceValue: 60, minStockQty: null },
-  { name: 'Tomato (Kamatis)', unit: 'kg', category: 'Vegetable', price: '₱50/kg', store: 'Wet Market / Grocery', storage: 'counter', shelfLifeDays: 5, aliases: ['kamatis', 'tomato', 'tomatoes', 'fresh tomato'], fridgeDays: 10, freezerDays: 365, trackExpiry: true, priceValue: 50, minStockQty: null },
-  { name: 'Potato (Patatas)', unit: 'kg', category: 'Vegetable', price: '₱70/kg', store: 'Wet Market / Supermarket', storage: 'counter', shelfLifeDays: 28, aliases: ['patatas', 'potato', 'potatoes', 'white potato'], fridgeDays: null, freezerDays: 365, trackExpiry: true, priceValue: 70, minStockQty: null },
-  { name: 'Sweet Potato (Kamote)', unit: 'kg', category: 'Vegetable', price: '₱50/kg', store: 'Wet Market', storage: 'counter', shelfLifeDays: 21, aliases: ['kamote', 'sweet potato', 'camote', 'yam'], fridgeDays: null, freezerDays: 365, trackExpiry: true, priceValue: 50, minStockQty: null },
-  { name: 'Carrot (Karot)', unit: 'kg', category: 'Vegetable', price: '₱60/kg', store: 'Wet Market / Grocery', storage: 'fridge', shelfLifeDays: 21, aliases: ['karot', 'carrot', 'carrots'], fridgeDays: 21, freezerDays: 365, trackExpiry: true, priceValue: 60, minStockQty: null },
-  { name: 'Cabbage (Repolyo)', unit: 'kg', category: 'Vegetable', price: '₱40/kg', store: 'Wet Market / Grocery', storage: 'fridge', shelfLifeDays: 14, aliases: ['repolyo', 'cabbage', 'green cabbage'], fridgeDays: 14, freezerDays: 365, trackExpiry: true, priceValue: 40, minStockQty: null },
-  { name: 'Kangkong', unit: 'bunches', category: 'Vegetable', price: '₱15/bunch', store: 'Wet Market', storage: 'fridge', shelfLifeDays: 3, aliases: ['kangkong', 'water spinach', 'swamp cabbage', 'morning glory'], fridgeDays: 3, freezerDays: null, trackExpiry: true, priceValue: 15, minStockQty: null },
-  { name: 'Pechay', unit: 'bunches', category: 'Vegetable', price: '₱15/bunch', store: 'Wet Market / Grocery', storage: 'fridge', shelfLifeDays: 3, aliases: ['pechay', 'bok choy', 'Chinese cabbage', 'petsay'], fridgeDays: 3, freezerDays: null, trackExpiry: true, priceValue: 15, minStockQty: null },
-  { name: 'Spinach', unit: 'g', category: 'Vegetable', price: '₱80/200g', store: 'Supermarket', storage: 'fridge', shelfLifeDays: 5, aliases: ['spinach', 'espinaka', 'baby spinach'], fridgeDays: 5, freezerDays: 365, trackExpiry: true, priceValue: 80, minStockQty: null },
-  { name: 'Ampalaya (Bitter Melon)', unit: 'pieces', category: 'Vegetable', price: '₱30/pc', store: 'Wet Market', storage: 'fridge', shelfLifeDays: 7, aliases: ['ampalaya', 'bitter melon', 'bitter gourd', 'amplaya', 'amargoso'], fridgeDays: 7, freezerDays: 365, trackExpiry: true, priceValue: 30, minStockQty: null },
-  { name: 'Talong (Eggplant)', unit: 'pieces', category: 'Vegetable', price: '₱20/pc', store: 'Wet Market / Grocery', storage: 'counter', shelfLifeDays: 5, aliases: ['talong', 'eggplant', 'aubergine', 'brinjal'], fridgeDays: 10, freezerDays: 365, trackExpiry: true, priceValue: 20, minStockQty: null },
-  { name: 'Sitaw (String Beans)', unit: 'g', category: 'Vegetable', price: '₱40/bundle', store: 'Wet Market', storage: 'fridge', shelfLifeDays: 5, aliases: ['sitaw', 'string beans', 'green beans', 'habichuelas', 'yard long beans'], fridgeDays: 5, freezerDays: 365, trackExpiry: true, priceValue: 40, minStockQty: null },
-  { name: 'Okra', unit: 'g', category: 'Vegetable', price: '₱40/250g', store: 'Wet Market / Grocery', storage: 'fridge', shelfLifeDays: 3, aliases: ['okra', 'ladyfinger', 'lady finger', 'ladies fingers'], fridgeDays: 3, freezerDays: 365, trackExpiry: true, priceValue: 40, minStockQty: null },
-  { name: 'Malunggay (Moringa)', unit: 'bunches', category: 'Vegetable', price: '₱10/bunch', store: 'Wet Market', storage: 'fridge', shelfLifeDays: 3, aliases: ['malunggay', 'moringa', 'drumstick leaves', 'malungay'], fridgeDays: 3, freezerDays: null, trackExpiry: true, priceValue: 10, minStockQty: null },
-  { name: 'Kalabasa (Squash)', unit: 'kg', category: 'Vegetable', price: '₱30/kg', store: 'Wet Market', storage: 'counter', shelfLifeDays: 28, aliases: ['kalabasa', 'squash', 'pumpkin', 'kalabasa squash'], fridgeDays: 90, freezerDays: 365, trackExpiry: true, priceValue: 30, minStockQty: null },
-  { name: 'Upo (Bottle Gourd)', unit: 'pieces', category: 'Vegetable', price: '₱20/pc', store: 'Wet Market', storage: 'counter', shelfLifeDays: 7, aliases: ['upo', 'bottle gourd', 'calabash', 'opo squash'], fridgeDays: 14, freezerDays: null, trackExpiry: true, priceValue: 20, minStockQty: null },
-  { name: 'Patola (Sponge Gourd)', unit: 'pieces', category: 'Vegetable', price: '₱20/pc', store: 'Wet Market', storage: 'counter', shelfLifeDays: 7, aliases: ['patola', 'sponge gourd', 'luffa', 'ridge gourd'], fridgeDays: 14, freezerDays: null, trackExpiry: true, priceValue: 20, minStockQty: null },
-  { name: 'Bell Pepper', unit: 'pieces', category: 'Vegetable', price: '₱30/pc', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 7, aliases: ['bell pepper', 'capsicum', 'kampanilya', 'sweet pepper'], fridgeDays: 7, freezerDays: 365, trackExpiry: true, priceValue: 30, minStockQty: null },
-  { name: 'Green Bell Pepper', unit: 'pieces', category: 'Vegetable', price: '₱25/pc', store: 'Wet Market / Grocery', storage: 'fridge', shelfLifeDays: 7, aliases: ['green bell pepper', 'green capsicum', 'green pepper'], fridgeDays: 7, freezerDays: 365, trackExpiry: true, priceValue: 25, minStockQty: null },
-  { name: 'Red Bell Pepper', unit: 'pieces', category: 'Vegetable', price: '₱35/pc', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 7, aliases: ['red bell pepper', 'red capsicum', 'red pepper'], fridgeDays: 7, freezerDays: 365, trackExpiry: true, priceValue: 35, minStockQty: null },
-  { name: 'Celery (Kintsay)', unit: 'stalks', category: 'Vegetable', price: '₱20/bundle', store: 'Wet Market / Grocery', storage: 'fridge', shelfLifeDays: 14, aliases: ['kintsay', 'celery', 'kinchay', 'celery stalk'], fridgeDays: 14, freezerDays: 365, trackExpiry: true, priceValue: 20, minStockQty: null },
-  { name: 'Green Onion (Sibuyas Dahon)', unit: 'stalks', category: 'Vegetable', price: '₱15/bundle', store: 'Wet Market / Grocery', storage: 'fridge', shelfLifeDays: 7, aliases: ['sibuyas dahon', 'green onion', 'spring onion', 'scallion', 'dahon ng sibuyas'], fridgeDays: 7, freezerDays: 180, trackExpiry: true, priceValue: 15, minStockQty: null },
-  { name: 'Ginger (Luya)', unit: 'g', category: 'Vegetable', price: '₱60/100g', store: 'Wet Market / Grocery', storage: 'counter', shelfLifeDays: 30, isStaple: true, aliases: ['luya', 'ginger', 'gengibre', 'fresh ginger'], fridgeDays: 30, freezerDays: 180, trackExpiry: false, priceValue: 60, minStockQty: null },
-  { name: 'Lemongrass (Tanglad)', unit: 'stalks', category: 'Vegetable', price: '₱10/bundle', store: 'Wet Market', storage: 'fridge', shelfLifeDays: 14, aliases: ['tanglad', 'lemongrass', 'salay', 'lemon grass'], fridgeDays: 14, freezerDays: 90, trackExpiry: true, priceValue: 10, minStockQty: null },
-  { name: 'Mushroom', unit: 'g', category: 'Vegetable', price: '₱150/200g', store: 'Supermarket', storage: 'fridge', shelfLifeDays: 7, aliases: ['mushroom', 'kabute', 'button mushroom', 'shiitake'], fridgeDays: 7, freezerDays: 90, trackExpiry: true, priceValue: 150, minStockQty: null },
-  { name: 'Corn (Mais)', unit: 'pieces', category: 'Vegetable', price: '₱20/pc', store: 'Wet Market / Grocery', storage: 'fridge', shelfLifeDays: 3, aliases: ['mais', 'corn', 'maize', 'sweet corn', 'corn on the cob'], fridgeDays: 3, freezerDays: 365, trackExpiry: true, priceValue: 20, minStockQty: null },
-  { name: 'Cucumber', unit: 'pieces', category: 'Vegetable', price: '₱20/pc', store: 'Wet Market / Grocery', storage: 'fridge', shelfLifeDays: 7, aliases: ['cucumber', 'pipino', 'English cucumber'], fridgeDays: 7, freezerDays: null, trackExpiry: true, priceValue: 20, minStockQty: null },
-  { name: 'Lettuce', unit: 'g', category: 'Vegetable', price: '₱50/head', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 7, aliases: ['lettuce', 'litsugas', 'iceberg lettuce', 'romaine'], fridgeDays: 7, freezerDays: null, trackExpiry: true, priceValue: 50, minStockQty: null },
-  { name: 'Broccoli', unit: 'g', category: 'Vegetable', price: '₱80/head', store: 'Supermarket', storage: 'fridge', shelfLifeDays: 5, aliases: ['broccoli', 'brokoli', 'brocolli'], fridgeDays: 5, freezerDays: 365, trackExpiry: true, priceValue: 80, minStockQty: null },
-  { name: 'Cauliflower', unit: 'g', category: 'Vegetable', price: '₱80/head', store: 'Supermarket', storage: 'fridge', shelfLifeDays: 5, aliases: ['cauliflower', 'coliflor', 'califlower'], fridgeDays: 5, freezerDays: 365, trackExpiry: true, priceValue: 80, minStockQty: null },
-  { name: 'Chili (Siling Labuyo)', unit: 'g', category: 'Vegetable', price: '₱30/100g', store: 'Wet Market / Grocery', storage: 'counter', shelfLifeDays: 7, aliases: ['siling labuyo', 'chili', 'sili', 'bird eye chili', 'labuyo', 'hot chili'], fridgeDays: 14, freezerDays: 365, trackExpiry: true, priceValue: 30, minStockQty: null },
-  { name: 'Siling Haba (Long Green Chili)', unit: 'g', category: 'Vegetable', price: '₱20/100g', store: 'Wet Market', storage: 'counter', shelfLifeDays: 7, aliases: ['siling haba', 'long chili', 'long green chili', 'sili haba', 'finger chili'], fridgeDays: 14, freezerDays: 365, trackExpiry: true, priceValue: 20, minStockQty: null },
-  { name: 'Bean Sprouts (Toge)', unit: 'g', category: 'Vegetable', price: '₱20/200g', store: 'Wet Market / Grocery', storage: 'fridge', shelfLifeDays: 3, aliases: ['toge', 'bean sprouts', 'togue', 'mung bean sprouts'], fridgeDays: 3, freezerDays: null, trackExpiry: true, priceValue: 20, minStockQty: null },
-  { name: 'Bok Choy', unit: 'g', category: 'Vegetable', price: '₱40/bundle', store: 'Wet Market / Supermarket', storage: 'fridge', shelfLifeDays: 5, aliases: ['bok choy', 'pechay baguio', 'pak choi', 'Chinese white cabbage'], fridgeDays: 5, freezerDays: null, trackExpiry: true, priceValue: 40, minStockQty: null },
-  { name: 'Scallions', unit: 'kg', category: 'Vegetable', price: '₱120/kg', store: 'Wet Market', storage: 'fridge', shelfLifeDays: 7, aliases: ['scallions', 'green onion', 'spring onion', 'dahon ng sibuyas'], fridgeDays: 7, freezerDays: 180, trackExpiry: true, priceValue: 120, minStockQty: null },
-  { name: 'Chayote (Sayote)', unit: 'kg', category: 'Vegetable', price: '₱50/kg', store: 'Wet Market', storage: 'counter', shelfLifeDays: 14, aliases: ['sayote', 'chayote', 'vegetable pear', 'mirliton'], fridgeDays: 28, freezerDays: null, trackExpiry: true, priceValue: 50, minStockQty: null },
-
-  // Fruits
-  { name: 'Banana (Saging)', unit: 'kg', category: 'Fruit', price: '₱50/kg', store: 'Any Store', storage: 'counter', shelfLifeDays: 5, aliases: ['saging', 'banana', 'bananas', 'lakatan', 'latundan'], fridgeDays: 7, freezerDays: 365, trackExpiry: true, priceValue: 50, minStockQty: null },
-  { name: 'Mango (Mangga)', unit: 'kg', category: 'Fruit', price: '₱120/kg', store: 'Wet Market / Grocery', storage: 'counter', shelfLifeDays: 5, aliases: ['mangga', 'mango', 'Philippine mango', 'Carabao mango'], fridgeDays: 14, freezerDays: 365, trackExpiry: true, priceValue: 120, minStockQty: null },
-  { name: 'Pineapple (Pinya)', unit: 'pieces', category: 'Fruit', price: '₱50/pc', store: 'Wet Market / Grocery', storage: 'counter', shelfLifeDays: 3, aliases: ['pinya', 'pineapple', 'pineapple chunks'], fridgeDays: 5, freezerDays: 365, trackExpiry: true, priceValue: 50, minStockQty: null },
-  { name: 'Calamansi', unit: 'kg', category: 'Fruit', price: '₱80/kg', store: 'Wet Market / Grocery', storage: 'counter', shelfLifeDays: 7, aliases: ['calamansi', 'calamondin', 'Philippine lime', 'kalamansi'], fridgeDays: 14, freezerDays: 90, trackExpiry: true, priceValue: 80, minStockQty: null },
-  { name: 'Lemon', unit: 'pieces', category: 'Fruit', price: '₱25/pc', store: 'Supermarket', storage: 'counter', shelfLifeDays: 7, aliases: ['lemon', 'limon', 'lemon juice'], fridgeDays: 21, freezerDays: 90, trackExpiry: true, priceValue: 25, minStockQty: null },
-  { name: 'Lime', unit: 'pieces', category: 'Fruit', price: '₱20/pc', store: 'Supermarket', storage: 'counter', shelfLifeDays: 7, aliases: ['lime', 'dayap', 'key lime'], fridgeDays: 21, freezerDays: 90, trackExpiry: true, priceValue: 20, minStockQty: null },
-  { name: 'Papaya', unit: 'kg', category: 'Fruit', price: '₱40/kg', store: 'Wet Market / Grocery', storage: 'counter', shelfLifeDays: 3, aliases: ['papaya', 'papaw', 'green papaya'], fridgeDays: 7, freezerDays: 365, trackExpiry: true, priceValue: 40, minStockQty: null },
-  { name: 'Coconut (Niyog)', unit: 'pieces', category: 'Fruit', price: '₱30/pc', store: 'Wet Market', storage: 'counter', shelfLifeDays: 14, aliases: ['niyog', 'coconut', 'buko', 'young coconut'], fridgeDays: 30, freezerDays: 90, trackExpiry: true, priceValue: 30, minStockQty: null },
-  { name: 'Apple', unit: 'pieces', category: 'Fruit', price: '₱35/pc', store: 'Supermarket / Grocery', storage: 'counter', shelfLifeDays: 7, aliases: ['apple', 'mansanas', 'red apple', 'green apple'], fridgeDays: 42, freezerDays: null, trackExpiry: true, priceValue: 35, minStockQty: null },
-  { name: 'Avocado', unit: 'pieces', category: 'Fruit', price: '₱50/pc', store: 'Wet Market / Supermarket', storage: 'counter', shelfLifeDays: 3, aliases: ['avocado', 'abokado', 'avo', 'butter fruit'], fridgeDays: 5, freezerDays: 90, trackExpiry: true, priceValue: 50, minStockQty: null },
-  { name: 'Mixed Berries', unit: 'g', category: 'Fruit', price: '₱280/500g', store: 'Supermarket (Frozen)', storage: 'freezer', shelfLifeDays: 365, aliases: ['berries', 'mixed berries', 'frozen berries', 'blueberries', 'strawberries'], fridgeDays: 5, freezerDays: 365, trackExpiry: true, priceValue: 280, minStockQty: null },
-
-  // Grains & Starches
-  { name: 'White Rice (Bigas)', unit: 'kg', category: 'Grain', price: '₱55/kg', store: 'Any Store', storage: 'counter', shelfLifeDays: 365, isStaple: true, aliases: ['bigas', 'rice', 'white rice', 'kanin', 'regular rice'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 55, minStockQty: 2 },
-  { name: 'Brown Rice', unit: 'kg', category: 'Grain', price: '₱80/kg', store: 'Supermarket / Health Store', storage: 'counter', shelfLifeDays: 180, isStaple: true, aliases: ['brown rice', 'kayumanggi bigas', 'whole grain rice'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 80, minStockQty: null },
-  { name: 'Glutinous Rice (Malagkit)', unit: 'kg', category: 'Grain', price: '₱75/kg', store: 'Grocery / Supermarket', storage: 'counter', shelfLifeDays: 365, isStaple: true, aliases: ['malagkit', 'glutinous rice', 'sticky rice', 'sweet rice'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 75, minStockQty: null },
-  { name: 'Cornstarch', unit: 'g', category: 'Grain', price: '₱25/pack', store: 'Any Store', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['cornstarch', 'corn starch', 'gawgaw', 'maizena', 'cornflour'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 25, minStockQty: null },
-  { name: 'All-Purpose Flour', unit: 'g', category: 'Grain', price: '₱55/kg', store: 'Any Store', storage: 'counter', shelfLifeDays: 365, isStaple: true, aliases: ['flour', 'all purpose flour', 'harina', 'AP flour', 'plain flour'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 55, minStockQty: null },
-  { name: 'Breadcrumbs', unit: 'g', category: 'Grain', price: '₱45/pack', store: 'Supermarket / Grocery', storage: 'counter', shelfLifeDays: 180, isStaple: true, aliases: ['breadcrumbs', 'bread crumbs', 'panko', 'Panko breadcrumbs'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 45, minStockQty: null },
-  { name: 'Pasta', unit: 'g', category: 'Grain', price: '₱55/500g', store: 'Supermarket / Grocery', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['pasta', 'spaghetti', 'penne', 'macaroni', 'noodles'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 55, minStockQty: null },
-  { name: 'Bihon Noodles', unit: 'g', category: 'Grain', price: '₱35/pack', store: 'Any Store', storage: 'counter', shelfLifeDays: 365, isStaple: true, aliases: ['bihon', 'rice noodles', 'bihon noodles', 'thin rice noodles'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 35, minStockQty: null },
-  { name: 'Canton Noodles', unit: 'g', category: 'Grain', price: '₱30/pack', store: 'Any Store', storage: 'counter', shelfLifeDays: 365, isStaple: true, aliases: ['canton', 'canton noodles', 'egg noodles', 'miki noodles dry'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 30, minStockQty: null },
-  { name: 'Sotanghon (Glass Noodles)', unit: 'g', category: 'Grain', price: '₱30/pack', store: 'Any Store', storage: 'counter', shelfLifeDays: 365, isStaple: true, aliases: ['sotanghon', 'glass noodles', 'bean thread noodles', 'cellophane noodles', 'vermicelli'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 30, minStockQty: null },
-  { name: 'Miki Noodles', unit: 'g', category: 'Grain', price: '₱20/pack', store: 'Wet Market / Grocery', storage: 'fridge', shelfLifeDays: 3, aliases: ['miki', 'fresh noodles', 'fresh egg noodles', 'miki noodles'], fridgeDays: 3, freezerDays: null, trackExpiry: true, priceValue: 20, minStockQty: null },
-  { name: 'Bread (Tinapay)', unit: 'pieces', category: 'Grain', price: '₱60/loaf', store: 'Bakery / Grocery', storage: 'counter', shelfLifeDays: 5, aliases: ['tinapay', 'bread', 'loaf bread', 'white bread', 'loaf'], fridgeDays: 14, freezerDays: 90, trackExpiry: true, priceValue: 60, minStockQty: null },
-  { name: 'Pandesal', unit: 'pieces', category: 'Grain', price: '₱4/pc', store: 'Any Bakery', storage: 'counter', shelfLifeDays: 2, aliases: ['pandesal', 'pan de sal', 'bread roll', 'Filipino bread roll'], fridgeDays: 5, freezerDays: 90, trackExpiry: true, priceValue: 4, minStockQty: null },
-  { name: 'Rolled Oats', unit: 'g', category: 'Grain', price: '₱180/800g', store: 'Supermarket', storage: 'counter', shelfLifeDays: 365, isStaple: true, aliases: ['oats', 'rolled oats', 'oatmeal', 'quick oats', 'old fashioned oats'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 180, minStockQty: null },
-  { name: 'Granola', unit: 'g', category: 'Grain', price: '₱250/500g', store: 'Supermarket', storage: 'counter', shelfLifeDays: 180, aliases: ['granola', 'muesli', 'granola bar'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 250, minStockQty: null },
-
-  // Dairy
-  { name: 'Milk (Gatas)', unit: 'ml', category: 'Dairy', price: '₱90/1L', store: 'Supermarket / Grocery', storage: 'fridge', shelfLifeDays: 7, aliases: ['gatas', 'milk', 'fresh milk', 'whole milk', 'dairy milk'], fridgeDays: 7, freezerDays: 90, trackExpiry: true, priceValue: 90, minStockQty: null },
-  { name: 'Evaporated Milk', unit: 'ml', category: 'Dairy', price: '₱40/can', store: 'Any Store', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['evap', 'evaporated milk', 'carnation', 'Alaska evap', 'evap milk'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 40, minStockQty: null },
-  { name: 'Condensed Milk', unit: 'ml', category: 'Dairy', price: '₱45/can', store: 'Any Store', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['condensed milk', 'condensada', 'sweet condensed milk', 'eagle brand'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 45, minStockQty: null },
-  { name: 'Cheese', unit: 'g', category: 'Dairy', price: '₱120/165g', store: 'Supermarket / Grocery', storage: 'fridge', shelfLifeDays: 30, aliases: ['cheese', 'keso', 'queso', 'Eden cheese', 'Quickmelt cheese'], fridgeDays: 30, freezerDays: 180, trackExpiry: true, priceValue: 120, minStockQty: null },
-  { name: 'Cream', unit: 'ml', category: 'Dairy', price: '₱75/250ml', store: 'Supermarket', storage: 'fridge', shelfLifeDays: 5, aliases: ['cream', 'all purpose cream', 'whipping cream', 'heavy cream', 'nestle cream'], fridgeDays: 5, freezerDays: 90, trackExpiry: true, priceValue: 75, minStockQty: null },
-  { name: 'Cream Cheese', unit: 'g', category: 'Dairy', price: '₱150/250g', store: 'Supermarket', storage: 'fridge', shelfLifeDays: 14, aliases: ['cream cheese', 'kesong puti', 'Philadelphia cream cheese', 'soft cheese'], fridgeDays: 14, freezerDays: 90, trackExpiry: true, priceValue: 150, minStockQty: null },
-  { name: 'Butter', unit: 'g', category: 'Dairy', price: '₱130/200g', store: 'Supermarket / Grocery', storage: 'fridge', shelfLifeDays: 30, aliases: ['butter', 'mantequilla', 'mantekilya', 'unsalted butter', 'salted butter'], fridgeDays: 30, freezerDays: 365, trackExpiry: true, priceValue: 130, minStockQty: null },
-  { name: 'Margarine', unit: 'g', category: 'Dairy', price: '₱80/250g', store: 'Any Store', storage: 'counter', shelfLifeDays: 60, aliases: ['margarine', 'mantekilya', 'butter spread', 'Magnolia margarine'], fridgeDays: 60, freezerDays: null, trackExpiry: false, priceValue: 80, minStockQty: null },
-  { name: 'Yogurt', unit: 'ml', category: 'Dairy', price: '₱80/150g', store: 'Supermarket', storage: 'fridge', shelfLifeDays: 14, aliases: ['yogurt', 'yoghurt', 'Greek yogurt', 'plain yogurt'], fridgeDays: 14, freezerDays: 90, trackExpiry: true, priceValue: 80, minStockQty: null },
-
-  // Pantry
-  { name: 'Soy Sauce (Toyo)', unit: 'ml', category: 'Pantry', price: '₱25/200ml', store: 'Any Store', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['toyo', 'soy sauce', 'toyomansi', 'dark soy sauce', 'light soy sauce'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 25, minStockQty: 50 },
-  { name: 'Fish Sauce (Patis)', unit: 'ml', category: 'Pantry', price: '₱25/200ml', store: 'Any Store', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['patis', 'fish sauce', 'fish patis', 'nam pla'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 25, minStockQty: 50 },
-  { name: 'Vinegar (Suka)', unit: 'ml', category: 'Pantry', price: '₱20/200ml', store: 'Any Store', storage: 'counter', shelfLifeDays: 1825, isStaple: true, aliases: ['suka', 'vinegar', 'sukang paombong', 'cane vinegar', 'white vinegar', 'coconut vinegar'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 20, minStockQty: null },
-  { name: 'Oyster Sauce', unit: 'g', category: 'Pantry', price: '₱50/230g', store: 'Supermarket / Grocery', storage: 'counter', shelfLifeDays: 365, isStaple: true, aliases: ['oyster sauce', 'oyster gravy', 'Lee Kum Kee oyster sauce'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 50, minStockQty: null },
-  { name: 'Coconut Milk', unit: 'ml', category: 'Pantry', price: '₱45/400ml', store: 'Any Store', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['coconut milk', 'gata', 'kakang gata', 'thin coconut milk', 'canned coconut milk'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 45, minStockQty: null },
-  { name: 'Coconut Cream', unit: 'ml', category: 'Pantry', price: '₱50/400ml', store: 'Supermarket / Grocery', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['coconut cream', 'kakang gata', 'thick coconut milk', 'coconut cream canned'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 50, minStockQty: null },
-  { name: 'Tomato Paste', unit: 'g', category: 'Pantry', price: '₱30/small can', store: 'Any Store', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['tomato paste', 'tomato puree', 'tomato concentrate', 'del Monte tomato paste'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 30, minStockQty: null },
-  { name: 'Tomato Sauce', unit: 'ml', category: 'Pantry', price: '₱30/250ml', store: 'Any Store', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['tomato sauce', 'salsa de tomate', 'pasta sauce', 'del Monte tomato sauce'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 30, minStockQty: null },
-  { name: 'Cooking Oil', unit: 'ml', category: 'Pantry', price: '₱80/1L', store: 'Any Store', storage: 'counter', shelfLifeDays: 365, isStaple: true, aliases: ['cooking oil', 'vegetable oil', 'mantika', 'palm oil', 'canola oil', 'Baguio oil'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 80, minStockQty: 250 },
-  { name: 'Sesame Oil', unit: 'ml', category: 'Pantry', price: '₱120/200ml', store: 'Supermarket / Asian Store', storage: 'counter', shelfLifeDays: 365, aliases: ['sesame oil', 'sesame seed oil', 'toasted sesame oil', 'Chinese sesame oil'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 120, minStockQty: null },
-  { name: 'Olive Oil', unit: 'ml', category: 'Pantry', price: '₱350/500ml', store: 'Supermarket', storage: 'counter', shelfLifeDays: 365, isStaple: true, aliases: ['olive oil', 'aceite de oliva', 'extra virgin olive oil', 'EVOO'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 350, minStockQty: null },
-  { name: 'Salt', unit: 'g', category: 'Pantry', price: '₱15/pack', store: 'Any Store', storage: 'counter', shelfLifeDays: 36500, isStaple: true, aliases: ['salt', 'asin', 'table salt', 'iodized salt', 'sea salt', 'rock salt'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 15, minStockQty: 100 },
-  { name: 'Sugar', unit: 'g', category: 'Pantry', price: '₱65/kg', store: 'Any Store', storage: 'counter', shelfLifeDays: 36500, isStaple: true, aliases: ['sugar', 'asukal', 'white sugar', 'granulated sugar', 'refined sugar'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 65, minStockQty: 200 },
-  { name: 'Brown Sugar', unit: 'g', category: 'Pantry', price: '₱70/kg', store: 'Any Store', storage: 'counter', shelfLifeDays: 36500, isStaple: true, aliases: ['brown sugar', 'asukal pula', 'muscovado', 'dark brown sugar'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 70, minStockQty: null },
-  { name: 'Honey', unit: 'g', category: 'Pantry', price: '₱180/350g', store: 'Supermarket', storage: 'counter', shelfLifeDays: 36500, isStaple: true, aliases: ['honey', 'pulot', 'natural honey', 'raw honey', 'pure honey'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 180, minStockQty: null },
-  { name: 'Black Pepper', unit: 'g', category: 'Pantry', price: '₱20/small pack', store: 'Any Store', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['black pepper', 'paminta', 'ground pepper', 'ground black pepper', 'freshly ground pepper'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 20, minStockQty: null },
-  { name: 'White Pepper', unit: 'g', category: 'Pantry', price: '₱20/small pack', store: 'Grocery / Supermarket', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['white pepper', 'paminta puti', 'ground white pepper'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 20, minStockQty: null },
-  { name: 'Peppercorn', unit: 'g', category: 'Pantry', price: '₱30/pack', store: 'Grocery / Supermarket', storage: 'counter', shelfLifeDays: 1095, isStaple: true, aliases: ['peppercorn', 'whole pepper', 'buo na paminta', 'whole peppercorn', 'black peppercorn'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 30, minStockQty: null },
-  { name: 'Bay Leaves', unit: 'pieces', category: 'Pantry', price: '₱15/pack', store: 'Grocery / Supermarket', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['bay leaves', 'laurel', 'dahon ng laurel', 'bay leaf', 'dried bay leaves'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 15, minStockQty: null },
-  { name: 'Chili Flakes', unit: 'g', category: 'Pantry', price: '₱25/pack', store: 'Grocery / Supermarket', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['chili flakes', 'red pepper flakes', 'dried chili', 'crushed chili', 'chilli flakes'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 25, minStockQty: null },
-  { name: 'Paprika', unit: 'g', category: 'Pantry', price: '₱35/pack', store: 'Supermarket', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['paprika', 'smoked paprika', 'sweet paprika', 'Spanish paprika'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 35, minStockQty: null },
-  { name: 'Cumin', unit: 'g', category: 'Pantry', price: '₱35/pack', store: 'Supermarket / Asian Store', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['cumin', 'comino', 'ground cumin', 'cumin powder', 'jeera'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 35, minStockQty: null },
-  { name: 'Turmeric', unit: 'g', category: 'Pantry', price: '₱30/pack', store: 'Supermarket / Asian Store', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['turmeric', 'luyang dilaw', 'yellow ginger', 'turmeric powder', 'kunyit'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 30, minStockQty: null },
-  { name: 'Oregano', unit: 'g', category: 'Pantry', price: '₱25/pack', store: 'Grocery / Supermarket', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['oregano', 'dried oregano', 'Italian oregano'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 25, minStockQty: null },
-  { name: 'Thyme', unit: 'g', category: 'Pantry', price: '₱30/pack', store: 'Supermarket', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['thyme', 'timo', 'dried thyme'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 30, minStockQty: null },
-  { name: 'Basil', unit: 'g', category: 'Pantry', price: '₱30/pack', store: 'Supermarket', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['basil', 'sweet basil', 'dried basil', 'Italian basil'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 30, minStockQty: null },
-  { name: 'Parsley', unit: 'g', category: 'Pantry', price: '₱30/pack', store: 'Supermarket', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['parsley', 'dried parsley', 'Italian parsley', 'flat leaf parsley'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 30, minStockQty: null },
-  { name: 'Garlic Powder', unit: 'g', category: 'Pantry', price: '₱35/pack', store: 'Grocery / Supermarket', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['garlic powder', 'bawang powder', 'garlic granules'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 35, minStockQty: null },
-  { name: 'Onion Powder', unit: 'g', category: 'Pantry', price: '₱35/pack', store: 'Grocery / Supermarket', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['onion powder', 'sibuyas powder', 'onion granules'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 35, minStockQty: null },
-  { name: 'Garam Masala', unit: 'g', category: 'Pantry', price: '₱45/pack', store: 'Supermarket', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['garam masala', 'Indian spice blend', 'masala'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 45, minStockQty: null },
-  { name: 'Dried Herbs', unit: 'g', category: 'Pantry', price: '₱40/pack', store: 'Supermarket', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['dried herbs', 'mixed herbs', 'Italian seasoning', 'herbs de Provence'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 40, minStockQty: null },
-  { name: 'Worcestershire Sauce', unit: 'ml', category: 'Pantry', price: '₱80/bottle', store: 'Supermarket', storage: 'counter', shelfLifeDays: 365, aliases: ['worcestershire', 'worcestershire sauce', 'Lea and Perrins', 'HP sauce'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 80, minStockQty: null },
-  { name: 'Ketchup', unit: 'g', category: 'Pantry', price: '₱40/320g', store: 'Any Store', storage: 'counter', shelfLifeDays: 365, aliases: ['ketchup', 'catsup', 'tomato ketchup', 'Jufran ketchup'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 40, minStockQty: null },
-  { name: 'Banana Ketchup', unit: 'g', category: 'Pantry', price: '₱35/320g', store: 'Any Store', storage: 'counter', shelfLifeDays: 365, isStaple: true, aliases: ['banana ketchup', 'banana catsup', 'Filipino ketchup', 'Jufran banana ketchup'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 35, minStockQty: null },
-  { name: 'Mayonnaise', unit: 'g', category: 'Pantry', price: '₱70/470g', store: 'Supermarket / Grocery', storage: 'fridge', shelfLifeDays: 180, aliases: ['mayo', 'mayonnaise', 'Best Foods mayo', 'Lady\'s Choice'], fridgeDays: 180, freezerDays: null, trackExpiry: true, priceValue: 70, minStockQty: null },
-  { name: 'Peanut Butter', unit: 'g', category: 'Pantry', price: '₱120/480g', store: 'Any Store', storage: 'counter', shelfLifeDays: 180, aliases: ['peanut butter', 'peanut spread', 'mantikilyang mani', 'smooth peanut butter', 'crunchy peanut butter'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 120, minStockQty: null },
-  { name: 'Hoisin Sauce', unit: 'g', category: 'Pantry', price: '₱90/240g', store: 'Supermarket / Asian Store', storage: 'fridge', shelfLifeDays: 365, aliases: ['hoisin', 'hoisin sauce', 'Chinese barbecue sauce', 'Peking duck sauce'], fridgeDays: 365, freezerDays: null, trackExpiry: true, priceValue: 90, minStockQty: null },
-  { name: 'Chili Sauce', unit: 'ml', category: 'Pantry', price: '₱55/bottle', store: 'Supermarket / Asian Store', storage: 'counter', shelfLifeDays: 365, aliases: ['chili sauce', 'sweet chili sauce', 'sriracha', 'hot sauce'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 55, minStockQty: null },
-  { name: 'Cooking Wine', unit: 'ml', category: 'Pantry', price: '₱80/bottle', store: 'Supermarket / Asian Store', storage: 'counter', shelfLifeDays: 365, aliases: ['cooking wine', 'Shaoxing wine', 'rice wine', 'mirin', 'Chinese cooking wine'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 80, minStockQty: null },
-  { name: 'Beef Broth / Stock', unit: 'ml', category: 'Pantry', price: '₱35/pack', store: 'Supermarket / Grocery', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['beef broth', 'beef stock', 'sabaw ng baka', 'beef bouillon', 'beef cubes'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 35, minStockQty: null },
-  { name: 'Chicken Broth / Stock', unit: 'ml', category: 'Pantry', price: '₱35/pack', store: 'Supermarket / Grocery', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['chicken broth', 'chicken stock', 'sabaw ng manok', 'chicken bouillon', 'Knorr cubes'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 35, minStockQty: null },
-  { name: 'Water', unit: 'ml', category: 'Pantry', price: '₱0', store: 'Any', storage: 'counter', shelfLifeDays: 36500, isStaple: true, aliases: ['water', 'tubig', 'drinking water'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 0, minStockQty: null },
-  { name: 'Annatto (Atsuete)', unit: 'g', category: 'Pantry', price: '₱20/pack', store: 'Wet Market / Asian Store', storage: 'counter', shelfLifeDays: 730, aliases: ['atsuete', 'annatto', 'annatto seeds', 'achuete', 'achiote'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 20, minStockQty: null },
-  { name: 'Tamarind (Sampalok)', unit: 'g', category: 'Pantry', price: '₱30/100g', store: 'Wet Market / Grocery', storage: 'counter', shelfLifeDays: 30, aliases: ['sampalok', 'tamarind', 'sambag', 'raw tamarind', 'fresh tamarind'], fridgeDays: null, freezerDays: null, trackExpiry: true, priceValue: 30, minStockQty: null },
-  { name: 'Tamarind Paste', unit: 'g', category: 'Pantry', price: '₱50/jar', store: 'Supermarket / Asian Store', storage: 'counter', shelfLifeDays: 365, aliases: ['tamarind paste', 'tamarind concentrate', 'sinigang mix'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 50, minStockQty: null },
-  { name: 'Bagoong', unit: 'g', category: 'Pantry', price: '₱40/small jar', store: 'Any Store', storage: 'fridge', shelfLifeDays: 365, aliases: ['bagoong', 'fermented shrimp paste', 'bagoong alamang', 'shrimp bagoong'], fridgeDays: 365, freezerDays: null, trackExpiry: true, priceValue: 40, minStockQty: null },
-  { name: 'Shrimp Paste', unit: 'g', category: 'Pantry', price: '₱35/small jar', store: 'Wet Market / Grocery', storage: 'fridge', shelfLifeDays: 180, aliases: ['shrimp paste', 'bagoong hipon', 'terasi', 'belacan'], fridgeDays: 180, freezerDays: null, trackExpiry: true, priceValue: 35, minStockQty: null },
-  { name: 'Cooking Cream', unit: 'ml', category: 'Pantry', price: '₱75/250ml', store: 'Supermarket', storage: 'fridge', shelfLifeDays: 5, aliases: ['cooking cream', 'heavy cream', 'nestle cream', 'all purpose cream', 'Nestle All Purpose Cream'], fridgeDays: 5, freezerDays: 90, trackExpiry: true, priceValue: 75, minStockQty: null },
-  { name: 'Baking Powder', unit: 'g', category: 'Pantry', price: '₱25/pack', store: 'Any Store', storage: 'counter', shelfLifeDays: 365, isStaple: true, aliases: ['baking powder', 'raising agent', 'double acting baking powder'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 25, minStockQty: null },
-  { name: 'Baking Soda', unit: 'g', category: 'Pantry', price: '₱20/pack', store: 'Any Store', storage: 'counter', shelfLifeDays: 730, isStaple: true, aliases: ['baking soda', 'bicarbonate of soda', 'sodium bicarbonate', 'bicarb'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 20, minStockQty: null },
-  { name: 'Vanilla Extract', unit: 'ml', category: 'Pantry', price: '₱45/bottle', store: 'Supermarket / Grocery', storage: 'counter', shelfLifeDays: 1825, aliases: ['vanilla', 'vanilla extract', 'vanilla essence', 'pure vanilla'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 45, minStockQty: null },
-  { name: 'Chia Seeds', unit: 'g', category: 'Pantry', price: '₱150/250g', store: 'Supermarket / Health Store', storage: 'counter', shelfLifeDays: 365, aliases: ['chia seeds', 'chia', 'black chia seeds'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 150, minStockQty: null },
-  { name: 'Red Lentils', unit: 'g', category: 'Pantry', price: '₱120/500g', store: 'Supermarket', storage: 'counter', shelfLifeDays: 730, aliases: ['red lentils', 'lentils', 'masoor dal', 'red dal'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 120, minStockQty: null },
-  { name: 'Kimchi', unit: 'g', category: 'Pantry', price: '₱200/500g', store: 'Supermarket / Korean Store', storage: 'fridge', shelfLifeDays: 180, aliases: ['kimchi', 'kimchee', 'Korean fermented cabbage', 'kimchi cabbage'], fridgeDays: 180, freezerDays: null, trackExpiry: true, priceValue: 200, minStockQty: null },
-  { name: 'Gochujang', unit: 'g', category: 'Pantry', price: '₱250/500g', store: 'Supermarket / Korean Store', storage: 'fridge', shelfLifeDays: 365, aliases: ['gochujang', 'Korean chili paste', 'Korean red pepper paste', 'gochuchang'], fridgeDays: 365, freezerDays: null, trackExpiry: true, priceValue: 250, minStockQty: null },
-  { name: 'Mung Beans', unit: 'g', category: 'Grain', price: '₱80/500g', store: 'Palengke / Supermarket', storage: 'counter', shelfLifeDays: 365, aliases: ['mung beans', 'monggo', 'green mung beans', 'munggo', 'mung dal'], fridgeDays: null, freezerDays: null, trackExpiry: false, priceValue: 80, minStockQty: 200 },
-];
+const INGREDIENT_DB = MealPrepFoodSafety.INGREDIENT_DB;
 
 // Index direct aliases once for the availability checks that run on each render.
 const INGREDIENT_AVAILABILITY_ALIASES = new Map();

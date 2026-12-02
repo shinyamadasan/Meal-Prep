@@ -256,7 +256,7 @@ test('paste import fills the form metadata controls, saves, and survives reload'
     if (msg.type() === 'error' && !/net::ERR_FAILED/.test(msg.text())) consoleErrors.push(msg.text());
   });
 
-  await page.locator('.tab-btn[data-tab="recipes"]').click();
+  await page.evaluate(() => showTab('recipes'));
   await page.evaluate(() => openPasteRecipeModal());
   await page.locator('#paste-recipe-text').fill(LEMON_CHICKEN);
   await page.locator('#parse-btn').click();

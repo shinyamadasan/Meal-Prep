@@ -129,7 +129,7 @@ test.describe('Home attention panel — compact by default', () => {
 
     await page.evaluate(() => openAttentionView());
     const card = page.locator('.dash-card--warn');
-    await expect(card.locator('.dash-keep-btn').first()).toBeVisible();
+    await expect(card.locator('.dash-keep-btn')).toHaveCount(0);
     await expect(card.locator('.dash-remove-btn').first()).toBeVisible();
     await expect(card.locator('.dash-remove-all-btn')).toBeVisible();
     await expect(card.locator('.dash-remove-all-btn')).toContainText('Remove expired (2)');

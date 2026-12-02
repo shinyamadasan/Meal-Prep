@@ -1,0 +1,478 @@
+{
+  "today": "2026-12-02",
+  "base": {
+    "id": "ground-test",
+    "name": "Pork mince",
+    "foodType": "raw-meat",
+    "category": "Protein",
+    "quantity": 1,
+    "unit": "kg",
+    "storage": "fridge",
+    "purchaseDate": "2026-11-29",
+    "shelfLifeDays": 3,
+    "updatedAt": "2026-12-02T12:00:00.000Z"
+  },
+  "names": [
+    "Pork mince",
+    "Beef patties",
+    "Meatballs",
+    "Siomai",
+    "Minced pork for pasta",
+    "Ground Pork",
+    "giniling na baboy",
+    "Hamburger",
+    "PORK MINCE",
+    "Pork_mince",
+    "PorkMince",
+    "Pork​mince",
+    "Pórk mince",
+    "Ｐｏｒｋ ｍｉｎｃｅ"
+  ],
+  "boundaries": [
+    {
+      "bought": "2026-12-02",
+      "left": 2,
+      "usable": true
+    },
+    {
+      "bought": "2026-11-30",
+      "left": 0,
+      "usable": true
+    },
+    {
+      "bought": "2026-11-29",
+      "left": -1,
+      "usable": false
+    }
+  ],
+  "cases": [
+    {
+      "id": "ground-variety-intersection",
+      "overrides": {
+        "name": "Minced pork liver",
+        "purchaseDate": "2026-11-30"
+      },
+      "limit": 1,
+      "left": -1,
+      "usable": false
+    },
+    {
+      "id": "variety-before-ground",
+      "overrides": {
+        "name": "Pork liver meatballs",
+        "purchaseDate": "2026-11-30"
+      },
+      "limit": 1,
+      "left": -1,
+      "usable": false
+    },
+    {
+      "id": "untyped-ground",
+      "overrides": {
+        "foodType": null
+      },
+      "limit": 2,
+      "left": -1,
+      "usable": false
+    },
+    {
+      "id": "cooked-named-pantry-ground",
+      "overrides": {
+        "name": "Cooked siomai",
+        "foodType": "cooked",
+        "category": ""
+      },
+      "limit": 2,
+      "left": -1,
+      "usable": false
+    },
+    {
+      "id": "cooked-typed-pantry-ground",
+      "overrides": {
+        "name": "Leftover meatballs",
+        "foodType": "cooked",
+        "category": ""
+      },
+      "limit": 2,
+      "left": -1,
+      "usable": false
+    },
+    {
+      "id": "missing-date",
+      "overrides": {
+        "purchaseDate": null
+      },
+      "limit": 2,
+      "left": null,
+      "usable": false
+    },
+    {
+      "id": "invalid-date",
+      "overrides": {
+        "purchaseDate": "2026-02-30"
+      },
+      "limit": 2,
+      "left": null,
+      "usable": false
+    },
+    {
+      "id": "fridge-history-last-day",
+      "overrides": {
+        "purchaseDate": "2026-11-10",
+        "fridgeDaysUsed": 1,
+        "fridgeSince": "2026-12-01",
+        "thawMethod": "fridge"
+      },
+      "limit": 2,
+      "left": 0,
+      "usable": true
+    },
+    {
+      "id": "fridge-history-expired",
+      "overrides": {
+        "purchaseDate": "2026-11-10",
+        "fridgeDaysUsed": 2,
+        "fridgeSince": "2026-12-01",
+        "thawMethod": "fridge"
+      },
+      "limit": 2,
+      "left": -1,
+      "usable": false
+    },
+    {
+      "id": "same-day-fridge-thaw",
+      "overrides": {
+        "purchaseDate": "2026-11-10",
+        "fridgeDaysUsed": 0,
+        "fridgeSince": "2026-12-02",
+        "thawMethod": "fridge",
+        "frozenOn": "2026-12-02"
+      },
+      "limit": 2,
+      "left": 2,
+      "usable": true
+    },
+    {
+      "id": "partial-history-falls-back",
+      "overrides": {
+        "fridgeDaysUsed": 0
+      },
+      "limit": 2,
+      "left": -1,
+      "usable": false
+    },
+    {
+      "id": "invalid-history-falls-back",
+      "overrides": {
+        "fridgeDaysUsed": 0,
+        "fridgeSince": "2026-02-30"
+      },
+      "limit": 2,
+      "left": -1,
+      "usable": false
+    },
+    {
+      "id": "conflicting-history-keeps-stricter",
+      "overrides": {
+        "purchaseDate": "2026-12-02",
+        "fridgeDaysUsed": 0,
+        "fridgeSince": "2026-11-29"
+      },
+      "limit": 2,
+      "left": -1,
+      "usable": false
+    },
+    {
+      "id": "earlier-purchase-adds-uncounted-days",
+      "overrides": {
+        "purchaseDate": "2026-11-28",
+        "historyPurchaseDate": "2026-11-30",
+        "fridgeDaysUsed": 1,
+        "fridgeSince": "2026-12-02"
+      },
+      "limit": 2,
+      "left": -2,
+      "usable": false
+    },
+    {
+      "id": "quick-thaw-same-day",
+      "overrides": {
+        "purchaseDate": "2026-11-10",
+        "fridgeDaysUsed": 0,
+        "fridgeSince": "2026-12-02",
+        "thawMethod": "cold-water"
+      },
+      "limit": 2,
+      "left": 0,
+      "usable": true
+    },
+    {
+      "id": "quick-thaw-next-day",
+      "overrides": {
+        "purchaseDate": "2026-11-10",
+        "fridgeDaysUsed": 0,
+        "fridgeSince": "2026-12-01",
+        "thawMethod": "microwave"
+      },
+      "limit": 2,
+      "left": -1,
+      "usable": false
+    },
+    {
+      "id": "unsafe-before-freeze",
+      "overrides": {
+        "storage": "freezer",
+        "fridgeDaysUsed": 3,
+        "frozenOn": "2026-12-02",
+        "shelfLifeDays": 90
+      },
+      "limit": null,
+      "usable": false
+    },
+    {
+      "id": "quick-thaw-refrozen",
+      "overrides": {
+        "storage": "freezer",
+        "purchaseDate": "2026-12-02",
+        "fridgeDaysUsed": 0,
+        "fridgeSince": "2026-12-02",
+        "thawMethod": "cold-water",
+        "shelfLifeDays": 90
+      },
+      "limit": null,
+      "usable": false
+    },
+    {
+      "id": "frozen-with-no-unsafe-history",
+      "overrides": {
+        "storage": "freezer",
+        "shelfLifeDays": 90
+      },
+      "limit": null,
+      "usable": true
+    },
+    {
+      "id": "counter-with-history-unsafe",
+      "overrides": {
+        "storage": "counter",
+        "fridgeDaysUsed": 0
+      },
+      "limit": null,
+      "usable": false
+    },
+    {
+      "id": "printed-expiry-sooner",
+      "overrides": {
+        "purchaseDate": "2026-12-02",
+        "dateMode": "expiry",
+        "expiryDate": "2026-12-01",
+        "printedDateKind": "use-by"
+      },
+      "limit": 2,
+      "left": 2,
+      "usable": false
+    },
+    {
+      "id": "printed-date-never-extends-raw-clock",
+      "overrides": {
+        "dateMode": "expiry",
+        "expiryDate": "2026-12-10",
+        "printedDateKind": "use-by"
+      },
+      "limit": 2,
+      "left": -1,
+      "usable": false
+    },
+    {
+      "id": "empty-stock",
+      "overrides": {
+        "purchaseDate": "2026-12-02",
+        "quantity": 0
+      },
+      "limit": 2,
+      "left": 2,
+      "usable": false
+    },
+    {
+      "id": "minced-garlic-produce",
+      "overrides": {
+        "name": "Minced garlic",
+        "foodType": "produce",
+        "category": "Vegetable",
+        "shelfLifeDays": 7
+      },
+      "limit": null,
+      "usable": true
+    },
+    {
+      "id": "ground-spice",
+      "overrides": {
+        "name": "Ground cumin",
+        "foodType": "condiment",
+        "category": "Pantry",
+        "shelfLifeDays": 365
+      },
+      "limit": null,
+      "usable": true
+    },
+    {
+      "id": "ground-pepper",
+      "overrides": {
+        "name": "Ground black pepper",
+        "foodType": "condiment",
+        "category": "Pantry",
+        "shelfLifeDays": 365
+      },
+      "limit": null,
+      "usable": true
+    },
+    {
+      "id": "plant-product",
+      "overrides": {
+        "name": "Plant-based meatballs",
+        "foodType": "pantry",
+        "category": "Pantry",
+        "shelfLifeDays": 30
+      },
+      "limit": null,
+      "usable": true
+    },
+    {
+      "id": "veggie-patties",
+      "overrides": {
+        "name": "Veggie burger patties",
+        "foodType": "pantry",
+        "category": "Pantry",
+        "shelfLifeDays": 30
+      },
+      "limit": null,
+      "usable": true
+    },
+    {
+      "id": "wrapper",
+      "overrides": {
+        "name": "Siomai wrappers",
+        "foodType": "bread-grain",
+        "category": "Grain",
+        "shelfLifeDays": 30
+      },
+      "limit": null,
+      "usable": true
+    },
+    {
+      "id": "canned-product",
+      "overrides": {
+        "name": "Canned meatballs",
+        "foodType": "pantry",
+        "category": "Pantry",
+        "shelfLifeDays": 365
+      },
+      "limit": null,
+      "usable": true
+    },
+    {
+      "id": "bun",
+      "overrides": {
+        "name": "Hamburger buns",
+        "foodType": "bread-grain",
+        "category": "Grain",
+        "shelfLifeDays": 7
+      },
+      "limit": null,
+      "usable": true
+    },
+    {
+      "id": "malformed-protein-bun-retains-legacy-floor",
+      "overrides": {
+        "name": "Hamburger buns",
+        "foodType": "bread-grain",
+        "category": "Protein",
+        "shelfLifeDays": 7
+      },
+      "limit": 2,
+      "left": -1,
+      "usable": false
+    },
+    {
+      "id": "whole-cut-unchanged",
+      "overrides": {
+        "name": "Pork shoulder"
+      },
+      "limit": 3,
+      "left": 0,
+      "usable": true
+    },
+    {
+      "id": "poultry-unchanged",
+      "overrides": {
+        "name": "Chicken Breast",
+        "foodType": "raw-poultry"
+      },
+      "limit": 2,
+      "left": -1,
+      "usable": false
+    },
+    {
+      "id": "seafood-unchanged",
+      "overrides": {
+        "name": "Salmon",
+        "foodType": "raw-seafood"
+      },
+      "limit": 2,
+      "left": -1,
+      "usable": false
+    },
+    {
+      "id": "cooked-nonground-unchanged",
+      "overrides": {
+        "name": "Cooked vegetables",
+        "foodType": "cooked",
+        "category": "",
+        "shelfLifeDays": 4
+      },
+      "limit": 4,
+      "left": 1,
+      "usable": true
+    },
+    {
+      "id": "ground-liver-strict-intersection",
+      "overrides": {
+        "name": "Ground liver",
+        "purchaseDate": "2026-11-30"
+      },
+      "limit": 1,
+      "left": -1,
+      "usable": false
+    },
+    {
+      "id": "minced-liver-strict-intersection",
+      "overrides": {
+        "name": "Minced liver",
+        "purchaseDate": "2026-11-30"
+      },
+      "limit": 1,
+      "left": -1,
+      "usable": false
+    },
+    {
+      "id": "cooked-ground-liver-strict-intersection",
+      "overrides": {
+        "name": "Cooked ground liver",
+        "purchaseDate": "2026-11-30"
+      },
+      "limit": 1,
+      "left": -1,
+      "usable": false
+    },
+    {
+      "id": "leftover-minced-liver-strict-intersection",
+      "overrides": {
+        "name": "Leftover minced liver",
+        "purchaseDate": "2026-11-30"
+      },
+      "limit": 1,
+      "left": -1,
+      "usable": false
+    }
+  ]
+}

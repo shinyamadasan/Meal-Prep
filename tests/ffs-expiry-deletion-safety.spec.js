@@ -137,8 +137,8 @@ for (const source of ['Home', 'Fridge']) {
     const extra = Array.from({ length: 8 }, (_, i) => lot('x-' + i, 'Expired lot ' + (i + 1), printed));
     const kept = lot('kept', 'Kept radish', { ...printed, keptOn: today });
     const soon = lot('soon', 'Use soon greens', { ...printed, expiryDate: '2026-11-27' });
-    const remainder = [spinach, bestBefore, chicken, tuna, kept, soon];
-    await seed(page, { pantry: [...remainder, useBy, legacy, ...extra], cookedMeals: [cooked, frozen] });
+    const remainder = [spinach, bestBefore, chicken, tuna, soon];
+    await seed(page, { pantry: [...remainder, kept, useBy, legacy, ...extra], cookedMeals: [cooked, frozen] });
     const bulk = source === 'Home' ? attention(page).getByRole('button', { name: /Remove expired/ })
       : page.getByRole('button', { name: 'Clear expired', exact: true });
     if (source === 'Home') await openAttention(page);
@@ -148,7 +148,7 @@ for (const source of ['Home', 'Fridge']) {
     const dialog = confirmDialog(page);
     const list = dialog.getByRole('list');
     const named = [...(source === 'Home' ? ['Fridge stew — cooked 2026-11-20'] : []),
-      ...[useBy, legacy, ...extra].map(p => p.name + ' — ' + yesterday)];
+      ...[kept, useBy, legacy, ...extra].map(p => p.name + ' — ' + yesterday)];
     await expect(list.getByRole('listitem')).toHaveText(named);
     await expect(list.locator('chard')).toHaveCount(0);
     expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
@@ -161,7 +161,7 @@ for (const source of ['Home', 'Fridge']) {
     const after = await inventory(page);
     expect(after.pantry).toEqual(remainder);
     expect(after.cookedMeals).toEqual(source === 'Home' ? [frozen] : before.cookedMeals);
-    expect(Object.keys(after.deletions.pantry)).toEqual([useBy, legacy, ...extra].map(p => p.id));
+    expect(Object.keys(after.deletions.pantry)).toEqual([kept, useBy, legacy, ...extra].map(p => p.id));
     expect(Object.keys(after.deletions.cookedMeals || {})).toEqual(source === 'Home' ? [cooked.id] : []);
     await expect(bulk).toBeHidden();
   });

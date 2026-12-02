@@ -76,6 +76,7 @@ test('a downward drag at the top of the page does not reload the app or lose typ
     showTab('fridge');
   });
   await page.fill('#pantry-input', 'half-typed item');
+  await page.evaluate(() => window.scrollTo(0, 0)); // Input is lower in the expanded Kitchen; gesture still starts at the top.
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
   await swipe(page, '#fridge', 200, 520);

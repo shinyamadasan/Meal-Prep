@@ -290,6 +290,10 @@ for (const [label, id] of [['entity', 'x&#39;);window.__hardeningXss=true;//&quo
 
 for (const surface of ['storage-alert', 'what-to-eat', 'home-buy', 'expiry-plan']) {
   test(`review ${surface} imported handler arguments stay literal`, async ({ page }) => {
+    // TASK-105: the payload is planned for Sunday dinner, and on the planned day the Home expiry block shows
+    // "Planned ✓" instead of the button this test clicks. Pin the page clock to a Wednesday for the whole
+    // test (fixture setup and rendering) so the weekday never depends on the real date or midnight.
+    await page.clock.setFixedTime(new Date('2026-08-12T10:00:00'));
     await loadApp(page);
     const missing = 'Missing\" onpointerover=\"window.__hardeningXss=true\\\'thing';
     await importHardening(page, { recipes: [{ ...RECIPE, id: BAD_ID, name: 'Review payload', fridgeLife: 0,

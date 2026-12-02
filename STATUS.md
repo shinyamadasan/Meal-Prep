@@ -5,6 +5,231 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-02 — Integrated repairs independently accepted; production NO-GO
+
+Runtime895022f: fresh Standards and Spec PASS, no must-fix. Independently rerun app976, bridge696,
+ledger13; ground84, recipeWorker9 and dry-run pass. TASK109/110 approved (held), development only.
+Updated single checklist and exact Git-blob manifest retain unresolved operational/auth/capacity,
+IAM-create, backup/rollback, REST-policy and owner-release gates. No production action or paid
+service. TASK066 historical qualification alone is not a blocker; UX prototype remains separate.
+Main/deployment/inventory holds remain; no further features or Phase3 authorized before release.
+
+---
+
+## 2026-12-02 — Recovered repair candidate 895022f; integrated review pending
+
+T3 restart cancelled the builder's final run. Git's damaged index was preserved and rebuilt from
+HEAD without changing working files; no files lost. Fresh resumed app976/976, bridge696/696 and
+ledger13/13 pass on frozen current source, including ground/minced-liver intersections. Parent
+recipe Worker9 and Wrangler4.169 dry-run1853.53KiB/gzip346.27 pass, no upload. R1 previously passed
+fresh independent review; integrated Standards/Spec review is pending, not yet claimed passed.
+Single release checklist/immutable Git-blob manifest now names895022f; smoke test runtime ref uses
+that source. Overall production NO-GO: Cloudflare auth/live configuration/identity, effective IAM
+create permission, Free CPU capacity, private canonical backup, compatible selectable rollback,
+legacy REST owner policy and final release authority remain unresolved. Spark metadata confirms
+no billing account; no paid service, main merge, deployment or inventory mutation. TASK-066's old
+evidence gap is not a blanket release veto. Prototype c19a6ef remains separate for personal review;
+no UX implementation, feature expansion or MCP Phase 3.
+
+---
+
+## 2026-12-02 — TASK-109 R1 accepted after fresh independent PASS; R2 next
+
+Candidate54d3d37 passes fresh Codex Standards and STRICT Spec. Spec independently53pass/1unchangedR2
+plus three additional public browser probes; Standards eleven Node assertions/syntax/whitespace.
+Builder full966/1, focused68, ledger13. Earlier failed reviews and red/green evidence preserved.
+TASK-109 approved (held), accepted for combined development repair track only. TASK-110 next;
+fresh builder read-only preparation complete. No original assertion weakened or production action.
+All release, main, deployment, billing, Phase 3 and UX implementation holds remain.
+
+---
+
+## 2026-12-02 — TASK-109 re-review requires common fallback repair
+
+Candidate1e84913: Standards PASS; Spec FAIL for retained late memory overwritten by empty/error
+cloud-load fallback. Earlier cache-loss/offline-delete regressions pass; focused41/1, full954/1
+(sole test failure remains R2), ledger13. Fix all load acceptance/fallback outcomes, then fresh
+review; no original release assertions weakened. Google metadata reads also confirm no linked
+billing account and expected custom role get/update only, with one direct project binding; actual
+Worker identity/effective access remain unverified. All release holds remain; no owner action needed
+for this rework. TASK-110 follows accepted R1.
+
+---
+
+## 2026-12-02 — TASK-109 independent Spec review requires rework
+
+Candidate100ab2d: Standards PASS; Spec FAIL despite 35 focused passes / one unchanged R2 failure.
+Two independently reproduced gaps: fresh localStorage pantry edit during awaited sign-in is lost
+on the next save; intentional offline deletion resurrects without a tombstone. REVIEW.md records
+both; builder resumes TASK-109 with red/green regressions, full app/ledger rerun and fresh review.
+TASK-110 follows accepted R1. No owner action needed for this authorized rework. All production,
+main, billing, feature, Phase 3 and UX implementation holds remain.
+
+---
+
+## 2026-12-02 — Bounded release repairs authorized; TASK-109 in progress
+
+Owner approved D-090 exception for R1 concurrent pantry saves and R2 shared ground-meat safety
+only. TASK-109 builder is repairing public persistence seams on task-109-concurrent-pantry-sync;
+TASK-110 follows independent R1 review. Original R1 gate now passes in work in progress; R2
+remains a real failing gate. Preserve separate fresh Codex reviews and final integrated review,
+full suites/dry-run and consolidated release checklist. No intermediate approval required.
+No production inventory, main merge, deployment, paid services, Phase 3 or UX implementation.
+Current operational/auth/rollback/free-CPU gates remain unverified; release remains held.
+
+---
+
+## 2026-12-02 — Independent release-preparation review PASS; runtime remains NO-GO
+
+Fresh independent Codex Standards and STRICT Spec passed preparation candidate `ff1c033`;
+both independently reproduced focused 6 passed / 2 real failures. No source/release approval.
+Full local gate 919/2, bridge 612 and ledger 13; Worker offline build passes. Failed gates remain
+active. Single checklist: planning/PROP-041-RELEASE.md; Spark/no paid service and all production
+holds remain. Task-108 blocked: owner decision on narrow sync/safety repair scope under D-090 is
+the next necessary involvement. Do not substitute Phase 1 splitting or historical TASK-066 redo
+for fixing current data/safety failures. UX remains separate for personal usability review.
+
+Preparation branch only is published; no merge into main or prop041-p2. No redesign/features/
+Phase 3. After repairs, replace runtime manifests, rerun/review gates and obtain explicit release
+approval before operational actions. Do not treat preparation PASS as permission to deploy.
+
+---
+
+## 2026-12-02 — Release preparation complete; current combined candidate NO-GO
+
+Task-108 on task-108-combined-release-readiness, assessed runtime d500510. Single current checklist
+planning/PROP-041-RELEASE.md supersedes November's Phase 1 guide. Prefer a coherent combined train
+after repairs; splitting does not remove the stale-save defect. No feature/domain implementation
+or production source change. Added local compatibility gates and credential-free GET-only future
+smoke tooling. Final local app 919 passed / 2 real failures; bridge 612 and ledger 13 pass.
+
+Genuine gates: stale app transaction overwrites newer chat stock/thaw history; app calls bridge-
+expired ground meat usable. Prior-main and P1 readers preserve fields but can misread a carried
+clock, limiting rollback after new writes. Keep failed assertions active; bounded D-090 repair
+authorization needed. No live inventory read/write, merge, version upload, deploy, secret/IAM or
+billing change. Spark/no TTL settled; no paid fallback. Wrangler dry-run passes, not CPU proof.
+
+GitHub CLI/Pages metadata checked (main:/, latest built0aaa270), existing Firebase login listed;
+permissions unproven, gcloud absent, Wrangler unauthenticated. No new login initiated. Historical
+TASK-066 gaps remain qualified but are not a blanket veto: current config/security/parity evidence
+is the relevant gate. UX prototype stays available separately; redesign/features/Phase 3 deferred.
+
+---
+
+## 2026-12-01 — Authorized development complete; release and historical evidence held
+
+Phase 2 TASK-100/101/104 and docs TASK-107 independently approved and integrated here; runtime
+unchanged since reviewed `9fbfb92` (bridge 612, app 913, ledger 13). Prototype TASK-106 independently
+approved and integrated separately at ux-consolidation-prototype `c19a6ef` (304 serialized PASS,
+app 905, ledger 13); no cross-branch runtime synchronization. No unblocked authorized build remains.
+
+Remaining holds: owner production release/main integration and live acceptance; TASK-066's
+qualified historical evidence/security confirmations; TASK-037 feature freeze/revalidation and
+TASK-084 explicit deferral. Named Guardian and physical-device/production checks remain unclaimed.
+Main, infrastructure, secrets, production inventory and ChronaSense facts were not modified.
+
+---
+
+## 2026-12-01 — TASK-107 independently approved; authorized docs follow-up complete
+
+Fresh independent Codex Standards and Spec PASS on `38f201b`, no must-fixes. Minor task wording
+clarified to allow task-branch publication while forbidding main push. All runtime/config/tests
+remain identical to reviewed Phase 2 `9fbfb92`, whose gates are bridge 612, app 913 and ledger 13.
+Runbook now correctly qualifies cached credentials and rollback/data limits. TASK-065 historically
+approved (held); TASK-066 blocked for genuine unproven evidence/owner production gates. No cloud
+actions or new production verification. TASK-106 prototype continues on its separate branch.
+
+---
+
+## 2026-12-01 — TASK-107 local runbook repair; historical enablement remains qualified
+
+On task-107-bridge-operations-evidence from reviewed Phase 2 `9fbfb92`. Corrected cached-token
+revocation wording, qualified untested operator permissions, and added explicit owner-gated
+known-good version rollback with data/binding compatibility limits. Primary Google/Cloudflare
+guidance checked; no cloud commands, credentials, production access or state changes.
+Independent historical evidence review supports TASK-065 approved (held), but TASK-066 remains
+unproven/blocked for missing evidence and owner production gates. Source is unchanged; fresh
+independent documentation review is next. UX TASK-106 is being verified separately.
+
+---
+
+## 2026-12-01 — Authorized Phase 2 development complete; TASK-106 prototype next
+
+TASK-104 candidate `ba5b5d2` independently passed both fresh Codex review axes. Each reviewer ran
+the four household stories; Spec also passed 22 existing parity/contract checks. Full bridge
+612/612, local app 913/913, ledger 13/13. No product defect/TODO hidden, no production source change
+in TASK-104. TASK-097/098/099/100/101/103/104 are approved (held); reviewed development integration
+continues on prop041-p2. Production release remains subject to owner gates, including the existing
+Phase 1 checklist; no main merge, deployment, production access or paid-service change.
+
+Next: TASK-106 on the separate prototype branch from `07e5928`, closing re-review 12's three
+findings. Do not merge unreleased Phase 2 behavior into the prototype or repeat released FFS tasks.
+
+---
+
+## 2026-12-01 — TASK-101 approved for development integration; TASK-104 next
+
+Candidate `031a2e7` has the same reviewed tree as `147130d`; metadata-only trailer amendment.
+Fresh independent Codex Standards PASS (41 focused cases), STRICT Spec PASS (73 focused cases).
+Full bridge 608/608, local app 913/913, ledger 13/13; self-review/AI QA pass. TASK-101 approved
+(held), integration into prop041-p2 authorized. No main or production changes. Next: TASK-104
+household scenarios, then the separate UX prototype rework. No new source change after review.
+
+---
+
+## 2026-12-01 — Owner accepted TASK-100; Phase 2 continuation authorized
+
+Owner accepted TASK-100 and its independent review, and explicitly approved development
+integration. `prop041-p2` fast-forwarded from `7805e11` to `e457bd8`; main/production unchanged.
+TASK-101 released to Codex on `task-101-apply-changes`, followed by TASK-104 and then the separate
+UX prototype. Each implementation receives fresh independent Codex review; reviewed development
+integration is authorized without another prompt. Production holds and D-090 app freeze remain.
+
+Recovered UX prototype head `07e5928`; its independent re-review 12 returned REWORK: destination
+deadline copy, expired-staple restock eligibility, and fractional transfer conservation. Preserve
+prior work and address those findings after Phase 2; do not repeat completed FFS work.
+
+---
+
+## 2026-12-01 — TASK-100 Codex rework independently approved, held
+
+Branch `task-100-codex-rework`, reviewed source candidate `11085f6` (base `7805e11`).
+Recovered existing work rather than rebuilding. Two independent review findings fixed:
+conversion retains hard use-by dates, and optional ready-food consumption advertises destructive
+behavior. A fresh Codex re-review PASS has no remaining must-fixes; conversion tests 22/22.
+Final full bridge 593/593; local app 913/913; ledger 13/13; decision pointers 117 pass;
+docs checker 99 warnings, identical to original candidate. Approved TASK-102/105 test-clock
+repairs included; failed baseline and first-run evidence retained in TEST_REPORT.md.
+
+TASK-100 is approved (held), not done. Main and production unchanged. TASK-101 remains todo
+until TASK-100 is integrated into its required `prop041-p2` base; TASK-104 follows TASK-101.
+TASK-037 retains the D-090 scope/revalidation hold, not the repaired historical test blocker.
+The reconciliation commit also exists separately on `reconcile-codex-workflow` from current main.
+Named Guardian advisors and production/device verification are not claimed as passed.
+
+---
+
+## 2026-12-01 — Codex recovery: reconcile stale planning checkout with main
+
+Owner authorizes provider-independent builders and fresh independent Codex reviewers; QA,
+evidence and deployment gates remain. Reconciliation branch starts at origin/main `0aaa270`;
+the old `ffs-v1` checkout (`5cd1028`) predates the FFS release. FFS-V1 shipped in PR #6,
+merge `102059e`, documented in the November 26 release entry. TASK-080 remains done.
+
+Independent Codex registry audit confirms TASK-078/079 already passed independent review
+and landed in PR #4 (`e497156`) / PR #5 (`3c82258`); their stale review statuses are repaired
+to done as historical bookkeeping. No new release or production verification is claimed.
+TASK-037 remains unmerged (`7c4785d`): TASK-040 repaired its old test blocker, but the feature
+still needs reconciliation with D-090's later app-feature freeze and fresh QA. Its blocker note
+now distinguishes that scope hold from the historical test failure.
+
+Existing TASK-100 candidate `f9677de` on `t100-build` is preserved for independent review
+against base `7805e11`. Main's codex status lags that candidate's review status. Its recorded
+911-pass/2-fail app gate remains unresolved pending validation of approved TASK-102/105
+test repairs. No main push, merge, production calls or deployment authorized by this recovery.
+
+---
+
 ## 2026-11-27 — PROP-041 Phase 1 complete (held); release prepared; Phase 2 prioritised
 
 **Owner decisions:** accepted Phase 1's independent review and QA; prepare a controlled release;
@@ -4622,3 +4847,12 @@ paste suite12/12 pass. See feature-evidence/task-079/REPORT.md and the independe
 Needs human verification: isolated real iOS Safari/Android checks for card tap targets/focus,
 scrolling, equipment-selector wrapping and refreshed clients recognizing air-fryer. Desktop/mobile
 Chromium screenshots are captured. No merge, deployment or production data writes performed.
+
+
+## 2026-12-02 · GOAL release readiness — genuine architecture blocker
+TASK-111 reviewed performance repairs pass app976/bridge721/ledger13/recipe9 and separate fresh Codex safety/MCP/calendar/streaming reviews. No food-safety/data-integrity/undo/replay rules weakened; no features/Phase3/UX expansion.
+Current architecture NO-GO: a bounded synthetic-only Free diagnostic reproduced HTTP503/CloudflareError1102 on the31st consecutive1000-lot read (35totalrequests including4auth/setup). See planning/PROP-041-CAPACITY-BLOCKER.md for evidence and smallest alternatives. This is an accepted larger-data workload, not a claim that the present household inventory failed.
+All temporary Workers removed; final original production settings/subdomain/deployment comparisons unchanged; no production inventory writes, main merge, production deploy, paid service or new permissions. Pause further symptom tuning pending fundamental compute-placement/workflow decision. Existing backups, sealed bindings, Spark/Free constraints, REST-retirement decision and production approval hold remain.
+
+## Final Build Day — approved app implementation, separate MCP hold
+Owner accepted recovered Home/Cook/Kitchen/Shop, compactHome/directlogging/mandatorysafety. TASK114 implemented; finalselectiveartifactgate/reviewpending. Source review fixed swapclaim, ReadyHomeviewtarget, staleInstantstock and Home manual-log refresh; directCookedaction reusesexistingdeduction flow. No persistedmodel/backendchange. MCP TASK113 independentlyNO-GO(validlegacybatch exceedsFreeexternalcap); no furtherMCP workblocksapp.

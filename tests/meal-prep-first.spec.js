@@ -378,7 +378,7 @@ test('Home leads with the Plan -> Shop -> Prep -> Fridge flow; "what to cook" is
   expect(r.flowFirst).toBe(true);
   expect(r.ideasOpen).toBe(false);
   expect(r.suggestInsideIdeas).toBe(true);
-  expect(r.nav).toEqual(['Home', 'Plan', 'Shop', 'Prep', 'Fridge', 'Recipes']);
+  expect(r.nav).toEqual(['Home', 'Cook', 'Kitchen', 'Shop']);
 });
 
 test('390px: Plan batches, Prep and the Home flow card do not scroll sideways', async ({ page }) => {

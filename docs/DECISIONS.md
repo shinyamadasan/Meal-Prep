@@ -2964,7 +2964,7 @@ leaving 👋 alone on its own line.
 Verify: app.js contains "viewFreshnessDetails"
 Verify: app.js contains "dash-attn-review-btn"
 Verify: app.js does not contain "dash-card--leftovers"
-Verify: index.html contains "tab-more-recipes-link"
+Historical verification (navigation superseded by D-099): index.html contained "tab-more-recipes-link".
 Verify: tests/mobile-home-polish.spec.js contains "attention details are CLOSED by default even when expired items exist"
 
 ### Addendum — review fix-first: mobile "More" showed no active state when Recipes was open
@@ -3018,8 +3018,8 @@ persistence/sync/storage-shaped. The `.dash-attn-review-btn`-inside-`<summary>` 
 observation the reviewer raised is recorded here as deferred technical debt, not fixed — it did not
 break in live inspection and was explicitly out of scope for this pass.
 
-Verify: app.js contains "recipesInMore"
-Verify: tests/mobile-layout.spec.js contains "selecting Recipes via More visibly marks More as the active tab"
+Historical verification (navigation superseded by D-099): app.js contained "recipesInMore".
+Historical verification (D-099): the mobile test formerly checked Recipes via More.
 
 ## D-080 — weeklyPlan clear/remove must call saveData(); it never wrote to storage on its own
 
@@ -3825,3 +3825,236 @@ conservatively"):
   undo that would put a thawed lot back in the freezer after fridge days have passed since the thaw is
   refused; a raw lot whose last thaw was `cold-water` or `microwave` is never thawed again raw, even if
   the app refroze it.
+
+## D-095 — Pantry concurrency uses confirmed read baselines, never whole-record timestamp winners
+
+Date: 2026-12-02 · Status: Active for TASK-109 development candidate; production remains held.
+Owner authority: bounded D-090 exception for release blocker R1 only.
+
+Context: `mergeCloudConflict()` preferred the whole local pantry record when a transaction read
+newer chat stock/thaw state. An unrelated app save could restore consumed quantity and erase thaw
+history. Whole-record timestamp precedence would still discard legitimate concurrent edits to
+different fields. Realtime replacement and cached sign-in LWW could bypass a transaction-only fix.
+
+Decision: Pantry alone uses `mergePantryCopies()` against the last actual account-scoped cloud read
+(`pantryCloudBaseline`). Stock quantity, tracking level/staple, identity/classification, shelf/printed
+dates, storage and history fields form one group. Every other field is its own group. If one side
+matches the baseline, use the changed side; identical changes dedupe; disjoint groups merge. Different
+changes within a group fail closed with the existing visible error path. There is no automatic winner
+for different duplicate lots without a baseline, including after an offline restart. Timestamp-only
+differences do not conflict. No persisted field, collection or migration was introduced.
+
+The selected stock/history source retains `updatedAt` so merging other metadata cannot invalidate
+accepted `historyAt`. D-020 tombstones retain their strict item-newer-than-marker rule, including
+timestamp-only restores of identical content. A confirmed explicit marker clear on either side is
+retained, preserving import/restore intent; an ambiguous restore with competing stock/history fails
+visibly. Root-version equality does not bypass pantry reads or deletion reconciliation. Transaction
+attempts use detached snapshots, reread cloud every retry, and never mutate live state speculatively.
+Completion replays pending local edits against the submitted snapshot; conflicting late edits remain
+local and retain the previous baseline for retry. Older completions cannot regress accepted versions.
+Sign-in and realtime use this same policy before replacement; old-account reads/listeners/completions
+cannot apply pantry to another account. Local persistence retains successful reconciliation.
+
+Trade-off/recovery: an old cache has no durable edit baseline. Legitimate ambiguous offline changes
+require comparison rather than an invented timestamp winner. The error tells the user to export a
+backup, compare the named lot on the other device, make both copies agree and retry. Existing pantry
+editing resolves ordinary quantity differences; existing export/import can retain and reconcile
+complete history-bearing records when those fields need comparison. The regression suite proves
+ordinary cached sign-in/additions, same-session offline edits and explicit comparison/edit recovery.
+No conflict automatically deletes either side, creates a new inventory identity or rewrites safety
+history to manufacture agreement.
+
+Scope: pantry supersedes the whole-record precedence parts of D-004 and the sign-in LWW policy only.
+Recipes, cooked meals and unrelated fields keep their existing merge contracts. Immutable
+`mealConsumptions`, full-record bridge undo checks, deletion namespaces, `MASS_DELETE_GUARD`,
+read-before-write and `saveData()` dual persistence remain in force. A merged app notes edit still
+causes bridge undo's full-record comparison to refuse overwriting it.
+
+Verification: `tests/concurrent-pantry-save.spec.js` exercises real save/load/transaction/realtime
+boundaries with synthetic SDK mocks and literal expectations; the original R1 release assertion is
+unchanged. R2 is a separate outstanding release gate until TASK-110 is verified and reviewed.
+
+Rework addendum (STRICT Spec review of candidate `100ab2d`, 2026-12-02): the original candidate
+missed a cache write made by another tab during an awaited cloud read, and recorded disappearance
+tombstones only after the online/cloud-ready save guards. Both could silently lose legitimate edits.
+`pantryCacheBaseline` now separately tracks actual device-local cache reads/writes in memory, and
+`reconcilePantryCache()` uses the same content/group rules against the newest cache before writes
+and after cloud-read awaits. An unchanged stale cache cannot override memory; changed cache and
+late memory edits merge only when their groups are compatible. Competing edits return a visible
+`conflict` load outcome without falling back to replacing pending memory from that cache. Local
+save also refuses to overwrite the other tab's conflicting copy. Cache reconciliation preserves
+newer authored timestamps for identical stock (explicit restore evidence); the cloud merge retains
+its coherent stock/history source policy. This is not a timestamp winner for different content.
+`saveData()` records deletion intent before local persistence, including offline/pre-cloud-ready
+saves, and reconnect records removals before reconciliation. The existing namespaced markers survive
+reload; `MASS_DELETE_GUARD` remains conservative. No new durable field/key/collection was added.
+
+Second rework addendum (STRICT Spec re-review of `1e84913`, 2026-12-02): guarding only the existing-
+document branch left the common empty/error fallback able to erase a previously refused late
+memory edit. Cache reconciliation now precedes branching on a completed cloud read, including
+empty and thrown-read outcomes. `loadUserData()` adds a final common acceptance gate for every
+status and unavailable-SDK paths; fallback keeps that accepted pantry/deletion bucket while other
+collections retain their existing behavior. A conflict cannot become an empty-document seed.
+Confirmed-empty compatible additions persist through `saveData()` locally before asynchronous
+initial seeding; read errors cannot enable cloud writes. The outer load also checks its initiating
+UID after awaits so an obsolete load cannot replace a new account's pending state/version or set
+its readiness. This remains pantry synchronization and load cancellation, not a change to unrelated
+collection merge policies.
+
+Coordinator's concrete probe also found inherited object properties being treated as deletion
+markers by the new always-on cache filter. Tombstone buckets, pantry marker unions and ID baselines
+now use prototype-free dictionaries, and `ownTombstone()` reads only own keys even after JSON
+round-tripping. Prototype-named string IDs therefore survive normal save and retain explicit
+delete/restore evidence (including `__proto__`). Persisted JSON, namespaces and the aggregate
+mass-delete guard are unchanged; this is a dictionary lookup correction, not a name exception.
+
+The coordinator's asynchronous-ordering repro confirmed another obsolete-read boundary: a pending
+version-10 getDoc could replace already accepted realtime version 12, or an old empty reply could
+trigger a spurious seed. The account-scoped confirmed baseline now remembers the existing root
+version it actually read/committed. Older document replies retain that newer accepted baseline.
+An empty reply is suppressed only when this confirmed version advanced during its read; an old
+device cache's version cannot establish that authority. Genuine initial empty reads still seed,
+and the same two public-boundary cases verify subsequent unrelated saves retain the accepted thaw.
+
+
+## D-096 — Ground pantry safety shares the accepted name clock; write guards retain their baseline
+
+Date: 2026-12-02 · Status: TASK-110 development candidate; production remains held.
+Owner authority: bounded D-090 exception for release blocker R2 and necessary support only.
+
+Context: the app read unknown ground-meat names as whole cuts, cooked leftovers or dry goods,
+while the bridge already applied its accepted two-day ground clock. A lot bought November 29
+was therefore offered as usable by the app on December 2 although the bridge refused it. A name
+containing both ground and variety meat can have a still shorter accepted limit (one day).
+
+Decision: move the existing name classifier, normalization variants, contextual false-friend clears
+and ingredient-derived rules into `shared/foodSafety.js`, with unchanged vocabulary. The bridge's
+ESM exports remain a facade. The occurrence scan retains ground evidence separately from the
+strictest accepted class. Existing broad ground/minced descriptors contribute contextual evidence
+only when the engine also finds a raw rule; they never classify minced vegetables by themselves.
+This includes ground variety meat without a meat-specific DB phrase, even with cooked wording.
+For an unknown pantry name with an uncleared ground occurrence, the
+public `pantryFridgeSafety` uses the shorter of that accepted rule and the original default rule,
+with the existing `pantryFridgeClock`. This precedes dry-goods classification, so raw minced pork
+for pasta cannot bypass its limit. Exact ingredient names/aliases retain their existing rules;
+non-ground defaults remain unchanged. Cooked wording/type does not remove a raw ground pantry
+clock. Actual ready food still uses `cookedDateSignal` and its separate cooked limit.
+
+The original default rule is retained as `pantryRegistrationFridgeSafety` for ingredient-rule
+initialization and bridge registration/move guards. DB-derived rules initialize after
+`INGREDIENT_DB` and use that default function, never the new governing engine. The public read
+always uses the governing clock. `pantryRegistrationGuardAvailable` is a write-guard baseline,
+never an edible/read recommendation: it evaluates the original default rule through the same
+private signal/availability algorithm. `noFridgeLimit`, `stricterNameClock` and `pastStricterLimit`
+retain their prior registration, printed-date and edit refusal boundaries, including legitimate
+earlier-date corrections. Tightening the public read must not implicitly authorize an old refused
+write or a thaw of a raw-named lot stored with a conflicting non-safety type.
+
+Necessary browser support: replace only the moved engine's two regex-lookbehind dependencies
+with equivalent captured occurrence boundaries and original-text kidney-bean context checks.
+This adds no words and avoids introducing lookbehind syntax into the browser classic script.
+The frozen global export/classic script and Worker ESM loading remain unchanged.
+
+Verification uses literal public app/shared/bridge safety expectations across ground names,
+aliases/normalization, date boundaries, printed dates, storage/thaw history, stricter-class
+intersections and false friends. Original release-readiness assertions and actual write/refusal,
+undo, deduplication and ledger expectations remain in force. No new persisted field, migration,
+feature, UX, framework, dependency, production access, billing or deployment is authorized.
+
+
+## D-097 — Reuse static and synchronous work without retaining safety or authorization verdicts
+
+Date: 2026-12-02 · Status: TASK-111 development; production held pending capacity acceptance.
+Owner authority: GOAL Finish the Meal Prep Release authorizes necessary repairs, performance work,
+independent review and bounded isolated Free diagnostics. Spark/Free and production holds remain.
+
+Measured problem: the shared safety path recomputed date signals, availability, fridge clocks,
+name classification and ingredient lookups for the same lot. Each MCP request also rebuilt all15
+static tool definitions and JSON schemas. Batch prechecks repeatedly constructed identical Intl
+formatters. Successful responses under CPU rollover did not establish10ms Free headroom.
+
+Decision: `evaluatePantryLot` reuses the existing signal/availability algorithms. The bridge consumes
+one per-lot result. `withPantryEvaluation` shares only primitive date/name/ingredient computations
+within a synchronous call/fold; `finally` always releases it. Each map is bounded128 entries and
+may evict, never truncate inventory. Timestamp calendar conversion remains uncached. Returned
+name-rule objects are independent. No lot verdict, quantity, history, authorization or day is
+retained between evaluations. Registration/write guards keep their separate accepted rules.
+
+`TOOL_DEFINITIONS` and supported StandardJSONSchema representations initialize at module startup.
+Original Zod validation remains authoritative; alternate targets retain original conversion.
+Every request creates a fresh server, callbacks, dependencies/environment and authorization
+context. Static schema reuse must never become a cached server, owner grant or scope decision.
+
+Tool-only HTTP exchanges return their original streaming response. Request-local dispatch markers
+distinguish actual SDK tool and discovery handlers; valid mixed legacy batches keep discovery
+decoration. Pending SDK tool-handler results settle before return to preserve the existing
+await-completion contract. No request preparse or SDK8KiB/classification/auth bypass is introduced.
+
+`formatterFor` retains at most8 validated exact-zone Intl instances. It formats each supplied
+instant anew; cached offsets, calendar days, invalid zones and clock results are forbidden. The
+bound limits memory, not supported zones; an evicted zone is validated and constructed again.
+
+Equivalence uses complete accepted-baseline results, malformed/history/date cases, mutation and
+undo between evaluations, cache eviction, distinct registration guards, full15-tool wire/validation
+oracles and concurrent authorization-context isolation. App/bridge/ledger/recipe gates and fresh
+independent review are necessary but do not replace representative edge CPU/startup verification.
+No persisted fields, safety vocabulary/thresholds, framework, dependency or paid service changed.
+
+Verify: shared/foodSafety.js contains "function withPantryEvaluation"
+Held MCP development-branch verification (excluded from app-only release): workers/conversational-bridge/src/mcp.js contains "const TOOL_DEFINITIONS"
+Held MCP development-branch verification (excluded from app-only release): workers/conversational-bridge/src/mcp.js contains "await Promise.allSettled(pendingTools)"
+Held MCP development-branch verification (excluded from app-only release): workers/conversational-bridge/src/householdDay.js contains "const FORMATTER_CACHE_LIMIT = 8"
+
+## D-098 — Durable Object compute, Firestore canonical; app release independent
+
+Date: 2026-12-02 · Status: approved for development by owner FINAL BUILD DAY; production held.
+
+The ordinary Free Worker reproducibly failed a supported1000-lot read with Error1102 after
+reviewed optimizations. The owner selects SQLite-backed Durable Object compute, keeping
+Firestore canonical and all safety, CAS, request ledger, replay and undo semantics.
+
+The public entry forwards the unchanged Request to one internal single-account BridgeCompute
+object. Its stub explicitly sets retry.maxRetries0. A transport failure returns sanitized503;
+there is no automatic retry or local-compute fallback because a write may already have committed.
+The object receives deployment bindings directly, not credentials or user identity in forwarding
+headers. Each invocation gets a fresh execution adapter; provider auth/props must never persist
+on shared object context. There are no object-storage writes or canonical-data migration.
+
+The class is declared SQLite in Wrangler exports. A production rollback must account for its
+namespace: restoring an older script/config alone is not namespace deletion. Preserve Firestore
+and OAuth KV; retire a class only through an explicit approved deleted-class declaration after
+checking dependencies. Free capacity, operational compatibility and production approval remain
+release gates. The frontend does not depend on this compute path and can release independently.
+
+Held MCP development-branch verification (excluded from app-only release): workers/conversational-bridge/src/index.js contains "retry: { maxRetries: 0 }"
+Held MCP development-branch verification (excluded from app-only release): workers/conversational-bridge/src/index.js contains "export class BridgeCompute"
+
+## D-099 — Approved four-area household app, independently releasable
+
+Date:2026-12-02 · Owner FINAL BUILD DAY accepted recovered Home/Cook/Kitchen/Shop prototype
+and authorized implementation; production deployment remains separately gated. Supersedes
+D-076/D-079 navigation and meal-prep-first ordering, retaining their applicable safety/attention rules.
+
+Home leads with ready food and Instant Food/Quick Cook/Meal Prep choices, direct inventory
+logging and compact attention. Cook defaults to Quick Cook and retains search, recipe/flavor
+libraries, Plan and Prep. Kitchen uses existing ready food, prepared flavors and canonical pantry;
+no prototype sample-data engine or new persisted preparation model is copied. Four primary
+phone destinations use bottom safe-area spacing; section IDs and domain handlers stay stable.
+
+Quality acknowledgements apply only to non-safety check signals. Neither a new Keep action nor
+legacy keptOn may hide mandatory fridge/cooked or printed use-by expiry; direct handler calls
+are guarded too. Instant view refreshes after stock changes, preserving view mode/search.
+
+The static app releases independently of held MCP compute. App tests import the accepted bridge
+pure operations from immutable9de34e3 in a temporary allowlisted fixture, not the held Worker
+entry/config. Assertions remain unchanged. Preserve full Git fixture history in CI.
+
+Rollback uses repaired pre-UI source, fresh cache generation and existing data; never restore
+old unsafe readers or stale inventory. Real service-worker tests cover exact cached bytes,
+offline loading, preserved pantry history and unsafe verdicts across update/rollback.
+
+Verify: app.js contains "function renderCookHub"
+Verify: app.js contains "function openKitchenSection"
+Verify: app.js contains "function refreshActiveCookHub"
+Verify: index.html contains "cook-navigation"
+Verify: tests/app-shell-update.spec.js contains "meal-prep-v7-rollback"

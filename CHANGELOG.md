@@ -5,6 +5,731 @@
 
 ---
 
+## TASK-099 — STRICT review 8 rework: MF-A, MF-B, should-fixes 1-4 (branch: task-099-register-edit; on a560a46)
+Builder: Claude sub-agent standing in for Codex. Bridge only (`workers/conversational-bridge`) plus
+this file and TEST_REPORT.md: no `app.js`, `shared/`, ledger or `index.html` change; no deploy.
+Word lists NOT extended beyond what review 8 listed (the tech lead stopped the word-list chase;
+D-093 trusts the declared type). Commits: `de54bce` (implementation + pinned tests updated),
+`631079a` + `306b73a` (new `test/mcp-review8.node.js`), `28b5a92` (README), then this entry.
+- **MF-A (regression from review 7's single normalised spelling).** `nameSafety.js`
+  `nameMatchVariants(name)`: the name words are read over (1) the name as typed, (2) `\p{Cf}` and
+  `\p{M}` replaced by a space, (3) `\p{Cf}` deleted then NFKC, (4) NFKD with `\p{M}` stripped then
+  NFKC — each with `_` as a space and with and without the camelCase split — and `nameWordRule`
+  keeps the STRICTEST reading (shortest limit). Every path that reads a name goes through
+  `nameWordRule` (`unrecognizedSafetyRule`, `knownNameMeatWords`, `foodTypeConflict`,
+  `stricterNameClock` -> `pantrySafety` read, add, update, undo), so all agree.
+  `normalizeNameForMatch` stays (spelling 3, split) for its existing callers/tests. Now read:
+  "Chicken<ZWSP>thighs", "Pork<ZWSP>mince" (ground/2), "Ground<ZWSP>pork" (ground/2),
+  "Beef<WJ>steak", "Chicken<BOM>breast", "Chicken<ZWNJ>wings", "Chicken<ZWJ>wings",
+  "Shrimp<SHY>cocktail", "Chickeń" (precomposed and n + combining acute), "Chícken", "Póllo",
+  "Camarón". To make the required "Camarón" test read, "camarones" became "camaron(?:es)?" (the
+  one word-list touch, implied by the listed test).
+- **MF-B (tech-lead design decision).** The name-based cooked yield is removed: `namedCooked`,
+  `COOKED_WORDS`, `RAW_STATE_WORDS` deleted; `governingNameRule(record)` is now just the name-word
+  rule (no `today`, no shared-rule check). Nothing remains that can lengthen a raw clock: a name
+  that reads as raw poultry / fish / meat / ground / cured (any spelling) is always on that raw
+  clock for writes and reads, whatever cooked / leftover words it has and whatever its `foodType`.
+  The 4-day cooked clock applies only to names with no raw-protein word ("Leftover adobo",
+  "Cooked rice"). `cookedTypeNote` (the cooked refusal note) now says cooked dishes containing meat
+  or fish are held to the raw clock in the pantry and to use `record_ready_food` for ready-to-eat
+  cooked food (the "or name it as cooked" advice is gone). `src/mcp.js` `add_pantry_item`
+  description says the same, drops the "unless the name itself says cooked or leftover" exception,
+  and says the declared type governs a name the bridge does not recognise (ask when unsure).
+- **Pinned tests changed (intended behaviour change).** "Cooked chicken curry", "Cooked chicken
+  adobo", "Leftovers chicken soup" are now 2-day poultry and "Leftover pork stew" a 3-day whole cut
+  (typed cooked: stored `shelfLifeDays` 2/3, clock 2/3, refused one day past it; app-shaped
+  untyped: the same clock) — `mcp-review7.node.js` (test renamed "MF-B: ...") and
+  `mcp-food-type.node.js` ("MF-B read: ..."). Chat is stricter than the app here (D-091): the app
+  still applies the shared 4-day cooked-leftover rule.
+- **Should-fix 1.** `update_pantry_item` refuses (`food_type_conflict`, zero writes) a new
+  `foodType` whose own fridge limit is longer than the stored type's, or than the type the name's
+  raw class belongs to (`nameClassTypeDays`: poultry / seafood / fish-or-meat 2; ground, whole cut,
+  variety, raw sausage, cured 3). The existing `readFridgeLimit` check stays. Interpretation:
+  "longer than the name's raw class" is read as the class's *type* limit, not its clock days, so
+  untyped "Pork mince" (ground, 2-day clock) may still be typed `raw-meat` (its natural type; the
+  2-day name clock still applies) — refusing it would leave a ground-meat name no usable meat type.
+  Pinned test changed: untyped "Chicken Curry" -> `cooked` is now refused (review 7 allowed it).
+- **Should-fix 2.** `FIXED_NON_MEAT` "sabaw ng <word>" -> only `manok|baka|baboy|buto|gulay`.
+  "Sabaw ng isda" / "Sabaw ng hipon" read seafood/2 again (typed produce / condiment refused).
+- **Should-fix 3.** Cleared: "Buko meat", "Beyond meat" (meat `clearBefore`), "Meat pie crust"
+  (meat `clearAfter`), "Siomai wrapper(s)" (`NAME_ONLY_GROUND.clearAfter` wrappers), "Drumsticks
+  (moringa)" / "(malunggay)" and "Kidney beans" (`FIXED_NON_MEAT`; the rest of the name is still
+  read, "Kidney beans with pork" is pork). Left as is, documented: "Jarred liver spread", "Liver
+  spread", "Pork and beans", "Crab sticks".
+- **Should-fix 4 (README).** New "Residual risk accepted under D-093" known-gap entry (other
+  scripts / languages, joined compound words like "Chickenthighs", misspellings, long-tail regional
+  names; for unknown names the declared `foodType` governs and chat must ask when unsure), a
+  "Review 8 name rules" bullet, and the cooked-yield paragraph rewritten (no yield).
+- **Behaviour changes (all stricter):**
+  - Cooked- / leftover-named lots that name raw poultry, fish or meat are on the raw clock (2 or 3
+    days, or 1 for liver / crab words) instead of 4 — chat- or app-created, typed `cooked` or not.
+  - Names with invisible characters or accents now read as raw protein (above).
+  - A format character or combining mark between a meat word and its false friend can keep the
+    meat reading ("Chicken<ZWSP>stock" reads as poultry via the as-typed spelling).
+  - `update_pantry_item` type changes bounded by the stored type and the name's class type.
+  - "Sabaw ng isda" / "Sabaw ng hipon" read as fish again. Only SF3 clears loosen, for the listed
+    non-meat names.
+blockers: none for review.
+→ status stays `review` in TASKS.md (not changed by this builder)
+
+## TASK-099 — STRICT review 7 rework: MF-1, MF-2, should-fixes 1-5 (branch: task-099-register-edit; on 798e88e)
+Builder: Claude sub-agent standing in for Codex. Bridge only (`workers/conversational-bridge`) plus
+this file and TEST_REPORT.md: no `app.js`, `shared/`, ledger or `index.html` change; no deploy.
+Commits: `0dd4dbd` (implementation + pinned tests updated), `82ea452` (new
+`test/mcp-review7.node.js`), then README and this entry.
+- **MF-1 (Claude's decision as tech lead, applying D-093 "name words only tighten").** A declared
+  or stored `foodType: 'cooked'` never removes a raw clock the name gives. `nameSafety.js`:
+  `namedOrTypedCooked` is replaced by `namedCooked(name)` — the name must say cooked / leftover(s)
+  and must NOT also say raw, uncooked, marinated, marinade, fresh, cut(s), pack(s), bone(s), half- /
+  par- / semi-cooked, partly / partially, or "for <dish>"; the `record.foodType === 'cooked'` branch
+  is gone. New `governingNameRule(record, today)` is the one name rule after that yield, and
+  `stricterNameClock` no longer takes `{ yieldToCooked }`: the read path (`inventory.js`
+  `pantrySafety`), `readFridgeLimit`, the add path (`fridgeClock`, past-limit, printed-date checks,
+  the shelf-life cap) and `fridgeLifeFor` all use the same yield, so **writes and reads agree**.
+  Repros, each typed `cooked`, fridge, bought D0, and untyped app-shaped (category '' and Protein):
+  "Raw chicken adobo cut", "Raw shrimp for curry", "Uncooked chicken adobo", "Marinated chicken
+  adobo", "Chicken for curry", "Raw fish soup pack", "Chicken soup bones" read expired (not usable)
+  on D+3; "Cooked chicken curry" / "Leftover pork stew" keep 4 days (stored shelf life 4, a bought
+  date 3 days back accepted).
+- **Pinned "Chicken Curry typed cooked" test changed (intended).** Typed `cooked` it is now the
+  2-day poultry clock on the write (`shelfLifeDays` 2, bought 3 days back `past_safety_limit`) and
+  on the read (expired / past-safety-limit on D+3; before: usable on the 4-day cooked rule, and a
+  chat-registered one showed "estimated window passed" D+3-D+4). This resolves the review-6
+  "write path does not yield" finding the other way: neither path yields to a declared type.
+- **Tool description (`src/mcp.js`, `add_pantry_item`).** Besides routing ready-to-eat food to
+  `record_ready_food`, it now says a cooked dish whose name names raw poultry, fish or meat is held
+  to the raw clock even with `foodType: 'cooked'` unless the name says cooked or leftover (and not
+  raw / uncooked / marinated / fresh / cut / pack / bones / "for <dish>"); that a known canned or
+  shelf meat name in the fridge needs `foodType` (an opened can is `cooked`); `unreadable_name`
+  (ask the user to retype); and that jarred clears only fish and a raw / uncooked / fresh word
+  blocks the canned clear.
+- **MF-2.** Bare `meat` / `meats` (whole cut, 3 days), cleared only by "coconut / imitation /
+  plant-based meat" right before and "meat tenderizer / tenderiser / substitute / alternative /
+  analogue", "meat-free" right after; "ground / minced / mince meat" are 2-day ground.
+  `DB_DERIVED_RULES`: built once at module load from `INGREDIENT_DB` — every entry whose shared
+  fridge class (`pantryFridgeSafety` on the entry as a fridge lot) is poultry, seafood, ground,
+  whole-cut, raw-sausage, variety or cured-processed adds its name and aliases (lowercased,
+  word-bounded, optional plural s, parenthesised parts split) with **that entry's class and fridge
+  limit**. The hand-written lists stay. "Karne ng baka", "Karne ng baboy", "Raw meat", "Meat",
+  "Ground meat", "Minced meat", "Mixed meat" typed `produce` -> `food_type_conflict`; "Coconut
+  meat" typed produce accepted.
+- **Should-fix 1.** `knownNameMeatWords(name, today)`: a known (exact or alias) name with no shared
+  fridge rule whose words read as raw meat, fish or cured meat ("Tuna flakes", "Tuna in oil", "Tuna
+  in water", "Corned beef", "Karne norte", "Palm corned beef", "Beef cubes") needs `foodType` in the
+  fridge: `add_pantry_item` (given or inferred storage fridge) and `update_pantry_item` moving it
+  into the fridge with no stored or sent type -> `needs_food_type` (message: ask the user; an opened
+  can is `cooked`). `foodTypeConflict` takes the lot's storage: in the fridge a non-safety type on
+  such a name conflicts; a safety type governs the clock. Counter / freezer unchanged (no type).
+- **Should-fix 2.** `normalizeNameForMatch`: NFKC, `\p{Cf}` (zero-width space / joiner, word
+  joiner, soft hyphen, BOM) and U+180E removed, camelCase and `_` as spaces, typographic
+  apostrophes, lowercased — for matching only; the name is stored as given. The known-name check
+  stays on the trimmed exact name (as the shared rules read it), so "Chicken_Breast" is read by the
+  words, never treated as the known Chicken Breast that the shared read would not recognise.
+  `isUnreadableName`: Latin mixed with Cyrillic or Greek letters -> new refusal `unreadable_name`
+  on `add_pantry_item` (ask the user to retype).
+- **Should-fix 3.** New words: whole cut spareribs, tenderloin, ribeye / rib eye, soup bones,
+  trotters, cerdo; variety bone marrow, sisig; poultry drumstick(s), wing(s), thigh(s), pollo,
+  poulet, "breast" alone or with cut words only; seafood frog legs, crabmeat, langoustine, abalone,
+  uni, roe, ikura, sashimi, ceviche, lox, gravlax, surimi, tinapa, sapsap, tamban, dilis, dulong,
+  espada, dalag, pampano, talakitok, bisugo, pescado(s), camarones; ground embutido, siomai /
+  shumai, lumpia / shanghai filling, lumpiang shanghai; cured hamonado (2); fish-or-meat kikiam,
+  tartare, carpaccio. Fixed non-meat forms: drumstick leaves / pods, moringa / malunggay
+  drumsticks, Carabao mango(es), winged / wing beans, "sabaw ng ..."; bagoong / patis are false
+  friends after a seafood word and "bagoong" / "fermented" before one clears it (these came up
+  because should-fix 1 now reads known aliases such as "drumstick leaves", "Carabao mango",
+  "shrimp bagoong", "sabaw ng baka").
+- **Should-fix 4.** A raw / uncooked / fresh word anywhere blocks the canned clear; jarred / jar
+  forms clear only seafood-class words; "style" / "styled" between never clears.
+- **Should-fix 5.** `cookedTypeNote`: `past_safety_limit` (add and update) and
+  `unsafe_printed_date` on a lot typed `cooked` whose clock comes from the name
+  (`stricterNameClock(...).fromName`) say the name names raw poultry, fish or meat, ask the user
+  whether it is cooked, and point cooked ready-to-eat food to `record_ready_food`.
+- **Tests.** New `test/mcp-review7.node.js` (11 tests); `mcp-food-type.node.js` (Chicken Curry
+  pin, "Chicken eggs and liver" now variety/1), `mcp-safety.node.js` (parity: "Smoked Sausage"
+  gains a 7-day cured clock, verdict unchanged), `mcp-pantry-items.node.js` ("Jarred liver spread"
+  -> "Canned liver spread" in the cleared list) updated for the intended changes.
+- **Behaviour changes for names that previously needed no extra input (all stricter):**
+  - Known canned / shelf meat names in the FRIDGE ("Tuna flakes", "Tuna in oil", "Tuna in water",
+    "Corned beef", "Karne norte", "Palm corned beef", "Beef cubes") now need `foodType`.
+  - Unknown names now read as raw protein that did not before (so they need a safety type, and a
+    non-safety type is `food_type_conflict`): bare "meat"; INGREDIENT_DB-derived words ("karne",
+    "baka", "baboy", "sugpo", "calamares", "alimasag", "tahong", "franks", "jamon", ...); the
+    should-fix 3 words; "Jarred chicken / pork / liver spread"; "Canned-style ..."; "Canned raw
+    ...". Workaround as before: say canned or tinned (jarred for fish).
+  - Shorter limits: "liver" / "atay" read 1-day variety and crab / mussel / clam words 1-day
+    seafood in unknown names (the DB limit; before 2). "Smoked Sausage" gains a 7-day cured clock
+    (before none).
+  - A lot typed `cooked` whose name names raw poultry / fish / meat and does not say cooked /
+    leftover (e.g. "Chicken Curry") runs on the raw clock on read and write.
+  - Names mixing Latin with Cyrillic / Greek letters are refused (`unreadable_name`).
+  - None of these loosen anything: every change only adds a refusal, a question or a shorter clock.
+- **Docs.** README: the cooked-leftover yield paragraph rewritten (MF-1, writes = reads, behaviour
+  change, cooked-type wording), friction workaround (jarred fish only), and a new "Review 7 name
+  rules" bullet (meat words, DB-derived words, known canned names in the fridge, normalisation,
+  `unreadable_name`, new words, canned rules).
+blockers: none for review.
+→ status stays `review` in TASKS.md (not changed by this builder)
+
+## TASK-099 — D-093 foodType + STRICT review 6 fixes, finished (branch: task-099-register-edit; on 13ccb91)
+Builder: Claude sub-agent standing in for Codex. Bridge only (`workers/conversational-bridge`) plus
+this file and TEST_REPORT.md: no `app.js`, `shared/`, ledger or `index.html` change; no deploy.
+Commits: `13ccb91` (previous builder's WIP: D-093 `foodType` on `add_pantry_item` /
+`update_pantry_item`, review-6 MF-1..MF-4 name fixes and should-fixes, existing tests adapted),
+`ac15fcb` (new tests + one implementation fix), `4ab46b9` (README), and this entry.
+- **D-093 (13ccb91).** `foodType` enum (`raw-meat`, `raw-poultry`, `raw-seafood`, `cured-meat`,
+  `cooked`, `produce`, `dairy`, `eggs`, `bread-grain`, `pantry`, `condiment`) on both tools.
+  Required on add when the name is not an exact or alias `INGREDIENT_DB` entry (`needs_food_type`).
+  Stored as `foodType`; for an unknown name it sets `category` and `shelfLifeDays`; safety types
+  (2/2/3/3/4 days) are safety lots (stated storage and bought date, never the counter, fridge limit).
+  `food_type_conflict`: a non-safety type on a name that reads as meat or fish, or a type looser
+  than a known name's shared class. Reads (`stricterNameClock`) take the strictest of shared, name
+  and stored-type clocks. `update_pantry_item` only sets the same or a stricter type
+  (`readFridgeLimit`); `unsafeRestoreReason` refuses an undo to a looser type; the storage-only
+  exception needs a known name or a stored / sent `foodType`. The `add_pantry_item` tool
+  description says to send the type only when the user's words make it plain, otherwise ask, never
+  guess (checked, unchanged this round).
+- **Review 6 (13ccb91).** MF-1: dish words (adobo, curry, stew, soup) no longer make the read yield
+  to the shared cooked-leftover rule; only "cooked" / "leftover(s)" in the name or `foodType:
+  'cooked'` do. MF-2: canned / tinned / jarred clears only the meat word next to it. MF-3: a veggie
+  word clears only right before the meat word (ground / minced / burger / style between). MF-4:
+  new words cream dory, dory, pangasius, basa, pompano, grouper, talaba, kani, hen, cornish hen,
+  pato, kambing, luncheon meat, deli meat, bologna, fillet / filet. Should-fixes: butter, oil,
+  cream, milk, eggs, mushroom clear only at the end of the name (oyster mushrooms anywhere);
+  "dried" clears only fish / seafood words.
+- **Implementation change this round (`nameSafety.js`, `clearedByPreserved`).** "(canned)" / "in
+  can" AFTER the meat word now allows up to two plain words between, like the canned-BEFORE rule,
+  so "Chicken thighs (canned)" clears as review 6 MF-2 specifies (13ccb91 cleared only "Tuna
+  (canned)" with the marker directly after the word). A joining or sauce word between still blocks
+  it ("Chicken and corn (canned)", "Chicken with rice (canned)", "Chicken thighs in BBQ sauce
+  (canned)" stay raw poultry); "Raw chicken (jarred sauce)" and "Canned corn and chicken thighs"
+  are unchanged (raw poultry). Shared helper `plainWords()` for both sides.
+- **Tests.** New `test/mcp-food-type.node.js` (16 tests, see TEST_REPORT). Every refusal asserts
+  the code, zero commits, an unchanged store and request map, and the requestId unspent.
+- **Docs.** README TASK-099 section: `foodType` bullet (enum, when required, stored fields,
+  conflicts, reads, app preservation), name rules (MF-2/MF-3/MF-4, vague friends, dried), friction,
+  the cooked-leftover yield and the Chicken Curry change, update / storage-only / undo rules,
+  results (`foodType`), Known gaps.
+- **Behaviour changes (intended, D-093 / review 6):**
+  - Every name the ingredient list does not know now needs `foodType` (`needs_food_type`).
+  - A known name with a looser type is refused (`food_type_conflict`), e.g. "Chicken Breast" as
+    `cooked`, `raw-meat` or `produce`.
+  - An unknown meat or fish name with a safety type is now accepted in the fridge ("Cod fillet" as
+    `raw-seafood`: 2 days; before D-093 it was `unrecognized_food`).
+  - An unknown name typed `pantry` or `condiment` is stored with `staple: false` (category Pantry
+    would read as a staple in the app).
+  - "Beef jerky" / "Bacon bits" (and other shelf-stable meat named without canned / tinned /
+    jarred) typed `pantry` is `food_type_conflict`; typed `cured-meat` it is refused on the counter
+    — accepted friction, workaround documented.
+  - **Chicken Curry parity change:** an untyped "Chicken Curry" (parity fixture
+    `chicken-curry-past-cooked-limit`, bought @-5) now reads on the raw poultry clock: still
+    expired / not usable, `daysLeft` -1 -> -3. Intended (MF-1); `test/mcp-safety.node.js` asserts
+    it is the only fixture case the bridge clock changes.
+- **Finding — app keeps `foodType` (no app change).** The app's pantry edits change the record in
+  place (`applyPantryStorage()`, `updatePantryDate()`), `buildFirestorePayload()` saves the whole
+  `pantry` array, and the sync merges (`unionById()` in `mergeCloudConflict()`, `unionByIdLWW()`)
+  keep or replace whole records, never pick fields, so an unknown field such as `foodType`
+  survives app edits and sync. (A concurrent edit that loses by last-write-wins loses its
+  `foodType` change the same way it loses any other field; the bridge then falls back to the shared
+  and name rules.) No app change.
+- **Finding — write path does not yield for a typed-cooked meat name (recorded, not changed).**
+  `add_pantry_item({ name: 'Chicken Curry', foodType: 'cooked', storage: 'fridge' })` stores
+  `shelfLifeDays: 2` (the poultry name word caps it; the write paths never yield) and refuses a bought
+  date 3 days back (`past_safety_limit`), while the read applies the 4-day cooked rule: the lot shows
+  "use soon" to D+2, "estimated window passed" (check, usable) on D+3-D+4, expired on D+5. Stricter
+  than the app-shaped lot only, never looser. Whether the write path should yield to a declared
+  `cooked` type (D-093 "declared type drives") is a Claude/owner call; pinned in the test as found.
+blockers: none for review.
+→ status stays `review` in TASKS.md (not changed by this builder)
+
+## TASK-099 — STRICT review 5 fixes (branch: task-099-register-edit; on da48ed2)
+Builder: Claude sub-agent standing in for Codex. Bridge only: no `app.js`, `shared/`, ledger,
+`index.html` or stored-shape change; no deploy. Every new refusal throws before the
+`requestWriteTool()` commit (zero writes, no request record, `requestId` unspent) and tells chat to
+ask the user to check the item in the app. WIP `02dd5ec` (MF-A, MF-B, MF-C, should-fix tests).
+- **New module `src/operations/nameSafety.js`.** The name-only rules, `unrecognizedSafetyRule()`,
+  `fridgeRuleFor()`, `stricterNameClock()` and `fridgeClock()` moved out of `pantryItems.js` so the
+  write paths and the `inventory.js` read path use one clock (no import cycle: it imports only the
+  shared rules).
+- **MF-A (fail closed on names).** The connector split (`NAME_ONLY_CONNECTORS`) and per-part false
+  friends are gone. For a name `INGREDIENT_DB` does not know, every meat or fish word occurrence is
+  read; it is cleared only when a false-friend word follows it immediately as one phrase (spaces or
+  hyphens only, optionally a sauce-style word: curry, bbq, barbecue, teriyaki, satay), "balls"
+  follows fish/squid/shrimp/prawn/cuttlefish/lobster/crab, a veggie word comes just before it in the
+  same phrase (at most two non-joining words between), "dried" comes right before it, or it is part
+  of a fixed non-meat form (lamb's lettuce incl. typographic apostrophe, hearts of palm,
+  artichoke/palm/celery/romaine/lettuce hearts, gooseberries). A name with canned/tinned/jarred is
+  not a raw safety lot. The strictest uncleared occurrence wins. "Chicken wings w/ / + / / / - / ; /
+  (...) / plain / on / plus ...", "Pork chops w/ rub", "Salmon fillet w/ butter", "Pork belly +
+  seasoning", "Beef strips (oyster sauce)", "Chicken thighs marinade", "Chicken n gravy" are raw
+  protein. "cubes" is no longer a false friend ("Beef cubes" is raw beef). No other shared exclusion
+  word (beans, tofu, eggs, lentils) clears a meat word.
+- **MF-B (printed date within the name clock).** `printedPastNameClock()`: on `update_pantry_item`,
+  a NEW printed date (or kind change) on a safety lot ending up in the fridge that ends after
+  `stricterNameClock()` (shared rule null or looser), or on a lot with no bought date, is refused
+  `unsafe_printed_date`. Same check on `add_pantry_item` in the fridge. A shared-rule lot is
+  unaffected (the shared read already caps it).
+- **MF-C (read path).** `pantrySafety()` applies `stricterNameClock()` to fridge lots: past it ->
+  `expired` / `past-safety-limit` (label "ground, 2-day limit"), usable false; no bought date ->
+  `expired` / `no-bought-date`; otherwise `daysLeft` = the sooner clock (and use-soon). Stricter
+  only. Parity exception: a lot the shared rules read as `cooked-leftover` ("Chicken Curry",
+  fixture `chicken-curry-past-cooked-limit`) keeps the shared verdict on read
+  (`yieldToCooked`); writes keep the stricter raw clock ("Chicken adobo cut" matches the shared
+  cooked words). `pastStricterLimit()` now asks the shared rules alone
+  (`FoodSafety.pantryLotAvailable`) whether the lot would read usable, so its existing refusals
+  are unchanged now that the bridge read is stricter.
+- **Should-fixes.** Stored storage that lower-cases to "fridge" ("Fridge", " FRIDGE ") is read as
+  the fridge for the safety verdict only (`fridgeCased()`); the item reports the stored value,
+  nothing is written; other storages are not normalised (would read looser). README documents the
+  accepted friction ("Mackerel in tomato sauce", "Pork and beans", "Vienna sausage", "Liver spread"
+  refused on the counter unless named canned/tinned/jarred; workaround) and that an unrecognised
+  fish such as "Cod fillet" stays refused in the fridge by design. No allowlists added.
+- **Docs.** README TASK-099 section: "Names fail closed", "Accepted friction", "The stricter fridge
+  limit wins, on writes and reads", `unsafe_printed_date` bullet, Known gaps (canned anywhere
+  clears a name). `add_pantry_item` tool description names `unsafe_printed_date` and the canned rule.
+- **Classification changes vs da48ed2** (373 names from the bridge tests, the food-safety parity
+  fixture and extra probes): newly raw protein — the 16 review-5 bypass forms, "Fish sauce
+  chicken" (poultry/2), "Beef balls" and "Beef steak sauce" (whole-cut/3); stricter class —
+  "Beef Tapa"/"Beef tapa" whole-cut/3 -> cured-processed/2; no longer a raw safety lot — "Jarred
+  liver spread" (jarred). Every other name is unchanged.
+
+## TASK-099 — STRICT review 4 fixes (branch: task-099-register-edit; on 4a17b64)
+Builder: Claude sub-agent standing in for Codex. Bridge only: no `app.js`, `shared/`, ledger,
+`index.html` or stored-shape change. Every new refusal throws before the `requestWriteTool()`
+commit (zero writes, no request record, `requestId` unspent) and tells chat to ask the user to
+check the item in the app. WIP `67e3cc7` (MF-1), `7647761` (MF-2, MF-3, should-fixes).
+- **MF-1 (raw meat named with a sauce or seasoning word).** `unrecognizedSafetyRule()` splits a
+  name the ingredient list does not know on `in`, `with`, `and`, `&` and commas
+  (`NAME_ONLY_CONNECTORS`) and judges each part with `namePartSafetyRule()` (the old whole-name
+  logic); the strictest part wins. A false friend or a shared exclusion ("beans") now clears only
+  its own part, so "Chicken wings in BBQ sauce", "Pork chops with rub", "Chicken thighs in
+  marinade", "Beef strips in oyster sauce", "Salmon fillet with butter", "Pork belly with
+  seasoning" and "Chicken in black bean sauce" are raw protein (Protein, stated storage and bought
+  date, never the counter), while "Steak sauce", "Fish balls in sauce", "Goat cheese and crackers",
+  "Canned tuna in oil" stay non-meat. Four of the seven are condiments to the shared
+  `stockFoodClass`, so the shared rules give them no fridge limit; like any such name they are
+  refused in the fridge (`unrecognized_food`) and recorded in the freezer, rather than accepted
+  in the fridge where the read could never show them past their limit. `shared/` unchanged.
+- **MF-2 (stricter fridge limit).** `fridgeClock()` returns the shorter of the shared rule and the
+  name-only rule (before: shared first). Used by the add past-limit check (was the shared rule
+  only), the freeze guard, the printed-date guard, and a new check on `update_pantry_item` and
+  undo (`pastStricterLimit()`): a fridge lot past the stricter limit that the shared read would
+  still call usable is refused (`past_safety_limit` / `unsafe_restore`); a correction the shared
+  read already shows as expired is still made. `fridgeLifeFor()` (thaw cap) is capped at the
+  name-only limit too. "Pork mince", "Lamb mince", "Beef patties": 2 days, not the shared 3.
+  `get_inventory` still reads only the shared rules (TASK-092; documented).
+- **MF-3.** Tests for the `readsSaferThan` usable clause (edit and undo); see TEST_REPORT.
+- **SF (meat words).** `NAME_ONLY_EXTRA`: mutton, venison, carabao (whole-cut, 3), goose/geese,
+  pheasant (poultry, 2), crayfish, crawfish (seafood, 2).
+- **SF (frozen printed date).** A frozen safety lot's printed date is not cleared
+  (`frozen_printed_date`), so clear-then-thaw cannot get around the freezer -> fridge refusal. A
+  frozen prepared non-safety lot may still clear it (MF-B unchanged). The review 3 test that
+  expected the frozen chicken clear to be made now expects the refusal.
+- **SF (point 4, narrow).** A storage-only change (`storage` and no `boughtDate`, `printedDate`,
+  `printedDateKind`, `thawedToday`) on a lot whose only warning is `unknown-storage` is made when
+  the read in the new place carries no warning (not expired / unknown / check). Every destination
+  keeps its guard: counter `unsafe_storage` for safety lots; fridge applies the full fridge clock
+  (`unrecognized_food`, the stricter-limit check; a raw lot with no bought date or past its limit
+  is recorded but reads expired); freezer `unknown_bought_date` / `past_safety_limit` and
+  `not_usable` judged as if in the fridge. Storage with any date field, and later or cleared
+  printed dates on lots past their estimate or best-before, stay refused. The review 3
+  unknown-storage test now uses a relish past its estimate (still refused) and adds a
+  storage-plus-date refusal.
+- `src/mcp.js` `update_pantry_item` description: the frozen printed-date clear and the
+  storage-only placement. README TASK-099 section updated for all of the above.
+- Files: `src/operations/pantryItems.js`, `src/mcp.js`, `test/mcp-pantry-items.node.js`,
+  `README.md`.
+blockers: none
+deviations: the MF-1 names with no shared fridge limit are refused in the fridge rather than
+  accepted with a bridge-only limit (the read could not enforce it); flagged for the reviewer.
+→ status stays `review` in TASKS.md
+
+## TASK-099 — STRICT review 3 fixes (branch: task-099-register-edit; on a45aded)
+Builder: Claude sub-agents standing in for Codex. A first builder wrote `f9a1a7a` (WIP) and the
+remainder saved as `66fd92d` before its usage limit; a second builder reviewed that diff
+(`a45aded..66fd92d`), confirmed each finding, added one test and a README note (`7a7367e`), and
+ran every gate. Bridge only: no `app.js`, `shared/`, ledger, `index.html` or stored-shape change.
+Every new refusal throws before the commit (zero writes, no request record, `requestId` unspent)
+and tells chat to ask the user to check the item in the app.
+- **MF-A (printed dates and freezing on fridge-safety lots).** In `updatePantryItem()`, for a lot
+  with a fridge safety rule (`needsStatedStorage`: the shared `pantryFridgeSafety` rule as if in
+  the fridge, or the name-only meat/fish rule):
+  - new `unsafe_printed_date`: clearing the printed date, moving it later, or turning a use-by into
+    a best-before is refused when the current printed date has passed, or when the new governing
+    date (the new printed date; when cleared, the bought-date estimate capped by the fridge clock in
+    the fridge) would end after the fridge limit counted from the bought date. An earlier date, or
+    a correction that stays within the fridge limit on an in-date lot, is still made.
+  - new `not_usable`: fridge (or counter, or unknown place) -> freezer is refused whenever the
+    current `pantrySafety` verdict is not usable for any reason, not only a run-out fridge clock.
+    `unsafeRestoreReason()` (undo) applies the same rule.
+  - new shared helper `readsSaferThan(current, next, today)`, used by both `updatePantryItem()`
+    (new `unsafe_edit`, any lot) and `unsafeRestoreReason()` (`unsafe_restore`): a lot that is not
+    usable, or carries an expired / unknown / check warning, is never changed into a usable or clean
+    read. Only exception: the thaw restart of a frozen lot past only its quality estimate
+    (`estimate-passed`) leaving the freezer with the thaw day.
+- **MF-B (prepared signature).** The first builder chose to store
+  `READY_FOOD_CONTRACT.defaultFreezerLife` (90) for every frozen prepared lot, with or without a
+  printed date (`addPantryItem()`), rather than refusing to clear a frozen lot's printed date.
+  Verified safe both ways: while the printed date is set it governs the read and a freezer -> fridge
+  move is `frozen_printed_date`; once cleared, the freezer read is the same 90 days the add path
+  gives an undated prepared lot, and the move to the fridge needs the thaw day and is capped at
+  `min(defaultFridgeLife, raw life)` via `fridgeLifeFor()`. Documented in README.
+- **SF-1 (docs).** README Known gaps: repeated freeze -> thaw cycles can extend the fridge clock
+  (a chat thaw restarts it; no storage history); mirrors USDA guidance and relies on the user's
+  report; the false "bounds the error" sentence is gone; owner decision point recorded (refuse a
+  thaw restart on the same household day as a chat freeze).
+- **SF-2 (name-only words).** `NAME_ONLY_EXTRA` adds tocino, tapa (cured-processed, 2 days),
+  gizzard(s) (variety, 2), quail(s) (poultry, 2), pata, oxtail(s), rabbit(s) (whole-cut, 3), eel(s)
+  and herring(s) (seafood, 2). Sardines and anchovies left out on purpose (commonly canned and kept
+  on the counter); README notes it.
+- **SF-3.** `needs_bought_date` text: "has a fridge safety limit (raw meat, poultry, fish or a
+  cooked leftover)".
+- Resume changes (second builder): added a test asserting that a lot whose storage is not
+  recorded (`unknown`) is refused `unsafe_edit` when chat gives it a storage that would read it
+  clean (zero writes, `requestId` unspent), and a README sentence saying so. This follows the
+  generalised MF-A rule as written; it means storage for such a lot is set in the app, not from
+  chat (flagged for the reviewer). No other change to the first builder's code.
+- Tool description: `update_pantry_item` names `not_usable`, `unsafe_printed_date`, `unsafe_edit`.
+- Files: `src/operations/pantryItems.js`, `src/mcp.js`, `test/mcp-pantry-items.node.js`,
+  `README.md`.
+blockers: none
+deviations: none beyond the flagged `unknown`-storage consequence of the MF-A rule.
+→ status stays `review` in TASKS.md
+
+## TASK-099 — STRICT re-review round 2 fixes (branch: task-099-register-edit; on 9d0c28c)
+Builder: Claude sub-agent standing in for Codex. Fixes MF1, MF2 and SF1-SF3 of the latest STRICT
+re-review and documents SF4 and SF5. Bridge only: no `app.js`, `shared/`, ledger, `index.html` or
+stored-shape change. Every new refusal throws before the commit (zero writes, no request record,
+`requestId` / `undoRequestId` unspent).
+- **MF1 (unsafe undo of `update_pantry_item`).** New `pantryItems.unsafeRestoreReason(current,
+  restored, today)` treats the restore as an edit from the current lot (the request's after-state,
+  which `planUndo` has just matched to the live record) to the restored `before` copy. It refuses
+  when: a safety lot would go back onto the counter; a safety lot past its fridge limit, or with no
+  known bought date, would go back into the freezer (a week-old thaw); a safety lot's bought date
+  would move later; a meat or fish name with no shared limit would go back into the fridge; or a
+  lot that is not usable, or carries a warning (expired / unknown / check), would come back usable
+  or clean (general rule; catches a week-old thawed prepared lot regaining its 90-day freezer life).
+  `mcp.js` `undoRequestTool()` fixes the household day once in `load` and calls the new
+  `refuseUnsafeRestore()` after `planUndo()` for `update_pantry_item` records only, throwing
+  `UndoRefusedError('unsafe_restore', ...)` (text `unsafe_restore: ...`, code `undo_refused`)
+  whose message tells chat to ask the user to check the item in the app. A same-day undo of a
+  mistaken thaw still works; undo of `add_pantry_item` (a removal) and of other tools is unchanged.
+- **MF2 (frozen prepared detection).** `fridgeLifeFor()` reads `shelfLifeDays ===
+  READY_FOOD_CONTRACT.defaultFreezerLife` as the prepared signature whatever the raw life, so
+  prepared Rice, Peanut Butter and Pasta (raw life > 90) need the thaw day and are capped at
+  `min(defaultFridgeLife, raw)`. New `frozen_printed_date`: a `dateMode: 'expiry'` lot leaving the
+  freezer for the fridge first needs the thaw day (`needs_thaw_date`), then is refused; the printed
+  date is never invented or cleared.
+- **SF1 (duplicate guard).** Same name, day and storage is `ambiguous` unless both lots have
+  printed dates and they differ; a printed date missing on either side is unknown. When either side
+  has a printed date only `confirmNewLot` is offered.
+- **SF2 (over-refusal).** `categoryFor()` stores `Protein` for any unknown name the name-only rules
+  match (the loose `inferCategory()` path is removed), so the shared fridge limits place "Chicken
+  wings", "Steak", "Turkey", "Sausages", "Lamb chops", "Chicken liver", "Rib eye", "Spare ribs",
+  "Scallops", "Fish fillet", "Pork mince", "Chicken sausage". Names still unplaced (cod, bratwurst,
+  meatballs, venison...) stay `unrecognized_food` in the fridge; that message no longer suggests
+  renaming the food. A name-only match's `shelfLifeDays` is capped at its name-only limit, and
+  ground words are checked first, so "Pork mince" is 2-day ground, not 3-day whole cut.
+- **SF3 (more words).** `NAME_ONLY_GROUND` adds `mince`, `meatball(s)`, `patty` / `patties` /
+  `burger patties`; new `NAME_ONLY_EXTRA` adds `bratwurst`, `kielbasa`, `ham` / `sliced ham` and
+  fish and shellfish (cod, mackerel, trout, halibut, haddock, pollock, snapper, sea bass, catfish /
+  hito, tanigue, lapu-lapu, maya-maya, milkfish, dalagang bukid, hasa-hasa, tulingan, swordfish,
+  mahi-mahi, lobster, octopus, cuttlefish); salmon, tilapia, bangus, galunggong and tuna were already
+  shared words. False friends add veggie, vegan, vegetarian, plant-based, meatless.
+- **SF4 / SF5 (docs only).** README: `defaultInferStorage` returns empty for most groceries, so
+  chat asks for storage (safe, owner-facing spec note); Known gaps now cover the name-only list
+  limit (counter and the assumed bought date for names on no list), the 90-day prepared signature
+  and the same-day freeze -> thaw clock restart (no storage history).
+- Tool descriptions: `update_pantry_item` names `frozen_printed_date`; `undo_request` names
+  `unsafe_restore`. `pantryItems.js` header comment updated for the duplicate rule and undo.
+- Files: `src/operations/pantryItems.js`, `src/mcp.js`, `test/mcp-pantry-items.node.js`,
+  `README.md`.
+
+## TASK-099 — STRICT review fixes (branch: task-099-register-edit; on 42a2c19)
+Builder: Claude sub-agent standing in for Codex. Fixes every must-fix (M1, M2a-d) and should-fix
+(1-5) of the failed independent STRICT review. Bridge only: no `app.js`, `shared/`, ledger,
+`index.html` or stored-shape change. Every new refusal throws before the commit (zero writes, no
+request record, `requestId` unspent).
+- **M1 (unknown protein into the fridge by an edit).** `updatePantryItem()` runs the add path's
+  `unrecognized_food` check on every move INTO the fridge (freezer, counter or unknown place ->
+  fridge), even with `thawedToday` / a thaw `boughtDate`. Lots stored the old way (category `''`,
+  e.g. the reviewer's "Chicken Thighs") are refused; new adds of such names now get Protein (should-
+  fix 4) and carry the 2-day poultry limit after thawing.
+- **M2a.** `unsafe_storage`: a safety lot (`needsStatedStorage`: shared fridge-safety lot or unknown
+  meat/fish name) is refused on the counter in `add_pantry_item` (before the date checks, so
+  counter no longer skips `past_safety_limit`) and in `update_pantry_item` (moved to, or edited
+  while left on, the counter).
+- **M2b.** A safety lot leaving the fridge (or counter / unknown place) for the freezer is refused
+  while past its fridge limit (`past_safety_limit`) or with no known bought date
+  (`unknown_bought_date`), checked on both the stored and the corrected date. New `fridgeClock()`
+  uses the name-matched rule for names the shared limits cannot place.
+- **M2c.** `later_bought_date`: a safety lot's `boughtDate` may only move earlier (and is not set
+  when the stored date is unknown -> `unknown_bought_date`); the one exception is leaving the
+  freezer for the fridge with `thawedToday` or a thaw `boughtDate`.
+- **M2d.** Every new refusal message tells chat to ask the user to check the item in the app.
+- **SF1.** Prepared lots in the freezer with no printed date get `defaultFreezerLife` (no raw cap);
+  fridge prepared lots and printed-date lots keep the `min()` cap. On freezer -> fridge, any lot
+  whose `shelfLifeDays` exceeds its fridge life (`fridgeLifeFor()`: bridge-prepared signature ->
+  `min(defaultFridgeLife, raw)`, else exact-name DB / category life) needs the thaw day
+  (`needs_thaw_date`) and is capped; such a lot is not moved to the counter. `shelfLifeDays` added
+  to `EDITED_FIELDS` (undo restores it). Test that expected `min(90, 7)` updated.
+- **SF2.** Duplicate guard compares printed dates: different printed dates (incl. one missing) are
+  different lots; same-date printed twins are `ambiguous` offering only `confirmNewLot`.
+- **SF3.** `NAME_ONLY_FALSE_FRIENDS` (cheese, mushroom, sauce, lettuce, palm, mayo, balls,
+  artichoke, dressing, paste, broth, stock, buns, bread, milk...) on the unknown-name path only;
+  the eight reviewer examples pass in the fridge. `NAME_ONLY_GROUND` adds `giniling`, `hamburger`,
+  `stew meat` (not "minced"). Neutral wording in `needs_storage` / `needs_bought_date`.
+- **SF4.** `categoryFor()`: exact name -> exact alias (`stockIngredientEntry`) -> the app's loose
+  `inferCategory()` match only when it yields Protein for a name that reads as raw meat/poultry/fish
+  (stricter only) -> `''`.
+- **SF5.** README TASK-099 section rewritten (incl. Known gaps: fish species and cured meats missing
+  from the shared regex; "prepared" not stored); `add_pantry_item` / `update_pantry_item` tool
+  descriptions name every new refusal code.
+- Files: `src/operations/pantryItems.js`, `src/mcp.js`, `test/mcp-pantry-items.node.js`,
+  `README.md`.
+
+## TASK-099 — implementation complete (branch: task-099-register-edit; base: prop041-p2 99a4bce)
+Builder: Claude sub-agent standing in for Codex. PROP-041 P2-1 + P2-2 (owner decisions D2-D3). Bridge only:
+no `app.js`, `shared/`, `index.html` or stored-shape change.
+changed:
+  - New `workers/conversational-bridge/src/operations/pantryItems.js` (pure): `validateAddPantryItemArgs()`,
+    `addPantryItem()`, `validateUpdatePantryItemArgs()`, `updatePantryItem()`, `readBackItem()`. Uses only
+    `MealPrepFoodSafety` (`INGREDIENT_DB`, `categoryShelfLife`, `defaultInferStorage`, `stockIngredientEntry`,
+    `pantryFridgeSafety`, `FRIDGE_SAFETY_LIMITS` / `FRIDGE_SAFETY_EXCLUSIONS`) and
+    `MealPrepReadyFoodContract`; read-back goes through the existing `listInventoryWithSafety()`, so the
+    `safety` is exactly `get_inventory`'s. No existing helper was refactored (only imported).
+  - `src/mcp.js`: two tools registered after `add_stock`, both through `requestWriteTool()` with a
+    precheck (household day from `HOUSEHOLD_TIME_ZONE` + argument rules) before any Firestore access:
+    `add_pantry_item` (annotations: not destructive, not idempotent) and `update_pantry_item` (destructive,
+    idempotent). Strict zod input schemas, output = `get_inventory` item + `shelfLifeDays`, `storageSource`,
+    and `prepared` / `unchanged` + `thawed`. Both added to `TOOL_SECURITY_SCHEMES` (write scope). An
+    optional `deps.random` (tests) feeds the id's random part, like `deps.now` feeds the clock.
+  - Record built by `add_pantry_item` (the app's `addToPantry()` / grocery `buy_` path): `id`
+    `buy_<now ms>_<Math.random base36 5>`; trimmed `name`; exact-name DB `category` else `''`;
+    `purchaseDate` = `boughtDate` else household today; `shelfLifeDays` = exact-name DB value else
+    `categoryShelfLife(category)`; `storage`; `quantity` > 0 else `null`; `unit` given else DB unit else `''`;
+    `staple` given, else `!!db.isStaple` when the name is in the DB (as the app stores it), else unset;
+    `stockLevel` (`level` or `full`) only for a stored staple; printed date -> `expiryDate` +
+    `dateMode: 'expiry'` (+ `printedDateKind` only for best-before); `updatedAt`. Keys the app leaves
+    `undefined` are omitted (Firestore drops them anyway); `expiryDate: null` is not written when there is
+    no printed date (the `buy_` path's shape).
+  - Docs: README "TASK-099 register and correct pantry items" section.
+design choices where the spec left room:
+  - Storage when not given: `defaultInferStorage(name)`; if that is null (name not in INGREDIENT_DB) the
+    call is refused `needs_storage` rather than storing a lot `get_inventory` would call `unknown`. "Raw
+    meat, poultry or fish" = the lot gets a shared fridge safety rule when evaluated as if in the fridge
+    (`pantryFridgeSafety`), which also covers cured/processed and cooked food (stricter than the wording).
+  - Those same lots also need an explicit `boughtDate` (`needs_bought_date`), per D3 / owner decision 4 ("a
+    missing date on raw meat is never invented"); everything else defaults to household today.
+  - `past_safety_limit`: a fridge lot whose shared fridge limit has already run out on the bought day is
+    refused; the freezer is suggested.
+  - `unrecognized_food` (extra guard): the spec's exact-name category leaves a name INGREDIENT_DB does not
+    know (by name or alias) with category `''`, and the shared fridge limits only fire for category
+    Protein, so "Venison Steak" in the fridge would get the 7-day default. In the fridge, such a name that
+    matches a poultry / seafood / whole-cut / variety / raw-sausage rule is refused, asking for the app's
+    name. The `ground` rule is left out of this name-only check because it matches "minced" (garlic).
+    Residual: an unknown ground-meat name without another meat word is not caught.
+  - Prepared shelf life: `min(ready-food default for the storage, ingredientShelfLife(name, category))`,
+    also when a printed date is given. So an unknown prepared name in the freezer gets 7 days (category
+    default), not 90; e.g. "Frozen Minced Garlic" -> 7. `prepared` is not stored.
+  - Duplicate guard compares storage as stored, else `defaultInferStorage` (so an older lot without a stored
+    storage is still compared); tombstoned ids are not active. Several matching lots are all listed.
+  - update: `thawedToday` must be `true`, needs `storage: 'fridge'`, a lot recorded in the freezer, and no
+    `boughtDate`. A new `printedDate` without a kind resets `printedDateKind` to use-by (stricter).
+    `printedDate: null` deletes `expiryDate`, `dateMode` and `printedDateKind`. A past-limit result on update
+    is NOT refused (it is a correction of the truth); `safety` states it. Freezer -> fridge thaw rule uses the
+    same "fridge safety limit" test as add. `shelfLifeDays` is not changed by a storage move (as the app's
+    `applyPantryStorage()`). No-op edit -> `unchanged: true`, no user-document write, request record kept.
+  - Results are refusals as plain `code: message` text like the other tools; refused calls write nothing and
+    do not spend the `requestId`.
+existing tests changed (why): six tools/list tests (`mcp.node.js`, `mcp-add-stock`, `mcp-consume-stock`,
+  `mcp-consume`, `mcp-set-quantity`, `mcp-stock-state`) assert the exact tool list; the list gains
+  `add_pantry_item`, `update_pantry_item` before `undo_request`, and the titles say twelve tools / ten write.
+  `test/support/requestIds.js` `WRITE_TOOL_NAMES` gains both tools (so the requestId contract test covers
+  them), and `mcp-request-ids.node.js` gets one valid call and the expected field mask for each (its
+  every-write-tool loops would otherwise send them empty arguments). No assertion was weakened.
+  - New `test/mcp-pantry-items.node.js` (17 tests).
+merge note: TASK-098 (`set_stock_level`) also edits the same tool-list assertions, `WRITE_TOOL_NAMES`,
+  `VALID_CALLS` and `TOOL_SECURITY_SCHEMES`; expect trivial conflicts there only.
+
+## TASK-098 — re-review fixes (Claude, 2026-11-27; branch task-098-stock-levels)
+changed: `operations/inventory.js` `requireSafeConversion()` also refuses when `pantryFridgeSafety()` applies before the conversion and not after (MF-1b: a leftover whose own shelf life/best-before is under its fridge limit read the same today but stayed usable after the limit). `markInStock()` clears `suggestDismissed` when it raises a staple to full (same as `set_stock_level` full / app `syncStapleToGrocery`); the already-full no-op is unchanged. `set_stock_level` description names `unsafe_conversion`. README safety-gate paragraph updated.
+correction to the earlier TASK-098 entry: the conversion gate compares status, reason, usable **and daysLeft**; the app paths that clear `suggestDismissed` are `syncStapleToGrocery` (called from `cycleStapleLevel`, `setBrowserItemLevel`, `applyPurchaseToStock`).
+tests: 3 new in `test/mcp-stock-level.node.js` (5 MF-1b records refused; kimchi/baking soda/freezer leftover still convert; mark_in_stock dismissal + no-op). Disabling the new check fails 1 test.
+
+## TASK-098 — review fixes (branch: task-098-stock-levels; commit abf7373)
+Builder: Claude sub-agent standing in for Codex (run cut off by a usage limit after committing; this
+evidence entry was added by Claude when resuming, 2026-11-27). Fixes for the independent STRICT review FAIL:
+  - MF-1 food safety: `set_stock_level` `makeStaple` refuses (`unsafe_conversion:`, zero writes,
+    requestId unspent) when the item is not usable today or the conversion would change its safety
+    verdict (status, reason or usable); verdicts from the reads' `pantrySafety` for the household day.
+  - MF-2 app parity: a new level of `full` / `ok` deletes `suggestDismissed` (the app's rule in
+    `syncStapleToGrocery` / `cycleStapleLevel`); undo restores it.
+  - Should-fix: README Shop timing (`checkAndReplenishLowStock`); stray non-staple `stockLevel:'empty'`
+    removed on `set_inventory_quantity {unit}` when `pantryLotAvailable` then reads it available, else
+    `stale_stock_level`; `makeStaple` drops a stray quantity <= 0; TRACKING_TEXT availability comes from
+    `inStock` / `safety.usable`; `add_stock` staple refusal names `set_stock_level`.
+  - Correction to the implementation entry below: 7 existing test files were updated plus
+    `test/support/requestIds.js` (not 9 test files).
+
+## TASK-098 — implementation complete (branch: task-098-stock-levels; base: prop041-p2 99a4bce)
+Builder: Claude sub-agent standing in for Codex. PROP-041 Phase 2 priorities 2-3 (P2-3 + P2-0b), owner
+decision D1. Bridge only; `app.js`, `shared/`, `index.html`, the ledger and every Phase 1 guard untouched.
+changed:
+  - `workers/conversational-bridge/src/operations/inventory.js`: new exported `STOCK_LEVELS` and
+    `setStockLevel()` (staple level; `makeStaple: true` converts a presence item to `staple: true` +
+    `stockLevel`; same level = `unchanged`; refusals `presence_only:`, `quantity_tracked:`, plus the
+    existing `invalid_record:` / not_found; a converted record must classify as `staple` or it fails
+    closed). `setCountedQuantity()` takes optional `unit`: on a presence item it goes to the new local
+    `recordPresenceQuantity()` (unit in `INVENTORY_UNITS`, equal to `expectedUnit`, equal to any stored
+    unit; then the unchanged `setQuantity()` records quantity + unit); `unit` on a counted item is
+    `unit_not_allowed:`, on a staple the staple refusal. A presence item without `unit` keeps a
+    `presence_only:` refusal whose text now tells chat how to send `unit`. The staple refusal text adds
+    `set_stock_level`. `requireClassified` / `trackingOf` / `requireQuantityTracked` unchanged.
+  - `src/operations/quantity.js`: one additive export, `INVENTORY_UNITS` (the keys of the existing unit
+    table). No behaviour change.
+  - `src/mcp.js`: new `set_stock_level` tool (strict input: `ingredientId`, `level` enum, `makeStaple`
+    literal true optional, `requestId`, `expectedRevision`; output adds `previousLevel`, `level`,
+    `converted`, `unchanged`; destructive + idempotent annotations; write scope; registered after
+    `mark_in_stock`; `TOOL_SECURITY_SCHEMES` entry). It runs through `requestWriteTool()`; the same level
+    commits a record-only request. `set_inventory_quantity` input adds optional `unit` (`z.enum
+    (INVENTORY_UNITS)`) passed to the operation; its description explains the presence case. The
+    get_inventory `TRACKING_TEXT` names `set_stock_level` and the two explicit conversions.
+  - `README.md`: TASK-098 section; the TASK-097 tracking bullet and judgment call point to it.
+tests:
+  - New `test/mcp-stock-level.node.js` (26): schemas and descriptions; schema refusals with zero Firestore
+    access; each level, `empty` kept with no tombstone, same-level no-op (record-only, replay,
+    nothing_to_undo); INGREDIENT_DB staple and a staple with no level; makeStaple on a staple; aliases
+    unchanged; makeStaple conversions (plain, stray quantity, stray unit, stored `staple:false` raw
+    chicken: no storage or date added); every refusal with a byte-identical store and request set;
+    `unit` on presence items (none / stray quantity / stored unit kept / mismatch / raw protein) and the
+    refusals; operation guards; undo of each change restores the exact prior record (keys included),
+    changed_since after a later chat or app change, already_undone.
+  - Existing tests changed (reason: a new tool and a new optional key are now part of the public
+    contract): the exact tool-list assertions in `mcp.node.js`, `mcp-add-stock`, `mcp-consume-stock`,
+    `mcp-consume`, `mcp-set-quantity`, `mcp-stock-state` (add `set_stock_level`; titles "ten" →
+    "eleven", "eight write" → "nine write"); `support/requestIds.js` `WRITE_TOOL_NAMES` and
+    `mcp-request-ids.node.js` `VALID_CALLS` / commit-mask table gain `set_stock_level`, so the generic
+    requestId suites cover it; `mcp-set-quantity.node.js`: the schema key list gains `unit` (not
+    required), and test G, which asserted that any `unit` key is rejected, now asserts that an
+    unsupported unit (`'kilos'`) is rejected before Firestore — the acceptance criteria require a
+    supported `unit` to be accepted. The TASK-097 presence-only refusal test passes unchanged.
+blockers: none for review. Deploy held.
+design choices where the spec left room:
+  - `makeStaple` is `true` or absent (`false` fails the schema) so it cannot be sent by habit.
+  - `makeStaple: true` on an item that is already a staple is accepted (level only, `converted: false`)
+    rather than refused: harmless, and avoids a pointless round trip.
+  - A converted item's `previousLevel` is null even if a stale `stockLevel` was stored on the non-staple
+    (it had no level as a non-staple). A conversion is never a no-op (the staple flag changes).
+  - Conversion keeps every other stored field (a stray quantity or unit included), and overwrites a
+    stored `staple: false`; undo restores it.
+  - `set_stock_level` refuses a counted item with or without `makeStaple` (`quantity_tracked:`): it has
+    no stock level, and the spec keeps counts on counted items.
+  - `set_inventory_quantity` with `unit` keeps `expectedUnit` required and requires it to equal `unit`
+    (no schema loosening; one rule for chat). The stored unit of a presence item that has one but no
+    quantity is never relabelled.
+  - `unit` is limited to the existing bridge unit table (`INVENTORY_UNITS`), the "supported inventory
+    unit" vocabulary the quantity tools already use; it is advertised as a schema enum.
+  - `set_stock_level` does not touch `suggestDismissed` or the grocery list: the app's `syncStapleToGrocery`
+    does that on load, the same as for `mark_in_stock` / `mark_out_of_stock`.
+  - No change was needed in `operations/requests.js`: undo is generic over `before` / `after`.
+
+## TASK-097 — implementation complete (branch: task-097-staple-parity; base: prop041-p2 bb7e8dd)
+Builder: Claude sub-agent standing in for Codex. PROP-041 Phase 2 priority 1 (P2-0a). Bridge only.
+changed:
+  - `workers/conversational-bridge/src/operations/inventory.js`: `classifyStaple()` (now exported) calls
+    `MealPrepFoodSafety.isStaple` and returns `staple` / `non-staple` / `invalid` (not an object, or the
+    shared rule throws: a name/category that is a number, map or array where the rule reads it).
+    `isStapleRecord()` follows it. New `trackingOf()` (`level` / `quantity` / `presence` / null),
+    `requireClassified()` (every write tool: `invalid_record:` ValidationError) and
+    `requireQuantityTracked()` (set/consume/add: `presence_only:` ValidationError). All `AmbiguousError`
+    throws are gone. `listInventoryWithSafety()` adds `tracking`; a lot whose classification is `invalid`
+    takes the existing invalid-record branch (`tracking: null`), alongside the `readableLot` gate.
+  - `src/mcp.js`: `get_inventory` item schema adds `tracking` (`level|quantity|presence`, nullable);
+    `get_inventory` description gains the three-kind explanation (`TRACKING_TEXT`); mark_out_of_stock,
+    set_inventory_quantity, consume_stock and add_stock descriptions replace "On ambiguous…" with the
+    tracking / `presence_only` / `invalid_record` guidance. Write-result item schema unchanged.
+  - Tests: new `test/mcp-staple-parity.node.js` (14): parity of `classifyStaple` and `get_inventory`
+    `staple`/`tracking` against `MealPrepFoodSafety.isStaple` over 23 fixtures (flag true/false/null/missing/
+    string, INGREDIENT_DB staple by exact and case-folded name, alias and near-miss names, DB entry without
+    `isStaple`, category Pantry/pantry/PANTRY/" Pantry ", empty/null/missing category) plus 6 unreadable
+    records; get_inventory tracking kinds; description/schema; per-tool accepted cases on a formerly
+    ambiguous lot; presence-only refusals (zero writes, zero commits, no request record, requestId unspent);
+    invalid_record on all five write tools; stale revision, requestId replay and undo on a formerly
+    ambiguous lot.
+  - README: "TASK-097 staple parity and `tracking`" section; the old ambiguous-staple judgment call, the
+    reserved `ambiguous` code paragraph and three inline mentions now describe the parity rule.
+existing tests that asserted `ambiguous` (or a refusal it implied), and why each changed:
+  - `operations.node.js` "markOutOfStock refuses an ambiguous record" (`Garlic`, Vegetable): the app calls
+    plain `Garlic` non-staple (alias, not exact name). Rewritten to the case the test protected:
+    `Garlic (Bawang)` (INGREDIENT_DB staple, Vegetable) is now kept as `stockLevel: 'empty'`, never
+    tombstoned; plus a new unreadable-category refusal test.
+  - `security.node.js` REST mark-out-of-stock `422 ambiguous`: same reason; now `Garlic (Bawang)` → 200,
+    kept empty; a new test keeps the 422 (`validation_failed`) refusal for an unreadable category.
+  - `mcp-stock-state.node.js` "ambiguous and unknown out-of-stock ids": unflagged `Garlic`/Vegetable is now
+    the app's non-staple; the refusal case uses an unreadable (map) category → `invalid_record`.
+    Description test now checks `tracking "level"` and `invalid_record` instead of `ambiguous`.
+  - `mcp-set-quantity.node.js` "staple, ambiguous and unknown rows": `Garlic`/Vegetable with no amount is
+    now `presence_only`; added `Garlic (Bawang)` → staple refusal and an array category → `invalid_record`.
+  - `mcp-consume-stock.node.js` and `operations-consume-stock.node.js`: `Custom`/Dairy 500 g is now a
+    counted non-staple (accepted; covered in the parity file), so the refusal case uses a map category.
+  - `operations-add-stock.node.js`: `custom`/Dairy 1 g is now accepted; the refusal cases are a
+    presence-only row and a map-category row.
+other existing assertions that changed (not `ambiguous`):
+  - `mcp-set-quantity.node.js` F: non-staple rows with blank/null/missing/non-string stored unit now fail
+    `presence_only` (they have no usable unit) instead of `unit_mismatch … no stored unit`; still zero writes.
+  - `mcp-consume-stock.node.js`: blank stored unit / null stored quantity now fail `presence_only` instead
+    of "stored unit/quantity is missing"; still zero writes.
+  - `mcp-safety.node.js` D-091: the `category: 5` lot is now `invalid-record` ("Record could not be read")
+    instead of `unreadable-record` ("could not be checked"), because the staple rule cannot read it either;
+    still `unknown`, never usable. `mcp.node.js` / `mcp-safety.node.js` schema-key tests include `tracking`.
+decisions / notes:
+  - `tracking: 'quantity'` needs a finite quantity >= 0 and a non-blank unit; a negative stored quantity is
+    `presence`. A zero-quantity counted lot stays `quantity`.
+  - The shared rule does not trim category (`" Pantry "` is non-staple) — parity, not a bridge choice.
+  - `mark_out_of_stock` on a presence-only or formerly ambiguous non-staple now removes it with a tombstone
+    (the app's `correctKitchenStock` answer); it is undoable (TASK-095).
+  - `AmbiguousError` and its REST/MCP mappings remain (reserved code) but nothing throws it now. The
+    `errors.js` comment that still describes the old gap was left as is (file outside TASK-097's list).
+  - No app, `shared/`, stored-data, ledger, or Phase 1 guard change. Nothing deployed.
+
+## TASK-095 — implementation complete (branch: task-095-mcp-undo; base: prop041-p1 2c90d22)
+Builder: Claude standing in for Codex (Codex at its usage limit). PROP-041 P1-5, owner decisions 3 and 5.
+changed:
+  - `workers/conversational-bridge/src/operations/requests.js`: `afterSnapshot()` (after-state of
+    every changed/added pantry/cookedMeals record + the value left in each touched tombstone);
+    `buildRequestRecord()` stores `after` on every NEW record (and `undoes` on an undo record);
+    `hashableArgs()/argsHash()` take the unhashed-key set (`UNDO_UNHASHED_ARG_KEYS`); new pure
+    `UndoRefusedError`, `checkUndoable()`, `planUndo()`.
+  - `src/firestore.js`: `getRequestDocument()` (record + `updateTime`; `getRequestRecord()` now
+    wraps it, same result); `commitRequestWrite()` optional `markRequest` third write — a masked
+    `undoneBy` update of the original record under its `updateTime` precondition, same commit.
+  - `src/mcp.js`: tool `undo_request({ requestId, undoRequestId, expectedRevision })` (strict schema,
+    write scope, destructive/idempotent annotations); `requestWriteTool()` gains optional plan hooks
+    (`idKey`, `unhashed`, `load`, `step.markRequest`/`step.undoes`, `onCommitConflict`) and
+    writes `after` into every record. Other tools' validation, field paths and results unchanged.
+  - Tests: new `test/mcp-undo.node.js` (28); fake Firestore models a guarded masked update of a
+    request record; tool-list tests now expect ten tools; record-keys test includes `after`; the
+    requestId-schema test checks `undo_request`'s `undoRequestId`.
+  - Docs: Worker README TASK-095 section; `docs/DATA_MODEL.md` (`after`, `undoes`, `undoneBy`);
+    `docs/DECISIONS.md` D-090 addendum (four choices). app.js unchanged.
+decisions:
+  - `consume_ready_food` undo is REFUSED (`undo_not_supported`): the ledger contract is append-only with
+    a closed six-field schema and `portionsConsumed` 1..99, so no fact can be deleted and no
+    compensating (negative) fact exists; restoring portions alone would leave a fact for food not
+    eaten. Any record whose `added.mealConsumptions` is non-empty is refused the same way.
+  - Refusals write nothing, not even the undo's record (the `undoRequestId` stays unspent; a retry
+    re-evaluates). Every restored record gets `updatedAt` = undo time (not only revived ones), so a
+    stale synced copy cannot win the D-020 merge. A revived record's tombstone is deleted (D-083);
+    other touched tombstones return to their prior value exactly. A batch the request added is removed
+    with a fresh tombstone only while untouched and no meal-consumption fact names it.
+findings (recorded, not fixed):
+  - F1: an app save that re-normalises an untouched record (adds/reorders a field, re-encodes a number)
+    makes undo refuse as `changed_since` — fails safe, may refuse more often than a user expects.
+  - F2: a request record now holds before + after + added copies; still far below Firestore's 1 MiB
+    document limit for single-item tools, but Phase 2 `apply_changes` (10 operations) should check it.
+  - F3: inventory operations stamp `updatedAt`/tombstones with the real clock, not the injected one
+    (pre-existing); undo uses the injected clock.
+
 ## TASK-096 — refresh four outdated production smoke specs (branch: task-096-prod-smoke-refresh; base: 48c8ec2)
 changed: `tests/production-smoke-kitchen-truth.spec.js` (3 tests), `tests/production-smoke-low-effort.spec.js` (1 test); `planning/ROADMAP.md` Known Issues entry "Stale production smoke specs (post FFS-V1)" removed; TASKS.md status. No app, HTML, CSS or Worker change.
 - `live: Home shows Needs Attention…`: Expired fixtures are now a printed use-by (`dateMode: 'expiry'`, past `expiryDate`) and a past-limit fridge-safety lot (raw chicken bought 4 days ago, D-089); "Old Broccoli" (estimate) is asserted under Check with Still good / Toss; Keep / Remove asserted on both Expired rows; `Remove expired (1)` proves only the printed record is bulk-eligible; tap-target height kept.
@@ -1524,3 +2249,1008 @@ blockers: none.
 deviations: The single full local run passed 903/905. After fixing its two failures,
   all 83 tests in the affected suites passed, including both failures. Ledger passed 13/13.
 → status set to `review` in TASKS.md
+
+## TASK-091 — implementation complete (branch: task-091-shared-food-safety)
+changed:
+  - `shared/foodSafety.js` (new classic script, frozen `globalThis.MealPrepFoodSafety`, the
+    `shared/readyFoodContract.js` pattern, `'use strict'` so classic and ESM loads behave the
+    same). Moved unchanged: `INGREDIENT_DB` (byte-identical), `STOCK_CLASS_RULES`,
+    `FRIDGE_SAFETY_LIMITS`, `COOKED_FRIDGE_LIMIT`, `FRIDGE_SAFETY_EXCLUSIONS`,
+    `FRESHNESS_WARN_DAYS`, `categoryShelfLife`, `stockIngredientEntry`, `stockFoodClass`,
+    `stockCalendarDay`, `isStaple`, `cookedShelfLife` (all byte-identical bodies). Moved with
+    `today` / `inferStorage` threaded through: `daysLeftFrom`, `pantryDaysLeft`,
+    `pantryFridgeSafety`, `pantryDateSignal`, `pantryLotAvailable`, `cookedDateSignal`.
+    No shared function reads the clock. `requireToday()` throws a `TypeError` for a missing or
+    malformed `today`. The optional `inferStorage(name, category)` hook defaults to
+    `defaultInferStorage()`, which returns INGREDIENT_DB's explicit storage for an exact name,
+    else null. With no storage, `pantryDateSignal()` returns `kind: 'unknown'` and
+    `safety: 'unknown-storage'`, so `pantryLotAvailable()` is false. Only the default (Worker)
+    path can reach this, because the app's `inferStorage()` always returns a location.
+  - `app.js`: each moved function is now a one-line wrapper with its old name and signature,
+    passing `todayISO()` and the app's own `inferStorage`. Each moved data name is bound with
+    `const|var X = MealPrepFoodSafety.X`, and `INGREDIENT_DB` stays at its original position
+    so the TDZ is unchanged. `inferStorage`, `ingredientShelfLife`, `inferCategory`,
+    `pantryExpiryInfo`, `THAWED_FOOD_DATE_HELP` and `STOCK_REVIEW_POLICY` stay in app.js
+    (app-only or copy). `pantryDateSignal()` resolves storage once and reuses it for the
+    counter check. The value is the same; the app hook is pure.
+  - `index.html`: `<script src="shared/foodSafety.js">` loads after readyFoodContract and before
+    app.js. `sw.js` `STATIC` adds `./shared/readyFoodContract.js` (it was missing) and
+    `./shared/foodSafety.js`. `CACHE` is not bumped, because sw.js changed bytes and reinstalls.
+  - `workers/conversational-bridge/src/operations/inventory.js`: side-effect import only, with a
+    comment. No Worker behaviour change.
+  - `docs/ARCHITECTURE.md` (new "Shared food-safety rules" subsection) and `docs/DATA_MODEL.md`
+    (where INGREDIENT_DB now lives).
+tests:
+  - `tests/fixtures/food-safety-parity.json`: 76 cases × 3 todays (2026-11-26, month/year-end
+    2026-12-31, leap day 2028-02-29). It covers every `FRIDGE_SAFETY_LIMITS` class, exclusions,
+    freezer, counter, printed use-by vs best-before, malformed dates, a missing bought date,
+    estimate windows, staples Low/Empty, cooked fridge/freezer, `keptOn` and the 3 default-path
+    no-storage cases. `expected` was GENERATED FROM THE UNMODIFIED app.js (browser clock fixed
+    per day) before any app change. `expectedDefault` covers only the 3 no-storage cases.
+    `tests/fixtures/food-safety-parity-eval.js` is the one evaluator both sides load.
+  - `tests/food-safety-parity.spec.js` (4 cases):
+    - the old app globals reproduce the pre-move verdicts;
+    - the shared module in the browser matches the fixture with app storage and with default
+      storage;
+    - app data bindings are the shared objects, and every wrapper is a one-line
+      `return MealPrepFoodSafety.<name>(…)`;
+    - the script order and the sw.js STATIC list are correct.
+  - `workers/conversational-bridge/test/food-safety-parity.node.js` (8 cases):
+    - the rules are absent until the Worker's `src/index.js` is imported, then present and
+      frozen;
+    - fixture coverage and the parity runs for all 3 todays;
+    - the unknown-storage verdict;
+    - `today` validation and the hook.
+  - Mutation check (reverted, file restored byte-for-byte): changing `FRESHNESS_WARN_DAYS`, the
+    cooked-leftover limit, or the staple rule fails both parity tests.
+blockers: none.
+deviations:
+  - The task scope named no file for the shared evaluator, so it was added as
+    `tests/fixtures/food-safety-parity-eval.js` to keep the browser and Node evaluation
+    identical.
+  - The app now binds `FRIDGE_SAFETY_LIMITS`, `COOKED_FRIDGE_LIMIT` and
+    `FRIDGE_SAFETY_EXCLUSIONS`, and keeps the `pantryFridgeSafety` wrapper, but no other app.js
+    code reads them. They are kept because the task requires every old name to keep working.
+  - Ready-food usability rule NOT extracted. It is an inline anonymous filter inside
+    `getReadyFoodSuggestions()`, not a named function. It reads portions through
+    `cookedMealTracksPortions()`/`portionCountOrNull()`/`PORTION_COUNT_MAX` (app-wide UI
+    helpers). Extracting it would rewrite that function rather than move it. Its freshness part
+    is `daysLeftFrom(cookedDate, cookedShelfLife(m)) < 0`, and both of those are now shared.
+  - No new `docs/DECISIONS.md` entry. D-090 covers the move. Claude may want to record the
+    default-path `unknown-storage` verdict and the throw-on-bad-`today` rule there.
+findings (recorded, NOT changed — behaviour identical):
+  - F1: `daysLeftFrom()` accepts calendar-impossible dates, because V8 rolls `2026-02-30`
+    over to 2026-03-02 (fixture `days-left-impossible-start`). `pantryDateSignal()` nulls this
+    only for printed dates. A malformed bought date on a non-fridge-safety lot, or a malformed
+    `cookedDate`, still yields a rolled-over countdown.
+  - F2: a staple with a printed use-by in the past gets `kind: 'expired'` but stays
+    `pantryLotAvailable() === true`, because `isStaple()` returns before the expired check
+    (fixture `staple-printed-past`, Cooking Oil). This is relevant to TASK-092's
+    `usable` field.
+  - F3: when the category estimate is shorter than the food-specific fridge limit, the signal
+    shows the estimate. Examples: Bacon or Hotdog bought 6/5 days ago show `check`, "3/2 days
+    past", while the 7-day safety limit still has 1–2 days left. Leftover Adobo shows
+    `daysLeft 0` with 1 safety day left. This is conservative, but the label and the safety
+    clock disagree.
+  - F4: the shared `pantryFridgeSafety()` returns null (no fridge limit) when storage is
+    unknown on the default path. Callers must use `pantryDateSignal()`/`pantryLotAvailable()`,
+    which return unknown/unusable for that lot, and not `pantryFridgeSafety()` alone.
+→ status set to `review` in TASKS.md
+
+## TASK-092 — implementation complete (branch: task-092-mcp-truthful-reads)
+changed:
+  - `workers/conversational-bridge/src/householdDay.js` (new, pure): `householdDay(timeZone, now)`
+    returns the `YYYY-MM-DD` day in an IANA zone with `Intl.DateTimeFormat` (gregory, latn,
+    `formatToParts`). `householdDayFromEnv(env, now)` reads `HOUSEHOLD_TIME_ZONE`. The clock is
+    injected (`deps.now` in MCP). A missing, blank or invalid zone, or a non-finite clock,
+    throws `InfrastructureError`. It never guesses a day.
+  - `workers/conversational-bridge/wrangler.jsonc`: `vars.HOUSEHOLD_TIME_ZONE = "Asia/Manila"`.
+  - `src/mcp.js`:
+    - `readTool()` computes the household day after the auth check and BEFORE any token or
+      Firestore call, then passes it to the selector. With an invalid zone the read fails
+      closed with zero Firestore access.
+    - `get_inventory` / `get_ready_food` return `listInventoryWithSafety()` /
+      `listReadyFoodWithSafety()`. Their output schemas are the new strict
+      `inventoryReadItemSchema()` / `readyFoodReadItemSchema()`, which extend the existing item
+      schemas with `safetySchema()` (status enum
+      `ok|use-soon|check|expired|unknown`, `reason`, `label`, integer-or-null `daysLeft`,
+      `usable`).
+    - Write tools keep `inventoryItemSchema()` / `readyFoodItemSchema()` and toInventoryItem /
+      toReadyFoodItem unchanged.
+    - Both read descriptions add `SAFETY_RULES_TEXT`: never suggest `usable:false`; `unknown` is
+      NOT usable; `check` means look first; `expired` is never usable.
+    - `record_ready_food`'s description is fixed for audit C3. With a source it stores 3/90 days
+      (from the contract). Without a source the app still applies its 4-day fridge limit
+      (`COOKED_FRIDGE_LIMIT` from the shared rules), and a freezer record has no quality date.
+  - `src/operations/inventory.js`:
+    - `pantrySafety(p, today)` uses only `pantryDateSignal` / `pantryLotAvailable` /
+      `pantryFridgeSafety`, on the shared default storage path.
+    - `usable` = `pantryLotAvailable` && status not `expired`/`unknown` (D-091, finding F2).
+    - Labels reuse the app's wording (`pantrySafetyLabel`, check labels).
+    - A record the shared rules throw on becomes `unknown`/`unreadable-record` instead of
+      failing the read.
+    - `listInventoryWithSafety()` adds `category`, `purchaseDate`, `expiryDate`, `dateMode` and
+      `printedDateKind` (string or null).
+    - Also new: `isCalendarDay()` and `requireHouseholdDay()`.
+    - Header comment updated. `listInventory()` (REST and write paths) is unchanged.
+  - `src/operations/readyFood.js`:
+    - `readyFoodSafety(meal, today)` uses `cookedDateSignal` + `cookedMealAvailable` +
+      `cookedShelfLife`.
+    - A missing or invalid `cookedDate` (shared calendar rule, so the `2026-02-30` rollover
+      counts as invalid) or an unreadable fridge shelf life is `unknown`.
+    - A frozen batch with a valid date and no freezer window is `ok`/`no-quality-window`.
+    - Not usable while the date still allows it ⇒ reason `no-portions-left` or `unnamed`.
+    - `listReadyFoodWithSafety()`. Exports the contract's default lives for the description.
+  - `shared/foodSafety.js`: moved from app.js unchanged:
+    - `PORTION_COUNT_MAX`, `portionCountOrNull`, `cookedMealTracksPortions`;
+    - the `getReadyFoodSuggestions()` filter, as `cookedMealAvailable(m, today)` (same body,
+      plus `requireToday`).
+  - `app.js`: `PORTION_COUNT_MAX` is bound to the shared value. `portionCountOrNull` /
+    `cookedMealTracksPortions` are one-line wrappers. `getReadyFoodSuggestions()` filters with
+    `MealPrepFoodSafety.cookedMealAvailable(m, todayISO())`. No other app change.
+  - `workers/conversational-bridge/README.md`: TASK-092 section and the `HOUSEHOLD_TIME_ZONE`
+    var.
+tests:
+  - `tests/fixtures/ready-food-parity.json` (new): 29 cases × 3 todays. It covers tracked,
+    zero, negative, null, absent, string, fractional, over-max and empty-string portions; the
+    fridge limit (at, past, life 3, life 7 capped, today, future); freezer (in window, past, no
+    window, zero portions); missing, malformed, rollover and timestamp cookedDate; a garbage
+    fridgeLife; missing storage; missing or empty name. `expected` was GENERATED FROM THE
+    UNMODIFIED app.js before any app change. `available` = the batch is returned by
+    `getReadyFoodSuggestions()`.
+  - `tests/fixtures/food-safety-parity-eval.js`: adds case kind `readyFood`.
+  - `tests/ready-food-parity.spec.js` (3 cases): the app gives the pre-move verdicts, the shared
+    module matches in the browser, and the wrappers and binding are in place.
+  - `test/ready-food-parity.node.js` (5): Node side of the same fixture.
+  - `test/household-day.node.js` (5): the Manila 16:00 UTC boundary, month end, year end, leap
+    day, Date or ms clock, fail closed, and the wrangler var.
+  - `test/mcp-safety.node.js` (11):
+    - for every pantry case in the TASK-091 parity fixture and every cooked/readyFood case,
+      at all 3 todays (clock = Manila noon), the MCP response verdict equals the shared verdict,
+      and the live shared verdict equals the frozen fixture;
+    - the Manila midnight boundary end to end (chicken and adobo flip to expired at 16:00 UTC
+      while the UTC date is unchanged);
+    - an invalid or missing zone fails closed with 0 token, read or write;
+    - D-091 cases (staple past use-by, unknown storage, no bought date, best-before check,
+      empty staple, unreadable record);
+    - ready-food unknown/frozen/no-portions;
+    - descriptions; strict schemas; write-tool item schemas unchanged.
+  - `test/mcp.node.js`: the two read-shape `deepEqual`s now include the new fields, with a
+    fixed `deps.now`. `test/support/fixtures.js`: `testEnv()` sets `HOUSEHOLD_TIME_ZONE`.
+blockers: none.
+deviations:
+  - `staple` keeps its existing meaning (the bridge's `classifyStaple`, always boolean), instead
+    of a raw stored flag that is null when absent. Changing it would alter an existing read
+    field. `storage` and `stockLevel` already were null when absent.
+  - `daysLeft` is the sooner of the app's signal days and the shared `pantryFridgeSafety()`
+    days. Example: raw chicken bought 2 days ago shows the 3-day protein estimate "1d left" in
+    the app, but its 2-day poultry limit ends today, so chat gets 0 (same issue as TASK-091
+    F3). This can only turn `ok` into `use-soon`; `usable` is unchanged.
+  - Ready food is stricter than the app beyond D-091's expired/unknown rule. A missing or
+    invalid `cookedDate`, or an unreadable fridge shelf life, is `unknown` (not usable), where
+    the app keeps the batch because it has no date to judge.
+  - Files beyond the task's list (needed by the binding planning notes): `app.js`,
+    `shared/foodSafety.js`, the ready-food parity fixture, spec and evaluator kind.
+  - Not done here (Claude-owned docs): `docs/ARCHITECTURE.md` "Shared food-safety rules" could
+    list the moved portion helpers and `cookedMealAvailable`. `docs/DATA_MODEL.md` still names
+    `cookedMealTracksPortions(meal)`, which remains correct as the app wrapper.
+findings (recorded, NOT changed):
+  - G1 (pre-existing): `get_ready_food` fails the WHOLE read when any batch has a string or
+    fractional `portionsRemaining` (`servingsRemaining` is typed int; the Worker's
+    `tracksPortions` passes the raw value through). It fails closed, but one odd record hides
+    all ready food from chat. Covered in `mcp-safety.node.js` by checking those cases through
+    `listReadyFoodWithSafety()`.
+  - G2 (pre-existing, kept identical): the app treats `portionsRemaining: 0.5` as tracked and
+    available (it is floored to 0 for the count but `0.5 <= 0` is false). The Worker's
+    `trackedPortions` also differs from the app for negative counts (Worker: tracked; app: not).
+  - G3: REST `/v1/inventory` and `/v1/ready-food` still return items without safety (out of
+    scope: MCP reads only).
+  - G4: `npx wrangler deploy --dry-run` not run. wrangler is not installed (not a dependency,
+    not global), and fetching it was not authorised.
+→ status set to `review` in TASKS.md
+
+## TASK-093 — implementation complete (branch: task-093-mcp-request-ids)
+Builder: Claude standing in for Codex (Codex at its usage limit).
+changed:
+  - `workers/conversational-bridge/src/operations/requests.js` (new, pure apart from Web Crypto
+    SHA-256): `REQUEST_ID_PATTERN` (`^[A-Za-z0-9_-]{8,128}$`), `validateRequestId()`,
+    `canonicalJson()` (keys sorted at every depth), `hashableArgs()` (drops `requestId` and
+    `expectedRevision`), `argsHash()`, `beforeSnapshot()`, `buildRequestRecord()` (`expireAt` =
+    `createdAt` + `REQUEST_RETENTION_DAYS` = 30), `replayResult()`, `RequestIdReusedError`
+    (code `request_id_reused`).
+  - `src/firestore.js`: `getRequestRecord()` (404 => null), `commitRequestWrite()` (ONE
+    `documents:commit`: the same guarded user-document update as `patchUserDocument()` plus a
+    create-only `users/{uid}/mcpRequests/{requestId}` record), `encodeRequestRecord()`
+    (`createdAt`/`expireAt` as `timestampValue` for TTL), `RequestAlreadyRecordedError`. On
+    FAILED_PRECONDITION / ABORTED / ALREADY_EXISTS it reads the request record: present =>
+    RequestAlreadyRecordedError (answered as a replay), absent => RevisionConflictError with
+    fresh state, as before. `patchUserDocument()` is unchanged and now used by REST only.
+  - `src/mcp.js`: the seven write tools now share one adapter, `requestWriteTool()`: auth ->
+    requestId -> tool prechecks -> argsHash -> request-record read (replay or reuse, zero writes,
+    before any expectedRevision check) -> user-doc read -> expectedRevision -> the unchanged
+    canonical operation -> one commit. Each tool supplies only `apply(doc)` (same operation, same
+    field paths as before). A no-op (`unchanged: true`) still writes nothing and records nothing.
+    `requestIdSchema()` is required in every write input schema; `replayed` (optional boolean) is
+    in every write output schema; `REQUEST_ID_TEXT` is appended to every write description.
+    Error mapping adds `request_id_reused: ...`. Read tools unchanged.
+  - `src/operations/inventory.js` `findPantryIndex()` and `src/operations/readyFood.js`
+    `findMealIndex()`: match only ids that pass `readableId()` (TASK-092 review carry-over), so a
+    stored map id is skipped instead of being passed to `String()`.
+  - `workers/conversational-bridge/README.md`: TASK-093 section, including the two one-time owner
+    steps (IAM `datastore.entities.create`, TTL policy on collection group `mcpRequests` field
+    `expireAt`). `docs/DATA_MODEL.md` Firestore layout: the `mcpRequests` subcollection.
+    `docs/ARCHITECTURE.md`: "Chat write requests" subsection.
+tests:
+  - `test/mcp-request-ids.node.js` (new, 24 cases, all pass): schema + validation on all seven
+    tools (13 bad ids each, zero Firestore calls), boundary ids, one-commit shape per tool
+    (mask, updateTime precondition, version, create-only record, no PATCH), not-yet-created doc,
+    record contents (hash, actor, timestamps, exact +30 days, revisions, result, before),
+    `before` for removals / prior tombstones / ready food / created record, no-op not recorded,
+    replay on all seven tools, stale-revision replay, request_id_reused (args and tool),
+    timeout-landed replay, timeout-lost retry, concurrent same-id (one landed commit, one
+    replay) on all seven tools, concurrent different ids (loser leaves no record), reused id
+    losing the race, pure helpers, transport errors, hostile map-id lookups.
+  - Existing write-tool tests: each call now gets a fresh requestId through
+    `test/support/requestIds.js` `withRequestId()` (tests can still set or omit it); deps stubs
+    renamed `patchUserDocument` -> `commitRequestWrite` (+ `getRequestRecord: async () => null`);
+    schema assertions add `requestId` / `replayed`; the consume-parity and mcp-consume fetch
+    instrumentation read the user write from a commit; the OAuth step-up test sends a requestId.
+    No behavioural expectation was changed.
+  - `test/support/fakeFirestore.js`: models `mcpRequests` (kept outside `store`) and an atomic
+    `documents:commit` (all preconditions checked first, then all writes or none).
+blockers: none for review. Deploy needs the owner steps above (not done; deploy is held).
+deviations:
+  - REST routes do not share the MCP write path, so they are unchanged and take no requestId
+    (the `actor: rest` value is unused). The task said index.js changes only "if they share".
+  - A missing requestId is rejected by the tool schema before the handler runs, so a read-only
+    token calling a write tool WITHOUT a requestId gets a schema error, not the write step-up
+    challenge. With a requestId the step-up is unchanged (oauth integration test).
+  - No-op writes (already out / already full) create no record (nothing committed). Retrying one
+    later with the same id and a stale revision is a revision_conflict, as before.
+  - `RequestIdReusedError` lives in `operations/requests.js`, not `errors.js`.
+findings (recorded, not fixed):
+  - F1 IAM: the bridge role has only `datastore.entities.get`/`update`; creating the request
+    record needs `datastore.entities.create`. Without it every MCP write fails closed after
+    deploy. Owner step, documented in the README.
+  - F2 `readyFood.consumeReadyFood()` still calls `String()` on every `mealConsumptions` id when
+    picking a fresh id; a hostile map id there makes consume fail closed (fallback error, no
+    write). Out of this task's pantry/cookedMeals scope.
+  - F3 `npx wrangler deploy --dry-run` not run: wrangler is not installed locally.
+→ status set to `review` in TASKS.md
+
+## TASK-094 — implementation complete (branch: task-094-safe-add-stock)
+Builder: Claude standing in for Codex (Codex at its usage limit).
+changed:
+  - `workers/conversational-bridge/src/operations/inventory.js`: removed `CATEGORY_SHELF_LIFE_DAYS`,
+    `DEFAULT_CATEGORY_SHELF_LIFE_DAYS`, `UTC_LOCAL_DATE_SKEW_DAYS`, `MILLISECONDS_PER_DAY`,
+    `dateStringToUtcDay()` and `validateMergeFreshness()`. New `validateBoughtDate(boughtDate, today)`
+    (optional; a real `YYYY-MM-DD` day via `isCalendarDay()`, not after the household day) and
+    `requireMergeableLot(record, boughtDate, today)`: refuses a printed-date lot (`dateMode:
+    'expiry'`, staple or not) and any lot whose `pantrySafety()` verdict is not `ok`/`use-soon`
+    (expired, unknown, check) with a ValidationError ending "record the new purchase separately in
+    the app."; for a lot with a shared `pantryFridgeSafety()` class it requires `boughtDate`
+    (missing ⇒ `needs_bought_date: …`, detail `{ field: 'boughtDate', code: 'needs_bought_date' }`)
+    and refuses a different day than the lot's `purchaseDate`. `addStock()` takes the household day
+    as a 4th argument, runs these gates for staples and non-staples alike, and returns
+    `lot: { boughtDate, storage }` (stored `purchaseDate` or null; stored storage, else the shared
+    `defaultInferStorage()`).
+  - `src/mcp.js`: `add_stock` input gains optional `boughtDate` (string, `^\d{4}-\d{2}-\d{2}$`);
+    output gains strict `lot: { boughtDate: string|null, storage: string|null }`; description says
+    which lots are refused, when to send `boughtDate`, never to guess it (today only on "today" /
+    "just bought"), and to state the lot back. `addStockTool()` computes the household day once in
+    a `precheck` (`householdDayFromEnv(env, deps.now)`, before any Firestore access; an invalid
+    zone fails closed) and validates `boughtDate` there. `boughtDate` is not in
+    `UNHASHED_ARG_KEYS`, so it is part of `argsHash`. Other tools unchanged.
+  - `workers/conversational-bridge/README.md`: TASK-094 section; the TASK-077 and TASK-092 notes
+    about the old UTC guard now point to it.
+tests:
+  - `test/operations-add-stock.node.js`: fixtures use a fixed household day and a frozen lot for
+    the arithmetic cases; old UTC-window/category cases replaced by: the refusal branches
+    (printed use-by / best-before / printed staple, poultry past its limit, no or malformed bought
+    date, unknown storage, check perishable, check staple, unreadable shelf life); each of the 7
+    fridge safety classes (missing ⇒ needs_bought_date, different ⇒ refused, equal ⇒ merged and
+    stated back); a poultry lot at its limit (merges on its last day, refused the next);
+    boughtDate validation; non-safety/staple merges (frozen, eggs, undated, use-soon milk, empty
+    staple refill) with `lot`; a source check that the removed constants/helpers are gone.
+  - `test/mcp-add-stock.node.js`: the default row is frozen (no safety class), the schema lists
+    `boughtDate`, the success result carries `lot`; refusals leave the store unchanged and commit
+    no request record; needs_bought_date / different / same day; the Manila household-day boundary
+    both ways (00:30 Manila = previous UTC day: "today" accepted; tomorrow rejected before
+    Firestore; a poultry lot is "Use today" in get_inventory and merges at 23:30 Manila, and is
+    refused at 01:00 Manila the next day while UTC is still the last day); malformed boughtDate
+    and an invalid `HOUSEHOLD_TIME_ZONE` fail before Firestore; replay with the same boughtDate,
+    `request_id_reused` with a different or missing one.
+blockers: none for review. Deploy is held (BQ-032).
+deviations / interpretations:
+  - An out-of-stock lot whose dates pass the verdict (`reason: out-of-stock`, status ok/use-soon,
+    e.g. an empty staple) is still a merge target. Refilling it is add_stock's purpose and the
+    acceptance list names only not-usable-for-date reasons (unknown, check, expired, printed);
+    the gate is an allow-list on status, so any other status fails closed.
+  - `boughtDate` is ignored (validated and hashed only) for lots without a fridge safety class;
+    their stored dates never change and the result states them back. The task requires it only for
+    fridge safety lots and says other lots keep today's merge behaviour.
+  - Staples are now date-gated too (a staple with a printed date or past its estimate is refused);
+    before, staples skipped the freshness check. This follows the acceptance wording.
+  - `needs_bought_date` is a ValidationError with a `needs_bought_date: ` message prefix (same
+    pattern as `unit_mismatch:`), not a new error class; errors.js is not in the task's files.
+findings (recorded, not fixed):
+  - F1 A lot without `storage` whose name INGREDIENT_DB can place is merged with the inferred
+    storage stated back; a lot it cannot place is unknown and refused (TASK-092 rule, unchanged).
+→ status set to `review` in TASKS.md
+
+## TASK-099 — STRICT review 9 must-fix (Claude, trivial fix, 2026-11-29)
+
+- `nameSafety.js`: removed the `NAME_ONLY_GROUND.clearAfter` wrapper clear, which cleared every ground word
+  ("Hamburger wrapper", "Mince wrapper", "Giniling wrapper", "Meatball wrappers", "Burger patty wrapper",
+  "Ground meat wrapper" — looser than 798e88e and a560a46). Replaced with a `FIXED_NON_MEAT` form for
+  siomai / shu mai / lumpia(ng) (shanghai) wrapper(s) only.
+- Review 9 should-fix 1: the "kidney beans" clear no longer applies when a meat word sits right before it
+  ("Pork kidney beans", "Beef kidney beans" keep the 2-day variety-meat clock).
+- Tests: `test/mcp-review8.node.js` SF3 test extended (six ground-word wrappers read ground/2; pork/beef kidney
+  beans read variety/2; shumai, lumpia and lumpiang shanghai wrappers clear).
+- README: should-fix 3 bullet updated.
+
+## TASK-103 — D-094 storage history and thaw rules (branch: task-103-thaw-history; base: prop041-p2 c2ddd28)
+Builder: Claude sub-agent standing in for Codex. No `app.js`, `index.html` or app UI change; no
+ingredient-name words added (D-094 item 7); no deploy, no production access. Commits: `f0531fc`
+(shared clock), `1d7bece` (bridge rules + TASK-099 tests updated), `49e516b` (history parity
+fixture, browser + Node), `23a94ad` (`test/storage-history.node.js`), `938730e` (README + last-day
+freeze undo test), then this entry.
+- **Shared clock (`shared/foodSafety.js`, additive).** `THAW_METHODS`, `QUICK_THAW_METHODS`,
+  `pantryFridgeHistory(p, today)` (complete history or null: `fridgeDaysUsed` a safe integer >= 0, a
+  real `fridgeSince` not after today and not before a real `purchaseDate`, `thawMethod` absent or
+  valid) and `pantryFridgeClock(p, limitDays, today)` (history: limit - (`fridgeDaysUsed` + days since
+  `fridgeSince`), cold-water/microwave capped at `fridgeSince`; else the D-089 purchase clock;
+  `fridgeDaysUsed` >= limit sets `unsafeBeforeFreeze` and clamps `daysLeft` to <= -1).
+  `pantryFridgeSafety` uses it and adds `unsafeBeforeFreeze: true` only when set;
+  `pantryDateSignal` reads expired with safety `unsafe-before-freeze` (also out of the fridge, when
+  the record carries `fridgeDaysUsed`); `pantryDaysLeft` counts a fridge history lot's estimate from
+  `fridgeSince - fridgeDaysUsed` and ends a quick thaw on the thaw day. Records without history
+  fields take the old code paths (original parity fixture unchanged and passing).
+- **Bridge reads.** `stricterNameClock` (nameSafety.js) uses `pantryFridgeClock` for name and type
+  clocks; new `hasFridgeDaysUsed`. `get_inventory` (`pantrySafety`): history-aware name/type clock,
+  a frozen lot that used up its name/type limit before freezing reads expired, new reason
+  `unsafe-before-freeze`, and the label states the history ("in the fridge since D after N fridge
+  day(s) before freezing" / "thawed by cold water|microwave on D: cook it that day, never refreeze
+  it raw"). Read-back items carry `storageHistory` (or `null`).
+- **Bridge writes (pantryItems.js, mcp.js).** New args: `fridgeDaysBeforeFreeze` (add + update,
+  0..3650), `thawedOn`, `thawMethod` (update). Freeze: `fridgeDaysUsed` += current stint,
+  `frozenOn` = today, `fridgeSince` removed; refusals `expired_cannot_freeze` (past limit, used up
+  before an earlier freeze, expired read) and `cook_before_refreezing`. Thaw: `needs_thaw_method` ->
+  `needs_thaw_date` -> `frozen_printed_date` -> thaw-day range (`thawedOn` field error before
+  `frozenOn` / purchase) -> `needs_storage_history` (no recorded freezing, or a count that cannot fit);
+  writes `fridgeSince`, `thawMethod`, keeps max(recorded, given) `fridgeDaysUsed`, removes
+  `frozenOn`; `purchaseDate` is never changed (the old `next.purchaseDate = today` and the
+  `later_bought_date` thaw exception are removed); `boughtDate` with a thaw is `bought_date_not_thaw`.
+  Add into the freezer: `frozenOn` = today, `fridgeDaysUsed` = `fridgeDaysBeforeFreeze` ?? 0;
+  bought earlier with no count is `needs_storage_history`. Undo: restoring raw food last thawed by
+  cold water / microwave into the freezer, or a lot unsafe before freezing, is `unsafe_restore`.
+- **Changed TASK-099 expectations** (each annotated `TASK-103` in the test):
+  - `mcp-pantry-items.node.js` schema test: add lists `fridgeDaysBeforeFreeze`; update lists
+    `fridgeDaysBeforeFreeze`, `thawMethod`, `thawedOn`; descriptions name the new codes; read-back
+    items include `storageHistory: null`. Malformed-args test: new thaw-field cases.
+  - "a fridge lot already past its fridge safety limit is refused; the same lot in the freezer is
+    recorded": the earlier-bought freezer add is now `needs_storage_history`, then made with
+    `fridgeDaysBeforeFreeze: 1` (`frozenOn` today, bought date kept).
+  - "moving raw poultry from the freezer to the fridge needs the thaw method, day and storage
+    history" (was: needs the thaw day): `needs_thaw_method` -> `needs_thaw_date` ->
+    `needs_storage_history` -> made; `purchaseDate` stays 2026-10-01 (was set to the thaw day).
+  - M1: a thaw `boughtDate` is `bought_date_not_thaw` (was the thaw day); `thawedOn` reaches
+    `unrecognized_food`; the typed thaw sends method and history.
+  - M2b-c: freezing an expired lot is `expired_cannot_freeze` (was `past_safety_limit`); the "thaw
+    exception" (a thaw may move the bought date later) is removed.
+  - should-fix 1 (garlic, prepared): bought date stays 2026-09-01; `shelfLifeDays` = fridge life +
+    days from purchase to thaw (was: bought date set to the thaw day, fridge life). Jam: thaw
+    `boughtDate` -> `bought_date_not_thaw`, `thawedOn` 2026-11-25 -> shelf life + 116.
+  - MF1 undo-of-thaw tests: thaw sends `thawMethod` / `fridgeDaysBeforeFreeze`; bought date stays;
+    `fridgeSince` is the thaw day.
+  - MF-A passed use-by frozen: `expired_cannot_freeze` (was `not_usable`); the MF-A thaw sends method
+    and history.
+  - R4 MF-2 minced: freeze `expired_cannot_freeze`; thaw `boughtDate` T-3 -> `bought_date_not_thaw`;
+    `thawedOn` T-3 -> `past_safety_limit`; thaw today with method/history.
+  - R4 SF printed thaw: adds `thawMethod` (still `frozen_printed_date`). R4 SF storage-only w-old /
+    w-useby and R5 MF-A u-old: `expired_cannot_freeze` (was `past_safety_limit` / `not_usable`).
+  - `mcp-food-type.node.js`: freezer add bought `DAY(-30)` is `needs_storage_history`, then made with
+    `fridgeDaysBeforeFreeze: 1`.
+  - `mcp-review7.node.js` "Chicken Curry" freeze: `expired_cannot_freeze` (was `past_safety_limit`),
+    still with the cooked note.
+- **Tests added.** `test/storage-history.node.js` (18 tests: hand-computed shared clock, every
+  refusal through MCP with zero writes and `requestId` unspent, same-day freeze/thaw, cycles never
+  extend fridge time, undo/replay/stale revision, cold-water undo refused, last-day freeze undo
+  refused, bridge read = shared read with name/type clocks, and the seeded 10,000-sequence property
+  test over every D-093 safety type by known and typed names). `tests/fixtures/food-safety-parity-
+  history.json` (281 cases, generated by `food-safety-parity-history-gen.js`) checked in the browser
+  (`tests/food-safety-parity.spec.js`) and in Node (`test/food-safety-parity.node.js`).
+- **README** (bridge): TASK-099 thaw-restart text, `thawedToday` / thaw `boughtDate` wording and the
+  old owner decision point replaced by a TASK-103 / D-094 section.
+blockers: none for review. Deploy is held.
+deviations / interpretations (for review):
+  - `fridgeDaysUsed` >= limit is expired in any storage (freezer too), so it "stays expired" after
+    any thaw. Freezing on the last usable day therefore records `fridgeDaysUsed` = limit and the lot
+    reads `unsafe-before-freeze` at once; undoing that freeze is refused (`readsSaferThan`). Tested.
+  - History fields are written only on fridge safety lots. A lot that is not one (eggs, garlic, jam)
+    keeps its bought date on a thaw and gets `shelfLifeDays` extended by the days from purchase to
+    the thaw, so its estimate still counts from the thaw day.
+  - A recorded `fridgeDaysUsed` plus a user `fridgeDaysBeforeFreeze` takes the larger (stricter).
+  - `cook_before_refreezing` applies to raw lots only; a cooked dish (`cooked-leftover` class) last
+    thawed quickly may be refrozen. Undo of a quick thaw is refused.
+  - A thaw day before `frozenOn` / purchase is a field error on `thawedOn` (no code prefix), like the
+    other day-range errors; it writes nothing and says what to ask.
+  - The quick-thaw estimate (`pantryDaysLeft`) also ends on the thaw day, so the app shows "use
+    today" rather than days of estimate on a lot the limit says is gone tomorrow.
+findings (recorded, not fixed; app files frozen):
+  - F1 The app writes no history: a lot frozen in the app needs the user's count before a chat thaw
+    (`needs_storage_history`), and a lot thawed in the app is read by its bought date.
+  - F2 The app's thaw help (`THAWED_FOOD_DATE_HELP`) still tells the user to set the bought date to
+    the thaw day; the bridge refuses that from chat (`bought_date_not_thaw`).
+  - F3 The app has no label for safety `unsafe-before-freeze`; it shows its generic past-limit text.
+  - F4 Four mutants are equivalent while the clamp holds (see TEST_REPORT): the extra
+    `|| unsafeBeforeFreeze` checks are kept as defence in depth.
+→ status set to `review` in TASKS.md
+
+## TASK-103 rework 1 — STRICT review 1 (REWORK) fixes and the D-094 addendum (branch: task-103-thaw-history)
+Builder: Claude sub-agent standing in for Codex. Merged `origin/prop041-p2` (docs only: D-094
+addendum, TASK-105 review notes; TASKS.md TASK-103 stays `status: review`). Spec: D-094 "Addendum
+(2026-11-29 ...)". No `app.js`, `index.html` or app UI change; no ingredient-name words; no deploy,
+no production access. Commits: `586336c` (rules, fixture, tests, README), then a test commit and
+this entry.
+- **MF-1 (`pantryItems.js:unsafeRestoreReason`).** Undoing a thaw (restore into the freezer) is
+  refused when `current.fridgeSince` is before today: the restore would drop the fridge days used
+  since the thaw (Chicken Breast frozen D-20, thawed D0, undo D2, re-thaw D2 read usable to D4). The
+  message tells chat to ask the user where the item is and to record a real refreeze with
+  `update_pantry_item` (which counts those days). A same-day undo still restores exactly.
+- **MF-2 (thaw block).** A lot with recorded `fridgeDaysUsed` and `fridgeSince` but no `frozenOn` (a
+  chat-thawed lot the app refroze) is `needs_storage_history` with its own question (the fridge days
+  after the thaw on `fridgeSince` before it went back in the freezer); the user's count is ADDED:
+  `fridgeDaysUsed + max(1, given)`. With recorded days but neither date: `fridgeDaysUsed + given`.
+  With a recorded freeze: `max(recorded, given)` as before. The user's count must fit between the
+  start of the stint it describes (`fridgeSince`, else the bought date) and the thaw day; a thaw day
+  before that earlier thaw is a `thawedOn` field error. A user count never lowers recorded days.
+- **MF-3 (write + read).** Thaw of a raw lot whose `thawMethod` is cold-water/microwave is refused
+  `refrozen_after_quick_thaw` before `needs_thaw_method` (shared helper `lastThawQuickRaw`, also
+  used by `refreezesQuickThaw`; raw = any fridge safety class but cooked-leftover, read as if in the
+  fridge). Shared: new `pantryRefrozenAfterQuickThaw(p)` (freezer, quick `thawMethod`, real
+  `fridgeSince`, no `frozenOn` after it); `pantryDateSignal` reads such a raw lot expired with safety
+  `refrozen-after-quick-thaw` (`daysLeft` <= -1). Bridge `pantrySafety`: the same for names only the
+  name/type clock places; reason `refrozen-after-quick-thaw`, label "Refrozen raw after a cold-water
+  or microwave thaw - do not use (...)". A cooked lot is not affected.
+- **S1.** `fridgeDaysUsedNow`: a stint that began with a thaw counts at least 1 when refrozen (history
+  branch: `max(daysUsed, fridgeDaysUsed + 1)` on the thaw day; fallback: at least 1 when the lot has
+  `fridgeSince` or `frozenOn`). Bought and frozen the same day still adds 0.
+- **S2.** `pantryFridgeClock`: `unsafeBeforeFreeze` when `fridgeDaysUsed > limit` (was `>=`).
+  Freezing on the last usable day is allowed; the lot reads 0 left on its thaw day; that freeze can
+  be undone. README "Known edge" replaced.
+- **S3.** `pantryFridgeHistory` no longer returns null for `fridgeSince` before `purchaseDate`; a bought
+  date later than `fridgeSince` or `frozenOn` sets `conflict: true` and reads the stricter clock
+  (`daysUsed` = max of history and bought-date counts, `startDay` the earlier start; also the
+  estimate). Label note on the bridge read.
+- **Found by the S7 model (fixed, same rule family).** The incomplete-history fallback clock read only
+  the bought date, so a chat-frozen lot the app moved back to the fridge (`fridgeDaysUsed`,
+  `frozenOn`, no `fridgeSince`) could read fewer days than recorded after S1 same-day cycles. It now
+  reads `max(days since bought, fridgeDaysUsed + days since frozenOn)` (only records carrying
+  `fridgeDaysUsed` change); the chat freeze from that state counts from the earlier of bought date
+  and `frozenOn`.
+- **S5/S6/S4 README.** No chat path corrects a wrong `thawMethod` (the stricter state stays; same-day
+  undo or the app); "never a smaller one" text replaced; undo after the thaw day refused; the app card
+  shows bought date + shelf life (the stricter date); new Known gap: an app round trip (out and back
+  into the freezer) over a chat freeze is invisible to the bridge (record identical), needs an app
+  write path (D-090) - for Claude's decision.
+- **S7 property test** rewritten (`test/storage-history.node.js`): adds undo steps
+  (`unsafeRestoreReason` + restore), app-side storage flips keeping every history field, user counts
+  below recorded, gap 0 about a third of the time; invariants: bought date fixed, counted days >=
+  actual days (same-day thaw stints closed by chat = 1; app-invisible days tracked as `hidden`),
+  never usable past the limit / after a quick-thaw day / refrozen raw in the freezer, bridge = shared,
+  exact counts while only chat moved the lot.
+- **Fixture.** `tests/fixtures/food-safety-parity-history.json` regenerated: 482 cases (was 281):
+  conflicting history, app-moved lots, refrozen quick thaws per method, at-limit freezer lots; the
+  original `food-safety-parity.json` unchanged.
+- **mcp.js** descriptions: `refrozen_after_quick_thaw`, the two `needs_storage_history` questions,
+  "a user count never lowers recorded days", undo after the thaw day.
+→ TASK-103 stays `status: review`
+
+## TASK-103 round 3 — detect app edits since a chat freeze (`historyAt`) (branch: task-103-thaw-history)
+Builder: Claude sub-agent standing in for Codex. Tech-lead decision after round 2 (D-094 owner rule:
+unknown or conflicting safety information fails conservatively): the app can move a chat-frozen lot
+freezer -> fridge -> freezer without writing history (662 / 10,000 property sequences); the bridge
+must detect that the app may have touched the lot and ask. Base `ee20444`; code commit `8e7c9d5`.
+No `app.js`, `index.html`, `shared/` or fixture change; no deploy, no production access.
+- **App timestamp finding (read from `app.js` on this branch).** Field: `updatedAt` (ISO string),
+  set by `stampUpdated(item)`. The only app path that changes a pantry lot's `storage` is
+  `applyPantryStorage(p, storage)`, which calls `stampUpdated(p)`; it is used by
+  `setPantryStorage()` (per item) and `moveSelectedPantryItems()` (bulk). Every other pantry edit
+  stamps too (`updatePantryDate`, `updatePantryPrintedDateKind`, `togglePantryDateMode`,
+  `updatePantryShelf`, `updatePantryQty`, `togglePantryStaple`, the add-to-existing merge,
+  suggestion dismiss). Import/restore re-stamps every revived record (`revivedAt`); the load-time
+  backfill (`it.updatedAt == null` -> Firestore save time / now) only fills a missing value; the
+  cloud/local merge (`unionByIdLWW`) keeps whole records. No storage-moving path that does not stamp
+  was found, so no narrowed Known gap names an app path. Other pantry `storage` assignments create
+  new records (no history) or belong to prepared flavors / cooked meals.
+- **New `src/operations/historyStamp.js`.** `HISTORY_FIELDS` (moved here, re-exported by
+  `pantryItems.js`), `hasStorageHistory`, `historyCurrent` (`historyAt` is a non-empty string equal
+  to `updatedAt`), `historyMayBeIncomplete` (history fields and not current - also when `historyAt`
+  is missing), `stampHistoryWrite(next, nowIso)` (both fields), `stampWrite(prior, next, nowIso)`
+  (`updatedAt`; `historyAt` follows only when `prior` was current). Equality, not "later than", so a
+  phone clock behind the Worker's is still caught.
+- **Writes.** `add_pantry_item` into the freezer (safety lot) and `update_pantry_item` freeze /
+  safety-lot thaw: `stampHistoryWrite`. Any other `update_pantry_item` that keeps the storage, and
+  `set_inventory_quantity`, `set_stock_level`, `mark_out_of_stock` (staple), `mark_in_stock`,
+  `consume_stock`, `add_stock` (`inventory.js`) and `undo_request`'s restore (`requests.js`):
+  `stampWrite`. An `update_pantry_item` that changes storage without recording history leaves the
+  marker behind. Records with no `historyAt` never gain one from these (existing exact-record tests
+  unchanged).
+- **Detection (`updatePantryItem` thaw).** A safety-lot thaw of a recorded freeze (`frozenOn` +
+  `fridgeDaysUsed`) with `historyMayBeIncomplete` -> `needs_storage_history` (asked after
+  `needs_thaw_method` / `needs_thaw_date` / `refrozen_after_quick_thaw`, as before): "was frozen on
+  <frozenOn> (recorded from chat, N fridge days used before that), but it has been changed in the app
+  since ... Ask the user how many days it was in the fridge since it was frozen on <frozenOn> -
+  whether it left the freezer since then, and if so for how many days (0 if it never left the
+  freezer; a day partly in the fridge counts as a whole day) - and send fridgeDaysBeforeFreeze".
+  The count is ADDED (`used = fridgeDaysUsed + given`, never the max, never a replace), must fit
+  `frozenOn + given <= thaw day`, then the normal rules apply. The stale-`fridgeSince` path (MF-2)
+  and the no-history path are unchanged.
+- **Freeze: no detection, by design.** A chat freeze counts every calendar day since `fridgeSince`
+  (complete history) or since the earlier of the bought date and `frozenOn` (incomplete), at least
+  1 after a thaw; an app round trip inside that span only removes fridge days from it, so the count
+  is never short. **Read side unchanged:** a lot the app moved out of a chat freeze has no
+  `fridgeSince`, so the shared read already uses the bought-date fallback (at least recorded days +
+  every day since `frozenOn`); in the freezer a touched lot reads like an app-frozen lot (quality
+  only, as in the app) until the thaw question is answered. Nothing looser was found.
+- **Tests (`test/storage-history.node.js`).** `lot()` fixtures with history default to
+  `historyAt = updatedAt` (as chat writes them); app-refrozen fixtures (MF-2, MF-3, the app-moved
+  S1/S3 cases) carry `APP_TOUCHED`. Two undo assertions now expect `historyAt` to follow the
+  restamped `updatedAt`. Five new tests: markers written by freeze / add-into-freezer / thaw and kept
+  in step by `consume_stock` / `set_inventory_quantity` (normal thaw when untouched); app round trip
+  -> refusal, message, fit check, count added; added-not-replaced (1 -> limit, 2 -> unsafe before
+  freeze, 0 keeps recorded) after an app edit that is not a move; skewed phone clock, missing
+  marker, chat write after the app edit (stays stale); undo unaffected (undone freeze / same-day
+  thaw -> next move normal; undo of a touched thaw keeps it stale -> asked again). Property test:
+  the app step stamps `updatedAt` like `stampUpdated()` (30% from a clock 1..5000 s behind, never
+  equal to a chat stamp), 20% of app steps are edits that are not moves; `hidden` removed;
+  `counted >= actual` over ALL fridge days; every chat thaw records >= every closed fridge day and
+  marks its history current; a frozen lot the app touched has no count until asked.
+- **README.** Thaw section: the `historyAt` rule and detection; undo note. Known gaps: "an app round
+  trip over a chat freeze is invisible" replaced by "an app edit since a chat freeze is detected, not
+  described" (any app edit asks; lots frozen before this rule are asked once; no non-stamping app
+  path found).
+→ TASK-103 stays `status: review`
+
+## TASK-103 rework 2 — STRICT review 2 (REWORK) must-fix MF-A and should-fixes S-1..S-3 (branch: task-103-thaw-history)
+Builder: Claude sub-agent standing in for Codex. Base `ec0018d`; commits `9c691ec` (MF-A), `ad23c95`
+(S-2), `f3822df` (S-3), then this docs commit.
+- **MF-A (`pantryItems.js:updatePantryItem`, `touchedFreeze`).** The count of fridge days since a chat
+  freeze the app has changed since was capped at thaw day - `frozenOn`, so a same-day app trip (chat
+  freeze D1, app out and back D1, chat thaw D1) could only be answered 0 and the lot read usable on D2
+  (poultry). The range is now 0 .. (thaw day - `frozenOn` + 1): 0 = never left the freezer; a
+  non-zero answer is added as given (same-day trip 1, overnight 2). The question states the range
+  ("so from 0 to N between <frozenOn> and the thaw day <day>") and the refusal says the same ("can
+  have been in the fridge on at most N days since then (from 0 to N), not M"). The same whole-day
+  range now applies to the stale-thaw count (since a chat thaw the app refroze; added with
+  `max(1, ..)`) and to the bought-day count (lot frozen in the app; S-3 found the same gap there:
+  bought, frozen in the app, out and back and thawed on one day could only be answered 0, while the
+  same moves from chat record 1). A larger answer is only ever stricter (added, or the larger kept).
+  Tests: one physical same-day trip recorded all-chat, via `staleSince` (answers 0 and 1) and via
+  `touchedFreeze` (answer 1) ends with `fridgeDaysUsed` 2 and the same read on D+1 (expired, bridge
+  and shared); range test (same day 0..1, 2 refused with the range; 0 keeps the recorded day;
+  overnight 2 accepted, 3 refused; the app route is never looser than all-chat).
+- **S-2 (`shared/foodSafety.js`, additive; `inventory.js`).** New `pantryHasStorageHistory(p)` (a
+  whole-number `fridgeDaysUsed` or a known `thawMethod`). In `pantryDateSignal`, a fridge-safety lot
+  carrying it with storage `counter` reads expired, `safety: 'unsafe-storage'`, days left at most -1,
+  not available. Applies to every fridge-safety class including cooked leftovers (chat's
+  `unsafe_storage` refusal covers them too; the 2-hour rule applies to cooked food). Records without
+  history and unreadable history read exactly as before. Bridge `pantrySafety`: the same for names only
+  the name/type clock places; reason `unsafe-storage`, label "Kept on the counter after storage
+  history was recorded - ... do not use (<class>, <N>-day limit)". The app shows its existing
+  "Past safe fridge time - do not use" label for any `signal.safety` (no app change). Parity: 41
+  history-fixture cases (5 classes x {thawed today, thawed with an old bought date, chat-frozen,
+  used only, method only, unsafe before freeze} + 2 unreadable-history controls each, eggs control);
+  regenerated fixture 523 cases, no existing verdict changed (diff is additions only).
+- **S-3 (property test).** Two actual counts: CALENDAR (as before; binds every read) and TRIPS (a stint
+  that began with a thaw and was ended by the app counts every calendar day it touched, at least 1,
+  each day once; binds every count chat records, and reads while no unrecorded app trip exists). The
+  user's answers at a chat thaw are the trip counts. New app steps: bought date moved later (with
+  history every invariant still holds; without history excluded, counted), counter move (a history
+  lot is not usable there today, +1, +5; sequence ends), save-merge overwrite (S-1; reads counted;
+  sequence ends). Residual found and reported, not fixed: a chat FREEZE asks nothing, so when an app
+  trip ended on the day the lot went out again (chat thaw D13, app freeze D15, app thaw D15, chat
+  freeze D15) the calendar count is 1 day below what the same moves from chat would record; counted
+  (`tripsLostAtChatFreeze` 1 of 10,000) and asserted at most 1 day, only after an unrecorded app move.
+- **S-1 (README; known issue, needs app.js).** `mergeCloudConflict()` (via `unionById()`) keeps the
+  app's own pantry copy over a newer cloud copy, so an app holding an older chat freeze can save it
+  back over a later chat thaw; the record then reads as current freezer history while the lot is in
+  the fridge, and the next chat thaw asks nothing. Pre-existing for any chat write; not fixable
+  without app.js (fix: last-write-wins by `updatedAt`, as `unionByIdLWW()` does on load). README
+  sentences "No app path was found that moves a lot without stamping updatedAt" / "the two fields
+  travel together" replaced to name this exception. For the ROADMAP Known Issues (Claude).
+- **README.** Thaw section: the whole-day range for every count; S-2 counter read; fixture count 523;
+  the freeze-path residual; the S-1 exception.
+→ TASK-103 stays `status: review`
+
+## TASK-103 round 4 — chat freeze over stale history asks like the thaw (branch: task-103-thaw-history)
+Builder: Claude sub-agent standing in for Codex. Base `374c91f`; code commit `5a1da8f`, then this docs
+commit. Tech-lead decision on the review 2 residual (chat thaw D13, app freeze D15, app thaw D15,
+chat freeze D15 recorded 1 fridge day fewer than the same moves made from chat). Owner rule: unknown
+or conflicting information fails conservatively; freezing must not erase history.
+- **`pantryItems.js` (`staleFreezeStint`, `staleFreezeDays`, called from `updatePantryItem`'s freeze).**
+  A chat freeze of a safety lot whose history `historyMayBeIncomplete()` (`historyAt` != `updatedAt`,
+  or missing) uses the thaw's stale-history rule. The stint is the one since the recorded chat thaw
+  (`fridgeSince`) or, failing that, chat freeze (`frozenOn`), not after today. Refused
+  `needs_storage_history` asking the fridge days since that day, counting today (0 .. today - that day
+  + 1; a day partly in the fridge counts whole; a thawed stint at least 1), same wording style as the
+  thaw. The answer (`fridgeDaysBeforeFreeze` with `storage: 'freezer'`) is ADDED to the recorded
+  `fridgeDaysUsed`; the stricter of that and the calendar count (`fridgeDaysUsedNow`) is written, so a
+  lower answer never lowers it. Out of range: `needs_storage_history` stating the range. Derived
+  without asking when the calendar count already covers the largest possible answer (a stint begun
+  today: same-day everything is 1 either way). An answer that puts the lot past its fridge limit is
+  `expired_cannot_freeze` (nothing written). `fridgeDaysBeforeFreeze` with `storage: 'freezer'` is
+  refused on every other change (current or no history, already frozen, non-safety lot). Validation:
+  `thawKeysOf()` - `fridgeDaysBeforeFreeze` is a thaw key except with `storage: 'freezer'`. No
+  `shared/`, app or read-path change.
+- **`mcp.js`.** `update_pantry_item` description: a freeze may be refused `needs_storage_history` too;
+  ask and resend with `fridgeDaysBeforeFreeze`.
+- **Tests (`storage-history.node.js`).** Main property test: the chat-freeze "at most 1 trip day not
+  visible" allowance is gone (`fridgeDaysUsed >= trips` and `>= calendar` at every chat freeze);
+  stale freezes answered with the true whole-day count; counts `staleFreeze.*`. New short-gap property
+  test (seed 0x5F2EE2E, 4,000 sequences, gaps 0..2, half the steps app moves) asserting the same at
+  every chat freeze and thaw. Hand tests: the exact example (asks 0..3; 3 = all chat; 4 refused with
+  the range; answers 0/1/2 keep the calendar 2; next thaw reads the same as all chat), the answer
+  expiring a 2-day lot, three overnight variants (each = all chat), the same-day variant (not asked,
+  1), and the field refused outside this question. S3 updated: its app-touched freeze now asks.
+- **README.** Freeze: the stale-history rule; `historyAt` section: residual replaced; thaw-fields note.
+- **Known limit (by design, stated in README).** Several app round trips on one day count that day once
+  (the most fridge time a day can hold; the trip count the property tests use), while the same cycles
+  made from chat add 1 each (S1). Same-day variant: chat thaw D15, app freeze D15, app thaw D15, chat
+  freeze D15 records 1; all chat records 2. Chat cannot see how many trips the app made.
+→ TASK-103 stays `status: review`
+## TASK-103 rework 3 — STRICT review 3 (REWORK) MF-1 bought-date corrections and should-fixes 1-3 (branch: task-103-thaw-history)
+Builder: Claude sub-agent standing in for Codex. Base `55c95b8`; code commit `19c2155`, then this docs
+commit. Tech-lead design for MF-1 (D-094 "unknown -> conservative", counts never lowered): correcting a
+history lot's bought date to an EARLIER day skipped the fridge-days question (add to the freezer
+bought today, correct to 6 days ago: no question; next day's thaw read 2 days left).
+- **Shared rule (`shared/foodSafety.js`, additive).** New `historyUncountedDays(p)`: when a record's
+  `purchaseDate` is earlier than its `historyPurchaseDate` (the bought date the history counts from),
+  the number of days between them, else 0. `pantryFridgeHistory` (complete history) adds them to the
+  days used and reads the stricter of that and the bought-date clock (`uncountedDays` on the result);
+  `pantryFridgeClock`'s incomplete-history floor adds them to the recorded days. Freezer reads are
+  unchanged (quality only unless the recorded days pass the limit). Records without
+  `historyPurchaseDate`, with an invalid one, or with a later `purchaseDate` read exactly as before.
+- **`historyStamp.js`.** `stampHistoryWrite` (every chat freeze, safety-lot thaw and add into the
+  freezer) also writes `historyPurchaseDate` = the record's `purchaseDate` (`HISTORY_PURCHASE_FIELD`).
+- **Chat route (`pantryItems.js`, `uncountedSpan`, `updatePantryItem`).** An `update_pantry_item`
+  `boughtDate` earlier than the counted-from day (`historyPurchaseDate`, else `purchaseDate`) on a
+  safety lot with a recorded `fridgeDaysUsed` is refused `needs_storage_history`, asking the fridge
+  days between the two dates (0 .. span + 1, a part day whole, 0 = in the freezer all that time). The
+  answer (`fridgeDaysBeforeFreeze` on that same correction, no `storage`) is ADDED to
+  `fridgeDaysUsed`; `historyPurchaseDate` becomes the new bought date. Out of range: refused with the
+  range. Past the limit: expired in the fridge, `unsafe-before-freeze` in the freezer and after the
+  thaw. With a storage change: `bought_date_with_move` (new code). The answer on a correction nothing
+  asked about is refused. Validation: `thawKeysOf()` no longer counts `fridgeDaysBeforeFreeze` as a
+  thaw key with `boughtDate` and no `storage` (`answersBoughtCorrection`); the freeze-only guard for
+  the field now checks `args.storage === 'freezer'`. A lot without recorded `fridgeDaysUsed` is not
+  asked (bought-date clock; a freezer lot frozen in the app is asked from the new bought date at its
+  thaw). `historyPurchaseDate` added to `EDITED_FIELDS`.
+- **App route.** A chat freeze or thaw of a lot whose `purchaseDate` is before `historyPurchaseDate`
+  (`uncountedSpanError`) is refused `needs_storage_history` (whatever is sent with it), asking the same
+  bounded question, answered by the correction above with the CURRENT bought date; then the move (and
+  its own stale-history question) proceeds. Found by the new property test: in the fridge the
+  assumption can make the lot read expired, so that answering correction is held to the read WITHOUT
+  the assumption (`readsSaferThan` against the record with `historyPurchaseDate` = `purchaseDate`),
+  only when nothing else changes; otherwise the truthful answer was refused `unsafe_edit`.
+- **Should-fix 1.** `add_pantry_item` `fridgeDaysBeforeFreeze` range is 0 .. (today - bought + 1), and the
+  `needs_storage_history` question states it (was 0 .. days since purchase).
+- **Should-fix 2.** README known limitation: an app freeze of a chat-thawed lot counts its frozen days
+  as fridge days until chat records a move (conservative).
+- **Should-fix 3.** A non-safety long-life lot thawed in chat gets `shelfLifeDays` = its fridge life
+  (no longer + the days from purchase to the thaw): the estimate is bought date + fridge life (a
+  long-frozen lot reads `check`); undoing that thaw is refused (it would drop the warning).
+- **`mcp.js`.** add/update descriptions: the add range, the correction question and
+  `bought_date_with_move`, the app-route correction first, the thawed shelf life.
+- **Tests.** New `test/storage-history-bought-date.node.js`: shared rule (2), chat route (4: the exact
+  repro, added-not-replaced, fridge lot expiring, refusals), app route (3), and a seeded property test
+  (seed 0xB0A6D7, 6,000 sequences; physical truth with an earlier true bought date, earlier/later
+  corrections in chat and in the app, chat and app moves, truthful whole-day answers): never usable in
+  the fridge past the true calendar fridge days since the earliest date the bridge was told (an app
+  later date retracts only days the history never counted), daysLeft <= limit - those days,
+  `fridgeDaysUsed` >= them after every chat freeze and thaw and in the freezer while chat's history is
+  current, later chat dates refused, bridge = shared on every read. Updated: should-fix 1 ranges
+  (`mcp-pantry-items` malformed-args case, `storage-history` add test), should-fix 3 expectations
+  (`mcp-pantry-items` should-fix 1 test). Parity fixture: +80 `-uncounted-` cases (523 -> 603;
+  generator additions only, existing lines unchanged; original fixture unchanged) with a Node test of
+  their meaning.
+- **README.** New "Bought-date corrections" bullet (both routes), add range, thawed shelf life, two
+  known limitations (should-fix 2; the app-route assumption), field note on `fridgeDaysBeforeFreeze`.
+  `docs/DATA_MODEL.md` (`historyPurchaseDate`) left to the tech lead on approval, as asked.
+- **Untested guard.** The comparison against the read without the assumption (mutant M12) cannot fire
+  in any reachable state today (the answer only adds days and moves the date earlier, and
+  `historyPurchaseDate` is never after the history's own days); kept as a defensive guard.
+→ TASK-103 stays `status: review`
+## TASK-103 review 4 should-fixes — STRICT review 4 (APPROVE with should-fixes 1-6) (branch: task-103-thaw-history)
+Builder: Claude sub-agent standing in for Codex. Base `37af407`; code commit `271f3ea`, then this docs
+commit. Small, focused fixes before the merge; no shared-rule (`shared/foodSafety.js`), `app.js`,
+`index.html` or `style.css` change.
+- **Should-fix 1 (`pantryItems.js`, `unsafeRestoreReason`).** An undo never lowers a recorded count
+  (D-094 addendum): `undo_request` of an `update_pantry_item` is refused `unsafe_restore` when a
+  safety lot that stays in the same storage would go back to a lower `fridgeDaysUsed` than it has now.
+  Repro: chat adds a freezer lot bought today; the app moves its bought date to yesterday; the next day
+  chat answers the correction (`boughtDate` = yesterday, `fridgeDaysBeforeFreeze` 2): the undo used to
+  succeed and restore 0, now it is refused and nothing is written. Restricted to restores that keep
+  the lot where it is (only a bought-date correction changes the count of a lot that stays put):
+  without that restriction (mutant M19) the same-day undo of a refreeze or of a thaw that added a
+  stint answer is refused too, which the storage-history tests deliberately allow (the refreeze undo
+  goes back to the fridge, where the days since `fridgeSince` keep counting; a restored stale copy
+  asks again at its next move). An answer of 0 can still be undone: the restored copy reads the
+  uncounted days as fridge days again and chat asks again before its next freeze or thaw.
+- **Should-fix 2 (`historyStamp.js`, `stampHistoryWrite(next, nowIso, prior)`).** When the stored copy
+  already has recorded `fridgeDaysUsed` and a valid `historyPurchaseDate`, the earlier of that and the
+  current `purchaseDate` is kept: `historyPurchaseDate` never moves later. A lot with no recorded days
+  (or no prior copy: an add into the freezer) takes the bought date as before. `updatePantryItem`
+  passes the stored record. Reviewer's sequence: bought D-2 (1 day answered), the app moves the bought
+  date to D0, chat thaw: `historyPurchaseDate` stays D-2 (was D0), so when the app moves it back to D-2
+  nothing reads as uncounted and the next chat freeze is not asked about days already counted.
+- **Should-fix 3 (`inventory.js`, `historyNote`).** A fridge read made stricter by uncounted days says
+  so, like the `conflict` note: "; its bought date was moved N day(s) earlier than its storage history
+  counts from, and those days are counted as fridge days until the user says how many were".
+- **Should-fix 4 (`tests/fixtures/food-safety-parity-history-gen.js`).** The `bought < counted` note
+  compared '@-N' strings; it now compares day numbers (`relDay`). Regenerated: 603 cases, 25 `note`
+  fields corrected (5 lots x 5 tuples); ids, records and every `expected` value unchanged (checked
+  case by case against the previous file).
+- **Should-fix 5 (`pantryItems.js`, comment only).** The inner re-check of the answering correction
+  (`readsSaferThan` against the record without the assumption) is kept, now commented as a defensive
+  guard unreachable by construction (mutant M12, dropping it, survives). The relaxation itself is
+  proven necessary by mutant **M11** (keeping only the first comparison): the review 3 property test
+  then refuses a truthful answer `unsafe_edit`.
+- **Should-fix 6 (README).** Known limitation: uncounted days do not make a freezer lot read
+  `unsafe-before-freeze` until it is out of the freezer (the same as an app-frozen lot); they count in
+  the fridge read and are asked about at chat's thaw or freeze.
+- **README.** "A correction cannot be undone" made accurate (an earlier bought date: never; an
+  answering correction that raised `fridgeDaysUsed`: refused; answered 0: allowed); the
+  `historyPurchaseDate` never-later rule; the read label.
+- **Tests.** `test/storage-history-bought-date.node.js` +3: should-fix 1 (repro refused, nothing
+  written; answer-0 control undone and asked again), should-fix 2 (the D-2 -> D0 -> thaw -> back
+  sequence end to end, plus direct `stampHistoryWrite` cases), should-fix 3 (label with and without
+  uncounted days). Mutants M16 (no undo rule), M17 (`prior` ignored), M18 (no note) each fail exactly
+  their new test; M19 (undo rule for every storage) fails two existing storage-history tests.
+→ TASK-103 stays `status: review`
+
+## TASK-100 — convert raw to prepared, and cook with deduction, without double counting (branch: task-100-convert)
+Builder: Claude sub-agent standing in for Codex (a previous run hit a rate limit before committing;
+started fresh). Base `origin/prop041-p2` `7805e11` (TASK-099 and TASK-103 merged). Bridge only: no
+`app.js`, `shared/`, `index.html` or `style.css` change; no new stored pantry field.
+- **`convert_stock` (new write tool; `src/operations/convert.js`, `src/mcp.js` `convertStockTool`).**
+  `consume` 1..10 lines `{ ingredientId, quantity, expectedUnit }` (ids from reads; `duplicate_line`
+  for the same lot twice), each through `inventory.consumeStock` on the evolving arrays (consume_stock's
+  rules exactly, removal + tombstone at zero); `produce` built by `pantryItems.addPantryItem` (TASK-099
+  rules) with `boughtDate` = today, `prepared: true`, always a new lot. One `requestWriteTool` commit
+  (`pantry`, plus `deletions.pantry` when a lot is used up); any refusal throws before it (zero writes,
+  requestId unspent). Result: `consumed[]` before -> after and `produced { item, prepared, carriedFrom }`.
+- **Produce safety (D-094 item 6 + amendment).** `foodType` required and never `cooked`
+  (`use_ready_food`). Any input with a fridge limit (shared, name or stored-type clock) makes the new
+  lot a safety lot: a non-safety type is `food_type_conflict`. It carries the D-094 clock:
+  `fridgeDaysUsed` = the largest days used of any consumed safety input (shared count incl. uncounted
+  days; a freezer `produce` uses the count a chat freeze of that input would record, a thawed stint at
+  least 1 day, `expired_cannot_freeze` past the limit), `fridgeSince`/`frozenOn` = today, `historyAt` /
+  `historyPurchaseDate` via `stampHistoryWrite`. A quick-thawed input passes its `thawMethod` on
+  (usable today only; `cook_before_refreezing` for a freezer `produce`). A fridge lot's
+  `shelfLifeDays` is capped so its estimate never runs past any input's days left. Last check:
+  `produce_not_usable`.
+- **Input refusals.** `expired_input`, `input_not_usable` (not usable / unknown; for convert also a
+  `check` warning), `cooked_input`, `thaw_first` (raw lot in the freezer), `unsafe_storage` (raw lot on
+  the counter), `needs_storage_history` (TASK-103's uncounted-span question, and stale history the
+  calendar count does not already cover).
+- **`record_ready_food` + optional `consume`.** Same lines and rules, applied in the same write as the
+  new batch (`pantry`, `cookedMeals`, `deletions.pantry`); result adds `consumed[]` only when sent.
+  Inputs: `expired_input` / `input_not_usable`; `check` and frozen raw lots allowed (cooking). A cooked
+  pantry lot (foodType `cooked` or the shared cooked-leftover rule) moves to ready food only with
+  `cookedDate` <= its `purchaseDate` (`later_cooked_date`). `mealConsumptions` untouched; without
+  `consume` the tool is byte-for-byte the old one. `readyFoodError` now maps `insufficient_stock`.
+- **`add_pantry_item` foodType `cooked` -> `use_ready_food`** (`validateAddPantryItemArgs`, so before any
+  Firestore access). Tool descriptions updated (add_pantry_item, record_ready_food, undo_request, new
+  convert_stock). `pantryItems.js` exports helpers convert.js reuses (no behaviour change).
+- **Undo.** No new code: `before`/`after`/`added` of the one commit let `planUndo` restore every
+  consumed lot (with its history; `historyAt` kept current) and remove the new lot, or refuse whole.
+- **Decisions made (for the reviewer; reversible, none changes the stored shape):**
+  1. *Prepared representation.* D-094 item 6's `prepared: true` is the `add_pantry_item` argument; the
+     TASK-099 representation (not stored; prepared shelf lives) is reused. No conflict found.
+  2. *Days-left carry.* When the new lot's own limit is longer than an input's (1-day crab/mussels/
+     clams/pork liver from the ingredient list, or a 2-day ground meat in a lot typed `raw-meat`), the
+     literal "largest days used" would read looser than that input. `fridgeDaysUsed` = max(largest
+     days used, new limit - fewest days left); it equals the largest days used whenever the new lot's
+     limit is the same or shorter. Alternative considered: refusing those conversions.
+  3. *No automatic retyping.* A non-safety `produce.foodType` with raw inputs is refused
+     `food_type_conflict` (ask the user) rather than silently stored as a raw type.
+  4. *Inputs that cannot carry a known clock are refused, not guessed:* cooked, frozen raw (thaw it
+     first with `update_pantry_item`), counter raw, stale history (no answer field on convert_stock:
+     the message asks the user to check the item in the app or record a freeze, which asks).
+  5. *`produce` takes no `printedDate`, `boughtDate`, `fridgeDaysBeforeFreeze` or `confirmNewLot`*; it
+     is always a new lot (a lot with carried history is never merged).
+  6. *Cooking gate.* `record_ready_food` + `consume` refuses expired / not usable inputs (not in the
+     amendment's text for cooking; the conservative reading) but allows `check` and frozen lots.
+- **Tests.** New `test/mcp-convert.node.js` (19 tests). Changed: tool lists now 14 tools
+  (`mcp*.node.js`, `support/requestIds.js` `WRITE_TOOL_NAMES`, `mcp-request-ids` valid call + mask);
+  `mcp-set-quantity` forbidden-name regex allows `convert_stock` (it still rejects any other
+  "convert"); tests that registered `foodType: 'cooked'` with `add_pantry_item` (`mcp-food-type`,
+  `mcp-pantry-items`, `mcp-review7`, `mcp-review8`) now assert `use_ready_food` and read stored cooked
+  lots for the clock; `storage-history.node.js` property tests build a cooked lot with `addLot()`,
+  checked field for field against the earlier `addPantryItem` (40 cases, 0 mismatches).
+→ TASK-100 `status: review`
+
+## TASK-100 — review rework (branch: task-100-codex-rework)
+changed:
+  - workers/conversational-bridge/src/operations/convert.js (`convertStock` preserves the earliest hard use-by from every consumed lot in existing `expiryDate` / `dateMode` fields, for fridge and freezer output; best-before stays advisory).
+  - workers/conversational-bridge/src/mcp.js (`WRITE_ANNOTATIONS` declares the destructive worst case of `record_ready_food` optional pantry consumption).
+  - workers/conversational-bridge/test/mcp-convert.node.js (future-day use-by, multiple inputs, whole undo/refusal, raw chicken and subsequent freeze regressions); test/mcp-consume.node.js and test/mcp.node.js (annotation assertions); bridge README (inherited deadline and annotation behavior).
+tests: regression-first targeted run reproduced both must-fix findings; final results in TEST_REPORT.md.
+blockers: none
+deviations: none; existing stored date fields and request atomicity reused, no shared/app change.
+Self review: SELF_REVIEW.md Code Health checklist passes; smallest scoped change, existing calendar validation and readback reused; "Would I ship this?" yes.
+QA: applicable AI checks pass by diff/code trace and verification; input validation precedes the single request commit, earliest hard date readback persists through later storage change, undo restores original dates whole. No UI, schema, secrets, app persistence or architecture change; documentation ownership limits respected.
+→ TASK-100 remains `status: review`; independent review required, no merge or deployment.
+
+## TASK-101 — done (branch: task-101-apply-changes)
+changed:
+  - workers/conversational-bridge/src/mcp.js (`applyChangesInputSchema`, `applyChangesTool`, shared `pantryOperationPlan`, preview branch of `requestWriteTool`, batch undo safety and write-scope metadata).
+  - workers/conversational-bridge/src/operations/applyChanges.js (`planChanges` folds canonical plans without I/O and retains untouched references; `undoSafetyCurrent` preserves stock undo and refuses unsafe restoration of intervening edits).
+  - workers/conversational-bridge/test/mcp-apply-changes.node.js (15 integration/property tests); existing exact tool-list expectations and shared request-id fixture/mask updated to include the fifteenth tool without weakening domain-layer checks.
+  - workers/conversational-bridge/README.md (batch arguments, ordered preview/readback, confirmation, provisional preview ids, replay and conservative undo boundaries).
+tests: new batch suite exercises all nine tools, 120 seeded differential batches, raw food types x thaw methods, whole rollback, distinct-removal confirmation including convert_stock, schema/auth refusal, request races/replay and exact business-field undo; full results follow in TEST_REPORT.md.
+blockers: none
+deviations: exact undo means exact business records/history under the existing canonical undo contract: fresh updatedAt/current historyAt, tombstones for removed added records, cleared revival tombstones and existing array-order/version/request metadata behavior. The owner confirmed preserving these stale-write protections; no undo-contract redesign. A lot edited then removed in the same batch is conservatively unsafe_restore, rather than reconstructing its intervening history from a lossy readback.
+Self review: SELF_REVIEW.md Code Health checklist passes; canonical validation and result builders are shared by individual tools and batch plans, no duplicated business rules or new stored pantry fields; "Would I ship this?" yes.
+QA: applicable AI checks pass by code trace and verification. One guarded atomic request commit, no preview/refusal writes; untouched records excluded from snapshots; raw-food/thaw rules unchanged; no app/shared/UI/import-export/production changes. Documentation scope is the authorized bridge README and task journals; no new human-device verification applies to this bridge-only change.
+→ status set to `review` in TASKS.md; independent review remains required. No commit, push, integration or deployment performed by this builder.
+
+## TASK-104 — done (branch: task-104-household-scenarios)
+changed:
+  - workers/conversational-bridge/test/household-scenarios.node.js (four synthetic household stories through routeRequest and the existing fake Firestore; test-only).
+tests: weekly groceries with apply_changes preview/confirmation, staples and counted lots; same-day chicken freeze, later fridge thaw, prepared-raw conversion, cooking with deduction, partial portions and timed leftover expiry; cold-water same-day/next-day safety and refused refreeze; legacy cooked pantry transfer with cook-date guard; bought-date/storage/type corrections, stock undo, replay and stale revision.
+blockers: none
+deviations: none. No product bug established; no test.todo findings. Global Date and the injected household clock advance together because the canonical consumption writer uses Date for its immutable eaten-at fact.
+Self review: SELF_REVIEW.md Code Health checklist passes; existing router, auth fixture and fake Firestore reused, no product safety implementation copied into the tests. Shared semantic verdicts (status, daysLeft, usability) are compared after every step and both read tools preserve the document/request ledger. Explicit expected counts, history and expiry days provide an independent oracle. "Would I ship this?" yes.
+QA: applicable AI checks pass; full local app 913/913, bridge 612/612, ledger 13/13; syntax, whitespace and delta secret/debug checks clean. Scenario facts satisfy the closed six-field ledger shape with immutable name/recipe/time snapshots and append-only history. No UI/data-flow/schema changes require documentation or device checks; ownership limits respected.
+→ status set to `review` in TASKS.md; independent review required. No commit, push, integration, deployment or production access performed by this builder.
+
+## TASK-107 — operations documentation and historical reconciliation (branch: task-107-bridge-operations-evidence)
+changed:
+  - workers/conversational-bridge/README.md (operations guidance: cached credentials, qualified containment, explicit known-good version rollback and preserved legacy checklist context).
+  - TASKS.md / REVIEW.md / STATUS.md (historical TASK-065 approved-held evidence; TASK-066 qualified evidence and genuine owner-only holds).
+tests: no new tests for prose; reviewed runtime is identical to Phase 2 9fbfb92, with bridge 612, app 913 and ledger 13 passing there.
+blockers: TASK-066's historical/current production confirmations require owner authorization; no production action attempted.
+deviations: none; no source, configuration, dependency or data change. Self-review Code Health and applicable AI QA pass; "Would I ship this?" yes for documentation only.
+→ TASK-107 status review; independent review required, no deployment or main merge.
+
+## TASK-108 — release preparation complete, candidate blocked (branch: task-108-combined-release-readiness)
+changed:
+  - planning/PROP-041-RELEASE.md and planning/PROP-041-RELEASE-SOURCES.md (combined/split assessment, single checklist, Spark-only prerequisites, current vs historical evidence, compatibility/rollback and immutable Git-blob manifest).
+  - planning/PROP-041-P1-RELEASE.md (superseded warning; old TTL/secret/smoke/rollback instructions not operative).
+  - tests/release-readiness.spec.js (current/prior client field persistence, carried-clock rollback hazard, two retained failing release gates, mocked credential-free smoke).
+  - tools/release-readiness-smoke.mjs (explicitly authorized GET-only future asset/auth-metadata verification pinned to immutable Git blobs).
+tests: complete npm test 919 passed / 2 genuine release gates failed; bridge 612/612, ledger 13/13; Wrangler4.169.0 offline dry-run passes. No failures waived.
+blockers: stale app save loses newer chat stock/history; app/bridge ground-meat safety mismatch. D-090 exception needed for bounded domain repairs; current candidate is NO-GO.
+deviations: none. No production source/features, main merge, upload/deploy, inventory mutation, IAM/secrets/billing change. Historical TASK-066 evidence is qualified, not an unrelated redo requirement.
+self-review: Code Health passes for preparation artifacts, current runtime is not shippable. AI QA honestly records failed release gates; independent preparation review next, not release approval.
+→ TASK-108 status blocked; owner repair-scope decision required, Spark and all release holds preserved.
+
+## TASK-109 — R1 repair ready for independent review (branch: task-109-concurrent-pantry-sync)
+changed:
+  - app.js (`pantryCloudBaseline`, `mergePantryCopies`, `mergePantryDeletions`, `saveToFirestore`, `loadUserData`, `setupRealtimeListeners`; 172 added / 19 removed lines).
+  - tests/concurrent-pantry-save.spec.js (351 lines; 28 real save/load/transaction/realtime boundary regressions, synthetic SDK only).
+  - docs/ARCHITECTURE.md and docs/DECISIONS.md (bounded sync flow and D-095 conflict/recovery policy).
+  - Pantry now merges against confirmed account-scoped read content instead of choosing whole records by local precedence or timestamps. Coupled stock/classification/date/history fields stay together; disjoint metadata merges. Ambiguous changes stop visibly with both copies retained. Existing export/edit/import flows permit explicit comparison and recovery.
+  - Transactions reread every attempt, preserve in-flight edits/deletions, retain explicit and timestamp-only restores, and cannot regress a newer accepted version. Sign-in/realtime cannot bypass reconciliation or apply a previous account's result. Stock/history keeps its coherent timestamp; bridge undo still checks the entire record.
+tests: focused 28/28; complete npm test 948 passed / 1 genuine TASK-110 R2 gate failed; ledger 13/13. Original R1 assertion passes unchanged. No failure waived or marked expected in test code.
+blockers: no remaining R1 failure; independent R1 review pending. Combined release remains NO-GO for R2 and existing production readiness gates.
+deviations: none. Owner's bounded D-090 exception only; no production call, main/deploy push, paid service, schema/ledger change, word-list addition or Phase 3/UX work. Bridge suite/dry-run reserved for integrated TASK-110 candidate because its runtime is unchanged here.
+self-review: SELF_REVIEW Code Health passes; "Would I ship this?" yes for the bounded R1 repair subject to fresh review, no for the combined runtime while R2 remains. Applicable R1 AI QA passes; overall release QA is not green. No new handlers/DOM/CSS/persisted fields; persistence guard, normalization, namespaces and MASS_DELETE_GUARD remain intact. Syntax/whitespace clean; only known test-generated screenshots restored.
+→ TASK-109 status set to `review`; no commit/push by builder, fresh independent review and integrated verification remain required.
+
+## TASK-109 — STRICT Spec review rework: cache race and offline deletions (branch: task-109-concurrent-pantry-sync)
+changed:
+  - app.js (`pantryCacheBaseline`, `rememberPantryCache`, `reconcilePantryCache`, `saveToLocalStorage`, `loadFromLocalStorage`, `loadFromFirestore`, `loadUserData`, `saveData`; 38 added / 4 removed lines).
+  - tests/concurrent-pantry-save.spec.js (111 added lines; six additional public-boundary cases, 34 total).
+  - docs/ARCHITECTURE.md and docs/DECISIONS.md D-095 (review findings, device-cache read baseline, conflict fallback and offline deletion capture).
+  - The newest cache is reconciled after awaited cloud reads and before local overwrite. Independent edits merge; conflicting memory/cache copies remain separate with visible refusal. A conflict does not fall back to overwriting late memory edits from the cache. Identical-stock cache copies retain authored restore timestamps without choosing a timestamp winner for different stock/history.
+  - saveData records disappearance tombstones before local persistence while offline or pre-cloud-ready; reconnect captures removals before reconciliation. Existing tombstones survive browser restart and MASS_DELETE_GUARD remains conservative.
+tests: focused 34/34; full npm test 954 passed / 1 unchanged genuine R2 failure; ledger 13/13. Both independent review repros went red then green. A related-suite restore regression was fixed with its existing assertion unchanged, then passed alone and in the final complete suite.
+blockers: no remaining reproduced R1 failure; fresh independent review required again. R2 and all production release holds remain in force.
+deviations: none; no persisted schema/key, word list, framework, feature/UX expansion, production access, commit/push, main merge or deployment. Previous review/evidence entries remain historical, not claims that the rejected candidate passed.
+self-review / AI QA: Code Health passes; helpers referenced, no dead/debug code or new handler/DOM/CSS, new state records actual read baselines only, cloud read-before-write and dual persistence retained. Syntax and whitespace pass. "Would I ship this?" yes for bounded R1 rework subject to fresh review; combined runtime remains NO-GO because R2 is still a real failing gate.
+→ TASK-109 returned to `review`; parent owns the next pinned candidate commit and fresh review.
+
+## TASK-109 — second STRICT Spec rework and coordinator probes (branch: task-109-concurrent-pantry-sync)
+changed:
+  - app.js (`loadFromFirestore`, `loadUserData`, `rememberPantryCloud`, `pantryReadVersion`, `ownTombstone`, deletion dictionaries and filters; 62 added / 25 removed lines against reviewed candidate 1e84913).
+  - tests/concurrent-pantry-save.spec.js (173 added lines; 12 additional public-boundary cases, 46 total).
+  - docs/ARCHITECTURE.md and docs/DECISIONS.md D-095 (common load acceptance, account cancellation, own-key dictionaries and causally obsolete reads).
+  - Every cloud-read outcome passes pantry acceptance, including empty/error/conflict and unavailable SDK. Fallback preserves reconciled pending pantry; unresolved conflict cannot become an initial cloud seed. Compatible confirmed-empty additions persist through saveData before asynchronous seeding. Obsolete account continuations stop before fallback/readiness changes.
+  - Prototype-free marker/ID dictionaries and ownTombstone reads preserve ordinary string IDs without inherited phantom deletion markers; JSON/namespaces/mass-delete semantics remain unchanged.
+  - Confirmed account baselines now remember their actual existing root version in memory. A delayed older document cannot replace a newer accepted baseline; an old empty reply cannot seed after a causal advance during its await. Device cache versions are not authority for this decision.
+tests: focused pantry/namespace 68/68 (46 pantry cases); complete npm test 966 passed / 1 unchanged genuine R2 failure; ledger 13/13. Empty/error overwrite, account-version reset, prototype IDs and stale existing/empty read probes were run red then green. Original release assertions remain unchanged.
+blockers: fresh independent R1 review required again; R2 and all production release holds remain real blockers. Earlier reviewed candidates and intermediate runs remain historical evidence.
+deviations: none. Coordinator's prototype-ID and asynchronous-ordering probes were confirmed reproductions within R1; no additional feature/protocol, durable schema/key, ingredient list, paid service, production operation, main/deploy change or builder commit/push.
+self-review / AI QA: final Code Health and scoped AI QA pass; existing global architecture/helpers reused, no unused/debug code, no new handler/DOM/CSS or persisted field, dual persistence and actual-read guard retained. Syntax and whitespace pass. "Would I ship this?" yes for the bounded R1 candidate subject to fresh review; the combined runtime remains NO-GO for R2. Generated task-079 screenshots restored only after verification.
+→ TASK-109 returned to `review`; parent owns the pinned candidate commit and fresh independent review.
+
+
+## TASK-110 — done (branch: task-110-shared-ground-safety)
+changed:
+  - shared/foodSafety.js: moved the accepted bridge name classifier/normalization/context engine into the frozen shared source without new ingredient words. Ground evidence survives a stricter variety-meat match; pantryFridgeSafety takes the shortest accepted/default clock before dry-goods classification. Existing history/printed-date and ready-food rules remain in their respective paths.
+  - workers/conversational-bridge/src/operations/nameSafety.js: ESM facade retains public name APIs; registration/move and stricterNameClock guards use the unchanged default baseline. DB_DERIVED_RULES initializes after INGREDIENT_DB through that baseline, avoiding a shared-engine initialization cycle.
+  - shared/foodSafety.js and workers/conversational-bridge/src/operations/pantryItems.js: private signal/availability factoring reuses one algorithm for public governing reads and purpose-named write-guard baselines. pastStricterLimit preserves prior refusals and legitimate earlier-date corrections as the public ground read tightens.
+  - tests/fixtures/food-safety-parity-ground.json, tests/ground-meat-safety.spec.js and workers/conversational-bridge/test/ground-safety.node.js: 78 literal matrix rows plus intersection, parser-boundary and ready-food controls; browser 9 tests and bridge 80 tests. Existing ground-related bridge setup expectations now assert the tighter common rule; actual write/refusal/undo/dedup expectations remain intact, with stronger complete-history conflicting-type refusal coverage.
+  - docs/ARCHITECTURE.md and docs/DECISIONS.md: D-096 explains the bounded shared-ground repair, default write-guard baseline, initialization order and equivalent browser-safe occurrence context checks.
+tests: full npm test 976/976; full npm run test:bridge 692/692; focused app/parity/release 22/22; focused write/type/normalization 81/81. Original release-readiness.spec.js R2 assertion unchanged. See TEST_REPORT.md for red/green and early failures.
+blockers: none within implementation; parent retains final integrated Worker/ledger/dry-run/manifest and fresh independent review gates.
+deviations: only owner-authorized necessary pantryItems write-guard support; no new word list, schema, app.js/R1, UX, production/cloud access, billing, commit, push, branch switch or deployment. Documentation checker reports 112 warnings versus 94 baseline; all 18 additions are proved shared/Worker identifier false positives outside its app-only scan scope, not a claimed checker pass.
+self-review / AI QA: Code Health passes; would ship this bounded implementation: yes, subject to required independent and release gates. No duplicated algorithm, speculative config/state/dependency, dead/debug code, unescaped markup, persisted shape or new UI path. Actual ready-food defaults and ledger facts remain unchanged. Syntax/JSON, whitespace, delta secret patterns and decision pointers pass. Known generated task-079 screenshots restored. Runtime source froze before complete suites; subsequent source edits only corrected comments. Parent owns the final source pin.
+→ status set to `review` in TASKS.md; independent review required, not self-approval.
+
+## TASK-110 - descriptor intersection and resumed verification (branch: task-110-shared-ground-safety)
+changed:
+  - shared/foodSafety.js reuses its existing ground/minced descriptor as evidence only, preserving the stricter accepted variety-meat rule for Ground liver, Minced liver and cooked/leftover pantry variants without adding words or changing raw-name classification.
+  - tests/fixtures/food-safety-parity-ground.json adds four literal 1-day intersection cases; D-096/architecture explain the common occurrence rule.
+tests: resumed complete npm test 976/976; complete bridge 696/696; serialized ledger 13/13. Earlier 976/692 counts are intermediate, superseded by this source verification after the cancelled builder run. See TEST_REPORT.md.
+blockers: independent review and final release gates remain; no implementation test failure.
+deviations: none; no source edit during resumed complete tests, no commit/push, main merge, production/cloud operation, deployment or paid service. Only known generated screenshots restored.
+self-review / AI QA: Code Health clean, common algorithms reused, no new persisted state/schema/UI/dependency or word list; original release assertions and R1 source unchanged. Syntax/whitespace and 117 decision pointers pass. Docs checker remains 112 warnings with verified scope limitations, not a claimed pass. Would ship this bounded repair subject to independent review; live/device checks unclaimed.
+-> TASK-110 status review; parent pins source and obtains fresh independent review.
+
+
+## TASK-109/110 — integrated release preparation, held
+Both bounded repairs independently accepted at runtime895022f; exact asset/Worker manifests, rollback floor, compatibility/smoke procedures and remaining owner/operational gates consolidated in planning/PROP-041-RELEASE.md. Source/tests remain reviewed; smoke runtime reference pinned. Production verdict NO-GO pending actual access/config/capacity/permission/backup/rollback/policy/release gates. Spark remains mandatory, no paid service, production inventory mutation, main merge, deployment, Phase3 or UX implementation.
+
+
+## TASK-108 — release execution preparation checkpoint (held)
+Existing Wrangler account access restored through encrypted device OAuth; no API token created. Consolidated checklist now records live metadata capture, private canonical backup/offline round-trip, minimal IAM create/get/update readback, capacity concern, REST dependency limitations and explicit approved-only containment. TASK-108 blocker reconciled; both accepted repairs remain closed to development. Runtime unchanged from 895022f. No main merge, Worker upload/deploy, secret retirement, paid service or production inventory write.
+
+
+## TASK-108 — Free-plan confirmation and isolated capacity preparation
+Owner confirmed Workers Free. Prepared private synthetic-only edge cost-screen artifact, gated fixed100/1000-row inventory/heavy-preview scenarios, fake-only transport and denied fallback network; no production configuration/data/credentials included. Offline bundle and local Node/workerd smoke pass, zero mock writes. Fresh independent Codex isolation review PASS with overhead/coverage qualifications. Proposed temporary Worker name read-only GET404/10007; recheck before any approved creation. No cloud upload/deploy or production mutation.
+
+
+## TASK-108 — approved temporary edge test completed and cleaned up
+Executed owner-approved single synthetic Worker exception:81serialrequests,33scenario200,1ungated404,47resource-limit503. Temporary Worker disabled/read back, DELETE200 and settings404/10007 verified; production deployment metadata unchanged. No production writes/billing/IAM/main change. Synthetic overhead and missing tail connection prevent production CPU attribution; adaptive GraphQL79requests/47errors qualified against client81. Independent execution/cleanup review PASS. Local attribution and smaller core-only diagnostic prepared, independently reviewed; new cloud execution requires approval. Accepted runtime unchanged.
+
+
+## TASK-108 — focused safety capacity diagnosis and proposal
+Owner authorized second40-request test and additional bounded isolated Free diagnostics. Focused core completed40requests (39authorized200,1expected404); disabled/deleted and404/10007 verified; production deployment metadata unchanged. Delayed adaptive metrics account40requests with group CPU medians17.583–28.532ms, p99 30.526–34.936ms (schema-confirmed microseconds). Repeated per-lot safety evaluation identified and independently reviewed; smallest shared one-evaluation proposal recorded, no runtime implementation or feature work. Production remains NO-GO.
+
+
+## TASK-111 — reviewed capacity repairs; production blocked (branch: prop041-release-repairs)
+changed:
+  - shared/foodSafety.js (combined evaluation and synchronous bounded primitive reuse)
+  - bridge inventory/applyChanges (reuse scope without retained lot verdicts)
+  - bridge mcp.js (static schemas with fresh authorization contexts; unchanged-body tool responses with SDK operation completion)
+  - bridge householdDay.js (validated bounded formatter instances, no cached day/offset)
+  - four Node regression suites and immutable safety/MCP baseline oracles; D-097 and architecture/retention documentation
+verification: app976, finalbridge721, ledger13, recipeWorker9 pass; fresh independent safety/MCP/calendar/streaming reviews pass. Original streaming await-commit regression717/718 was fixed without weakening its existing assertion. Final Worker dry-run1859.19KiB/gzip347.63KiB;121 decision pointers pass. Docs scanner117 warnings vs112 baseline: five added references to four actual shared/Worker definitions outside scanner scope; not claimed PASS.
+blocker: final bounded read-only Free test35requests reproduces HTTP503/Error1102 on the31st valid1000-lot read; independent architecture NO-GO. Stop individual tuning and choose compute placement or bounded workflow architecture.
+safety: all temporary Workers removed; production settings/subdomain/deployments unchanged; no production inventory writes, main merge, deployment, paid service, new permission, Phase3 or UX implementation.
+
+Supporting CI change: full checkout history for existing immutable compatibility references; no test assertion change or new production trigger.
+
+## TASK-112 — diagnostic checkpoint (branch: prop041-release-repairs)
+changed:
+  - Private disposable SQLite Durable Object proof and tracked qualified results in planning/PROP-041-DO-PROOF.md. No application/runtime source changes.
+tests: isolated cloud53/94 PASS; independent preflight/result review PASS for functionality and teardown.
+blockers: DO CPU telemetry empty; architecture selection and integrated release capacity remain open.
+deviations: none; no permanent resources, production writes, merge or production deployment.
+→ status set to blocked in TASKS.md; no release acceptance inferred.
+
+## TASK-113 — development checkpoint; MCP held (branch: prop041-release-repairs)
+changed:
+  - Bridge public entry delegates unchanged requests to SQLite BridgeCompute, fresh auth context, maxRetries0 and sanitized503 without fallback.
+  - Six delegation regressions and deployment declaration; D-098 documents canonical Firestore and app independence.
+tests: bridge727PASS; fresh independent source/subsetreviewPASS; boundedcloud70/94PASSwithcleanup.
+blockers: validlegacybatch exceedsFreeexternalrequestbudget; DOCPU/memoryunproven.
+deviations: none;MCPheldseparately,no productiondeploy/merge/datawrites/paidservices.
+→ status set to blocked in TASKS.md.
+
+## TASK-114 — app candidate checkpoint (branch: prop041-release-repairs)
+changed:
+  - Approved four primary destinations over existing section IDs/domainactions; directfood/cooking/logging and editableKitchenstock, libraries and mealprep retained.
+  - Mandatoryexpiry cannotbeacknowledgedaway; liveInstant/Home stockrefresh, explicitswapnotes and directCookedconfirmation reuseexistingguards.
+  - Cachev6 and realupdate/offline/repairedrollback regression; immutabletest-onlybridgehelper keepsMCP deploymentindependent.
+tests: development985PASS beforefinalsmallaction/orderbundle; focused27PASS/daily12PASS/ledger13PASS; finalapp-onlyartifactgatepending.
+blockers: productionapproval/writerwindow pending finalartifactverification; MCP heldseparately.
+deviations: none; no productioninventorywrites/mainmerge/deploy/paidservices.
+
+TASK114safetyextension: reject hard-expiredstaples beforestock-levelavailability/purchasemergeshortcuts; preservebestbeforequalitychecks, oldlotidentity/freshpurchase separationandundo. No dates/thresholds/words/schema changed. Historicaloraclefixesareexplicitnarrowexpectedavailabilitydeltas, notwholesaleregeneration. Rollback floor retainsnewguards.
