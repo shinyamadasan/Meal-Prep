@@ -4328,18 +4328,21 @@ function cancelCopyDay() {
 
 // Tab management
 function showTab(tabId) {
-  window.scrollTo(0, 0);
-  var cookFamily = ['cook', 'planner', 'prep', 'recipes', 'flavors'].includes(tabId);
-  document.getElementById('cook-navigation').classList.toggle('hidden', !cookFamily);
   // Update tab buttons
   document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tab === tabId || (btn.closest('.tab-nav') && btn.dataset.tab === 'cook' && cookFamily));
+    btn.classList.toggle('active', btn.dataset.tab === tabId);
   });
 
   // Reflect "More" section state + close its menu after navigating
   const moreBtn = document.querySelector('.tab-more-btn');
   const moreMenu = document.querySelector('.tab-more-menu');
-  if (moreBtn) moreBtn.classList.toggle('active', ['nutrition', 'ingredients', 'hacks'].includes(tabId));
+  // Recipes only counts as "inside More" at the same max-width:768px breakpoint
+  // where style.css hides the primary Recipes tab — at that width the primary
+  // button still gets .active (line above, by data-tab), but it's invisible, so
+  // nothing shows a current-tab indicator unless More claims it here too. On
+  // desktop the primary Recipes tab stays visible and already carries .active.
+  const recipesInMore = tabId === 'recipes' && window.matchMedia('(max-width: 768px)').matches;
+  if (moreBtn) moreBtn.classList.toggle('active', tabId === 'ingredients' || tabId === 'hacks' || tabId === 'flavors' || recipesInMore);
   if (moreMenu) {
     moreMenu.classList.add('hidden');
     if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
@@ -4351,9 +4354,7 @@ function showTab(tabId) {
   });
   
   // Special handling for different tabs
-  if (tabId === 'cook') {
-    renderCookHub();
-  } else if (tabId === 'dashboard') {
+  if (tabId === 'dashboard') {
     renderDashboard();
   } else if (tabId === 'planner') {
     updateWeeklyStats();
@@ -4380,90 +4381,8 @@ function showTab(tabId) {
   } else if (tabId === 'ingredients') {
     renderIngredientsTab();
   } else if (tabId === 'recipes') {
-    renderRecipes();
     renderGettingStarted();
   }
-}
-
-// Navigation is view state only; the existing collection renderers own all stock/actions.
-function renderCookChoices(mode) {
-  return '<div class="cook-choices" aria-label="How do you want to eat?">' +
-    '<button class="cook-choice" aria-pressed="' + String(mode === 'instant') + '" onclick="openCookMode(\'instant\')"><strong>Instant Food</strong><span>No cook · assemble &amp; eat</span></button>' +
-    '<button class="cook-choice" aria-pressed="' + String(mode === 'quick') + '" onclick="openCookMode(\'quick\')"><strong>Quick Cook</strong><span>Under 30 min total</span></button>' +
-    '<button class="cook-choice" onclick="showTab(\'planner\')"><strong>Meal Prep</strong><span>Plan · shop · prep</span></button></div>';
-}
-
-function openCookMode(mode) {
-  showTab('cook');
-  renderCookHub(mode);
-}
-
-function renderCookHub(mode) {
-  mode = mode === 'instant' ? 'instant' : 'quick';
-  var el = document.getElementById('cook');
-  el.dataset.cookMode = mode;
-  var filtered = (AppState.recipes || []).filter(function(recipe) {
-    if (mode === 'instant') return normalizeEffort(recipe.effort) === 'assembly' || recipeHasEquipment(recipe, ['no-cook']);
-    if (mode === 'quick') return recipeTotalMinutes(recipe) > 0 && recipeTotalMinutes(recipe) < 30;
-    return false;
-  });
-  var cookable = getCookableRecipes();
-  var availability = new Map(cookable.map(function(pick) { return [String(pick.recipe.id), pick]; }));
-  var rank = new Map(cookable.map(function(pick, index) { return [String(pick.recipe.id), index]; }));
-  filtered.sort(function(a, b) {
-    return (rank.get(String(a.id)) ?? cookable.length) - (rank.get(String(b.id)) ?? cookable.length);
-  });
-  var rows = filtered.map(function(recipe) {
-    var pick = availability.get(String(recipe.id));
-    var notes = [];
-    if (pick) {
-      if (pick.missing) notes.push('Missing ' + pick.missing + ' ingredient(s)');
-      if ((pick.needsCheck || []).length) notes.push(cookCheckNote(pick.needsCheck));
-      if ((pick.swaps || []).length) notes.push('Swap: ' + pick.swaps.map(function(swap) { return 'use ' + swap.use + ' for ' + swap.need; }).join('; '));
-    }
-    var note = notes.length ? notes.join(' · ') : pick ? 'Ingredients on hand' : 'Check ingredients';
-    var id = escJAttr(String(recipe.id));
-    return '<div class="cook-recipe-row"><button class="cook-recipe-details" onclick="openRecipeDetailsModal(\'' + id + '\')"><strong>' + escapeHtml(recipe.name) + '</strong><span>' + recipeTotalMinutes(recipe) + ' min total · ' + escapeHtml(note) + '</span></button>' +
-      '<button class="btn btn--secondary btn--sm" onclick="markRecipeCooked(\'' + id + '\', this)">Cooked → Kitchen</button></div>';
-  }).join('');
-  var title = mode === 'instant' ? 'Instant Food' : mode === 'quick' ? 'Quick Cook' : 'Cook';
-  el.innerHTML = '<div class="section-header"><h2>' + title + '</h2></div>' + renderCookChoices(mode) +
-    (mode === 'instant' ? renderReadyFoodCard() + '<p>No-cook recipes may use already cooked components. Check ingredients before assembling.</p>' : '') +
-    '<label class="cook-search-label" for="cook-search">Search recipes</label><input id="cook-search" class="form-control" type="search" placeholder="Search these recipes…" oninput="filterCookResults(this.value)"><div class="cook-recipe-list">' + (rows || '<p>No matching recipes yet. Add one in Recipes.</p>') + '</div>';
-}
-
-function refreshActiveCookHub() {
-  var el = document.getElementById('cook');
-  if (!el.classList.contains('active')) return;
-  var query = document.getElementById('cook-search').value;
-  renderCookHub(el.dataset.cookMode);
-  document.getElementById('cook-search').value = query;
-  filterCookResults(query);
-}
-
-function filterCookResults(value) {
-  var query = value.trim().toLowerCase();
-  document.querySelectorAll('#cook .cook-recipe-row').forEach(function(row) {
-    row.classList.toggle('hidden', !row.textContent.toLowerCase().includes(query));
-  });
-}
-
-function openKitchenSection(section) {
-  showTab('fridge');
-  document.getElementById('fridge').dataset.kitchenView = section;
-  document.querySelectorAll('.kitchen-navigation button').forEach(function(button) {
-    button.setAttribute('aria-pressed', String(button.dataset.kitchenSection === section));
-  });
-  if (section !== 'ready') {
-    document.getElementById('pantry-body').classList.remove('hidden');
-    document.getElementById('pantry-toggle-icon').textContent = '▼';
-  }
-  window.scrollTo(0, 0);
-}
-
-function openInventoryLogging() {
-  openKitchenSection('ingredients');
-  document.getElementById('pantry-input').focus();
 }
 
 // Recipe management functions
@@ -6690,7 +6609,7 @@ function renderDashboard() {
       return '<div class="dash-attn-row dash-attn-row--' + state + '">' +
         '<span class="dash-attn-name">' + escapeHtml(e.name) + '</span>' +
         '<span class="dash-expiry-tag dash-expiry-tag--' + state + (e.safety ? ' dash-expiry-tag--safety' : '') + '">' + escapeHtml(label) + '</span>' +
-        (check && !e.safety ? '<button class="dash-inline-btn dash-keep-btn" onclick="keepAttentionItem(' + args + ')">Still good</button>' : '') +
+        '<button class="dash-inline-btn dash-keep-btn" onclick="keepAttentionItem(' + args + ')">' + (check ? 'Still good' : 'Keep') + '</button>' +
         '<button class="dash-inline-btn dash-remove-btn" onclick="removeAttentionItem(' + args + ')">' + (check ? 'Toss' : 'Remove') + '</button>' +
         '</div>';
     }
@@ -6920,8 +6839,6 @@ function renderDashboard() {
   // is ready now lead. The "what should I cook/eat today?" cards are still here, one
   // tap away, but no longer the primary path.
   // Keep it open across re-renders (e.g. after Used 1 inside it). View state only.
-  var prevFavorites = document.getElementById('home-favorites-details');
-  var favoritesOpen = !!(prevFavorites && prevFavorites.open);
   var prevIdeas = document.getElementById('dash-ideas');
   var ideasOpen = !!(prevIdeas && prevIdeas.open);
   var ideasCard = '<details class="dash-card dash-ideas" id="dash-ideas"' + (ideasOpen ? ' open' : '') + '>' +
@@ -6935,18 +6852,15 @@ function renderDashboard() {
   // (ready food) -> what needs my attention -> everything else, secondary.
   el.innerHTML = '<div class="dashboard">' +
     '<div class="dash-greeting-block"><div class="dash-greeting">Good ' + timeOfDay + (name ? ', ' + name : '') + '&nbsp;👋</div></div>' +
-    (renderReadyFoodCard() || '<div class="dash-card"><h2>Ready to eat</h2><p>No ready food logged yet.</p><button class="btn btn--secondary btn--sm" onclick="openManualCookedModal()">+ Log ready food</button></div>') +
-    renderCookChoices() +
-    '<div class="routine-log-actions"><button class="btn btn--outline btn--sm" onclick="openManualCookedModal()">+ Ready food</button><button class="btn btn--outline btn--sm" onclick="openInventoryLogging()">+ Ingredients / used stock</button><button class="btn btn--outline btn--sm" onclick="showTab(\'grocery\')">Shop list</button></div>' +
+    renderMealPrepFlowCard() +
+    renderReadyFoodCard() +
     level1Card +
-    '<details class="dash-card" id="home-meal-prep"><summary>This week’s meal prep</summary>' + renderMealPrepFlowCard() + '</details>' +
     leftoverPromptCard +
-    '<details class="dash-card" id="home-favorites-details"' + (favoritesOpen ? ' open' : '') + '><summary>My Favorites</summary><section id="home-favorites" aria-labelledby="home-favorites-title"></section></details>' +
+    '<section class="dash-card" id="home-favorites" aria-labelledby="home-favorites-title"></section>' +
     ideasCard +
     historyCard +
     '</div>';
   renderHomeFavorites();
-  refreshActiveCookHub();
 }
 
 // This week at a glance, in flow order. Every number is derived from existing state:
@@ -13093,7 +13007,7 @@ function renderPantry() {
   AppState.pantry.forEach(function(p) {
     if (isStaple(p) && p.stockLevel === 'low') lowCount++;
     var kind = pantryDateSignal(p).kind;
-    if (kind === 'expired') expiredCount++;
+    if (kind === 'expired' && !isKeptToday(p)) expiredCount++;
     else if (kind === 'check' && !isKeptToday(p)) checkCount++;
     else if (kind === 'use-soon') expiringCount++;
   });
@@ -14219,7 +14133,6 @@ function saveManualCookedMeal() {
   saveData();
   closeManualCookedModal();
   renderCookedMeals();
-  renderDashboard();
   refreshFreshnessAlerts();
   showSuccessMessage('Added "' + name + '" to your stored meals.');
 }
@@ -15020,16 +14933,13 @@ function renderCookedMeals() {
 // Deliberately not one data model — each keeps its own shape and its own
 // shelf-life rule; only the presentation is unified. See DECISIONS D-057.
 
-// A same-day acknowledgement applies only to advisory quality checks. Existing
-// saved acknowledgements cannot hide mandatory safety or printed use-by limits.
+// "Kept" suppresses an expired record from the attention list for the rest of
+// today without touching its dates. The app cannot know a new expiry, so it
+// does not invent one: the Inventory tab still shows the item as expired.
 function isKeptToday(rec) {
   if (!rec || rec.keptOn !== todayISO()) return false;
   var signal = rec.cookedDate != null ? cookedDateSignal(rec) : pantryDateSignal(rec);
   return signal.kind === 'check' && !signal.safety;
-}
-
-function cookedDateSignal(meal) {
-  return MealPrepFoodSafety.cookedDateSignal(meal, todayISO());
 }
 
 function findAttentionRecord(kind, id) {
@@ -15069,7 +14979,7 @@ function collectAttentionItems() {
   return { expired: buckets.expired, check: buckets.check, useSoon: buckets['use-soon'], low: low };
 }
 
-// Advisory quality acknowledgement; never overrides a mandatory safety limit.
+// Keep: "I looked, it's fine." Costs one tap and no date entry.
 function keepAttentionItem(kind, id) {
   var rec = findAttentionRecord(kind, id);
   if (!rec) return;
@@ -15218,7 +15128,7 @@ function dismissFreshnessBanner() {
 
 function goToFreshnessTab() {
   dismissFreshnessBanner();
-  openKitchenSection('ready');
+  showTab('fridge');
 }
 
 // The global banner's own "View" action — distinct from goToFreshnessTab(),

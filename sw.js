@@ -1,4 +1,4 @@
-const CACHE = 'meal-prep-v6';
+const CACHE = 'meal-prep-v7-rollback';
 const STATIC = ['./index.html', './shared/readyFoodContract.js', './shared/foodSafety.js', './app.js', './style.css', './chart.min.js', './icon.svg', './manifest.json'];
 
 self.addEventListener('install', e => {
