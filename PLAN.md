@@ -4,6 +4,24 @@
 
 ## Goal
 
+**PROP-041 release readiness — Phase 1 + Phase 2**, owner assignment 2026-12-02. Prepare one
+combined release train only when data/safety/compatibility gates pass. Firebase stays Spark; no
+paid service, main merge, deployment or production inventory mutation. The single execution
+checklist is planning/PROP-041-RELEASE.md; the older Phase 1 guide is historical/superseded.
+
+## Release status and next action
+
+Preparation complete, current runtime NO-GO: Task-108 retains two real failing release tests.
+Owner must decide a bounded D-090 exception for stale sync and app/bridge safety repair before
+candidate approval. No domain fixes were made in release preparation. Current production auth/
+IAM/bindings/rollback/CPU checks are enumerated, not asserted passed. TASK-066's missing historical
+artifacts alone do not veto a current evidence-based release. No redo of old provisioning.
+
+UX prototype remains at its separate reviewed branch for owner usability review; redesign,
+additional features and MCP Phase 3 are deferred until the present improvements are released.
+
+## Completed development goal (reference)
+
 **PROP-041 Phase 2 — chat records and changes household food safely** (owner-approved; autonomous
 execution confirmed 2026-11-29). Chat can register purchases and prepared-but-raw ingredients, edit
 storage and dates with full storage history (D-094), convert raw to prepared or cooked without double

@@ -3116,3 +3116,15 @@ tests: no new tests for prose; reviewed runtime is identical to Phase 2 9fbfb92,
 blockers: TASK-066's historical/current production confirmations require owner authorization; no production action attempted.
 deviations: none; no source, configuration, dependency or data change. Self-review Code Health and applicable AI QA pass; "Would I ship this?" yes for documentation only.
 → TASK-107 status review; independent review required, no deployment or main merge.
+
+## TASK-108 — release preparation complete, candidate blocked (branch: task-108-combined-release-readiness)
+changed:
+  - planning/PROP-041-RELEASE.md and planning/PROP-041-RELEASE-SOURCES.md (combined/split assessment, single checklist, Spark-only prerequisites, current vs historical evidence, compatibility/rollback and immutable Git-blob manifest).
+  - planning/PROP-041-P1-RELEASE.md (superseded warning; old TTL/secret/smoke/rollback instructions not operative).
+  - tests/release-readiness.spec.js (current/prior client field persistence, carried-clock rollback hazard, two retained failing release gates, mocked credential-free smoke).
+  - tools/release-readiness-smoke.mjs (explicitly authorized GET-only future asset/auth-metadata verification pinned to immutable Git blobs).
+tests: complete npm test 919 passed / 2 genuine release gates failed; bridge 612/612, ledger 13/13; Wrangler4.169.0 offline dry-run passes. No failures waived.
+blockers: stale app save loses newer chat stock/history; app/bridge ground-meat safety mismatch. D-090 exception needed for bounded domain repairs; current candidate is NO-GO.
+deviations: none. No production source/features, main merge, upload/deploy, inventory mutation, IAM/secrets/billing change. Historical TASK-066 evidence is qualified, not an unrelated redo requirement.
+self-review: Code Health passes for preparation artifacts, current runtime is not shippable. AI QA honestly records failed release gates; independent preparation review next, not release approval.
+→ TASK-108 status blocked; owner repair-scope decision required, Spark and all release holds preserved.

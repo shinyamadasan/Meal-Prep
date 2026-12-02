@@ -5,6 +5,27 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-02 — Release preparation complete; current combined candidate NO-GO
+
+Task-108 on task-108-combined-release-readiness, assessed runtime d500510. Single current checklist
+planning/PROP-041-RELEASE.md supersedes November's Phase 1 guide. Prefer a coherent combined train
+after repairs; splitting does not remove the stale-save defect. No feature/domain implementation
+or production source change. Added local compatibility gates and credential-free GET-only future
+smoke tooling. Final local app 919 passed / 2 real failures; bridge 612 and ledger 13 pass.
+
+Genuine gates: stale app transaction overwrites newer chat stock/thaw history; app calls bridge-
+expired ground meat usable. Prior-main and P1 readers preserve fields but can misread a carried
+clock, limiting rollback after new writes. Keep failed assertions active; bounded D-090 repair
+authorization needed. No live inventory read/write, merge, version upload, deploy, secret/IAM or
+billing change. Spark/no TTL settled; no paid fallback. Wrangler dry-run passes, not CPU proof.
+
+GitHub CLI/Pages metadata checked (main:/, latest built0aaa270), existing Firebase login listed;
+permissions unproven, gcloud absent, Wrangler unauthenticated. No new login initiated. Historical
+TASK-066 gaps remain qualified but are not a blanket veto: current config/security/parity evidence
+is the relevant gate. UX prototype stays available separately; redesign/features/Phase 3 deferred.
+
+---
+
 ## 2026-12-01 — Authorized development complete; release and historical evidence held
 
 Phase 2 TASK-100/101/104 and docs TASK-107 independently approved and integrated here; runtime

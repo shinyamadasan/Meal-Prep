@@ -76,7 +76,15 @@ verification:
     branch and reviewed documentation integration into development only; approved (held).
 
 ### TASK-108 · PROP-041 combined release readiness (preparation only)
-status: codex
+status: blocked
+blocker:
+  - 2026-12-02: release-readiness tests reproduce stale app save overwriting newer chat quantity/thaw
+    history and app/bridge ground-meat safety disagreement. Full local gate: 919 passed, 2 failed;
+    neither failure is skipped or weakened. A prior-main/P1 reader also misinterprets new carried
+    clocks, so blanket post-write app rollback is unsafe. Domain repairs exceed D-090's unchanged-
+    rule allowance and require a bounded owner exception. Preparation, checklist and smoke/rollback
+    artifacts are complete; production release is NO-GO. Cloudflare login/current config and free-
+    tier CPU evidence remain later readiness gates; no paid fallback, merge or deploy authorized.
 owner: Codex preparation; fresh independent Codex review
 source: Owner release-readiness assignment, 2026-12-02
 branch: task-108-combined-release-readiness from prop041-p2 at d500510
@@ -101,7 +109,9 @@ acceptance:
         and independent review pass or genuine failures are documented as blockers.
 constraints:
   - Preparation only. No main merge/push, deploy/version upload, IAM/secret/account/billing changes,
-    production inventory mutation or authenticated production calls. Never run production-writing tests.
+    production inventory mutation or authenticated production data-plane calls. Read-only control-plane
+    metadata/auth-status checks may use existing access; never start login/consent or expose secret values.
+    Never run production-writing tests.
   - No feature/domain implementation changes; a compatibility defect is a release finding, not a silent fix.
   - Synthetic local data only; secrets never logged, persisted or requested in chat. No new paid dependency.
 verification:
