@@ -1,0 +1,51 @@
+{
+  "runtimeRef": "ae2dd402639d9c5e705b18bd769a36d3e9665dbd",
+  "productionBase": "0aaa27064dfa05039a77adf0f2574b62dfaf5a89",
+  "appBase": "https://shinyamadasan.github.io/Meal-Prep/",
+  "cache": "meal-prep-v6",
+  "assets": {
+    "index.html": {
+      "bytes": 94672,
+      "sha256": "bffe35a022fe834a6cd4ea955ad72774979b92c5bd84a6e3d085050f2f58b12d"
+    },
+    "app.js": {
+      "bytes": 809610,
+      "sha256": "ecdec355decca502c396e83420a7c9068af6bbd854ffd429eb305ede41b9f67c"
+    },
+    "style.css": {
+      "bytes": 200329,
+      "sha256": "c86fe104614fef9fe656d586b2ff98d46864a2ca798922b5ef42a0cbd78c1479"
+    },
+    "sw.js": {
+      "bytes": 2840,
+      "sha256": "b7801da56f9ccad949a6689e427e78803b2866b0bd4758f1f230b135e1237eab"
+    },
+    "shared/foodSafety.js": {
+      "bytes": 101614,
+      "sha256": "5710b55eeb434d93086a7048fc33e6d0e184976177c8cd93dce95b7ad51e51bc"
+    },
+    "shared/readyFoodContract.js": {
+      "bytes": 266,
+      "sha256": "832706a6e70da71e43e137eb43ab0f93a307384abd5d620caed9a9c0a1461226"
+    },
+    "chart.min.js": {
+      "bytes": 205889,
+      "sha256": "9653a0813db743bbe78332a3896e28c7bc7546e4fff51e7e979e908d1f0471d1"
+    },
+    "icon.svg": {
+      "bytes": 419,
+      "sha256": "e4f62edd71b3db60ee0d4293ecb10256533191576c83648019b11cda924f56aa"
+    },
+    "manifest.json": {
+      "bytes": 473,
+      "sha256": "d863a5c268b4f1c7fd4bce9d885167fd75a6b316aec252b9f0ccdfbc6035e904"
+    }
+  },
+  "workerTreeUnchanged": true,
+  "validation": {
+    "fullApp": 992,
+    "independent": 89,
+    "ledger": 13
+  },
+  "deploymentApproved": false
+}

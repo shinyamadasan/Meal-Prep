@@ -1,10 +1,362 @@
 # Tasks
 
+### TASK-115 · Publish the verified app-only release after owner approval
+status: blocked
+owner: Owner release approval; Codex executes and verifies afterward
+source: FINAL BUILD DAY; app-only independent release; production approval remains mandatory
+objective: Publish the verified Home/Cook/Kitchen/Shop app without deploying MCP or changing
+  production inventory, then freeze feature development.
+files: release/final-build-day-app; nine assets in planning/FINAL-BUILD-DAY-APP-MANIFEST.json;
+  private canonical backup, release evidence and app-only rollback manifest
+acceptance:
+  - [ ] Owner closes Meal Prep tabs/PWAs on all devices and explicitly approves main merge /
+        GitHub Pages publication, with code-only repaired UI rollback if material smokes fail.
+  - [ ] Agent refreshes canonical private backup and validates checksum/current-app compatibility.
+  - [ ] Approved app-only candidate published; exact nine served asset hashes verified, CI and
+        isolated signed-out daily smokes checked. No authenticated inventory smoke writes.
+  - [ ] Release evidence and owner access recorded; feature development frozen afterward.
+constraints: No MCP deploy, paid service, new role or production inventory restore/write.
+  Rollback tag app-rollback-final-build-day retains strict safety/sync floor; never bare old main.
+verification: App992/992 and independent89/89 already PASS; approved rollout must verify actual
+  served bytes and stop/contain on a genuine mismatch. No merge/deployment before approval.
+
+### TASK-113 · Final build day — MCP Durable Object integration
+status: blocked
+blocker: Independent capacity review NO-GO. SDK accepts100readcalls in8191bytes in one DO
+  invocation; each independently fetches Firestore. At least100external calls exceed Free50.
+  Synthetic transport bypasses this limit. Hold MCP separately; do not delay the app or weaken
+  supported behavior. Cloud70/94 functional passes and verified cleanup do not close this gate.
+owner: Codex builder; fresh independent Codex reviewer; separate from app delivery
+source: Owner FINAL BUILD DAY explicitly approves Durable Object compute, Firebase canonical
+objective: Integrate the proven compute placement with unchanged OAuth/MCP, safety and guarded
+  Firestore semantics. Finish representative Free verification; hold MCP separately if incomplete.
+files: workers/conversational-bridge/src/, workers/conversational-bridge/test/, workers/conversational-bridge/wrangler.jsonc; necessary deployment config and private isolated diagnostics
+acceptance:
+  - [x] Thin public entry delegates compute to SQLite-backed Durable Object without auth bypass,
+        cached authorization, automatic retries of writes or alternate canonical storage.
+  - [x] Existing safety, CAS, request ledger, duplicate protection, undo, scopes and ChronaSense
+        compatibility preserved; regression and representative concurrent/restart tests pass.
+  - [ ] Fresh independent review, complete relevant suites, deployment dry-run and bounded
+        synthetic Free capacity evidence pass; qualify telemetry gaps truthfully.
+  - [x] Temporary resources removed, production unchanged; namespace-aware containment recorded.
+constraints: Spark/Free only; no production writes, main merge, production deploy or paid/new scope;
+  no app/UI changes. App release must not depend on MCP completion. Root owns journals/task status.
+verification: bridge full tests, relevant ledger/compatibility tests, dry-run; fresh reviewer;
+  isolated bounded actual-entry capacity test with verified cleanup.
+
+### TASK-114 · Final build day — usable mobile app UX delivery
+status: approved
+owner: Codex app builder; fresh independent reviewer
+source: Owner FINAL BUILD DAY; UX implementation depends on quick prototype usability approval
+objective: Recover reviewed TASK-106 prototype, present for approval, then implement its simplified
+  interface over existing functionality and prepare an app-only release independent of MCP.
+files: index.html, app.js, style.css, sw.js, shared/foodSafety.js, tests/; recovered prototypes/ux-consolidation/;
+  workers/conversational-bridge/test/ (shared-safety regression corrections only; MCP remains held);
+  TASKS.md, STATUS.md, REVIEW.md, CHANGELOG.md, TEST_REPORT.md, necessary release evidence
+acceptance:
+  - [x] Reviewed prototype recovered and shown; Home direction accepted with compact layout,
+        easy inventory logging and mandatory safety restrictions. Cook/Kitchen/Shop shown
+        together and accepted by owner; implementation authorized under Final Build Day.
+  - [x] Instant Food, Quick Cook, Meal Prep, Recipe/Flavor Libraries, prepared ingredients,
+        inventory, food safety and actionable shopping remain easily accessible on phone.
+  - [x] All eight owner daily workflows verified; safety/data integrity/sync safeguards preserved.
+        Final safety check also fixes inherited staple availability past hard use-by; quality
+        best-before checks remain advisory. Repaired rollback must retain this safety floor.
+  - [x] Relevant full regression, mobile checks, fresh independent review and app-only compatibility,
+        backup/rollback/deployment procedures pass; no MCP dependency introduced.
+constraints: Reuse existing behavior; no speculative features, paid services, production data writes,
+  main merge or deployment without final approval. UI implementation awaits prototype approval.
+verification: prototype selftest; essential mobile workflows and complete npm test; independent
+  review and app-only release compatibility audit. Production approval remains owner-only.
+
+### TASK-112 · Disposable Free SQLite Durable Object capacity proof
+status: blocked
+blocker:
+  - Functional/isolation/teardown independently PASS:53 representative requests and94 large
+    requests including90 successful1000-lot reads. DO CPU datasets empty; class CPU/headroom
+    remains unverified, not waived. Worker deleted, namespace set0 restored, production unchanged.
+    CPU qualification continues under TASK-113. Owner FINAL BUILD DAY now approves permanent
+    development integration; historical diagnostic did not close the full capacity gate.
+owner: Codex diagnostic builder; separate fresh independent Codex reviewer
+source: GOAL authorized bounded isolated Free diagnostics; architecture integration remains undecided
+branch: prop041-release-repairs (preparation only)
+objective:
+  Test the recommended compute option without changing application architecture or production.
+  Use the frozen TASK-111 handlers and synthetic fixture in one temporary SQLite-backed class;
+  prove capacity and complete Worker/namespace deletion before any integration decision.
+files:
+  - Private diagnostic artifacts under C:/Users/DevLabs-Test/.mealprep-release-private/20261202/do-proof/
+  - TASKS.md, planning/PROP-041-CAPACITY-BLOCKER.md, TEST_REPORT.md, REVIEW.md
+acceptance:
+  - [x] Separate independent isolation review; actual frozen source uses synthetic data/credentials
+        and no production bindings. Fresh review_do_proof PASS after manifest/timeout fixes.
+  - [x] Explicit SQLite backend, confirmed Free account, bounded at100 operator requests/run.
+  - [ ] Actual OAuth/MCP and valid1000-lot workload preserve all safety/CAS/replay/undo behavior.
+  - [ ] Capture class-specific CPU/errors and front-Worker behavior; do not assume budget separation.
+  - [x] Delete only the owned synthetic class/namespace and Worker; verify original namespace set
+        and production metadata restored. No permanent diagnostic infrastructure.
+constraints:
+  - No permanent architecture integration, paid services, new permissions, production inventory
+    writes, production uploads/merge/deploy, Phase3 or UX work. Existing credentials only.
+  - Namespace read preflight succeeded with existing access and found0 namespaces. New class
+    deletion must use the documented class tombstone and be verified before Worker deletion.
+verification:
+  - Local workerd/dry-run, frozen bundle/source hashes, fresh independent reviewer, bounded cloud
+    proof and verified teardown. Stop on actual access/plan/cleanup mismatch; never enable billing.
+
+### TASK-111 · Release capacity repair and Free-tier verification
+status: blocked
+blocker:
+  - Current single-request/full-inventory architecture failed isolated Workers Free enforcement
+    after the reviewed optimizations:35 total synthetic requests,30 successful large reads, then
+    large-read-steady-30 returned HTTP503/CloudflareError1102; adaptive metrics35requests/1error.
+    Temporary Worker deleted and all production metadata unchanged. Fullfunctional gates and
+    independent source reviews pass; stop minor tuning. Fundamental compute/workflow architecture
+    decision required; see planning/PROP-041-CAPACITY-BLOCKER.md. No paid fallback or production release.
+owner: Codex builder; separate fresh independent Codex reviewers
+source: Owner GOAL Finish the Meal Prep Release, 2026-12-02; supersedes routine task approval gates
+branch: prop041-release-repairs (held development only)
+objective:
+  Remove repeated safety/transport work preventing reliable Cloudflare Free headroom while
+  preserving exact food-safety, write-guard, concurrency, undo and replay behavior. Complete
+  full relevant regression gates, fresh independent review and representative isolated edge
+  capacity verification; no production activation.
+files:
+  - shared/foodSafety.js, workers/conversational-bridge/src/ (necessary capacity paths only)
+  - tests/ and workers/conversational-bridge/test/ (equivalence/performance regression evidence)
+  - .github/workflows/test.yml (checkout history required by immutable compatibility fixtures)
+  - TASKS.md, STATUS.md, REVIEW.md, CHANGELOG.md, TEST_REPORT.md
+  - planning/PROP-041-RELEASE.md, planning/PROP-041-RELEASE-SOURCES.md, docs/ARCHITECTURE.md, docs/DECISIONS.md, docs/DATA_MODEL.md
+  - planning/PROP-041-CAPACITY-BLOCKER.md
+acceptance:
+  - [x] Shared per-lot/date/name work is reused without global mutable verdict caching; retain
+        read versus registration semantics, all unknown/refusal/history/date rules and public APIs.
+  - [x] Complete old/new result equivalence includes generated synthetic data, malformed inputs,
+        dates/day boundaries, printed dates, quick thaw, ground/variety/cooked/preserved names,
+        mutation between evaluations and existing safety/history/parity cases.
+  - [x] Full npm test, bridge, ledger and recipe Worker suites, original R1/R2 assertions,
+        syntax, self-review/AI QA and deployment dry-run pass; no weakened/skipped assertions.
+  - [x] Separate independent Codex review passes; integrate reviewed development only and
+        replace immutable candidate/runtime manifests after all repairs.
+  - [ ] Isolated Free cold/warm safety and representative full MCP/OAuth maximum-preview,
+        replay/undo/refusal/token paths establish CPU/startup/subrequest/size headroom.
+        If bounded meaningful attempts demonstrate an architectural blocker, record it and
+        stop for the owner's compute-placement/workflow decision; this release gate remains blocked.
+  - [x] Every diagnostic is synthetic, bounded and cleaned up; verify production unchanged.
+constraints:
+  - Firebase Spark, Cloudflare Free, no paid services/new permissions/production inventory writes.
+  - No main merge, production Worker deployment, production secret change, Phase3 or UX expansion.
+  - No safety threshold/word/date/guard weakening, discarded legitimate updates or altered replay/undo.
+  - Stop repeated symptom patches; assess smallest viable alternatives if free-tier architecture fails.
+verification:
+  - Baseline runtime895022f; complete result differential checks, full relevant suites and dry-run.
+  - Fresh independent review, isolated bounded synthetic edge tests and verified cleanup.
+  - Record exact evidence, runtime hashes and remaining operational gates; production held until owner approval.
+
 > **Handoff document.** Claude writes tasks; Codex checks them off.
 > Tasks must come from an approved item in `planning/BUILD_QUEUE.md`.
 > One task = one atomic, independently testable unit.
 
+### TASK-106 · UX consolidation prototype — close independent re-review 12 findings
+status: approved
+owner: Codex builder; fresh independent Codex reviewers
+source: Owner autonomous continuation 2026-12-01; prototype AUDIT.md; independent re-review 12
+depends-on: TASK-104 verified and reviewed on Phase 2 development track
+branch: task-106-ux-consolidation-rework from origin/ux-consolidation-prototype at 07e5928
+objective:
+  Resume the existing offline consolidation prototype, preserving completed work, and repair the
+  three outstanding review findings as classes of behavior without changing production code.
+files:
+  - prototypes/ux-consolidation/index.html, selftest.js, selftest-results.json, AUDIT.md
+  - TASKS.md (this task), STATUS.md, REVIEW.md (independent review evidence), CHANGELOG.md, TEST_REPORT.md
+  - tests/tombstone-namespace.spec.js, tests/release-hardening.spec.js (approved TASK-102/105 clock fixes only)
+acceptance:
+  - [ ] Ready-food storage-move helper text follows the effective destination deadline, including
+        inherited printed use-by; never promises extra time when the deadline does not improve.
+  - [ ] Past hard use-by lots, including staples, cannot satisfy availability/restock or merge into
+        purchases. Preserve advisory quality-date behavior, available sibling lots and undo.
+  - [ ] Prepared transfers normalize each transferred amount once for both source deduction and
+        produced quantity; no stock creation/loss around fractional boundaries or multiple sources.
+  - [ ] Extend existing class/table tests for destination clocks, staple stock/date states, fractional
+        quantities/units, multiple sources, zero-rounded amounts and undo; retain prior invariants.
+  - [ ] Four viewport/theme self-test runs pass with no network requests, console errors or horizontal
+        overflow; full local npm test and ledger gate pass; fresh independent review has no must-fixes.
+constraints:
+  - Prototype only; synthetic in-memory data, no production reads/writes, deployment or main merge.
+  - No redesign, new framework/dependency, new ingredient-word lists or automatic synchronization of
+    the prototype with unreleased Phase 2 behavior. Preserve the self-contained offline HTML artifact.
+  - Do not edit production app.js, index.html, style.css, shared/, workers/ or infrastructure.
+  - Preserve prior evidence; only approved clock-fixture repair hunks may change tests outside prototype.
+verification:
+  - Reproduce three review failures before fixes, then extend class coverage and run
+    node prototypes/ux-consolidation/selftest.js prototypes/ux-consolidation/index.html.
+  - Run npm test, npm run test:ledger-contract, changed-JS syntax checks and git diff --check.
+  - Complete SELF_REVIEW.md/AI QA, record exact evidence and independent review, commit/push task
+    branch; integrate reviewed prototype development branch only, approved (held), never main/deploy.
+
+### TASK-107 · Bridge operations documentation and historical evidence reconciliation
+status: approved
+owner: Codex; fresh independent Codex review
+source: Owner authorized other unblocked work, 2026-12-01; independent TASK-066 evidence audit
+depends-on: Phase 2 development at 9fbfb92; independent historical evidence audit complete
+branch: task-107-bridge-operations-evidence from prop041-p2
+objective:
+  Correct the current bridge runbook's false immediate-cutoff claim after service-account key
+  deletion, add explicit version rollback guidance, and reconcile historical TASK-065/066 evidence
+  without claiming fresh production verification or approving production actions.
+files:
+  - workers/conversational-bridge/README.md (operations sections only)
+  - TASKS.md (this task and historical TASK-065/066 notes/status), REVIEW.md, STATUS.md
+  - CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [ ] Explain cached short-lived credentials, revocation limitations and authorized emergency
+        containment using current primary Google guidance and local auth implementation.
+  - [ ] Document explicit known-good version rollback, bindings/secrets compatibility and persisted
+        data limitations using official Cloudflare guidance; production actions remain owner-gated.
+  - [ ] Reconcile TASK-065 to historical approved (held) using recorded STRICT PASS/integration;
+        retain TASK-066's missing evidence/security confirmations and unapproved checkpoint B.
+  - [ ] Fresh independent review confirms accurate primary citations, no source/infrastructure
+        changes, no false historical/current PASS and no implied production authorization.
+constraints:
+  - Documentation only. No source, dependencies, secrets, credentials, infrastructure, production
+    access, cloud commands, deployments, or merge/push to main. No new live verification.
+  - Preserve old evidence as history; qualify limitations. Never retrofit later releases as proof
+    that the original TASK-066 gates were independently met.
+verification:
+  - Check primary sources, local auth cache and source-identical runtime against reviewed base;
+    git diff --check, decision pointers, documentation warning delta, self-review/AI QA.
+  - Record applicable existing app/bridge/ledger gates for unchanged runtime, commit/push task
+    branch and reviewed documentation integration into development only; approved (held).
+
+### TASK-108 · PROP-041 combined release readiness (preparation only)
+status: blocked
+blocker:
+  - Latest GOAL checkpoint: TASK-111 functional repairs independently accepted at9de34e3;
+    app976/bridge721/ledger13/recipe9 and pinned readiness8 pass. Final bounded Free diagnostic
+    reproduces Error1102 on31st valid1000-lot read; production NO-GO requires fundamental
+    compute-placement/workflow decision. Current access, minimal IAM and preflight backup are
+    verified/qualified in the consolidated checklist; no new authentication presently required.
+  - 2026-12-02: original preparation reproduced stale app saves and ground-meat safety disagreement
+    (919 passed / 2 failed). TASK-109 R1 repair at 54d3d37 now independently passed both axes;
+    integrated candidate 895022f now independently passes app976/bridge696/ledger13, including both repairs.
+    Release execution preparation update: Wrangler OAuth access restored; live Worker/version/KV/secret
+    names captured; private canonical snapshot and offline candidate round-trip passed; minimal custom
+    role create/get/update confirmed by fresh readback. Remaining gates: actual Workers plan/candidate
+    edge capacity, external REST dependencies, sealed identity/Access-policy qualification, controlled
+    writer pause/fresh snapshot and explicit release/containment approval. Post-write rollback is restricted.
+    Neither original assertion is skipped or weakened. A prior-main/P1 reader also misinterprets new carried
+    clocks, so blanket post-write app rollback is unsafe. Owner approved the bounded D-090 exception
+    on 2026-12-02; TASK-109/110 now execute the two repairs with fresh independent review. Preparation, checklist and smoke/rollback
+    artifacts remain under final operational review; production release is NO-GO. Candidate edge CPU
+    evidence remains open; no paid fallback, merge or deploy authorized. No completed repair is reopened.
+    Focused synthetic safety test completed within40requests; temporary Worker removed and production
+    deployment metadata unchanged. Core CPU group medians17.583–28.532ms exceed10ms headroom despite
+    successful responses. Independently reviewed proposal: eliminate duplicated per-lot safety
+    evaluation while preserving all rules and distinct registration guards. No optimization implemented;
+    new candidate equivalence/full suites/review and end-to-end capacity remain necessary.
+owner: Codex preparation; fresh independent Codex review
+source: Owner release-readiness assignment, 2026-12-02
+branch: task-108-combined-release-readiness from prop041-p2 at d500510
+objective:
+  Assess Phase 1/2 combined versus separate release, consolidate all current prerequisites and
+  owner actions, prepare compatibility/rollback/read-only production smoke evidence, and separate
+  genuine current gates from incomplete historical TASK-066 evidence.
+files:
+  - planning/PROP-041-RELEASE.md, planning/PROP-041-RELEASE-SOURCES.md
+  - planning/PROP-041-P1-RELEASE.md (superseded guidance only)
+  - tests/release-readiness.spec.js, tools/release-readiness-smoke.mjs (local/mock and future read-only checks)
+  - TASKS.md (this task/release holds), PLAN.md, STATUS.md, REVIEW.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [ ] Evidence-based combined/separate recommendation, precise immutable candidate/runtime manifest,
+        mixed-version/rollback compatibility and any genuine blockers recorded honestly.
+  - [ ] One consolidated checklist covers approvals, authenticated operator access, minimal permissions,
+        REST decision, timezone, backup, current-state verification, staged rollout, no-write smoke and rollback.
+  - [ ] Spark remains mandatory; no paid services/TTL/billing change. Request retention/quotas explicit.
+  - [ ] Historical TASK-066 gaps classified against current release requirements without unrelated redo.
+  - [ ] UX prototype retained separately for owner usability review; no redesign/Phase 3/features added.
+  - [ ] Local compatibility and smoke-harness tests, required local regression/ledger gates, static checks
+        and independent review pass or genuine failures are documented as blockers.
+constraints:
+  - Preparation only. No main merge/push, deploy/version upload, IAM/secret/account/billing changes,
+    production inventory mutation or authenticated production data-plane calls. Read-only control-plane
+    metadata/auth-status checks may use existing access; never start login/consent or expose secret values.
+    Never run production-writing tests.
+    Owner's later final-execution-preparation instruction supersedes the original restriction only
+    for prerequisite authentication, private read-only backup and the necessary minimal IAM create
+    addition. No other IAM change, secret retirement, main merge or deployment is authorized.
+  - No feature/domain implementation changes; a compatibility defect is a release finding, not a silent fix.
+  - Synthetic local data only; secrets never logged, persisted or requested in chat. No new paid dependency.
+verification:
+  - Local synthetic current/candidate compatibility, persistence/safety/ledger and mocked GET-only smoke;
+    complete npm test, bridge and ledger gates, syntax/whitespace, decision/doc checks, offline Worker dry-run.
+  - Record evidence with stable anchors and primary sources; fresh independent review; commit/push
+    preparation branch only, status review/approved (held), never done or release approval.
+
+### TASK-109 · Bounded D-090 repair R1 — concurrent pantry saves
+status: approved
+owner: Codex builder; fresh independent Codex review
+source: Explicit owner exception 2026-12-02 for release blocker R1
+branch: task-109-concurrent-pantry-sync from task-108 ee93d1e
+objective:
+  Prevent an app save from silently replacing newer chat stock/thaw state while retaining legitimate
+  concurrent/offline app edits, deletions/restores, unrelated fields and immutable consumption facts.
+files: app.js; tests/concurrent-pantry-save.spec.js; tests/release-readiness.spec.js (R1 supporting coverage only);
+  docs/ARCHITECTURE.md, docs/DECISIONS.md (bounded sync repair notes); TASKS.md (this task), CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [ ] Original real-transaction R1 gate passes unchanged; actual cloud read precedes cloudReady.
+  - [ ] Stale copies cannot undo newer stock/history; genuine local edits/additions survive. Opposite
+        read/write order, transaction retry, timestamps/ties/legacy rows, multiple rows, undo records,
+        tombstones and append-only ledger remain correct or fail closed without silent data loss.
+  - [ ] No global local-wins shortcut or broad unrelated-field rewrite; use the existing sync/record
+        contracts, and explicitly surface/refuse genuinely unresolvable conflicts where needed.
+  - [ ] Focused red/green regressions, related merge/persistence/ledger coverage, self-review and AI QA
+        verified; full relevant suites rerun on final integrated repair candidate; fresh review passes.
+constraints:
+  - Exception is only R1 and necessary support. No production/cloud calls, paid service, main merge,
+    deploy, unrelated feature/UX/Phase 3 work, schema/ledger contract change or weakened release assertions.
+  - Retain read-before-write guard, saveData persistence, deletion namespaces, MASS_DELETE_GUARD and
+    immutable facts. Record any explicit conflict policy; do not quietly discard legitimate edits.
+verification:
+  - Existing release R1 red then green; new public save/load/transaction seam cases before each fix;
+    focused suites and npm test/bridge/ledger plus dry-run on integrated R1/R2 candidate.
+  - Syntax/whitespace, SELF_REVIEW/AI QA; commit/push task branch, fresh independent review, approved
+    (held) only. Integration is development/release candidate only; main/deployment remain prohibited.
+
+### TASK-110 · Bounded D-090 repair R2 — shared ground-meat safety
+status: approved
+owner: Codex builder; fresh independent Codex review
+source: Explicit owner exception 2026-12-02 for release blocker R2
+depends-on: TASK-109 reviewed/integrated into combined repair candidate
+branch: task-110-shared-ground-safety from prop041-release-repairs at 67f7d7e
+objective:
+  Remove app/bridge ground-meat verdict drift by sharing the governing existing safety rule,
+  preserving strict limits, food-type conflicts and storage/thaw history rather than name patches.
+files: shared/foodSafety.js; workers/conversational-bridge/src/operations/nameSafety.js;
+  workers/conversational-bridge/src/operations/pantryItems.js (existing write-guard baseline call only);
+  workers/conversational-bridge/test/*safety*.node.js and ground-safety regression tests;
+  tests/ground-meat-safety.spec.js; tests/fixtures/food-safety-parity* (necessary boundary cases);
+  docs/ARCHITECTURE.md, docs/DECISIONS.md; TASKS.md (this task), CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [ ] Original R2 gate passes unchanged; app and bridge agree for existing ground-meat names/types,
+        aliases/case, storage/date boundaries and history, without a new ingredient-word list.
+  - [ ] Existing whole-cut, poultry, seafood, cooked/condiment/exclusion and unknown/conflicting-type
+        safeguards do not become looser. Undo/duplicate protection/ChronaSense shapes unchanged.
+  - [ ] Underlying rule is shared, with independent literal safety expectations and class-level
+        regression/parity coverage; red/green, self-review/AI QA and fresh review pass.
+constraints:
+  - Only R2 and required support; no inventory migration, production calls, billing, main/deploy,
+    Phase 3 or UX change. Do not expand word lists or relax expiry/unknown-history safeguards.
+verification:
+  - R2 red/green and shared/app/bridge matrix; final integrated complete npm/bridge/worker/ledger suites,
+    deployment dry-run, immutable manifest update and fresh integrated independent review.
+
 ## Status legend
+
+Owner override (2026-12-01): builder and reviewer roles are provider-independent. Codex may
+build and a fresh independent Codex session may review; a Claude routing label is not a blocker.
+Preserve separate review, QA, evidence and deployment approval gates. Reconcile against current
+main and existing candidates before starting work; never repeat released tasks. This assignment
+authorizes registry reconciliation and continuing eligible work, not a production release.
 
 `todo` → `codex` → `in-progress` → `review` → `approved` / `rework` → `done`
 `blocked` = Codex hit an ambiguity; Claude must resolve before work continues. Under Sprint
@@ -2142,6 +2494,7 @@ test steps:
 ### TASK-037 · Make "mark cooked" reachable from the recipe card and dashboard
 status: blocked
 blocker:
+  - 2026-12-01 reconciliation: the test regression below was repaired by TASK-040, as already recorded under TASK-041. This feature remains unmerged (candidate 7c4785d); current main lacks the card action. Hold for reconciliation with the later D-090 app-feature freeze and fresh implementation/QA against current architecture. The historical failure is not a current test verdict.
   - auto: build stopped -- TASK-037 build reached REVIEW (1 of 1 tracked task(s)) after 352s, pushed to task-037. -> auto-review: Review passed, but auto-merge BLOCKED: npm test failed on task-037 (exit 1). Main was not changed.
 source: live UX customer-journey audit this session, Tier 1 finding #3 — approved directly by the
   human in conversation (not yet a numbered BQ item)
@@ -4470,7 +4823,11 @@ open items (recorded, deliberately NOT fixed):
      ═══════════════════════════════════════════════════════ -->
 
 ### TASK-065 · Conversational Control Bridge v1 — read/write pantry + ready-food via a new authenticated Cloudflare Worker
-status: review
+status: approved
+historical reconciliation (2026-12-01): approved (held), not a new code review or deployment.
+  TASK-066 depends-on records independent STRICT PASS and main integration at 7a49a3e;
+  TASK-065's review-fix test evidence records 68/68. The candidate-stage paragraphs below and
+  D-082's pending-review wording are preserved history, not instructions to rebuild the bridge.
 owner: codex (built by Claude this cycle — Codex was unavailable; confirmed explicitly by the
   human before implementation started, per the AI Dev OS's documented exception. See CHANGELOG.md
   and D-082's implementation addendum for the full builder-identity note.)
@@ -4681,8 +5038,13 @@ merge gate:
      ═══════════════════════════════════════════════════════ -->
 
 ### TASK-066 · Conversational Bridge Production Enablement
-status: in-progress (checkpoint A provisioning + read-only evidence COMPLETE 2026-09-28, awaiting
-  the final Phase-A evidence review; checkpoint B not started, not approved)
+status: blocked
+blocker (historical evidence review, 2026-12-01): checkpoint A observations are documented but
+  unconditional acceptance is unproven. No independently replayable complete production-field
+  parity evidence or targeted provisioning-config review was found; bootstrap-token revocation,
+  secret-delete capability and update-permission sufficiency remain explicitly unverified.
+  TASK-107 corrects local runbook gaps, not these historical/current cloud facts. New live checks
+  and checkpoint B need explicit owner authorization; no production action is authorized here.
 owner: claude (builder, under the same "Codex unavailable" exception as TASK-065); every production
   gate below needs explicit owner approval — no gate is implied by an earlier one.
 source: direct owner briefs 2026-09-28 ("APPROVE TASK-066 PHASE A", then "OWNER INPUTS READY").
@@ -7151,7 +7513,7 @@ verification: `node --check` on changed files and `npm run test:bridge` before e
   `npm test`, `npm run test:ledger-contract`, `git diff --check`; CHANGELOG/TEST_REPORT.
 
 ### TASK-100 · PROP-041 P2-4 Convert raw to prepared, and cook with deduction, without double counting
-status: codex
+status: approved
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (multi-record atomic write: consume + create)
 source: BQ-034 / PROP-041 P2-4; owner decision D2 (adopted 2026-11-27)
@@ -7196,7 +7558,7 @@ verification: `node --check` on changed files and `npm run test:bridge` before e
   `npm test`, `npm run test:ledger-contract`, `git diff --check`; CHANGELOG/TEST_REPORT.
 
 ### TASK-101 · PROP-041 P2-6 Several routine updates in one request (`apply_changes`)
-status: todo
+status: approved
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (batch writes; bulk removal confirmation)
 source: BQ-034 / PROP-041 P2-6; owner decision 6 (2026-11-26)
@@ -7206,6 +7568,9 @@ files: `src/operations/*.js`; `src/mcp.js`; Worker tests; README.md; CHANGELOG.m
   TASKS.md status.
 objective: A whole grocery haul or a round of kitchen updates goes through as one atomic, undoable
   request, and removing several items needs an explicit confirmation.
+  owner continuation (2026-12-01): TASK-100 accepted and integrated into prop041-p2 at e457bd8.
+    Codex builds and fresh independent Codex sessions review. Continue authorized Phase 2 tasks
+    and integrate reviewed changes into prop041-p2; no main merge or deployment.
 acceptance:
   - [ ] New write tool `apply_changes({ requestId, expectedRevision, operations: [1..10], dryRun?,
         confirmToken? })`; each operation is `{ tool, args }` for one of: add_pantry_item, add_stock,
@@ -7302,7 +7667,7 @@ verification: `node --check`; `npm run test:bridge`; mutation per new guard (eac
   `git diff --check`; restore `feature-evidence/`.
 
 ### TASK-104 · Household scenario suite for chat (test-only)
-status: todo
+status: approved
 owner: Claude builder · independent QA/review · Claude (verdict)
 risk: Medium (tests only; no product code)
 source: owner verification rules 2026-11-29 (D-094)
@@ -7529,7 +7894,7 @@ merge/deployment gate:
   begin after the closeout commit is pushed and main/origin are synchronized.
 
 ### TASK-078 · Reliability Recovery V1 — Phase 1 import and backup repairs
-status: review
+status: done
 owner: codex
 source: Explicit owner assignment, 2026-11-06; audit F5/F6/F7
 depends-on: none
@@ -7619,7 +7984,7 @@ verification addendum:
 
 
 ### TASK-079 · Home Favorites and Air Fryer cooking method
-status: review
+status: done
 owner: codex (explicit owner implementation assignment, 2026-11-06)
 source: Owner request: exactly two small feature improvements
 objective:

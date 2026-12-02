@@ -1,5 +1,272 @@
 # Review
 
+## TASK-110 and integrated R1/R2 — fresh independent Codex PASS, held (2026-12-02)
+
+Immutable runtime `895022ff5bcb77999f6258e7eadea0937399b667`, integrated base `d500510`.
+Coordinator accepts TASK-110 as approved (held) following two fresh independent sessions.
+
+### Standards — PASS
+
+No must-fix. Independently ran full bridge: 696 passed, zero failures/skips; syntax/whitespace
+passed. 1,230 classifier/context comparisons match pre-R2 behavior. Shared initialization, browser
+compatibility, guard-baseline separation and integrated pantry/immutable-fact contracts checked.
+All six Git-blob asset hashes and 22-file Worker manifest independently reproduced exactly.
+Documentation checker still reports112 potential drift items; new shared/Worker identifiers resolve
+but are outside its app-only scan. Not falsely recorded as a checker PASS.
+
+### Spec — PASS
+
+No must-fix. Independently ran complete app976/976, serialized ledger13/13 and ground Node84/84.
+Both original release assertions pass. Complete integrated diff and preserved write/refusal/undo
+assertions inspected; 1,224 additional classifier comparisons match the baseline. Only the smoke
+runtime reference changes in the subsequent test delta. Own generated screenshots restored.
+
+Parent recipe-import Worker9/9 and offline Wrangler4.169 dry-run1853.53KiB/gzip346.27 pass.
+No live config/CPU/backup proof, Guardian claim, production action or release approval is implied.
+Both repairs are accepted for development integration; operational checklist remains NO-GO.
+Axis findings: Standards0; Spec0. Main/deployment, Spark, inventory, Phase3 and UX holds remain.
+
+## TASK-109 — fresh independent Codex review — R1 PASS, held (2026-12-02)
+
+Candidate `54d3d375dcf328b96031b382237df98a840733cb`, fixed point `dfc5592`.
+Both fresh sessions passed R1; coordinator accepts `approved` (held) for development integration.
+This is neither overall release acceptance nor permission to merge main or deploy.
+
+### Standards — PASS
+
+No documented-standard breach or actionable smell in the full app delta. Global architecture,
+common pantry merge helpers, actual-read guard, memory-only baselines, coupled history, own-key
+markers, aggregate mass-delete protection and immutable facts remain intact. Independent syntax,
+whitespace and eleven Node helper assertions passed. No Playwright rerun by this axis.
+
+### Spec — PASS
+
+No R1 must-fix. Independently ran focused suites: **53 passed / one genuine unchanged TASK-110 R2
+failure**. Original R1 passes without changed assertions. Three additional public browser probes
+passed for remote stock/thaw plus independent cache/memory edits in both orderings, and recoverable
+cache/remote conflict through repeated retries. Earlier review classes pass: fresh-cache read race,
+offline delete/restart, conflicting empty/error fallback. Reviewed complete runtime diff, common
+acceptance/cancellation, deletion/restore, history timestamps and actual bridge undo boundary.
+Temporary reviewer file removed; tracked tree clean.
+
+Builder full966/1, focused68 and ledger13 were inspected, not independently rerun in full. Production,
+real-device execution and integrated R1/R2 gates remain unverified. Original R2 stays active for
+TASK-110; all operational, Spark, main/deployment and Phase 3/UX holds remain. Axis findings:
+Standards 0; Spec 0. Earlier rejected candidates remain recorded below as history.
+
+## TASK-109 — fresh independent Codex re-review — shared fallback rework (2026-12-02)
+
+Candidate `1e84913cbe95974c763f69625f10bbb7ca5736ff`, base `dfc5592`.
+
+### Standards — PASS
+
+No documented breach or actionable smell. Independent syntax/whitespace and six pure helper
+scenarios passed; no Playwright rerun by this axis. Memory-only baselines, existing global style,
+read guard, coupled history, undo and immutable facts remain within the bounded exception.
+
+### Spec — FAIL
+
+**P1, shared empty/error fallback:** start with cached quantity 1; while `getDoc` awaits, cache
+changes to 2 and memory to 3. `saveData()` correctly refuses the conflict. However,
+`loadUserData()` subsequently calls `loadFromLocalStorage()` for empty/error outcomes and erases
+memory 3. Empty-document outcome ends memory/cache/cloud 2/2/2, one cloud write; read-error outcome
+ends 2/2/1, no cloud write. Protection only inside the existing-document branch is insufficient.
+Preserve/reconcile pending pantry across the common acceptance/fallback boundary for every outcome,
+without converting a refusal into later data loss. This violates TASK-109 and D-095.
+
+Spec independently reran focused 41 passed / one unchanged TASK-110 R2 failure. Original R1 and
+both earlier review regression classes pass. Additional repros used synthetic public browser seams;
+temporary reviewer file removed. Full 954/1 and ledger13 remain builder evidence. No production,
+cloud data, main, deployment or billing changes. Axis findings: Standards 0; Spec 1 (pending-edit
+loss). R1 is not accepted; return TASK-109 to `codex` for authorized rework and fresh review.
+
+## TASK-109 — fresh independent Codex review — rework required (2026-12-02)
+
+Candidate `100ab2d7967e054f3b5d21cf94ec77db1e1cf8f4`, fixed point `dfc5592`.
+Coordinator relays two fresh sessions; no production or release approval.
+
+### Standards — PASS
+
+No documented standards breach or actionable smell found. Existing global architecture, detached
+transaction retries, cloudReady guard, pantry-only policy, immutable fact merge, deletion namespaces
+and mass-delete guard remain. Independent syntax and whitespace pass; runtime counts were inspected,
+not rerun by this reviewer. Incoming realtime local caching is not a new user-write bypass.
+
+### Spec — FAIL
+
+Two must-fixes independently reproduced with real browser save/load seams and synthetic SDK mocks:
+
+- **P1:** cache quantity 2 with a newer timestamp arrives while `getDoc` awaits, but sign-in merges
+  only in-memory quantity 1 and skips pantry in the fresh-cache union. A later unrelated `saveData()`
+  succeeds and overwrites cache/cloud to 1. Reconcile latest cache through the same conflict policy
+  before accepting sign-in; preserve or visibly refuse ambiguous edits.
+- **P2:** after a confirmed cloud read and ID snapshot, an offline row deletion followed by
+  `saveData()` records no tombstone; sign-in silently resurrects the remote row. Capture/persist
+  intentional offline deletion before reconciliation, preserving `MASS_DELETE_GUARD`.
+
+Independent focused suite: 35 passed / 1 genuine unchanged TASK-110 R2 failure. Original R1 and
+28 new tests pass, but these additional failures mean R1 is not accepted. Rework remains within
+the approved bounded exception, followed by fresh review and integrated gates. No tracked reviewer
+edits, cloud calls or production changes. Real-device/live verification remains unclaimed.
+
+Axis findings: Standards 0; Spec 2 (worst: silent cached-edit loss). TASK-109 returns to `codex`.
+
+## TASK-108 — fresh independent Codex Standards / STRICT Spec — preparation PASS; release NO-GO (2026-12-02)
+
+Candidate `ff1c03306847b9fdad1371b01af9248efb2ed174`, base `d500510`.
+Two fresh independent sessions returned PASS for preparation artifacts, no preparation must-fixes;
+coordinator relays reports. Neither verdict approves runtime integration, release or status done.
+
+Spec independently ran the focused release suite: 6 passed / 2 failed. Confirmed the stale-save
+fixture reads its mock cloud before enabling readiness and exercises the actual transaction path;
+local-first pantry collision handling replaces newer quantity/thaw history while preserving the
+immutable fact. Confirmed stricter bridge ground-meat expiry disagrees with the app. Prior-main
+and P1 carried-clock rollback hazards are demonstrated, not inferred from field preservation.
+Combined-after-repairs recommendation, historical/current TASK-066 distinction, Spark/no paid
+fallback, single checklist, staged activation, rollback/containment, owner action boundaries and
+separate UX review match scope. Public primary Worker limit/retention guidance checked.
+
+Standards independently ran the same suite: 6 passed / 2 genuine failures, no port conflict.
+No runtime/config/dependency change or weakened assertions. The GET-only tool has an explicit
+authorization gate, immutable SHA/Git-blob comparison, no credentials/body and manual redirects.
+Syntax and whitespace pass. Full 919/2, bridge 612/612, ledger 13/13 and offline dry-run are builder
+evidence, not independently repeated. Named Guardian checks were not run / NOT PASSED.
+
+TASK-108 remains blocked for bounded D-090 repair authorization, repaired independent review and
+green gates, then current operational prerequisites and explicit release approval. No domain
+repair, live inventory call, main merge, upload/deploy, IAM/secret/billing change or release smoke
+was performed. Only review/status evidence follows this reviewed preparation candidate.
+
+## TASK-106 development status mirror, 2026-12-01
+
+Prototype branch `ux-consolidation-prototype` integrated approved head `c19a6ef`, reviewed source
+`dd3893f`. Fresh independent Codex Standards and Spec both PASS; full reports and artifacts remain
+on that prototype branch. Serialized matrix 304 PASS; coordinator local app 905 and ledger 13 pass.
+Spec independently exercised 30 destination, 54 staple and 44 transfer scenarios. Original matrix
+process exit code was unrecoverable after builder usage failure; the complete saved report and
+that limitation are retained. No production/Guardian acceptance claimed. This is a status mirror,
+not a new review, and does not copy prototype runtime or unreleased backend code across branches.
+
+## TASK-107 — fresh independent Codex Standards and Spec — PASS (held), 2026-12-01
+
+Candidate `38f201b6e16b08deaa1200249515cfb29f729bda`, base `9fbfb92`.
+Two fresh independent sessions returned PASS with no must-fixes; coordinator relays verdicts.
+Spec verified local token caching and official Google/Cloudflare guidance, bounded version rollback,
+qualified historical TASK-065 approval and TASK-066's preserved missing evidence/production gates.
+Standards verified six Markdown-only files, source identity, stable anchors, retained journals,
+citations and trailer. Minor wording ambiguity clarified: task-branch push is authorized, main push
+is not. This clarification and review/status records are the only post-review changes.
+
+Independent source identity and whitespace checks pass; Standards also checked all 117 decision
+pointers and 99 unchanged documentation warnings. Runtime gates 612 bridge / 913 app / 13 ledger
+are inherited from the identical reviewed base, not new runs. No code/configuration, cloud command,
+credential access, production call or state change. Named Guardian checks not run / NOT PASSED.
+TASK-107 approved (held) for development documentation integration only. TASK-066 remains blocked;
+this review does not authorize new live verification, checkpoint B, main merge or deployment.
+
+## TASK-066 checkpoint A — independent Codex historical evidence review, 2026-12-01 — QUALIFIED / UNPROVEN
+
+Fresh read-only Codex session inspected tracked evidence at Phase 2 base `9fbfb92`, historical
+`45ef1d5` and correction `ada6e3e`; coordinator relays findings. No credentials or live services
+accessed, no cloud operation, no fresh production verification. Stored builder attestations record
+dedicated IAM/Worker provisioning, negative auth before reads, 97 inventory / 1 ready-food rows at
+revision 29473, stable version/updateTime and later hashes, zero writes and a limited log check.
+
+Unconditional acceptance is unproven: full returned-field production parity and a targeted
+provisioning-config review artifact were not found. Bootstrap-token revocation, secret deletion
+capability and update-permission sufficiency remain unverified. Historical runbook lacked explicit
+rollback and incorrectly claimed key deletion immediately cuts off Firestore; TASK-107 repairs the
+local documentation but cannot retroactively fill historical evidence gaps. Later releases do not
+prove those original gates. TASK-066 remains blocked for owner-authorized evidence/gates; B is not
+authorized by this review. Named Guardian checks and new production checks were not run.
+
+TASK-065: historical approved (held) is justified by TASK-066's recorded STRICT PASS/integration
+at `7a49a3e` and TASK-065's recorded 68/68 review-fix tests. This is bookkeeping, not a new review,
+release or instruction to rebuild the candidate described by preserved old paragraphs.
+
+## TASK-104 — fresh independent Codex Standards and STRICT Spec — PASS (held), 2026-12-01
+
+Candidate `ba5b5d231b3c455b5e87814ba0b74d02a882459a`, base `3e7f827`.
+Coordinator relays two fresh independent Codex sessions; neither inherited builder context.
+Standards PASS: no hard-rule violations or actionable code-health findings. Real router/mock
+Firestore, independent shared safety oracle, explicit time and domain expectations, immutable
+readbacks/ledger, awaited async calls and test-scoped clocks verified. Independent household 4/4.
+Spec PASS: every required household story covered; no missing acceptance checks, hidden TODOs,
+product edits or established product bugs. Independently household 4/4 and existing safety/ready
+parity and contract 22/22. Whitespace passed on both axes; task/coauthor commit metadata present.
+
+Full builder gates: bridge 612/612, local app 913/913, ledger 13/13; no failures/skips/todos in
+bridge. Applicable self-review/AI QA recorded in TEST_REPORT.md. Named Guardian advisors NOT
+PASSED (not run); live connector, production and device behavior untested. Approved (held) for
+authorized Phase 2 development integration, not main or deployment. Phase 2 task execution complete.
+
+## TASK-101 — independent Codex Standards and STRICT Spec review — PASS (held), 2026-12-01
+
+Base `e457bd8`; both fresh independent sessions reviewed `147130ddb501918196418b3300879e03ffec89ae`.
+Unpublished commit amended to `031a2e7b1ffe9c9ce66f333da06372716470ecc9` solely to add the QA-required
+Co-Authored-By trailer; `git diff 147130d 031a2e7 --exit-code` is clean (identical reviewed tree).
+Coordinator relays the independent verdicts; no source changes followed review.
+Qualification: earlier planning-only commit `2265785` still lacks that trailer. It is now published;
+history was not rewritten. This remains a procedural deviation, not a code or test-gate failure.
+
+Standards: PASS, no hard-rule violations or actionable smells. Domain operations remain canonical;
+batch folding and undo safety stay in operations/applyChanges.js; wrapper validation, arguments,
+write masks and error fallbacks preserved. Tests extended without weakening architecture guards.
+Independent batch/request-id tests 41/41; syntax and whitespace pass. Trailer finding resolved above.
+
+Spec: PASS, no must-fix correctness issues. Strict operation schemas, ordered planning, atomic
+request/undo snapshots, revision-bound confirmation including conversion removals, preview isolation
+and current revision, races/replay, and conservative thaw-history undo checked. Independently 73/73
+batch/request-id/undo cases pass, including 120 seeded differential batches.
+
+Builder full gates: bridge 608/608, local app 913/913, ledger 13/13. Decision pointers 117 pass;
+docs checker 99 warnings identical to baseline. Self-review/AI QA evidence in TEST_REPORT.md.
+Named Guardian advisors NOT PASSED (not run); production, real devices and live connector unverified.
+Status approved (held), not done. Owner authorizes development integration and continued Phase 2;
+main merge, deployment and production data access remain unauthorized.
+
+## TASK-100 — fresh independent Codex re-review, 2026-12-01 — PASS (held)
+
+Reviewed candidate `11085f613f78cca254f4616f3500cf86083e2c89`, base `7805e11`.
+A fresh Codex session independently inspected the complete task diff and prior must-fixes;
+the coordinator relays this verdict. No remaining must-fix findings. Earliest input hard use-by
+survives both conversion storages and later freezing; best-before stays advisory. The ready-food
+tool now advertises destructive worst-case consumption. Canonical guarded writes, revision/replay
+checks and whole-operation undo are preserved. The small tool-description finding was corrected.
+
+Independent verification: conversion suite 22/22 and whitespace check pass. Coordinator/builder
+verification: full bridge 593/593, local app 913/913, ledger 13/13. Approved TASK-102/105 fixture
+repairs are included on this task branch; historical failures are preserved in TEST_REPORT.md.
+Standards axis: no must-fixes. Spec axis: both original must-fixes resolved. No new source change
+after the reviewed candidate; subsequent changes are review, status and evidence records only.
+
+Named Guardian advisors did not run (NOT PASSED); real devices and production unverified.
+Status: approved, held for owner integration/release gates; never done. No main merge or push,
+deployment or production data access. TASK-101 still requires integration of this reviewed task
+into its specified dependency branch before implementation.
+
+## TASK-100 — independent Codex review, 2026-12-01 — REWORK
+
+Owner authorizes provider-independent reviewers in fresh sessions. Candidate
+`f9677deaae0d316fac346a4d6d5220f2de1dc273`, base `7805e11`.
+Two fresh Codex sessions inspected Standards and Spec separately; builder context was not inherited.
+This entry relays their reports rather than claiming the coordinator independently authored them.
+
+Standards: no must-fix violations found. Canonical consume/add operations and atomic request writes
+are reused. Independently rerun conversion tests: 19 passed. Full app evidence remained 911 passed,
+2 failed; it was not accepted as a green gate.
+
+Spec: two must-fixes. `convertStock()` drops consumed printed use-by dates, replacing a hard expiry
+with a quality estimate (and no cap for freezer output). Chicken and spinach reproductions become
+usable after the original use-by has passed. Carry the earliest hard deadline, test future days,
+both output storages, multiple inputs and undo. Also `record_ready_food` now optionally consumes
+or removes pantry stock, so its MCP annotation must describe destructive worst-case behavior.
+The independent Spec reviewer reran 19 conversion cases and 590 bridge cases, all passing;
+the missing printed-deadline coverage explains why those passing suites did not detect the defect.
+
+Disposition: REWORK. No approval or deployment. Named Guardian Gauntlet advisors did not run;
+do not claim that gate passed. This review cannot authorize done or production release.
+
 > **Claude writes; Codex reads.** One entry per review cycle.
 > After writing: set the task status in TASKS.md to `approved` or back to `codex`.
 
@@ -4703,3 +4970,42 @@ Air Fryer tagging, and older clients cannot recognize that slug until refreshed.
 Chromium viewports do not establish real iOS/Android, production sync or live MCP behavior. No
 broader UI redesign or existing security/recovery limitation is resolved by this task. No task
 status was changed by this reviewer.
+
+
+## TASK-108 operational preparation · 2026-12-02 · independent Codex PASS
+Fresh independent Codex session /root/release_ops_review reviewed the consolidated operational checkpoint against sanitized private manifests/reports, with no cloud actions, credentials or private inventory values accessed. Initial wording/containment findings were addressed; re-review PASS with no remaining must-fixes in scope. This accepts preparation documentation only. Existing development remains accepted; production remains NO-GO pending actual candidate edge capacity and recorded operational/owner gates. Main merge, upload/deployment, REST retirement and production inventory mutation remain held.
+
+
+## TASK-108 synthetic edge preflight isolation · 2026-12-02
+Fresh independent Codex session /root/capacity_isolation_review: PASS for isolation preparation. Fixed synthetic scenarios, no production bindings, denied fallback fetch and zero mock writes confirmed; global fetch override limited to temporary Worker isolate. Reviewer requested explicit distinction between harness costs and production costs, manifest pin, account/name check and local workerd smoke. Qualifications are documented; manifests captured, name checked absent, local workerd smoke passed. This is no cloud execution or production release approval.
+
+
+## TASK-108 edge results and focused diagnostic · 2026-12-02
+Fresh independent Codex /root/edge_results_review PASS for bounded execution/cleanup; qualified adaptive79 versus client81 and absent tail telemetry. Requested stale checklist updates and local overhead attribution; completed without runtime changes. Fresh /root/core_capacity_review PASS for prepared core-only diagnostic, no must-fixes; <=40request bound, artifact/import pin, absent target check and new approval required. Full production/OAuth capacity remains unproven; no performance repair authorized.
+
+
+## TASK-108 focused capacity root cause · 2026-12-02
+Fresh independent Codex /root/capacity_root_cause confirms safety processing capacity contribution and repeated evaluation through pantrySafety/sharedsignal/availability/fridge/registration paths. Recommends one shared per-lot evaluation preserving distinct registration guard and public wrappers; avoid global verdict cache. Complete-result equivalence and fresh full suites/review/manifest plus representative end-to-end edge capacity required before release. Cleanup evidence PASS. Reviewer made no code/cloud changes. Proposal only; no accepted runtime optimization implemented.
+
+
+## TASK-111 · separate independent Codex reviews · source accepted, release NO-GO
+Safety /root/review111_safety PASS:229targeted, independent complete accepted-baseline oracle reproduction, throwing-getter7 and timestamp timezone parity; no lot-cache/safety/guard change.
+Static MCP /root/review111_mcp PASS:116targeted, independent15tool/420validation/30alternate-schema reproduction; fresh per-request server/callback/env/deps/auth scopes preserved.
+Calendar /root/review111_calendar PASS:13targeted and3031 complete outputs/errors across423zones/boundaries/invalid pairs; only validated formatter instances cached.
+Streaming /root/review111_streaming PASS after fixing actual await-completion regression:130targeted, deferred commits, valid legacy mixed/all-tool batches, metadata, size/auth/replay/undo and request isolation. No existing failing assertion weakened.
+Fixture isolation /root/review_e2e_isolation and /root/review_diverse_fixture PASS; synthetic-only gates/transports/bounds checked. Root captures final source/bundle hashes and cleanup; real remote I/O remains qualified.
+Architecture /root/capacity_architecture_audit NO-GO: final35-request steady diagnostic reproduces Error1102 within accepted uncapped1000lot model after structural optimizations. Stop incremental tuning. Recommended Free SQLite Durable Object route requires an architecture decision and bounded Free proof; alternative is pagination/continuation planning with one guarded atomic commit. No paid fallback or production change approved.
+
+Final independent consolidated evidence review /root/review_release_blocker PASS:35-request failure and metrics reproduced,22runtimehashes match, exact251423-byte synthetic size independently rebuilt, all5testnames absent and production metadata equality verified. Wording corrected to distinguish authorized temporary deployments and to avoid claiming ordinary household inventory/KV contents were unchanged. Final verdict currentarchitecture NO-GO, not mathematical impossibility or a present-household failure claim.
+
+Source checkpoint9de34e3 and immutable22-file manifest recorded; final metadata/test-reference follow-up changes no runtime files and pinned readiness8/8 passes. This is a held engineering checkpoint with demonstrated capacity blocker, not release acceptance.
+
+## TASK-112 · independent disposable proof review · 2026-12-02
+Fresh /root/review_do_proof preflight PASS after pinning support dependencies and bounding telemetry/API calls. Fresh /root/review_do_results independently confirmed manifest integrity, functional53/94 passes, SQLite namespace and cleanup/production metadata equality.
+Capacity acceptance remains incomplete: DO CPU datasets empty; front Worker CPU is not DO CPU evidence. No architecture integration or production GO inferred. Sequential synthetic proof excludes real backend latency, concurrency/restart and maximum1000-lot writes. See planning/PROP-041-DO-PROOF.md.
+
+## TASK-113 · final independent review · 2026-12-02
+/root/mcp_final_review source/configPASS,6delegation+128security/safety/ledger/undo/ChronaSense tests. /root/mcp_integrated_diag_review isolationpreflightPASS. /root/mcp_final_capacity_verdict finalMCPNO-GO: valid100-call batch requires>=100externalFirestorefetches perDOinvocation beyondFree50; DOCPU/memorynotproven. Manifest and cleanup/productionmetadataverified. HoldMCPseparately;appreleaseindependent.
+
+## TASK-114 final selective artifact review · 2026-12-02
+Fresh /root/app_artifact_final_verdict GO for ae2dd402639d9c5e705b18bd769a36d3e9665dbd:89/89 independent checksPASS(26daily/mandatorydate+1actualSWupdate/offline/rollback+62concurrency/history/ledger/R1R2/parity). Worker treeunchanged0aaa270; runtimeequalsreviewed8b32fd8; frozenfixturesunchanged, test-onlybridgeimports preserveassertions. Fullapp-onlynpmtest992/992PASS. Rollbacktag a2f4f8aa pins9exactSW-testedassets withstrictsafetyfloor. Productionapproval/writerpause/refreshbackup remainownerreleasegate.

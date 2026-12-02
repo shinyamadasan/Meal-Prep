@@ -392,6 +392,15 @@ DECISIONS D-074.
   staple?,            // boolean — staple cycles: none → staple → running low; staples not deducted on cook
   stockLevel?,        // 'full' | 'ok' | 'low' | 'empty' — for staples
   suggestDismissed?,  // boolean — user dismissed the auto-grocery suggestion; skip re-add until restocked
+  storageHistory (D-094, written by the chat bridge; the app keeps them through every save):
+  fridgeDaysUsed?,    // integer — fridge days used before the current freezer or fridge stint; never lowered
+  fridgeSince?,       // 'YYYY-MM-DD' — the day the current fridge stint began (a thaw)
+  frozenOn?,          // 'YYYY-MM-DD' — the day the lot was last frozen
+  thawMethod?,        // 'fridge' | 'cold-water' | 'microwave' — a quick thaw is usable on the thaw day only
+  historyAt?,         // ISO — equals updatedAt when chat wrote the history last; otherwise the app changed
+                      //   the lot since and chat asks before its next freeze or thaw
+  historyPurchaseDate?, // 'YYYY-MM-DD' — the purchaseDate the history counts from; an earlier
+                      //   purchaseDate counts the gap as fridge days until chat asks. Never moves later.
   keptOn?,            // 'YYYY-MM-DD' — set by Keep or Still good. Suppresses Expired and Check
                       //   attention for that calendar day. Date fields stay as entered. (D-088)
   updatedAt?,         // ISO — set by stampUpdated(); tombstone last-write-wins
@@ -436,6 +445,26 @@ otherwise it becomes `null` (unknown) rather than an invented number.
 ## Firestore layout
 - `users/{uid}` — main user-data doc (no inline photos). Carries the `version` concurrency field.
 - `users/{uid}/photos/{recipeId}` — one doc per recipe photo (data URL).
+- `users/{uid}/mcpRequests/{requestId}` — one record per applied chat (MCP) write, written only by
+  the conversational bridge Worker (TASK-093, PROP-041 P1-3), never by the app. Created in the SAME
+  `documents:commit` as the guarded `users/{uid}` update (create-only, `exists:false`), so it
+  exists exactly when the write applied. Fields: `tool`, `argsHash` (SHA-256 of the canonical args
+  without `requestId`/`expectedRevision`), `actor` (OAuth subject), `createdAt` and `expireAt`
+  (timestamps, +30 days for logical undo expiry; this Spark release enables no TTL cleanup and
+  retains request IDs/results for replay protection),
+  `revisionBefore`, `revisionAfter`, `result` (the tool result, returned again with
+  `replayed: true` on a retry), and `before` = `{ pantry: [...], cookedMeals: [...], deletions:
+  { pantry?: { id: priorValue|null }, cookedMeals?: {...} } }` — full copies of the records the
+  write changed or removed and the prior value of each tombstone entry it touched, and `added` =
+  `{ pantry?, cookedMeals?, mealConsumptions?: [...] }` — full copies of records the write added
+  (TASK-095 undo input), and `after` (TASK-095) = same shape as `before` — full copies of the
+  records the write changed or added and the value it left in each touched tombstone entry
+  (null = none), which undo compares with the live document. An `undo_request` record also has
+  `undoes` (the requestId it undid); an undone record gains `undoneBy` (the undo's id), set in the
+  undo's own commit under the record's `updateTime` precondition. A no-op change (already out /
+  already full) stores a record with empty `before`/`added`/`after` and does not touch
+  `users/{uid}`. A subcollection because the app saves `users/{uid}` with a full overwrite. Not read,
+  synced or restored by the app; not part of `version`.
 - `sharedRecipes` — public community feed (orphaned feature).
 - `familyInvitations` — invitation records, `status: pending | accepted` (accept flow incomplete).
 
@@ -451,11 +480,11 @@ otherwise it becomes `null` (unknown) rather than an invented number.
 | `mealPrepFoodAlerts` | `{ enabled, announced }` — food-expiry notification opt-in plus the per-record dedup ledger (`"<kind>:<id>" -> "expired" | "use-soon"`). **Device-local by design and never synced** — see D-058 |
 | `mealPrepWeekTemplate` | saved weekly-plan template (device-local) |
 
-## Hardcoded databases (in app.js)
+## Hardcoded databases (in app.js; `INGREDIENT_DB` in shared/foodSafety.js)
 | Object | ~Size | Entry shape / purpose |
 |---|---|---|
 | `sampleRecipes` | ~26 | Built-in Filipino recipes with `nutritionPerServing` (ids 1–26); seeded on first load |
-| `INGREDIENT_DB` | ~175 | `{ name, unit, category, price, store, aliases, fridgeDays, freezerDays, trackExpiry, priceValue, minStockQty }` — autocomplete, pricing, storage inference |
+| `INGREDIENT_DB` | ~175 | `{ name, unit, category, price, store, aliases, fridgeDays, freezerDays, trackExpiry, priceValue, minStockQty }` — autocomplete, pricing, storage inference. Defined in `shared/foodSafety.js` (`MealPrepFoodSafety.INGREDIENT_DB`, shared with the Worker); `app.js` binds the same array (TASK-091) |
 | `LOCAL_NUTRITION_DB` | ~120 | `{ name, calories, protein, carbs, fat, fiber, sodium }` per 100g — offline nutrition |
 | `PANTRY_KNOWLEDGE` | 22 | Storage guidance prose (location, lasts, store, spoilage, freshness) |
 | `defaultCookingHacks` | 14 | Seeded hacks (ids 1-14) |

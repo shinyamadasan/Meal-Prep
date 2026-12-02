@@ -38,6 +38,7 @@ async function seed(page, pantry, recipe = mealRecipe, sides = []) {
 }
 
 async function openDetails(page) {
+  await page.locator('#home-favorites').evaluate(el => { el.parentElement.open = true; });
   await page.getByRole('button', { name: `View ${mealRecipe.name} recipe details` }).click();
   return page.getByRole('dialog', { name: 'Recipe Details' });
 }
