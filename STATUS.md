@@ -5,6 +5,17 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-02 — TASK-109 independent Spec review requires rework
+
+Candidate100ab2d: Standards PASS; Spec FAIL despite 35 focused passes / one unchanged R2 failure.
+Two independently reproduced gaps: fresh localStorage pantry edit during awaited sign-in is lost
+on the next save; intentional offline deletion resurrects without a tombstone. REVIEW.md records
+both; builder resumes TASK-109 with red/green regressions, full app/ledger rerun and fresh review.
+TASK-110 follows accepted R1. No owner action needed for this authorized rework. All production,
+main, billing, feature, Phase 3 and UX implementation holds remain.
+
+---
+
 ## 2026-12-02 — Bounded release repairs authorized; TASK-109 in progress
 
 Owner approved D-090 exception for R1 concurrent pantry saves and R2 shared ground-meat safety

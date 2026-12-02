@@ -1,5 +1,36 @@
 # Review
 
+## TASK-109 — fresh independent Codex review — rework required (2026-12-02)
+
+Candidate `100ab2d7967e054f3b5d21cf94ec77db1e1cf8f4`, fixed point `dfc5592`.
+Coordinator relays two fresh sessions; no production or release approval.
+
+### Standards — PASS
+
+No documented standards breach or actionable smell found. Existing global architecture, detached
+transaction retries, cloudReady guard, pantry-only policy, immutable fact merge, deletion namespaces
+and mass-delete guard remain. Independent syntax and whitespace pass; runtime counts were inspected,
+not rerun by this reviewer. Incoming realtime local caching is not a new user-write bypass.
+
+### Spec — FAIL
+
+Two must-fixes independently reproduced with real browser save/load seams and synthetic SDK mocks:
+
+- **P1:** cache quantity 2 with a newer timestamp arrives while `getDoc` awaits, but sign-in merges
+  only in-memory quantity 1 and skips pantry in the fresh-cache union. A later unrelated `saveData()`
+  succeeds and overwrites cache/cloud to 1. Reconcile latest cache through the same conflict policy
+  before accepting sign-in; preserve or visibly refuse ambiguous edits.
+- **P2:** after a confirmed cloud read and ID snapshot, an offline row deletion followed by
+  `saveData()` records no tombstone; sign-in silently resurrects the remote row. Capture/persist
+  intentional offline deletion before reconciliation, preserving `MASS_DELETE_GUARD`.
+
+Independent focused suite: 35 passed / 1 genuine unchanged TASK-110 R2 failure. Original R1 and
+28 new tests pass, but these additional failures mean R1 is not accepted. Rework remains within
+the approved bounded exception, followed by fresh review and integrated gates. No tracked reviewer
+edits, cloud calls or production changes. Real-device/live verification remains unclaimed.
+
+Axis findings: Standards 0; Spec 2 (worst: silent cached-edit loss). TASK-109 returns to `codex`.
+
 ## TASK-108 — fresh independent Codex Standards / STRICT Spec — preparation PASS; release NO-GO (2026-12-02)
 
 Candidate `ff1c03306847b9fdad1371b01af9248efb2ed174`, base `d500510`.
