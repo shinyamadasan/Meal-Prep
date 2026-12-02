@@ -1,5 +1,33 @@
 # Review
 
+## TASK-109 — fresh independent Codex review — R1 PASS, held (2026-12-02)
+
+Candidate `54d3d375dcf328b96031b382237df98a840733cb`, fixed point `dfc5592`.
+Both fresh sessions passed R1; coordinator accepts `approved` (held) for development integration.
+This is neither overall release acceptance nor permission to merge main or deploy.
+
+### Standards — PASS
+
+No documented-standard breach or actionable smell in the full app delta. Global architecture,
+common pantry merge helpers, actual-read guard, memory-only baselines, coupled history, own-key
+markers, aggregate mass-delete protection and immutable facts remain intact. Independent syntax,
+whitespace and eleven Node helper assertions passed. No Playwright rerun by this axis.
+
+### Spec — PASS
+
+No R1 must-fix. Independently ran focused suites: **53 passed / one genuine unchanged TASK-110 R2
+failure**. Original R1 passes without changed assertions. Three additional public browser probes
+passed for remote stock/thaw plus independent cache/memory edits in both orderings, and recoverable
+cache/remote conflict through repeated retries. Earlier review classes pass: fresh-cache read race,
+offline delete/restart, conflicting empty/error fallback. Reviewed complete runtime diff, common
+acceptance/cancellation, deletion/restore, history timestamps and actual bridge undo boundary.
+Temporary reviewer file removed; tracked tree clean.
+
+Builder full966/1, focused68 and ledger13 were inspected, not independently rerun in full. Production,
+real-device execution and integrated R1/R2 gates remain unverified. Original R2 stays active for
+TASK-110; all operational, Spark, main/deployment and Phase 3/UX holds remain. Axis findings:
+Standards 0; Spec 0. Earlier rejected candidates remain recorded below as history.
+
 ## TASK-109 — fresh independent Codex re-review — shared fallback rework (2026-12-02)
 
 Candidate `1e84913cbe95974c763f69625f10bbb7ca5736ff`, base `dfc5592`.

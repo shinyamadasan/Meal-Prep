@@ -78,9 +78,10 @@ verification:
 ### TASK-108 · PROP-041 combined release readiness (preparation only)
 status: blocked
 blocker:
-  - 2026-12-02: release-readiness tests reproduce stale app save overwriting newer chat quantity/thaw
-    history and app/bridge ground-meat safety disagreement. Full local gate: 919 passed, 2 failed;
-    neither failure is skipped or weakened. A prior-main/P1 reader also misinterprets new carried
+  - 2026-12-02: original preparation reproduced stale app saves and ground-meat safety disagreement
+    (919 passed / 2 failed). TASK-109 R1 repair at 54d3d37 now independently passed both axes;
+    latest full gate 966 passed / one unchanged R2 failure. TASK-110 repairs that remaining gate.
+    Neither original assertion is skipped or weakened. A prior-main/P1 reader also misinterprets new carried
     clocks, so blanket post-write app rollback is unsafe. Owner approved the bounded D-090 exception
     on 2026-12-02; TASK-109/110 now execute the two repairs with fresh independent review. Preparation, checklist and smoke/rollback
     artifacts are complete; production release is NO-GO. Cloudflare login/current config and free-
@@ -121,7 +122,7 @@ verification:
     preparation branch only, status review/approved (held), never done or release approval.
 
 ### TASK-109 · Bounded D-090 repair R1 — concurrent pantry saves
-status: review
+status: approved
 owner: Codex builder; fresh independent Codex review
 source: Explicit owner exception 2026-12-02 for release blocker R1
 branch: task-109-concurrent-pantry-sync from task-108 ee93d1e

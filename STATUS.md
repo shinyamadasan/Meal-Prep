@@ -5,6 +5,17 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-02 — TASK-109 R1 accepted after fresh independent PASS; R2 next
+
+Candidate54d3d37 passes fresh Codex Standards and STRICT Spec. Spec independently53pass/1unchangedR2
+plus three additional public browser probes; Standards eleven Node assertions/syntax/whitespace.
+Builder full966/1, focused68, ledger13. Earlier failed reviews and red/green evidence preserved.
+TASK-109 approved (held), accepted for combined development repair track only. TASK-110 next;
+fresh builder read-only preparation complete. No original assertion weakened or production action.
+All release, main, deployment, billing, Phase 3 and UX implementation holds remain.
+
+---
+
 ## 2026-12-02 — TASK-109 re-review requires common fallback repair
 
 Candidate1e84913: Standards PASS; Spec FAIL for retained late memory overwritten by empty/error
