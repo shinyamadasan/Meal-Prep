@@ -120,6 +120,62 @@ verification:
   - Record evidence with stable anchors and primary sources; fresh independent review; commit/push
     preparation branch only, status review/approved (held), never done or release approval.
 
+### TASK-109 · Bounded D-090 repair R1 — concurrent pantry saves
+status: codex
+owner: Codex builder; fresh independent Codex review
+source: Explicit owner exception 2026-12-02 for release blocker R1
+branch: task-109-concurrent-pantry-sync from task-108 ee93d1e
+objective:
+  Prevent an app save from silently replacing newer chat stock/thaw state while retaining legitimate
+  concurrent/offline app edits, deletions/restores, unrelated fields and immutable consumption facts.
+files: app.js; tests/concurrent-pantry-save.spec.js; tests/release-readiness.spec.js (R1 supporting coverage only);
+  docs/ARCHITECTURE.md, docs/DECISIONS.md (bounded sync repair notes); TASKS.md (this task), CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [ ] Original real-transaction R1 gate passes unchanged; actual cloud read precedes cloudReady.
+  - [ ] Stale copies cannot undo newer stock/history; genuine local edits/additions survive. Opposite
+        read/write order, transaction retry, timestamps/ties/legacy rows, multiple rows, undo records,
+        tombstones and append-only ledger remain correct or fail closed without silent data loss.
+  - [ ] No global local-wins shortcut or broad unrelated-field rewrite; use the existing sync/record
+        contracts, and explicitly surface/refuse genuinely unresolvable conflicts where needed.
+  - [ ] Focused red/green regressions, related merge/persistence/ledger coverage, self-review and AI QA
+        verified; full relevant suites rerun on final integrated repair candidate; fresh review passes.
+constraints:
+  - Exception is only R1 and necessary support. No production/cloud calls, paid service, main merge,
+    deploy, unrelated feature/UX/Phase 3 work, schema/ledger contract change or weakened release assertions.
+  - Retain read-before-write guard, saveData persistence, deletion namespaces, MASS_DELETE_GUARD and
+    immutable facts. Record any explicit conflict policy; do not quietly discard legitimate edits.
+verification:
+  - Existing release R1 red then green; new public save/load/transaction seam cases before each fix;
+    focused suites and npm test/bridge/ledger plus dry-run on integrated R1/R2 candidate.
+  - Syntax/whitespace, SELF_REVIEW/AI QA; commit/push task branch, fresh independent review, approved
+    (held) only. Integration is development/release candidate only; main/deployment remain prohibited.
+
+### TASK-110 · Bounded D-090 repair R2 — shared ground-meat safety
+status: todo
+owner: Codex builder; fresh independent Codex review
+source: Explicit owner exception 2026-12-02 for release blocker R2
+depends-on: TASK-109 reviewed/integrated into combined repair candidate
+objective:
+  Remove app/bridge ground-meat verdict drift by sharing the governing existing safety rule,
+  preserving strict limits, food-type conflicts and storage/thaw history rather than name patches.
+files: shared/foodSafety.js; workers/conversational-bridge/src/operations/nameSafety.js;
+  workers/conversational-bridge/test/*safety*.node.js and ground-safety regression tests;
+  tests/ground-meat-safety.spec.js; tests/fixtures/food-safety-parity* (necessary boundary cases);
+  docs/ARCHITECTURE.md, docs/DECISIONS.md; TASKS.md (this task), CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [ ] Original R2 gate passes unchanged; app and bridge agree for existing ground-meat names/types,
+        aliases/case, storage/date boundaries and history, without a new ingredient-word list.
+  - [ ] Existing whole-cut, poultry, seafood, cooked/condiment/exclusion and unknown/conflicting-type
+        safeguards do not become looser. Undo/duplicate protection/ChronaSense shapes unchanged.
+  - [ ] Underlying rule is shared, with independent literal safety expectations and class-level
+        regression/parity coverage; red/green, self-review/AI QA and fresh review pass.
+constraints:
+  - Only R2 and required support; no inventory migration, production calls, billing, main/deploy,
+    Phase 3 or UX change. Do not expand word lists or relax expiry/unknown-history safeguards.
+verification:
+  - R2 red/green and shared/app/bridge matrix; final integrated complete npm/bridge/worker/ledger suites,
+    deployment dry-run, immutable manifest update and fresh integrated independent review.
+
 ## Status legend
 
 Owner override (2026-12-01): builder and reviewer roles are provider-independent. Codex may
