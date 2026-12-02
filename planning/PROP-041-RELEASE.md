@@ -448,3 +448,23 @@ lock and wrangler.jsonc; sorted paths, each `path SPACE lowercase_blob_sha256 LF
 Local Wrangler 4.169.0 dry-run: 1853.53 KiB uncompressed / 346.27 KiB gzip; expected KV/timezone
 bindings; no upload/deploy. This is build evidence, not free CPU/startup/live configuration proof.
 Any runtime repair invalidates these hashes and requires a replacement manifest and green gates.
+
+
+## TASK-111 held source checkpoint — replaces baseline manifest
+
+Runtime commit: `9de34e37723fbebcfa73fe9e5c2b20a473156a60`. This is independently reviewed functional source, **not** a
+production-ready release: C5 is blocked by reproduced Free resource enforcement.
+
+| Asset | Git-blob SHA-256 |
+|---|---|
+| index.html | 7f33f037a372cb30410dcf42363d142d57f408abe1335ff319be5b8284b978af |
+| app.js | 86ca0078f769522cac0d50af864dde71632d3f41a9cd02e0c4a8a06bbfbacf9a |
+| style.css | 007d39747f78e9ae4ff36157a15fb5763529f01bc5b9a941736a532c1eb63076 |
+| sw.js | c5fdd29182ad721969e1f9ab360b07184f64ac157f6ea7a24503c4c12c35a4c7 |
+| shared/foodSafety.js | 451478637a34af807a3db01ec46f1ecdbbe055087154fbce0047cd7d7621ac44 |
+| shared/readyFoodContract.js | 832706a6e70da71e43e137eb43ab0f93a307384abd5d620caed9a9c0a1461226 |
+
+Worker manifest: **a352a50ae97d46b6a23bc33ae6404119e3d89f25e63a67d4b63d39e63f391e51** over22 sorted tracked runtime paths,
+using the same `path SPACE lowercase_blob_sha256 LF` algorithm as the baseline. The full entries
+are retained in the private immutable manifest. Final dry-run1859.19KiB/gzip347.63KiB.
+No production upload, merge or deployment; source preserves the independently tested behavior.

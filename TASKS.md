@@ -32,7 +32,7 @@ acceptance:
         mutation between evaluations and existing safety/history/parity cases.
   - [x] Full npm test, bridge, ledger and recipe Worker suites, original R1/R2 assertions,
         syntax, self-review/AI QA and deployment dry-run pass; no weakened/skipped assertions.
-  - [ ] Separate independent Codex review passes; integrate reviewed development only and
+  - [x] Separate independent Codex review passes; integrate reviewed development only and
         replace immutable candidate/runtime manifests after all repairs.
   - [ ] Isolated Free cold/warm safety and representative full MCP/OAuth maximum-preview,
         replay/undo/refusal/token paths establish CPU/startup/subrequest/size headroom.
@@ -127,6 +127,11 @@ verification:
 ### TASK-108 · PROP-041 combined release readiness (preparation only)
 status: blocked
 blocker:
+  - Latest GOAL checkpoint: TASK-111 functional repairs independently accepted at9de34e3;
+    app976/bridge721/ledger13/recipe9 and pinned readiness8 pass. Final bounded Free diagnostic
+    reproduces Error1102 on31st valid1000-lot read; production NO-GO requires fundamental
+    compute-placement/workflow decision. Current access, minimal IAM and preflight backup are
+    verified/qualified in the consolidated checklist; no new authentication presently required.
   - 2026-12-02: original preparation reproduced stale app saves and ground-meat safety disagreement
     (919 passed / 2 failed). TASK-109 R1 repair at 54d3d37 now independently passed both axes;
     integrated candidate 895022f now independently passes app976/bridge696/ledger13, including both repairs.

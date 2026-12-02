@@ -2549,3 +2549,5 @@ cleanup: all5temporarynames GET404/code10007; final production settings/subdomai
 
 Final diagnostic full-bundle startup168ms (not exact production cold-entry acceptance); source uses provider initialization differently in fixture as qualified in blocker report. Supplemental synthetic document-size harness initially lacked a stub and was corrected before producing the independently reproduced251423-byte result; no production action.
 CI supporting fix: checkout fetch-depth0 preserves immutable prior/candidate Git blobs needed by existing release compatibility tests; production trigger remains main-only. Optional YAML parser absent; exact indentation/option/unchanged-trigger static checks pass, no dependency installed.
+
+Held runtime pinned9de34e37723fbebcfa73fe9e5c2b20a473156a60;22-file Worker Git-blob manifesta352a50ae97d46b6a23bc33ae6404119e3d89f25e63a67d4b63d39e63f391e51. Updated smoke-test fixture reference only; reran release-readiness8/8 with original R1/R2 assertions unchanged. Runtime source unchanged after pin. Architecture capacity remains blocked.

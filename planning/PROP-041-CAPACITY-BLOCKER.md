@@ -90,3 +90,6 @@ the consolidated release checklist after the held source checkpoint.
 
 Independent architecture audit confirms **NO-GO for the current architecture** and recommends
 the two choices above. No further performance patch or production release is inferred approved.
+
+Held runtime pin: `9de34e37723fbebcfa73fe9e5c2b20a473156a60`; Worker manifest `a352a50ae97d46b6a23bc33ae6404119e3d89f25e63a67d4b63d39e63f391e51`.
+This records the failed-capacity candidate for reproducibility, not release authorization.

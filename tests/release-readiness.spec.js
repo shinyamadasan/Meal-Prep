@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '..');
 // Recorded current-main source, not a claim about current production bytes.
 const PRIOR_MAIN = '0aaa27064dfa05039a77adf0f2574b62dfaf5a89';
-const RUNTIME_REF = '895022ff5bcb77999f6258e7eadea0937399b667';
+const RUNTIME_REF = '9de34e37723fbebcfa73fe9e5c2b20a473156a60';
 const TODAY = '2026-12-02';
 const frozen = { id: 'release-chicken', name: 'Chicken Breast', category: 'Protein', quantity: 1, unit: 'kg',
   storage: 'freezer', purchaseDate: '2026-11-27', shelfLifeDays: 90, foodType: 'raw-poultry',
