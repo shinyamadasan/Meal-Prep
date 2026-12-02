@@ -1,5 +1,50 @@
 # Final build day — independent application release
 
+**GO for the app-only candidate; awaiting production approval. Nothing is deployed.**
+
+Runtime:ae2dd402639d9c5e705b18bd769a36d3e9665dbd on release/final-build-day-app.
+All992 app tests pass on that exact selective branch. Fresh final independent review passes89
+checks, including daily workflows, mandatory expiry, actual service-worker update/rollback,
+offline continuity, concurrency, pantry history, original R1/R2 and ledger/ChronaSense parity.
+Nine runtime assets are byte-identical to reviewed development8b32fd8; Worker source/config
+are byte-identical to production base0aaa270. A fresh non-shallow remote clone contains all
+four required immutable Git fixtures. Decision pointers120/120 pass for the app-only scope.
+
+## Ready for daily use
+
+- Home: safe ready food, compact attention, direct logging and the three cooking choices.
+- Cook: Instant Food, Quick Cook, Meal Prep, both libraries, recipe details and existing
+  Cooked→Kitchen confirmation/deduction. Canonical availability/swap information stays explicit.
+- Kitchen: ready food, prepared flavors/components and ingredient stock with existing editing,
+  storage, consumption and verification actions. No new persisted model or manual tracking duty.
+- Shop: existing actionable list, purchases, stock corrections and no-plan grocery framework.
+
+Phone-size360/390 and desktop1280 usability checks pass. Physical-device feel remains a first-use
+human check; no unsupported claim of testing the owner's actual phone is made.
+
+## One remaining owner step
+
+Close Meal Prep tabs/PWAs on all devices, then approve the app-only main merge / Pages publication
+and the verified code-only UI fallback if a material smoke fails. Existing authentication and
+permissions suffice; no new token, role, Firebase plan or Cloudflare change is required.
+
+After approval the agent will refresh/validate the private canonical backup, publish, compare all
+nine served hashes with FINAL-BUILD-DAY-APP-MANIFEST.json and check the existing pipeline plus
+isolated signed-out smokes. The read-only public smoke controller is prepared and self-tested
+against all9 hashes and a rejected wrong-version response; it sends no authentication/inventory writes.
+
+Access after publication: https://shinyamadasan.github.io/Meal-Prep/ . Until approval that URL
+continues serving the previous app. All phone clients must reopen/reload after the release.
+
+Rollback tag:app-rollback-final-build-day (a2f4f8aa3763e89d9d71c669a56d762744173a67).
+All nine tagged assets exactly match the actual SW-tested fallback. It restores the repaired
+pre-UX interface with current mandatory-date/purchase guards and cachev7; it does not restore
+inventory or rewind legitimate household writes. FINAL-BUILD-DAY-ROLLBACK-MANIFEST.json pins it.
+
+MCP remains independently **NO-GO**, with no deployment: valid large batches exceed the Free
+external-subrequest ceiling. No further architecture/features are part of this app release.
+After release, freeze feature development; future work requires an actual household problem.
+
 The app is the priority. MCP/DO capacity, Worker IAM, REST retirement and ChatGPT discovery
 belong to the separate MCP release and do not block static app publication.
 

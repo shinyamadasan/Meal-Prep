@@ -3254,3 +3254,10 @@ blockers: productionapproval/writerwindow pending finalartifactverification; MCP
 deviations: none; no productioninventorywrites/mainmerge/deploy/paidservices.
 
 TASK114safetyextension: reject hard-expiredstaples beforestock-levelavailability/purchasemergeshortcuts; preservebestbeforequalitychecks, oldlotidentity/freshpurchase separationandundo. No dates/thresholds/words/schema changed. Historicaloraclefixesareexplicitnarrowexpectedavailabilitydeltas, notwholesaleregeneration. Rollback floor retainsnewguards.
+
+## TASK-114 — ready for app-only release (branch: release/final-build-day-app)
+changed: approved household UX and strict hard-date stock/purchase safeguards, preserving existing functions/model.
+tests: exact selectiveartifact992/992PASS; fresh independent89/89PASS; immutablefixtures/freshremotehistory and verifiedcode-onlyrollback.
+blockers: ownerdeploymentapproval and writerpause only forapp;MCPheldseparately.
+deviations: none; noproductionmerge/deploy/inventorywrites/paidservices.
+→ TASK114approved; TASK115blockedpendingproductionapproval.

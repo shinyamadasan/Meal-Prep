@@ -1,5 +1,25 @@
 # Tasks
 
+### TASK-115 · Publish the verified app-only release after owner approval
+status: blocked
+owner: Owner release approval; Codex executes and verifies afterward
+source: FINAL BUILD DAY; app-only independent release; production approval remains mandatory
+objective: Publish the verified Home/Cook/Kitchen/Shop app without deploying MCP or changing
+  production inventory, then freeze feature development.
+files: release/final-build-day-app; nine assets in planning/FINAL-BUILD-DAY-APP-MANIFEST.json;
+  private canonical backup, release evidence and app-only rollback manifest
+acceptance:
+  - [ ] Owner closes Meal Prep tabs/PWAs on all devices and explicitly approves main merge /
+        GitHub Pages publication, with code-only repaired UI rollback if material smokes fail.
+  - [ ] Agent refreshes canonical private backup and validates checksum/current-app compatibility.
+  - [ ] Approved app-only candidate published; exact nine served asset hashes verified, CI and
+        isolated signed-out daily smokes checked. No authenticated inventory smoke writes.
+  - [ ] Release evidence and owner access recorded; feature development frozen afterward.
+constraints: No MCP deploy, paid service, new role or production inventory restore/write.
+  Rollback tag app-rollback-final-build-day retains strict safety/sync floor; never bare old main.
+verification: App992/992 and independent89/89 already PASS; approved rollout must verify actual
+  served bytes and stop/contain on a genuine mismatch. No merge/deployment before approval.
+
 ### TASK-113 · Final build day — MCP Durable Object integration
 status: blocked
 blocker: Independent capacity review NO-GO. SDK accepts100readcalls in8191bytes in one DO
@@ -25,7 +45,7 @@ verification: bridge full tests, relevant ledger/compatibility tests, dry-run; f
   isolated bounded actual-entry capacity test with verified cleanup.
 
 ### TASK-114 · Final build day — usable mobile app UX delivery
-status: codex
+status: approved
 owner: Codex app builder; fresh independent reviewer
 source: Owner FINAL BUILD DAY; UX implementation depends on quick prototype usability approval
 objective: Recover reviewed TASK-106 prototype, present for approval, then implement its simplified
@@ -37,12 +57,12 @@ acceptance:
   - [x] Reviewed prototype recovered and shown; Home direction accepted with compact layout,
         easy inventory logging and mandatory safety restrictions. Cook/Kitchen/Shop shown
         together and accepted by owner; implementation authorized under Final Build Day.
-  - [ ] Instant Food, Quick Cook, Meal Prep, Recipe/Flavor Libraries, prepared ingredients,
+  - [x] Instant Food, Quick Cook, Meal Prep, Recipe/Flavor Libraries, prepared ingredients,
         inventory, food safety and actionable shopping remain easily accessible on phone.
-  - [ ] All eight owner daily workflows verified; safety/data integrity/sync safeguards preserved.
+  - [x] All eight owner daily workflows verified; safety/data integrity/sync safeguards preserved.
         Final safety check also fixes inherited staple availability past hard use-by; quality
         best-before checks remain advisory. Repaired rollback must retain this safety floor.
-  - [ ] Relevant full regression, mobile checks, fresh independent review and app-only compatibility,
+  - [x] Relevant full regression, mobile checks, fresh independent review and app-only compatibility,
         backup/rollback/deployment procedures pass; no MCP dependency introduced.
 constraints: Reuse existing behavior; no speculative features, paid services, production data writes,
   main merge or deployment without final approval. UI implementation awaits prototype approval.
