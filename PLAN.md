@@ -11,11 +11,11 @@ checklist is planning/PROP-041-RELEASE.md; the older Phase 1 guide is historical
 
 ## Release status and next action
 
-Preparation complete, current runtime NO-GO pending repair verification: the owner approved the
-bounded D-090 exception on 2026-12-02. TASK-109 repairs concurrent pantry saves, then TASK-110
-shares ground-meat safety rules; each requires fresh independent Codex review, followed by
-integrated verification and the combined checklist. No further scope approval is needed between
-these steps. No domain fixes were made in release preparation. Current production auth/
+Bounded R1/R2 repairs are implemented in runtime candidate `895022f` under the owner's D-090
+exception. TASK-109 and TASK-110 passed fresh integrated Standards/Spec review; independently
+rerun app976, bridge696 and ledger13 all pass. Complete local gates pass: app 976, bridge 696, ledger
+13, recipe Worker 9, deployment dry-run. No further repair-scope approval is needed. Overall release
+remains NO-GO for unresolved operational gates in the single checklist. Current production auth/
 IAM/bindings/rollback/CPU checks are enumerated, not asserted passed. TASK-066's missing historical
 artifacts alone do not veto a current evidence-based release. No redo of old provisioning.
 

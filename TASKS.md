@@ -80,7 +80,9 @@ status: blocked
 blocker:
   - 2026-12-02: original preparation reproduced stale app saves and ground-meat safety disagreement
     (919 passed / 2 failed). TASK-109 R1 repair at 54d3d37 now independently passed both axes;
-    latest full gate 966 passed / one unchanged R2 failure. TASK-110 repairs that remaining gate.
+    integrated candidate 895022f now independently passes app976/bridge696/ledger13, including both repairs.
+    Remaining blockers are current Cloudflare access/configuration, Free-plan capacity, effective IAM/create,
+    canonical backup/compatible rollback, REST policy and explicit production release approval.
     Neither original assertion is skipped or weakened. A prior-main/P1 reader also misinterprets new carried
     clocks, so blanket post-write app rollback is unsafe. Owner approved the bounded D-090 exception
     on 2026-12-02; TASK-109/110 now execute the two repairs with fresh independent review. Preparation, checklist and smoke/rollback
@@ -152,7 +154,7 @@ verification:
     (held) only. Integration is development/release candidate only; main/deployment remain prohibited.
 
 ### TASK-110 · Bounded D-090 repair R2 — shared ground-meat safety
-status: review
+status: approved
 owner: Codex builder; fresh independent Codex review
 source: Explicit owner exception 2026-12-02 for release blocker R2
 depends-on: TASK-109 reviewed/integrated into combined repair candidate

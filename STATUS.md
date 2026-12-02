@@ -5,6 +5,34 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-02 — Integrated repairs independently accepted; production NO-GO
+
+Runtime895022f: fresh Standards and Spec PASS, no must-fix. Independently rerun app976, bridge696,
+ledger13; ground84, recipeWorker9 and dry-run pass. TASK109/110 approved (held), development only.
+Updated single checklist and exact Git-blob manifest retain unresolved operational/auth/capacity,
+IAM-create, backup/rollback, REST-policy and owner-release gates. No production action or paid
+service. TASK066 historical qualification alone is not a blocker; UX prototype remains separate.
+Main/deployment/inventory holds remain; no further features or Phase3 authorized before release.
+
+---
+
+## 2026-12-02 — Recovered repair candidate 895022f; integrated review pending
+
+T3 restart cancelled the builder's final run. Git's damaged index was preserved and rebuilt from
+HEAD without changing working files; no files lost. Fresh resumed app976/976, bridge696/696 and
+ledger13/13 pass on frozen current source, including ground/minced-liver intersections. Parent
+recipe Worker9 and Wrangler4.169 dry-run1853.53KiB/gzip346.27 pass, no upload. R1 previously passed
+fresh independent review; integrated Standards/Spec review is pending, not yet claimed passed.
+Single release checklist/immutable Git-blob manifest now names895022f; smoke test runtime ref uses
+that source. Overall production NO-GO: Cloudflare auth/live configuration/identity, effective IAM
+create permission, Free CPU capacity, private canonical backup, compatible selectable rollback,
+legacy REST owner policy and final release authority remain unresolved. Spark metadata confirms
+no billing account; no paid service, main merge, deployment or inventory mutation. TASK-066's old
+evidence gap is not a blanket release veto. Prototype c19a6ef remains separate for personal review;
+no UX implementation, feature expansion or MCP Phase 3.
+
+---
+
 ## 2026-12-02 — TASK-109 R1 accepted after fresh independent PASS; R2 next
 
 Candidate54d3d37 passes fresh Codex Standards and STRICT Spec. Spec independently53pass/1unchangedR2

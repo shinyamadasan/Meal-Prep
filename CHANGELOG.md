@@ -3192,3 +3192,7 @@ blockers: independent review and final release gates remain; no implementation t
 deviations: none; no source edit during resumed complete tests, no commit/push, main merge, production/cloud operation, deployment or paid service. Only known generated screenshots restored.
 self-review / AI QA: Code Health clean, common algorithms reused, no new persisted state/schema/UI/dependency or word list; original release assertions and R1 source unchanged. Syntax/whitespace and 117 decision pointers pass. Docs checker remains 112 warnings with verified scope limitations, not a claimed pass. Would ship this bounded repair subject to independent review; live/device checks unclaimed.
 -> TASK-110 status review; parent pins source and obtains fresh independent review.
+
+
+## TASK-109/110 — integrated release preparation, held
+Both bounded repairs independently accepted at runtime895022f; exact asset/Worker manifests, rollback floor, compatibility/smoke procedures and remaining owner/operational gates consolidated in planning/PROP-041-RELEASE.md. Source/tests remain reviewed; smoke runtime reference pinned. Production verdict NO-GO pending actual access/config/capacity/permission/backup/rollback/policy/release gates. Spark remains mandatory, no paid service, production inventory mutation, main merge, deployment, Phase3 or UX implementation.

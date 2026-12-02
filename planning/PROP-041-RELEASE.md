@@ -3,27 +3,29 @@
 **2026-12-02: PREPARATION COMPLETE / CURRENT CANDIDATE NO-GO. No release approval, merge,
 upload, deployment, permission/secret/billing change or production inventory mutation.**
 This supersedes `PROP-041-P1-RELEASE.md`. All gates below apply to the final named candidate,
-not an older phase checklist. Runtime assessed: `d500510b599f581627049925944d5509e1954f6d`;
+not an older phase checklist. Runtime assessed: `895022ff5bcb77999f6258e7eadea0937399b667`;
 comparison main: `0aaa27064dfa05039a77adf0f2574b62dfaf5a89`. Neither is proof of current live bytes.
 
 ## Recommendation and current blockers
 
-Prefer **one combined release train after the two local safety gates are repaired and re-reviewed**:
+Prefer **one combined release train after integrated review and operational gates pass**:
 one Pages app publication, followed by one bridge Worker traffic activation and one client schema
 refresh. These are two deployment surfaces, not an atomic deployment. Phase 2 is built on Phase 1;
 both use the same guarded request ledger, OAuth namespace and shared safety module. A separate
 Phase 1 launch would add another intermediate app/Worker/tool-schema combination without removing
-the current sync defect. A split is a fallback only if a newly evidenced resource/compatibility
+the previously reproduced sync defect. A split is a fallback only if a newly evidenced resource/compatibility
 problem requires reducing scope, with a separately tested candidate and explicit approval.
 
 **Do not release the current combined candidate, and do not infer that Phase 1 alone is safe.**
-`tests/release-readiness.spec.js` retains two real failing gates (no skip, todo or expected-failure
-mask). The existing 913-case app gate did not exercise these cross-writer boundaries.
+The original R1/R2 assertions now pass unchanged on the repaired candidate. Complete builder gates:
+976 app tests, 696 bridge tests, 13 ledger checks and 9 recipe-import Worker tests pass; deployment
+dry-run passes. Fresh independent integrated Standards/Spec review is **PASS**: app976, bridge696 and ledger13 independently rerun. These local
+results do not prove live configuration, Free-plan CPU capacity, backup or rollback readiness.
 
-| Gate | Local result | Consequence / bounded repair proposal |
+| Gate | Local result | Consequence / current state |
 |---|---|---|
-| R1: stale app transaction vs newer chat pantry update | An unrelated nutrition edit saves the stale freezer row: quantity 1 replaces 0.5, fridge days 0 replace 1, and cold-water thaw history disappears. `mergeCloudConflict()` prefers local duplicate IDs even after reading a newer cloud version. The remote immutable consumption fact survives. | Blocks ordinary app/chat co-use. Authorize a narrow sync repair proving that stale local copies cannot replace newer remote stock/history, while real local edits, tombstones and append-only ledger facts remain correct. Reloading clients alone does not fix the current candidate's merge policy. |
-| R2: strict meat safety in app vs bridge | A typed Protein/Pork mince row bought Nov 29 is unusable in bridge on Dec 2 (two-day limit), but usable in the app (three-day rule). Already recorded on main's ROADMAP; not introduced by the preparation tests. | Blocks a truthful common safety contract. Authorize a class-level reconciliation of existing accepted rules/declared types, with no ingredient-word-list expansion, new UI or relaxed limits. |
+| R1: stale app transaction vs newer chat pantry update | TASK-109 at 54d3d37 passed fresh independent Standards and Spec. Confirmed-read/cache baselines merge disjoint edits and visibly retain ambiguous conflicts; stock/history, retries, in-flight edits, offline deletes, restore/undo, string IDs and obsolete-read ordering have regressions. | Repaired in development; included in 895022f. Final integrated review PASS. Unknown-baseline conflicting offline copies require explicit comparison rather than a timestamp guess. |
+| R2: strict meat safety in app vs bridge | TASK-110 shares the existing name/context engine and shortest ground clock, including stricter variety intersections, without new words. Original Pork mince gate and four ground/minced-liver variants pass. Existing write eligibility/refusal and ready-food rules remain separate and preserved. | Repaired in development; 976/696 full gates green. Fresh independent review of integrated 895022f PASS; no release authorization. |
 | R3: rollback/old-client semantics | Both clients preserve new fields through local save/reload. However a carried two-day preparation clock is expired in the new app on the next day while prior main calls it usable. | Preserving JSON fields is not semantic compatibility. Do not run old clients against history-bearing records or blindly roll the app back after Phase 2 writes. |
 
 R1/R2 fixes change app sync/safety paths beyond D-090's unchanged-rule extraction allowance.
@@ -40,8 +42,8 @@ with existing access; only missing interactive login/consent and owner decisions
 
 | ID | Gate / action | Current state | Who / authorization |
 |---|---|---|---|
-| C1 | Repair only R1/R2, preserving the feature/Phase 3/UX freeze. Then independent review and all gates green. | **AUTHORIZED / IN PROGRESS** under TASK-109/110; original failing assertions retained. | Owner exception approved 2026-12-02. Agent builds and fresh Codex sessions review without intermediate approval. Release approval remains separate. |
-| C2 | Name the final immutable candidate and runtime hashes; re-run combined app/Worker/ledger and compatibility gates after repairs. No unexplained failing tests. | **NO-GO** for assessed base; bridge 612 and ledger 13 pass, expanded app 919 pass / 2 fail. | Agent, local; no deployment permission needed. |
+| C1 | Repair only R1/R2, preserving the feature/Phase 3/UX freeze. Then independent review and all gates green. | **PASS — IMPLEMENTED AND INDEPENDENTLY VERIFIED** at 895022f. R1 independently accepted; original R1/R2 assertions pass unchanged. | Owner exception approved 2026-12-02. Agent builds and fresh Codex sessions review without intermediate approval. Release approval remains separate. |
+| C2 | Name the final immutable candidate and runtime hashes; re-run combined app/Worker/ledger and compatibility gates after repairs. No unexplained failing tests. | **LOCAL GATES AND INDEPENDENT REVIEW PASS**: app 976, bridge 696, ledger 13, recipe Worker 9; dry-run passes. Exact Git-blob manifest below. Overall release remains NO-GO for unresolved operational gates. | Agent, local; no deployment permission needed. |
 | C3 | Keep Firebase **Spark**, no Blaze, TTL, PITR, managed backup, scheduler or paid service. Keep logical 30-day undo expiry, retained request IDs and replay protection. | **SETTLED**, D-092 and current owner direction; no billing choice requested. | Agent must enforce. If free quotas fail, stop/optimize/reduce scope, never upgrade. |
 | C4 | Verify actual current project/plan, effective service-account role/bindings, target UID mapping, active Worker/version, routes, Access policy, KV and secret **names**; capture metadata privately. | **PARTIAL**: current Google billing and expected bridge-role/direct-binding metadata verified below. Effective inherited access, actual Worker secret identity/target and Cloudflare state remain pending. | Agent read-only with sufficient existing auth; no inventory read needed for these control-plane checks. |
 | C5 | Confirm free-tier capacity using representative cold/warm reads, maximum supported batch preview, serialization and OAuth flows; no production inventory writes. Check request/document/index sizes and current usage headroom. | **PENDING**. Local bundle fits; dry-run does not prove 10 ms request CPU or startup. | Agent local/profiling; any isolated cloud upload/execution needs explicit approval. No paid fallback. |
@@ -57,6 +59,24 @@ with existing access; only missing interactive login/consent and owner decisions
 | C15 | Record release/asset/version/permission evidence, source and client compatibility, smoke outcomes and explicit stop/rollback decision. Mark release tasks done only after acceptance, not now. | **PENDING**. | Agent; owner acceptance where specified. No additional development or Phase 3 until released. |
 
 ### Spark and permission details
+
+**Current verdict: NO-GO for production release.** The local repairs and complete builder suites
+are green, but fresh integrated review and C4–C12 are not all satisfied. Missing Cloudflare access
+prevents proving the live identity/configuration and selectable compatible rollback. Free-plan CPU,
+current canonical backup and legacy REST policy are still unresolved. Do not treat release approval
+alone as evidence that these gates passed.
+
+Owner involvement is consolidated in the checklist above: C6 interactive Cloudflare access through
+secure UI; C7 identify legacy REST clients and choose retirement/retention; C5 authorize any isolated
+cloud profiling if needed; C10 authorize the private read-only snapshot and coordinate the household
+write pause; C8/C12 approve only the audited minimal permission delta and final named rollout,
+smoke and containment boundaries after missing evidence is collected. The agent performs the
+remaining audit, backup validation and preparation with authorized access. No credentials in chat,
+new paid service, production inventory mutation, main merge or deployment is authorized now.
+
+Restart recovery: the cancelled builder's unproven final run was not reused as evidence. The corrupt
+Git index was preserved and rebuilt from HEAD without changing working files; fresh full app/bridge
+and ledger runs completed on the recovered source. No files or intended changes were discarded.
 
 No TTL and no automatic cleanup. `expireAt` limits undo logically; old request records still
 prevent duplicate replay. Physical retention grows indefinitely; deleting old IDs can re-enable
@@ -110,7 +130,7 @@ new candidate. A current scoped config/auth/IAM audit, fresh canonical snapshot/
 compatibility and current release acceptance provide the evidence this release needs.
 
 What genuinely matters now: current effective access and unneeded bootstrap credentials, valid
-bindings/keys/target owner, free-plan suitability, and the proven R1/R2 failures. If an old broad
+bindings/keys/target owner, free-plan suitability, and completion of independent integrated repair review. If an old broad
 bootstrap token's revocation/expiry cannot be established from current account metadata, the owner
 must resolve that security uncertainty before activation. `secret delete` need not be re-exercised
 just to recreate history; the selected retirement method must be verified. Original checkpoint B
@@ -185,20 +205,20 @@ compatibility. Contain first; do not retry an ambiguous write with a new request
 
 ## Immutable assessed runtime manifest (not an approved release)
 
-Git blobs at `d500510b599f581627049925944d5509e1954f6d`, SHA-256:
+Git blobs at `895022ff5bcb77999f6258e7eadea0937399b667`, SHA-256:
 
 | Asset | SHA-256 |
 |---|---|
 | index.html | 7f33f037a372cb30410dcf42363d142d57f408abe1335ff319be5b8284b978af |
-| app.js | db6568aa549e7aa5d545fb70cf6317b110881fe563e273bcc38b7db6f6b4511b |
+| app.js | 86ca0078f769522cac0d50af864dde71632d3f41a9cd02e0c4a8a06bbfbacf9a |
 | style.css | 007d39747f78e9ae4ff36157a15fb5763529f01bc5b9a941736a532c1eb63076 |
 | sw.js | c5fdd29182ad721969e1f9ab360b07184f64ac157f6ea7a24503c4c12c35a4c7 |
-| shared/foodSafety.js | 40fc40cb48afa99e9fc0f4ae61a5058d3c19030069450c989783e41585c2af79 |
+| shared/foodSafety.js | f94b628a43e87a19b2e150b29e0c072cbf2b72870d6d4061c5535b6d18d3df0e |
 | shared/readyFoodContract.js | 832706a6e70da71e43e137eb43ab0f93a307384abd5d620caed9a9c0a1461226 |
 
-Worker manifest: **104023899f8adf351ee61b23d3139e99aa633d9ad62236f502f04296ea012381**.
+Worker manifest: **854823fb732f910dd251d46889d6139f1d7723aa7494ea979ac3b411ab10f673**.
 Definition: 22 Git-tracked files under bridge `src/`, shared food/ready contracts, bridge package/
-lock and wrangler config; sorted paths, each `path SPACE lowercase_blob_sha256 LF`, hashed together.
-Local Wrangler 4.169.0 dry-run: 1849.29 KiB uncompressed / 345.63 KiB gzip; expected KV/timezone
+lock and wrangler.jsonc; sorted paths, each `path SPACE lowercase_blob_sha256 LF`, hashed together.
+Local Wrangler 4.169.0 dry-run: 1853.53 KiB uncompressed / 346.27 KiB gzip; expected KV/timezone
 bindings; no upload/deploy. This is build evidence, not free CPU/startup/live configuration proof.
 Any runtime repair invalidates these hashes and requires a replacement manifest and green gates.

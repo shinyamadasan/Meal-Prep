@@ -1,5 +1,31 @@
 # Review
 
+## TASK-110 and integrated R1/R2 — fresh independent Codex PASS, held (2026-12-02)
+
+Immutable runtime `895022ff5bcb77999f6258e7eadea0937399b667`, integrated base `d500510`.
+Coordinator accepts TASK-110 as approved (held) following two fresh independent sessions.
+
+### Standards — PASS
+
+No must-fix. Independently ran full bridge: 696 passed, zero failures/skips; syntax/whitespace
+passed. 1,230 classifier/context comparisons match pre-R2 behavior. Shared initialization, browser
+compatibility, guard-baseline separation and integrated pantry/immutable-fact contracts checked.
+All six Git-blob asset hashes and 22-file Worker manifest independently reproduced exactly.
+Documentation checker still reports112 potential drift items; new shared/Worker identifiers resolve
+but are outside its app-only scan. Not falsely recorded as a checker PASS.
+
+### Spec — PASS
+
+No must-fix. Independently ran complete app976/976, serialized ledger13/13 and ground Node84/84.
+Both original release assertions pass. Complete integrated diff and preserved write/refusal/undo
+assertions inspected; 1,224 additional classifier comparisons match the baseline. Only the smoke
+runtime reference changes in the subsequent test delta. Own generated screenshots restored.
+
+Parent recipe-import Worker9/9 and offline Wrangler4.169 dry-run1853.53KiB/gzip346.27 pass.
+No live config/CPU/backup proof, Guardian claim, production action or release approval is implied.
+Both repairs are accepted for development integration; operational checklist remains NO-GO.
+Axis findings: Standards0; Spec0. Main/deployment, Spark, inventory, Phase3 and UX holds remain.
+
 ## TASK-109 — fresh independent Codex review — R1 PASS, held (2026-12-02)
 
 Candidate `54d3d375dcf328b96031b382237df98a840733cb`, fixed point `dfc5592`.
