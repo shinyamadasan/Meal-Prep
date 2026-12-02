@@ -152,10 +152,11 @@ verification:
     (held) only. Integration is development/release candidate only; main/deployment remain prohibited.
 
 ### TASK-110 · Bounded D-090 repair R2 — shared ground-meat safety
-status: todo
+status: codex
 owner: Codex builder; fresh independent Codex review
 source: Explicit owner exception 2026-12-02 for release blocker R2
 depends-on: TASK-109 reviewed/integrated into combined repair candidate
+branch: task-110-shared-ground-safety from prop041-release-repairs at 67f7d7e
 objective:
   Remove app/bridge ground-meat verdict drift by sharing the governing existing safety rule,
   preserving strict limits, food-type conflicts and storage/thaw history rather than name patches.
