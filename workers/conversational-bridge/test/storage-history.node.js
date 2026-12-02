@@ -645,7 +645,7 @@ test('S3: freezing a lot with conflicting history counts the stricter days', asy
 
 test('get_inventory: a history lot reads as the shared rules read it; the name and type clocks still win when stricter', async () => {
   const known = lot('k', 'Chicken Breast', { purchaseDate: DAY(-30), fridgeDaysUsed: 1, fridgeSince: TODAY, thawMethod: 'fridge' });
-  // "Pork mince": the shared rule says 3 days (whole cut), the name clock 2 (ground).
+  // "Pork mince": app and bridge share the 2-day ground clock.
   const mince = lot('m', 'Pork mince', { foodType: 'raw-meat', shelfLifeDays: 2, purchaseDate: DAY(-30), fridgeDaysUsed: 1, fridgeSince: DAY(-1), thawMethod: 'fridge' });
   // A typed name the shared rules do not know: the 2-day type clock, counted by history.
   const typed = lot('t', 'Item X3', { foodType: 'raw-seafood', purchaseDate: DAY(-30), fridgeDaysUsed: 0, fridgeSince: DAY(-1), thawMethod: 'fridge' });
@@ -659,7 +659,7 @@ test('get_inventory: a history lot reads as the shared rules read it; the name a
   assert.equal(k.usable, FoodSafety.pantryLotAvailable(known, TODAY));
   assert.equal(FoodSafety.pantryFridgeSafety(known, TODAY).daysLeft, 1);
   const m = await safetyOf(b, 'm');
-  assert.equal(FoodSafety.pantryFridgeSafety(mince, TODAY).daysLeft, 1, 'fixture: the shared 3-day rule by history');
+  assert.equal(FoodSafety.pantryFridgeSafety(mince, TODAY).daysLeft, 0, 'shared 2-day ground rule by history');
   assert.equal(m.daysLeft, 0, 'the 2-day ground clock by history');
   const t = await safetyOf(b, 't');
   assert.equal(t.daysLeft, FoodSafety.pantryFridgeClock(typed, 2, TODAY).daysLeft);

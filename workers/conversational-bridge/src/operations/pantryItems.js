@@ -129,15 +129,14 @@ function readsSaferThan(current, next, today) {
   return null;
 }
 
-// A fridge lot past the bridge's stricter name clock that the shared rules alone would still call
-// usable. (The bridge read now shows it expired too, review 5 MF-C; this keeps refusing the edit or
-// undo that would leave it there, as before, while a correction the shared rules already read as
-// expired is still made.)
+// A fridge lot past the bridge's stricter name clock that the unchanged write-guard baseline
+// would still call usable. D-096: tightening the public read must not authorize previously refused
+// edits/undos. A correction the original default rules already read as expired is still made.
 function pastStricterLimit(record, today) {
   const clock = stricterNameClock(record, today);
   if (!clock || clock.daysLeft == null || clock.daysLeft >= 0) return false;
   try {
-    return FoodSafety.pantryLotAvailable(record, today) === true;
+    return FoodSafety.pantryRegistrationGuardAvailable(record, today) === true;
   } catch {
     return false;
   }

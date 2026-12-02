@@ -3915,3 +3915,48 @@ version it actually read/committed. Older document replies retain that newer acc
 An empty reply is suppressed only when this confirmed version advanced during its read; an old
 device cache's version cannot establish that authority. Genuine initial empty reads still seed,
 and the same two public-boundary cases verify subsequent unrelated saves retain the accepted thaw.
+
+
+## D-096 — Ground pantry safety shares the accepted name clock; write guards retain their baseline
+
+Date: 2026-12-02 · Status: TASK-110 development candidate; production remains held.
+Owner authority: bounded D-090 exception for release blocker R2 and necessary support only.
+
+Context: the app read unknown ground-meat names as whole cuts, cooked leftovers or dry goods,
+while the bridge already applied its accepted two-day ground clock. A lot bought November 29
+was therefore offered as usable by the app on December 2 although the bridge refused it. A name
+containing both ground and variety meat can have a still shorter accepted limit (one day).
+
+Decision: move the existing name classifier, normalization variants, contextual false-friend clears
+and ingredient-derived rules into `shared/foodSafety.js`, with unchanged vocabulary. The bridge's
+ESM exports remain a facade. The occurrence scan retains ground evidence separately from the
+strictest accepted class. Existing broad ground/minced descriptors contribute contextual evidence
+only when the engine also finds a raw rule; they never classify minced vegetables by themselves.
+This includes ground variety meat without a meat-specific DB phrase, even with cooked wording.
+For an unknown pantry name with an uncleared ground occurrence, the
+public `pantryFridgeSafety` uses the shorter of that accepted rule and the original default rule,
+with the existing `pantryFridgeClock`. This precedes dry-goods classification, so raw minced pork
+for pasta cannot bypass its limit. Exact ingredient names/aliases retain their existing rules;
+non-ground defaults remain unchanged. Cooked wording/type does not remove a raw ground pantry
+clock. Actual ready food still uses `cookedDateSignal` and its separate cooked limit.
+
+The original default rule is retained as `pantryRegistrationFridgeSafety` for ingredient-rule
+initialization and bridge registration/move guards. DB-derived rules initialize after
+`INGREDIENT_DB` and use that default function, never the new governing engine. The public read
+always uses the governing clock. `pantryRegistrationGuardAvailable` is a write-guard baseline,
+never an edible/read recommendation: it evaluates the original default rule through the same
+private signal/availability algorithm. `noFridgeLimit`, `stricterNameClock` and `pastStricterLimit`
+retain their prior registration, printed-date and edit refusal boundaries, including legitimate
+earlier-date corrections. Tightening the public read must not implicitly authorize an old refused
+write or a thaw of a raw-named lot stored with a conflicting non-safety type.
+
+Necessary browser support: replace only the moved engine's two regex-lookbehind dependencies
+with equivalent captured occurrence boundaries and original-text kidney-bean context checks.
+This adds no words and avoids introducing lookbehind syntax into the browser classic script.
+The frozen global export/classic script and Worker ESM loading remain unchanged.
+
+Verification uses literal public app/shared/bridge safety expectations across ground names,
+aliases/normalization, date boundaries, printed dates, storage/thaw history, stricter-class
+intersections and false friends. Original release-readiness assertions and actual write/refusal,
+undo, deduplication and ledger expectations remain in force. No new persisted field, migration,
+feature, UX, framework, dependency, production access, billing or deployment is authorized.

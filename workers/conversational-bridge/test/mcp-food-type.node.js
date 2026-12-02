@@ -285,7 +285,8 @@ const RAW_DISH_CUTS = [
 test('MF-1 read: raw cuts named for a dish run on the raw clock (bridge-created and app-shaped), expired D+3 / D+4', async () => {
   for (const [name, foodType, days] of RAW_DISH_CUTS) {
     assert.equal(FoodSafety.pantryFridgeSafety({ name, category: 'Protein', storage: 'fridge', purchaseDate: TODAY }, TODAY).safetyClass,
-      'cooked-leftover', 'fixture: the shared rules read ' + name + ' as a cooked leftover (4 days)');
+      name === 'Pork mince for curry' ? 'ground' : 'cooked-leftover',
+      'common ground rule; nonground cooked-name default unchanged: ' + name);
     // Bridge-created.
     const b = bridge();
     ok(await b.call('add_pantry_item', { name, foodType, storage: 'fridge', boughtDate: TODAY }), name);

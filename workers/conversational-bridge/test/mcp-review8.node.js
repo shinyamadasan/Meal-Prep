@@ -206,7 +206,9 @@ test('MF-A: typed produce is food_type_conflict; typed cooked is held to the raw
 test('MF-A: an app-shaped untyped lot (category Vegetable, 30-day shelf life) reads expired at the raw limit', async () => {
   for (const [name, expected] of VARIANT_NAMES) {
     const lot = appLot('app', name, 'Vegetable', { shelfLifeDays: 30 });
-    assert.equal(FoodSafety.pantryFridgeSafety(lot, TODAY), null, 'fixture: no shared fridge rule for ' + JSON.stringify(name));
+    const shared = FoodSafety.pantryFridgeSafety(lot, TODAY);
+    if (expected.startsWith('ground/')) assert.equal(shared.limitDays, 2, JSON.stringify(name) + ' common ground limit');
+    else assert.equal(shared, null, 'unchanged nonground shared rule for ' + JSON.stringify(name));
     await assertFridgeClock(bridge(seed(lot)), 'app', daysOf(expected), JSON.stringify(name) + ' (app, Vegetable)');
   }
 });
@@ -216,6 +218,8 @@ test('MF-A: update freezer -> fridge with thawedToday on a lot typed produce is 
     const lot = appLot('frozen', name, 'Vegetable', { storage: 'freezer', shelfLifeDays: 30, foodType: 'produce', purchaseDate: DAY(-10) });
     const b = bridge(seed(lot));
     await updateRefused(b, { ingredientId: 'frozen', storage: 'fridge', thawedToday: true }, 'unrecognized_food', JSON.stringify(name));
+    await updateRefused(b, { ingredientId: 'frozen', storage: 'fridge', thawedToday: true,
+      thawMethod: 'fridge', fridgeDaysBeforeFreeze: 0 }, 'unrecognized_food', JSON.stringify(name) + ' complete thaw history');
   }
 });
 

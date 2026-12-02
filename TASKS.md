@@ -152,7 +152,7 @@ verification:
     (held) only. Integration is development/release candidate only; main/deployment remain prohibited.
 
 ### TASK-110 · Bounded D-090 repair R2 — shared ground-meat safety
-status: codex
+status: review
 owner: Codex builder; fresh independent Codex review
 source: Explicit owner exception 2026-12-02 for release blocker R2
 depends-on: TASK-109 reviewed/integrated into combined repair candidate

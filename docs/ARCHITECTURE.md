@@ -398,6 +398,24 @@ both reproduce them. The ready-food suggestion filter in `getReadyFoodSuggestion
 `app.js` (an inline predicate over `AppState`); its freshness part is the shared
 `daysLeftFrom()` + `cookedShelfLife()`.
 
+D-096 / TASK-110 adds the existing bridge name engine to this same frozen shared export.
+`nameWordRule`, `unrecognizedSafetyRule`, `unrecognizedSafetyFood`, `normalizeNameForMatch`,
+`nameMatchVariants`, `isUnreadableName` and `DB_DERIVED_RULES` retain the bridge's accepted
+vocabulary and contextual clears; `nameSafety.js` exports their ESM facade. The common occurrence
+scan keeps ground evidence even when a stricter class wins. Existing broad ground/minced
+descriptors supply evidence only alongside an accepted raw rule, preserving minced vegetables.
+Unknown ground pantry names use the
+shortest accepted clock before the dry-goods shortcut, preserving every original stricter result.
+Non-ground defaults and cooked ready food remain unchanged. Ingredient-derived rules initialize
+after `INGREDIENT_DB` using the original `pantryRegistrationFridgeSafety`, avoiding recursion.
+`pantryRegistrationGuardAvailable` reuses the private signal/availability algorithm with that
+original default rule solely for bridge write eligibility. These registration guard APIs never
+supply edible/read recommendations; public reads use `pantryFridgeSafety`, `pantryDateSignal`
+and `pantryLotAvailable`. `noFridgeLimit`, `stricterNameClock` and `pastStricterLimit` preserve
+prior move/printed-date/edit refusals while allowing the same earlier-date corrections.
+`tests/fixtures/food-safety-parity-ground.json` supplies independent literal expectations to the
+browser ground spec and bridge ground-safety test. Existing parity fixtures remain unchanged.
+
 ### Chat write requests (`src/operations/requests.js`, TASK-093, PROP-041 P1-3)
 Every MCP write tool requires a caller-generated `requestId` and runs through one adapter in
 `src/mcp.js` (`requestWriteTool()`): auth → `requestId` shape → read

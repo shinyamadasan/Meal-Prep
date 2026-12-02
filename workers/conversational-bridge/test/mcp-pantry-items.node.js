@@ -1103,10 +1103,10 @@ test('R4 SF: mutton, goose, venison, crayfish, crawfish, carabao and pheasant ar
   }
 });
 
-test('R4 MF-2: minced meat keeps the stricter 2-day limit where the shared rule says 3 (add, freeze, thaw, undo)', async () => {
+test('R4 MF-2: minced meat shares the strict 2-day limit (add, freeze, thaw, undo)', async () => {
   for (const name of ['Pork mince', 'Beef patties', 'Lamb mince']) {
-    assert.equal(FoodSafety.pantryFridgeSafety({ name, category: 'Protein', storage: 'fridge', purchaseDate: TODAY }, TODAY).limitDays, 3,
-      name + ': fixture, the shared rule says 3 days');
+    assert.equal(FoodSafety.pantryFridgeSafety({ name, category: 'Protein', storage: 'fridge', purchaseDate: TODAY }, TODAY).limitDays, 2,
+      name + ': shared ground rule says 2 days');
     const b = bridge();
     const why = await refused(b, b.call('add_pantry_item', { name, foodType: 'raw-meat', storage: 'fridge', boughtDate: T_MINUS(3) }), 'past_safety_limit');
     assert.match(why, /2-day fridge safety limit \(ground\)/, name);
@@ -1120,8 +1120,8 @@ test('R4 MF-2: minced meat keeps the stricter 2-day limit where the shared rule 
     const b2 = bridge(seedWith(lot));
     const freeze = await updateRefused(b2, { ingredientId: 'mince-1', storage: 'freezer' }, 'expired_cannot_freeze');
     assert.match(freeze, /2-day fridge safety limit/);
-    // Nor kept in the fridge reading usable by another edit (the shared read says "use today").
-    assert.equal(FoodSafety.pantryLotAvailable(lot, TODAY), true, name + ': fixture, the shared rules alone call it usable');
+    // Nor kept in the fridge past the shared ground limit by another edit.
+    assert.equal(FoodSafety.pantryLotAvailable(lot, TODAY), false, name + ': shared read rejects the expired ground lot');
     // Review 5 MF-C: the bridge read applies the stricter 2-day clock too.
     const readNow = (await inventoryItem(b2, 'mince-1')).safety;
     assert.equal(readNow.usable, false, name + ': the bridge read');
