@@ -2551,3 +2551,9 @@ Final diagnostic full-bundle startup168ms (not exact production cold-entry accep
 CI supporting fix: checkout fetch-depth0 preserves immutable prior/candidate Git blobs needed by existing release compatibility tests; production trigger remains main-only. Optional YAML parser absent; exact indentation/option/unchanged-trigger static checks pass, no dependency installed.
 
 Held runtime pinned9de34e37723fbebcfa73fe9e5c2b20a473156a60;22-file Worker Git-blob manifesta352a50ae97d46b6a23bc33ae6404119e3d89f25e63a67d4b63d39e63f391e51. Updated smoke-test fixture reference only; reran release-readiness8/8 with original R1/R2 assertions unchanged. Runtime source unchanged after pin. Architecture capacity remains blocked.
+
+## TASK-112 · 2026-12-02
+suite: private isolated SQLite Durable Object proof (frozen actual production entry, synthetic I/O only)
+result: local53/94 PASS; cloud53 representative and94 large requests PASS, including90 successive1000-lot reads. Cloud Worker metrics158requests/0errors, max groupP993.131ms; DO invocation/periodic datasets empty, CPU/headroom acceptance INCOMPLETE.
+untested: real KV/network/subrequest behavior, production concurrency/restart, maximum1000-lot writes. No app/runtime edits; complete existing976/721/13/9 suites were not repeated for private diagnostic wrappers.
+cleanup: fresh SQLite namespace retired; Worker DELETE200 then404; namespace set0 restored; production metadata byte-identical. Fresh independent preflight and result reviews PASS within stated scope. An earlier local63-request run was operator-interrupted; completed94 rerun retained. See planning/PROP-041-DO-PROOF.md.

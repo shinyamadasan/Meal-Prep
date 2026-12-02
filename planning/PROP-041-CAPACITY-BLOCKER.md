@@ -93,3 +93,13 @@ the two choices above. No further performance patch or production release is inf
 
 Held runtime pin: `9de34e37723fbebcfa73fe9e5c2b20a473156a60`; Worker manifest `a352a50ae97d46b6a23bc33ae6404119e3d89f25e63a67d4b63d39e63f391e51`.
 This records the failed-capacity candidate for reproducibility, not release authorization.
+
+## Disposable Durable Object follow-up
+
+TASK-112 tests the recommended direction without permanent integration. Free SQLite class
+creation succeeded;53 representative requests and94 large requests passed, including90
+successive1,000-lot reads. Namespace/Worker removal and unchanged production metadata were
+independently verified. The DO CPU datasets remain empty, so class-specific headroom and the
+full release capacity gate are not proven. See [qualified proof results](PROP-041-DO-PROOF.md).
+The recommendation remains Durable Object compute with Firestore canonical; architecture
+selection and subsequent integrated verification remain necessary. Production stays NO-GO.

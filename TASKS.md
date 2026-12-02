@@ -1,5 +1,39 @@
 # Tasks
 
+### TASK-112 · Disposable Free SQLite Durable Object capacity proof
+status: blocked
+blocker:
+  - Functional/isolation/teardown independently PASS:53 representative requests and94 large
+    requests including90 successful1000-lot reads. DO CPU datasets empty; class CPU/headroom
+    remains unverified, not waived. Worker deleted, namespace set0 restored, production unchanged.
+    Permanent compute architecture decision still belongs to owner; see planning/PROP-041-DO-PROOF.md.
+owner: Codex diagnostic builder; separate fresh independent Codex reviewer
+source: GOAL authorized bounded isolated Free diagnostics; architecture integration remains undecided
+branch: prop041-release-repairs (preparation only)
+objective:
+  Test the recommended compute option without changing application architecture or production.
+  Use the frozen TASK-111 handlers and synthetic fixture in one temporary SQLite-backed class;
+  prove capacity and complete Worker/namespace deletion before any integration decision.
+files:
+  - Private diagnostic artifacts under C:/Users/DevLabs-Test/.mealprep-release-private/20261202/do-proof/
+  - TASKS.md, planning/PROP-041-CAPACITY-BLOCKER.md, TEST_REPORT.md, REVIEW.md
+acceptance:
+  - [x] Separate independent isolation review; actual frozen source uses synthetic data/credentials
+        and no production bindings. Fresh review_do_proof PASS after manifest/timeout fixes.
+  - [x] Explicit SQLite backend, confirmed Free account, bounded at100 operator requests/run.
+  - [ ] Actual OAuth/MCP and valid1000-lot workload preserve all safety/CAS/replay/undo behavior.
+  - [ ] Capture class-specific CPU/errors and front-Worker behavior; do not assume budget separation.
+  - [x] Delete only the owned synthetic class/namespace and Worker; verify original namespace set
+        and production metadata restored. No permanent diagnostic infrastructure.
+constraints:
+  - No permanent architecture integration, paid services, new permissions, production inventory
+    writes, production uploads/merge/deploy, Phase3 or UX work. Existing credentials only.
+  - Namespace read preflight succeeded with existing access and found0 namespaces. New class
+    deletion must use the documented class tombstone and be verified before Worker deletion.
+verification:
+  - Local workerd/dry-run, frozen bundle/source hashes, fresh independent reviewer, bounded cloud
+    proof and verified teardown. Stop on actual access/plan/cleanup mismatch; never enable billing.
+
 ### TASK-111 · Release capacity repair and Free-tier verification
 status: blocked
 blocker:

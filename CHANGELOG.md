@@ -3226,3 +3226,11 @@ blocker: final bounded read-only Free test35requests reproduces HTTP503/Error110
 safety: all temporary Workers removed; production settings/subdomain/deployments unchanged; no production inventory writes, main merge, deployment, paid service, new permission, Phase3 or UX implementation.
 
 Supporting CI change: full checkout history for existing immutable compatibility references; no test assertion change or new production trigger.
+
+## TASK-112 — diagnostic checkpoint (branch: prop041-release-repairs)
+changed:
+  - Private disposable SQLite Durable Object proof and tracked qualified results in planning/PROP-041-DO-PROOF.md. No application/runtime source changes.
+tests: isolated cloud53/94 PASS; independent preflight/result review PASS for functionality and teardown.
+blockers: DO CPU telemetry empty; architecture selection and integrated release capacity remain open.
+deviations: none; no permanent resources, production writes, merge or production deployment.
+→ status set to blocked in TASKS.md; no release acceptance inferred.

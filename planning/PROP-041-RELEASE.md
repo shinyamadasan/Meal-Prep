@@ -15,6 +15,12 @@ the baseline manifest only after engineering verification. Firebase Spark/Worker
 services, no production inventory mutation, no main merge or production deployment remain fixed.
 No new login, token or permission grant is currently demonstrated necessary.
 
+**Disposable architecture proof update:** TASK-112 passed53 representative and94 large Free
+SQLite Durable Object requests, including90 repeated1,000-lot reads. Temporary namespace and
+Worker removed; production metadata unchanged. Independent functional/cleanup review passed.
+DO CPU datasets are empty, so headroom and C5 remain incomplete. Architecture selection and
+integrated verification remain necessary; see [proof limitations](PROP-041-DO-PROOF.md).
+
 **Latest verdict: architectural NO-GO.** Reviewed TASK-111 repairs pass app976/bridge721/ledger13/
 recipe Worker9. The final synthetic-only steady test reproduced HTTP503/CloudflareError1102 on
 the31st consecutive1,000-lot read (35 total requests including setup/auth). All diagnostic Workers
