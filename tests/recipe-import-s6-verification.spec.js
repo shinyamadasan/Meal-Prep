@@ -47,7 +47,7 @@ async function loadLocalApp(page, envelope = cleanEnvelope, options = {}) {
 }
 
 async function importAndSave(page, url = 'https://panlasangpinoy.com/paksiw-na-baboy/') {
-  await page.locator('.tab-btn[data-tab="recipes"]').click();
+  await page.evaluate(() => showTab('recipes'));
   await page.getByRole('button', { name: /Import Recipe/ }).click();
   await page.locator('#recipe-import-url').fill(url);
   await page.locator('#recipe-import-url-btn').click();
@@ -127,7 +127,7 @@ test('imported recipe uses normal serving scaling, grocery, nutrition, cooked, a
 
 test('modal switching/reset and double save keep transient state out of persistence', async ({ page }) => {
   await loadLocalApp(page);
-  await page.locator('.tab-btn[data-tab="recipes"]').click();
+  await page.evaluate(() => showTab('recipes'));
   const startingCount = await page.evaluate(() => AppState.recipes.length);
   await page.getByRole('button', { name: /Import Recipe/ }).click();
   await page.locator('#recipe-import-url').fill('not a url');
@@ -176,7 +176,7 @@ test('import preview and saved recipe render imported markup as inert text', asy
     warnings: ['<img src=x onerror=alert(5)>']
   });
 
-  await page.locator('.tab-btn[data-tab="recipes"]').click();
+  await page.evaluate(() => showTab('recipes'));
   await page.getByRole('button', { name: /Import Recipe/ }).click();
   await page.locator('#recipe-import-url').fill('https://example.com/xss');
   await page.locator('#recipe-import-url-btn').click();

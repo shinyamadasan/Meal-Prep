@@ -3243,3 +3243,14 @@ tests: bridge727PASS; fresh independent source/subsetreviewPASS; boundedcloud70/
 blockers: validlegacybatch exceedsFreeexternalrequestbudget; DOCPU/memoryunproven.
 deviations: none;MCPheldseparately,no productiondeploy/merge/datawrites/paidservices.
 → status set to blocked in TASKS.md.
+
+## TASK-114 — app candidate checkpoint (branch: prop041-release-repairs)
+changed:
+  - Approved four primary destinations over existing section IDs/domainactions; directfood/cooking/logging and editableKitchenstock, libraries and mealprep retained.
+  - Mandatoryexpiry cannotbeacknowledgedaway; liveInstant/Home stockrefresh, explicitswapnotes and directCookedconfirmation reuseexistingguards.
+  - Cachev6 and realupdate/offline/repairedrollback regression; immutabletest-onlybridgehelper keepsMCP deploymentindependent.
+tests: development985PASS beforefinalsmallaction/orderbundle; focused27PASS/daily12PASS/ledger13PASS; finalapp-onlyartifactgatepending.
+blockers: productionapproval/writerwindow pending finalartifactverification; MCP heldseparately.
+deviations: none; no productioninventorywrites/mainmerge/deploy/paidservices.
+
+TASK114safetyextension: reject hard-expiredstaples beforestock-levelavailability/purchasemergeshortcuts; preservebestbeforequalitychecks, oldlotidentity/freshpurchase separationandundo. No dates/thresholds/words/schema changed. Historicaloraclefixesareexplicitnarrowexpectedavailabilitydeltas, notwholesaleregeneration. Rollback floor retainsnewguards.

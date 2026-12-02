@@ -2563,3 +2563,13 @@ suite: full bridge, fresh independent subsets, dry-run and isolated actual-entry
 result:727/727 bridge PASS; independent6delegation+128domain/security PASS; local70/94 and cloud70/94 PASS. CloudcleanupWorker404/namespaces0/productionmetadataequality true.
 capacity: NO-GO. Supported100-call legacy batch in8191bytes requires>=100realFirestoreexternalrequests vsFree50, independently source-verified. Local100results99.3MB usesmocktransport and cannotproveFreecapacity. DOCPU/memory also unverified (DOgroups0,tail83statelessonly).
 untested: realbackendmaxbatch; noproductionwrites. Original4-request404 retained separately, correcteddiagnostic passed, notattributedtosource. See planning/FINAL-BUILD-DAY-MCP-HOLD.md.
+
+## TASK-114 · development gate checkpoint · 2026-12-02
+suite: npm test, targeted daily/mobile, ledger, independent review and realSW update/rollback
+result: full985/985PASS beforefinalCookedaction+canonicalordering; finalfocused27/27 and daily12/12PASS; ledger13/13; decisionpointers125/125. Initial961/14 and subsequent984/1 failures recorded/fixed; no domainassertions weakened (oldexpiryacknowledgement cases moved to explicitadvisoryquality). Source frozenforfinalapp-onlyartifactfullgate.
+independent: sourcePASS afterfixes;14daily/mobile/SW plus70R1/R2/sync/ledger/ChronaSense checksPASS beforefinalexistingCookedaction exposure. Finalartifactreviewwillcoverlatestsource andimmutabletest-onlybridgehelper.
+backup: freshcanonical25fields/0children at20:30UTC; privatechecksumverified, isolatedcurrent-app load/serialize changes0existingleaves,writes0, browserexternalrequestsdenied. VerifiedrepairedUIrollback usesfreshv7cache,preservespantryhistoryandunsafefoodverdict offline.
+
+TASK114finalsafetyextension: explicitexpiredUseBy staplewasavailable andfreshpurchasecouldmergeintoit. Minimalcommonavailability/purchasemergeguardsfixed; actualnewregressionsred5thenPASS. Browseravailability/parity19PASS, Nodeparity16PASS, frozenfixturesretainedwithoneexactnamedexpectedcorrection. Currentcanonicalbackuproundtripagainchanges0existingleaves/writes0. RootSW+immutablebridgefixture/R1R2/concurrencysubset64PASS. RepairedpreUXrollbackretainsmandatoryacknowledgement/purchaseguardsandstrictsharedengine;artifactfullgatepending.
+
+Post-safety fullbridge727/727PASS. Immutablepreoptimizationoraclebytesretained; accepted9debaseline reproducesall4originaldigests. Currentcompletecasesdifferonlyby121availability+124registration booleans true→false for validpastprintedhardexpiry staples, checkedscoped/unscoped. Explicitnamedparitycorrectionleavesallotherfrozenexpectationsunchanged. MCPstillNO-GOexternalrequestcapacity, notfailedfunctionaltests.

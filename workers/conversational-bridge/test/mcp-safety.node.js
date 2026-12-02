@@ -9,6 +9,7 @@ import { MCP_ISSUER, MCP_RESOURCE, MCP_SCOPE } from '../src/mcpAuth.js';
 import { testEnv } from './support/fixtures.js';
 import { listReadyFoodWithSafety } from '../src/operations/readyFood.js';
 import { stricterNameClock } from '../src/operations/nameSafety.js';
+import { expectedAfterHardExpiryCorrection } from '../../../tests/support/hard-expiry-expected.js';
 import '../../../tests/fixtures/food-safety-parity-eval.js';
 
 const FoodSafety = globalThis.MealPrepFoodSafety;
@@ -122,8 +123,8 @@ for (const today of safetyFixture.todays) {
       const record = pantry[i];
       const signal = FoodSafety.pantryDateSignal(record, today);
       const available = FoodSafety.pantryLotAvailable(record, today);
-      // The live shared verdict is the frozen fixture verdict for the default storage path.
-      const frozen = (testCase.expectedDefault || testCase.expected)[today];
+      // D-099 corrects only the frozen expired-staple availability; every other field stays exact.
+      const frozen = expectedAfterHardExpiryCorrection(testCase, today, true);
       assert.deepEqual(JSON.parse(JSON.stringify(signal)), frozen.signal, label);
       assert.equal(available, frozen.available, label);
 
@@ -261,10 +262,10 @@ test('an invalid or missing HOUSEHOLD_TIME_ZONE fails the read closed before any
   }
 });
 
-test('D-091: expired or unknown is never usable, even where the app keeps it available', async () => {
+test('D-091 / D-099: expired staples and unknown food are unusable in both the app and bridge', async () => {
   const today = '2026-11-26';
   const pantry = [
-    // A staple past its printed use-by: the app still lists it (TASK-091 finding F2).
+    // D-099 closes TASK-091 finding F2: past printed use-by is unavailable for staples too.
     { id: 'soy', name: 'Soy Sauce', staple: true, storage: 'counter', dateMode: 'expiry', expiryDate: '2026-11-20', quantity: 1, unit: 'bottle' },
     // No storage and no INGREDIENT_DB storage for this exact name: unknown on the shared default path.
     { id: 'mystery', name: 'Mystery Meat', category: 'Protein', purchaseDate: today, quantity: 1, unit: 'kg' },
@@ -279,7 +280,7 @@ test('D-091: expired or unknown is never usable, even where the app keeps it ava
     // unreadable-record from the safety rules); still unknown and never usable, tracking null.
     { id: 'bad', name: 'Chicken Breast', category: 5, storage: 'fridge', purchaseDate: today, quantity: 1, unit: 'kg' }
   ];
-  assert.equal(FoodSafety.pantryLotAvailable(pantry[0], today), true);
+  assert.equal(FoodSafety.pantryLotAvailable(pantry[0], today), false);
   const { message } = await callRead('get_inventory', { revision: 3, pantry, cookedMeals: [] }, manilaNoon(today));
   const byId = Object.fromEntries(message.result.structuredContent.items.map((item) => [item.ingredientId, item]));
   assert.deepEqual(byId.soy.safety, { status: 'expired', reason: 'printed-date-passed', label: 'Use-by date passed 6d ago - do not use', daysLeft: -6, usable: false });

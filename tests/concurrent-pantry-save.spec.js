@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { importAcceptedBridge } = require('./support/accepted-bridge');
 
 const lot = { id: 'sync-lot', name: 'Chicken Breast', category: 'Protein', quantity: 1, unit: 'kg',
   storage: 'freezer', purchaseDate: '2026-11-27', shelfLifeDays: 90, foodType: 'raw-poultry',
@@ -342,7 +343,7 @@ test('preserved history timestamp does not let bridge undo overwrite merged app 
     if (!await saveData()) throw new Error('save failed');
     return { before, after, live: window.syncCloud.pantry[0] };
   });
-  const { planUndo } = await import('../workers/conversational-bridge/src/operations/requests.js');
+  const { planUndo } = await importAcceptedBridge('requests');
   const snapshot = row => ({ pantry: [row], cookedMeals: [], mealConsumptions: [], deletions: {} });
   const record = { tool: 'consume_stock', expireAt: '2026-12-30T12:00:00.000Z', revisionBefore: 10, revisionAfter: 11,
     before: snapshot(before), after: snapshot(after), added: {} };

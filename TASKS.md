@@ -30,7 +30,8 @@ owner: Codex app builder; fresh independent reviewer
 source: Owner FINAL BUILD DAY; UX implementation depends on quick prototype usability approval
 objective: Recover reviewed TASK-106 prototype, present for approval, then implement its simplified
   interface over existing functionality and prepare an app-only release independent of MCP.
-files: index.html, app.js, style.css, sw.js, tests/; recovered prototypes/ux-consolidation/;
+files: index.html, app.js, style.css, sw.js, shared/foodSafety.js, tests/; recovered prototypes/ux-consolidation/;
+  workers/conversational-bridge/test/ (shared-safety regression corrections only; MCP remains held);
   TASKS.md, STATUS.md, REVIEW.md, CHANGELOG.md, TEST_REPORT.md, necessary release evidence
 acceptance:
   - [x] Reviewed prototype recovered and shown; Home direction accepted with compact layout,
@@ -39,6 +40,8 @@ acceptance:
   - [ ] Instant Food, Quick Cook, Meal Prep, Recipe/Flavor Libraries, prepared ingredients,
         inventory, food safety and actionable shopping remain easily accessible on phone.
   - [ ] All eight owner daily workflows verified; safety/data integrity/sync safeguards preserved.
+        Final safety check also fixes inherited staple availability past hard use-by; quality
+        best-before checks remain advisory. Repaired rollback must retain this safety floor.
   - [ ] Relevant full regression, mobile checks, fresh independent review and app-only compatibility,
         backup/rollback/deployment procedures pass; no MCP dependency introduced.
 constraints: Reuse existing behavior; no speculative features, paid services, production data writes,

@@ -386,11 +386,11 @@ function pantryLotAvailableWithRule(p, today, inferStorage, fridgeSafety) {
 
 function pantryLotAvailableFromSignal(p, signal) {
   if (signal.safety) return false;
-  // A printed use-by can end the window sooner for the same fridge safety lot.
-  if (signal.kind === 'expired' && signal.safetyClass) return false;
+  // A hard expiry governs every food class, including level-tracked staples.
+  if (signal.kind === 'expired') return false;
   if (isStaple(p)) return true;
   if (Number.isFinite(p.quantity) && p.quantity <= 0) return false;
-  return signal.kind !== 'expired';
+  return true;
 }
 
 // Public edible/read paths always use the common governing clock.

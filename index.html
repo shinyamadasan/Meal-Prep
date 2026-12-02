@@ -48,29 +48,20 @@
                         <div id="auth-buttons" class="hidden" style="display:none" aria-hidden="true"></div>
                     </div>
                 </div>
-                <nav class="tab-nav">
-                    <!-- Meal-prep flow order: Plan -> Shop -> Prep -> Fridge. -->
-                    <button class="tab-btn active" data-tab="dashboard">Home</button>
-                    <button class="tab-btn" data-tab="planner">Plan</button>
-                    <button class="tab-btn" data-tab="grocery">Shop</button>
-                    <button class="tab-btn" data-tab="prep">Prep</button>
-                    <button class="tab-btn" data-tab="fridge">Fridge</button>
-                    <button class="tab-btn" data-tab="recipes">Recipes</button>
-                    <div class="tab-more">
-                        <button type="button" class="tab-btn tab-more-btn" aria-haspopup="true" aria-expanded="false">⋯ More</button>
-                        <div class="tab-more-menu hidden">
-                            <!-- Phone-width-only duplicate of the primary Recipes tab above (hidden there
-                                 at narrow widths so the primary row fits without scrolling). No data-tab,
-                                 so it never collides with `.tab-btn[data-tab="recipes"]` selectors. -->
-                            <button class="tab-btn tab-more-recipes-link" onclick="showTab('recipes')">Recipes</button>
-                            <button class="tab-btn" data-tab="nutrition">Nutrition</button>
-                            <button class="tab-btn" data-tab="ingredients">Price Book</button>
-                            <button class="tab-btn" data-tab="flavors">Flavor Library</button>
-                            <button class="tab-btn" data-tab="hacks">Cooking Hacks</button>
-                            <div class="tab-more-sep"></div>
-                            <button class="tab-btn" onclick="openSettingsModal()"><span class="ic" data-icon="settings"></span> Settings</button>
-                        </div>
+                <div class="tab-more">
+                    <button type="button" class="tab-btn tab-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="Settings and tools">⚙ Settings</button>
+                    <div class="tab-more-menu hidden">
+                        <button class="tab-btn" data-tab="nutrition">Nutrition</button>
+                        <button class="tab-btn" data-tab="ingredients">Price Book</button>
+                        <button class="tab-btn" data-tab="hacks">Cooking Hacks</button>
+                        <button class="tab-btn" onclick="openSettingsModal()">Settings &amp; account</button>
                     </div>
+                </div>
+                <nav class="tab-nav" aria-label="Main navigation">
+                    <button class="tab-btn active" data-tab="dashboard">Home</button>
+                    <button class="tab-btn" data-tab="cook">Cook</button>
+                    <button class="tab-btn" data-tab="fridge">Kitchen</button>
+                    <button class="tab-btn" data-tab="grocery">Shop</button>
                 </nav>
             </div>
         </header>
@@ -79,6 +70,15 @@
             <div class="container">
                 <!-- Freshness alert banner (shown on open if anything is expiring/expired) -->
                 <div id="freshness-alert-banner" class="freshness-banner hidden"></div>
+
+                <nav id="cook-navigation" class="cook-navigation hidden" aria-label="Cook views">
+                    <button class="tab-btn" data-tab="cook">Cook</button>
+                    <button class="tab-btn" data-tab="planner">Meal Prep Plan</button>
+                    <button class="tab-btn" data-tab="prep">Prep Session</button>
+                    <button class="tab-btn" data-tab="recipes">Recipes</button>
+                    <button class="tab-btn" data-tab="flavors">Flavors</button>
+                </nav>
+                <section id="cook" class="tab-content"></section>
 
                 <!-- Dashboard Tab -->
                 <section id="dashboard" class="tab-content active"></section>
@@ -241,9 +241,19 @@
                 <!-- Fridge Tab: prepared food first, raw ingredients separate -->
                 <section id="fridge" class="tab-content">
                     <div class="section-header">
-                        <h2>Fridge</h2>
+                        <h2>Kitchen</h2>
                     </div>
-                    <p class="fridge-intro">Ready food you've prepped, with servings left and days before it goes bad. Groceries you buy go to <strong>Ingredients on hand</strong> below — they aren't meals until you prep them.</p>
+                    <p class="fridge-intro">What you have, ready for your next meal.</p>
+                    <div class="kitchen-navigation" aria-label="Kitchen sections">
+                        <button class="btn btn--secondary" data-kitchen-section="ready" aria-pressed="false" onclick="openKitchenSection('ready')">Ready</button>
+                        <button class="btn btn--secondary" data-kitchen-section="prepped" aria-pressed="false" onclick="openKitchenSection('prepped')">Prepped</button>
+                        <button class="btn btn--secondary" data-kitchen-section="ingredients" aria-pressed="false" onclick="openKitchenSection('ingredients')">Ingredients</button>
+                    </div>
+                    <div class="routine-log-actions">
+                        <button class="btn btn--outline btn--sm" onclick="openManualCookedModal()">+ Log ready food</button>
+                        <button class="btn btn--outline btn--sm" onclick="openInventoryLogging()">+ Log ingredients</button>
+                        <button class="btn btn--outline btn--sm" onclick="showTab('flavors')">Prepare a flavor</button>
+                    </div>
 
                     <!-- Last full inventory check: a manual confidence stamp, not a schedule or audit. -->
                     <div class="inventory-verify-row">
@@ -280,6 +290,11 @@
                         <div id="fridge-prepared-flavors-list" class="prepared-flavors-list"></div>
                     </div>
 
+                    <div id="kitchen-prepped-guide" class="dash-card">
+                        <h3>Ingredients &amp; prepared components</h3>
+                        <button class="btn btn--secondary btn--sm" onclick="openManualCookedModal()">+ Cooked component</button>
+                        <button class="btn btn--outline btn--sm" onclick="openInventoryLogging()">+ Raw prepared ingredient</button>
+                    </div>
                     <!-- Raw ingredients / pantry -->
                     <div id="pantry-section">
                         <div class="pantry-header" onclick="togglePantrySection()">

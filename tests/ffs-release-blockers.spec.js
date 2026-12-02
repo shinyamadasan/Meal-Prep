@@ -66,8 +66,9 @@ test('fridge safety blocks Cook Now before and after Keep, including for a stapl
   const expiredRow = attention(page).locator('.dash-attn-row--expired');
   await expect(expiredRow).toContainText('Past safe fridge time - do not use (poultry, 2-day limit)');
   await expect(attention(page).getByRole('button', { name: /Remove expired/ })).toHaveCount(0);
-  await expiredRow.getByRole('button', { name: 'Keep' }).click();
-  await expect(expiredRow).toHaveCount(0);
+  await expect(expiredRow.getByRole('button', { name: 'Keep', exact: true })).toHaveCount(0);
+  await page.evaluate(() => keepAttentionItem('pantry', 'chicken'));
+  await expect(expiredRow).toHaveCount(1);
   await expect(cookRow).toContainText('Missing 1');
   expect(await page.evaluate(() => {
     const chicken = AppState.pantry[0];
@@ -77,7 +78,7 @@ test('fridge safety blocks Cook Now before and after Keep, including for a stapl
       missing: getCookableRecipes()[0].missingIngredients,
       suggested: getExpirySuggestions().some(suggestion => suggestion.ingredient === chicken.name)
     };
-  })).toEqual({ keptOn: today, available: false, missing: ['Chicken Breast'], suggested: false });
+  })).toEqual({ keptOn: undefined, available: false, missing: ['Chicken Breast'], suggested: false });
 });
 
 test('ordered safety rules honor food-specific boundaries, aliases, shorter DB limits and the printed date', async ({ page }) => {

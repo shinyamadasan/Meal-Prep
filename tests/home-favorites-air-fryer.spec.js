@@ -30,6 +30,7 @@ async function loadApp(page, recipes = RECIPES) {
     Object.values(AppState.weeklyPlan).forEach(day => Object.assign(day, { breakfast: null, lunch: null, dinner: null, snacks: [] }));
     recipeQuickFilter = ''; renderRecipes(); saveData(); showTab('dashboard');
   }, recipes);
+  await page.locator('#home-favorites-details > summary').click();
 }
 
 const favoriteCard = (page, name) => page.locator('#home-favorites .home-favorite-card').filter({ hasText: name });
@@ -99,6 +100,7 @@ test('Home reuses Add to Plan, avoids duplicate batches and persists through rel
   expect(await page.evaluate(() => JSON.stringify({ pantry: AppState.pantry, cooked: AppState.cookedMeals }))).toBe(inventory);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForRestored(page, () => AppState.plannedBatches.some(b => b.recipeId === 'air'));
+  await page.locator('#home-favorites-details > summary').click();
   await expect(favoriteCard(page, 'Air Fryer Carrots').getByRole('button', { name: 'Added to Plan' })).toBeDisabled();
   expect(await page.evaluate(() => AppState.plannedBatches.length)).toBe(1);
 });

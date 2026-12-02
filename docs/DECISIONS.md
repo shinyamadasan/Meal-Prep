@@ -2964,7 +2964,7 @@ leaving 👋 alone on its own line.
 Verify: app.js contains "viewFreshnessDetails"
 Verify: app.js contains "dash-attn-review-btn"
 Verify: app.js does not contain "dash-card--leftovers"
-Verify: index.html contains "tab-more-recipes-link"
+Historical verification (navigation superseded by D-099): index.html contained "tab-more-recipes-link".
 Verify: tests/mobile-home-polish.spec.js contains "attention details are CLOSED by default even when expired items exist"
 
 ### Addendum — review fix-first: mobile "More" showed no active state when Recipes was open
@@ -3018,8 +3018,8 @@ persistence/sync/storage-shaped. The `.dash-attn-review-btn`-inside-`<summary>` 
 observation the reviewer raised is recorded here as deferred technical debt, not fixed — it did not
 break in live inspection and was explicitly out of scope for this pass.
 
-Verify: app.js contains "recipesInMore"
-Verify: tests/mobile-layout.spec.js contains "selecting Recipes via More visibly marks More as the active tab"
+Historical verification (navigation superseded by D-099): app.js contained "recipesInMore".
+Historical verification (D-099): the mobile test formerly checked Recipes via More.
 
 ## D-080 — weeklyPlan clear/remove must call saveData(); it never wrote to storage on its own
 
@@ -4028,3 +4028,33 @@ release gates. The frontend does not depend on this compute path and can release
 
 Verify: workers/conversational-bridge/src/index.js contains "retry: { maxRetries: 0 }"
 Verify: workers/conversational-bridge/src/index.js contains "export class BridgeCompute"
+
+## D-099 — Approved four-area household app, independently releasable
+
+Date:2026-12-02 · Owner FINAL BUILD DAY accepted recovered Home/Cook/Kitchen/Shop prototype
+and authorized implementation; production deployment remains separately gated. Supersedes
+D-076/D-079 navigation and meal-prep-first ordering, retaining their applicable safety/attention rules.
+
+Home leads with ready food and Instant Food/Quick Cook/Meal Prep choices, direct inventory
+logging and compact attention. Cook defaults to Quick Cook and retains search, recipe/flavor
+libraries, Plan and Prep. Kitchen uses existing ready food, prepared flavors and canonical pantry;
+no prototype sample-data engine or new persisted preparation model is copied. Four primary
+phone destinations use bottom safe-area spacing; section IDs and domain handlers stay stable.
+
+Quality acknowledgements apply only to non-safety check signals. Neither a new Keep action nor
+legacy keptOn may hide mandatory fridge/cooked or printed use-by expiry; direct handler calls
+are guarded too. Instant view refreshes after stock changes, preserving view mode/search.
+
+The static app releases independently of held MCP compute. App tests import the accepted bridge
+pure operations from immutable9de34e3 in a temporary allowlisted fixture, not the held Worker
+entry/config. Assertions remain unchanged. Preserve full Git fixture history in CI.
+
+Rollback uses repaired pre-UI source, fresh cache generation and existing data; never restore
+old unsafe readers or stale inventory. Real service-worker tests cover exact cached bytes,
+offline loading, preserved pantry history and unsafe verdicts across update/rollback.
+
+Verify: app.js contains "function renderCookHub"
+Verify: app.js contains "function openKitchenSection"
+Verify: app.js contains "function refreshActiveCookHub"
+Verify: index.html contains "cook-navigation"
+Verify: tests/app-shell-update.spec.js contains "meal-prep-v7-rollback"

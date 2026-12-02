@@ -16,19 +16,19 @@ re-rendered imperatively by `render*()` functions that read `AppState` and write
 ## Tabs and their render entry points
 Each tab is a `<section class="tab-content">`; `showTab(name)` toggles visibility.
 
-Nav order follows the meal-prep flow (D-076): Home · Plan · Shop · Prep · Fridge · Recipes · More.
-At phone width (≤768px, D-079) the primary row shows only the five meal-prep tabs plus "More" —
-Recipes is `display:none`-d there and reachable through a second, `data-tab`-less entry inside the
-More menu (`.tab-more-recipes-link`) instead, so the row never needs its own horizontal scroll.
-Desktop is unchanged.
+Primary navigation is Home · Cook · Kitchen · Shop (D-099), fixed at the bottom on phones.
+Cook exposes Instant Food, Quick Cook, Meal Prep Plan, Prep Session, Recipes and Flavors.
+Existing section IDs and domain actions remain the compatibility boundaries; Settings exposes
+secondary tools. Navigation and mode state live only in the DOM, not the persisted model.
 
 | Tab | Section id | Entry render fn |
 |---|---|---|
-| Home / Dashboard | `#dashboard` | `renderDashboard()` → `renderMealPrepFlowCard()` first; the "what to cook/eat" cards sit in the collapsed `#dash-ideas` |
+| Home / Dashboard | `#dashboard` | `renderDashboard()` → ready food, direct cooking choices and routine logging; secondary plan/favorites/ideas are disclosed on demand |
+| Cook | `#cook` | `renderCookHub()` → Instant Food / Quick Cook; existing plan, prep and library sections remain reachable through `#cook-navigation` |
 | Plan / Weekly Planner | `#planner` | `renderWeeklyPlanner()` (ends with `renderPlannedBatches()`); the "By day" scheduler is a collapsed `<details>`; `renderBatchPickerResults()` fills the "+ Add meals" picker modal |
 | Shop / Grocery | `#grocery` | `renderGroceryList()` → `renderNoPlanGrocery()` for the open `#no-plan-grocery` card |
 | Prep | `#prep` | `renderPrepTab()` |
-| Fridge (was "Inventory") | `#fridge` | `renderPantry()`, `renderCookedMeals()`, `renderPreparedFlavors()` (mirrors the Flavor Library's prepared-stock cards — D-075) |
+| Kitchen | `#fridge` | `renderPantry()`, `renderCookedMeals()`, `renderPreparedFlavors()`; Ready / Prepped / Ingredients views reuse canonical stock and existing actions |
 | Recipes (was "Cook") | `#recipes` | `renderRecipes()` |
 | Nutrition | `#nutrition` | `renderNutritionTab()` → `renderWeeklyNutritionTotals()`, `renderWeeklyNutritionChart()`, `renderDailyNutritionBreakdown()`, `filterRecipesByNutrition()` |
 | Price Book | `#ingredients` | `renderIngredientsTab()` |

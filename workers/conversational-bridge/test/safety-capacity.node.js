@@ -6,25 +6,59 @@ import vm from 'node:vm';
 import * as inventory from '../src/operations/inventory.js';
 import { planChanges } from '../src/operations/applyChanges.js';
 import { capacityCases, capacityDays, capacityResult } from './support/capacityCases.js';
+import acceptedBridge from '../../../tests/support/accepted-bridge.js';
 
 const FoodSafety = globalThis.MealPrepFoodSafety;
 const oracle = JSON.parse(readFileSync(new URL('./fixtures/safety-capacity-oracle.json', import.meta.url), 'utf8'));
 const source = readFileSync(new URL('../../../shared/foodSafety.js', import.meta.url), 'utf8');
 
-test('complete safety/read/registration results match the immutable pre-optimization oracle', () => {
+test('complete results preserve the immutable oracle except expired printed staple availability', async () => {
   assert.equal(oracle.baseline, '895022ff5bcb77999f6258e7eadea0937399b667');
+  // Load both pure safety and inventory from accepted 9de34e3, independently of the
+  // implementation under test. It must still reproduce every original oracle digest.
+  let baselineInventory;
+  let baselineFoodSafety;
+  try {
+    baselineInventory = await acceptedBridge.importAcceptedBridge('inventory');
+    baselineFoodSafety = globalThis.MealPrepFoodSafety;
+  } finally {
+    globalThis.MealPrepFoodSafety = FoodSafety;
+  }
   const records = capacityCases();
+  assert.equal(records.length, oracle.records);
+  const changed = { available: 0, registration: 0 };
   for (const today of capacityDays) {
+    const baseline = records.map(record => capacityResult(baselineFoodSafety, baselineInventory, record, today));
+    const digest = createHash('sha256');
+    for (const result of baseline) digest.update(JSON.stringify(result) + '\n');
+    assert.equal(digest.digest('hex'), oracle.days[today], today + ' accepted baseline');
     for (const scoped of [false, true]) {
       const evaluate = () => {
-        const digest = createHash('sha256');
-        for (const record of records) digest.update(JSON.stringify(capacityResult(FoodSafety, inventory, record, today)) + '\n');
-        assert.equal(digest.digest('hex'), oracle.days[today], today + ' scoped=' + scoped);
+        records.forEach((record, index) => {
+          const previous = baseline[index];
+          const expected = { ...previous };
+          // Only a valid past printed use-by (including legacy unspecified kind), on
+          // an independently classified staple, may change true availability to false.
+          // Best-before, unknown dates, labels, safety clocks and every other field stay exact.
+          const expiryDay = record?.dateMode === 'expiry' ? baselineFoodSafety.stockCalendarDay(record.expiryDate) : null;
+          const todayDay = baselineFoodSafety.stockCalendarDay(today);
+          const expiredPrintedStaple = expiryDay != null && todayDay != null && expiryDay < todayDay &&
+            record.printedDateKind !== 'best-before' && baselineFoodSafety.isStaple(record);
+          for (const field of ['available', 'registration']) {
+            if (expiredPrintedStaple && previous[field].value === true) {
+              expected[field] = { value: false };
+              if (!scoped) changed[field]++;
+            }
+          }
+          const actual = capacityResult(FoodSafety, inventory, record, today);
+          assert.deepEqual(actual, expected, today + ' record=' + index + ' scoped=' + scoped);
+        });
       };
       if (scoped) FoodSafety.withPantryEvaluation(evaluate);
       else evaluate();
     }
   }
+  assert.deepEqual(changed, { available: 121, registration: 124 });
 });
 
 test('one evaluation scope observes intermediate lot edits, thaw changes, day rollover and undo', () => {

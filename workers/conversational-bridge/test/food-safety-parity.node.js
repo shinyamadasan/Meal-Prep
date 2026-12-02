@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import hardExpiryExpected from '../../../tests/support/hard-expiry-expected.js';
 import '../../../tests/fixtures/food-safety-parity-eval.js';
 
 const sharedBeforeWorkerLoad = globalThis.MealPrepFoodSafety;
@@ -39,7 +40,7 @@ test('the parity fixture covers the required cases', () => {
 for (const today of fixture.todays) {
   test(`Node verdicts match the fixture for today = ${today} (shared default storage path)`, () => {
     for (const testCase of fixture.cases) {
-      const expected = (testCase.expectedDefault || testCase.expected)[today];
+      const expected = hardExpiryExpected.expectedAfterHardExpiryCorrection(testCase, today, true);
       assert.deepEqual(evaluateCase(FoodSafety, testCase, today), expected, testCase.id);
     }
   });

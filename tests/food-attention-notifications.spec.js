@@ -162,7 +162,7 @@ test('a denied permission leaves the app fully working', async ({ page }) => {
   expect(state.expiredCount).toBe(1);
   expect(state.bannerVisible).toBe(true);
   expect(state.attentionCardOnScreen).toBe(true);
-  expect(state.keepButtons).toBe(1);
+  expect(state.keepButtons).toBe(0);
 });
 
 test('a browser with no Notification API at all does not break the app', async ({ page }) => {
@@ -480,7 +480,7 @@ test('food kept today is never announced', async ({ page }) => {
 
   const result = await page.evaluate(async (dayFnSrc) => {
     const daysAgo = eval(dayFnSrc);
-    AppState.pantry = [{ id: 1, name: 'Parmesan', category: 'Dairy', dateMode: 'expiry', expiryDate: daysAgo(25) }];
+    AppState.pantry = [{ id: 1, name: 'Parmesan', category: 'Dairy', dateMode: 'expiry', printedDateKind: 'best-before', expiryDate: daysAgo(25) }];
     AppState.cookedMeals = [];
 
     // Keep it before it was ever announced.
@@ -504,7 +504,7 @@ test('food kept today is never announced', async ({ page }) => {
   expect(result.ledger).toEqual({});
 });
 
-test('tapping Keep after an alert stops the next alert', async ({ page }) => {
+test('mandatory expiry rejects Keep while notification deduplication remains intact', async ({ page }) => {
   await loadLocalApp(page, { initialPermission: 'granted', alertPrefs: { enabled: true, announced: {} } });
 
   const result = await page.evaluate(async (dayFnSrc) => {
@@ -519,12 +519,13 @@ test('tapping Keep after an alert stops the next alert', async ({ page }) => {
     keepAttentionItem('pantry', 1);
     window.__notifications.length = 0;
     await maybeNotifyAttention();
-    return { first: first, afterKeep: window.__notifications.length, ledger: loadFoodAlertPrefs().announced };
+    return { first: first, afterKeep: window.__notifications.length, ledger: loadFoodAlertPrefs().announced, acknowledged: isKeptToday(AppState.pantry[0]) };
   }, LOCAL_DAY_FN);
 
   expect(result.first).toBe(1);
   expect(result.afterKeep).toBe(0);
-  expect(result.ledger).toEqual({});
+  expect(result.ledger).toEqual({ 'pantry:1': 'expired' });
+  expect(result.acknowledged).toBe(false);
 });
 
 // ── 9. Cooked Ready Food is included ────────────────────────────────────────
@@ -626,7 +627,7 @@ test('a notification lands the user on the Needs Attention card', async ({ page 
 
   expect(result.activeTab).toBe('dashboard');
   expect(result.cardPresent).toBe(true);
-  expect(result.keepButtons).toBe(1);
+  expect(result.keepButtons).toBe(0);
   expect(result.removeButtons).toBe(1);
 });
 

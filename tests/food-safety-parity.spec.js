@@ -1,12 +1,14 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
+const { expectedAfterHardExpiryCorrection } = require('./support/hard-expiry-expected');
 
 // TASK-091 (PROP-041 P1-1, D-090): the food-safety rules moved from app.js to
 // shared/foodSafety.js. The fixture's `expected` verdicts were generated from the app BEFORE
 // the move, so this spec proves (a) the app's old global names still give exactly those
 // verdicts and (b) the shared module gives the same verdicts in the browser as the Worker's
 // Node test (workers/conversational-bridge/test/food-safety-parity.node.js) gives in Node.
+// TASK-114 retains the frozen fixture and explicitly corrects its one unsafe expired-staple verdict.
 
 const ROOT = path.resolve(__dirname, '..');
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/food-safety-parity.json'), 'utf8'));
@@ -43,7 +45,7 @@ test('the app\'s old global names give the pre-move verdicts for every fixture c
       return cases.map((testCase) => FoodSafetyParity.evaluateCase(appApi, testCase, today));
     }, { cases: fixture.cases, today });
     fixture.cases.forEach((testCase, i) => {
-      expect(results[i], `${testCase.id} @ ${today}`).toEqual(testCase.expected[today]);
+      expect(results[i], `${testCase.id} @ ${today}`).toEqual(expectedAfterHardExpiryCorrection(testCase, today));
     });
   }
 });
@@ -58,9 +60,9 @@ test('the shared module gives the same verdicts in the browser as in the Worker'
       shared: FoodSafetyParity.evaluateCase(MealPrepFoodSafety, testCase, today)
     })), { cases: fixture.cases, today });
     fixture.cases.forEach((testCase, i) => {
-      expect(results[i].app, `${testCase.id} @ ${today} (app storage)`).toEqual(testCase.expected[today]);
+      expect(results[i].app, `${testCase.id} @ ${today} (app storage)`).toEqual(expectedAfterHardExpiryCorrection(testCase, today));
       expect(results[i].shared, `${testCase.id} @ ${today} (default storage)`)
-        .toEqual((testCase.expectedDefault || testCase.expected)[today]);
+        .toEqual(expectedAfterHardExpiryCorrection(testCase, today, true));
     });
   }
 });

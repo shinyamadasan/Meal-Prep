@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { importAcceptedBridge } = require('./support/accepted-bridge');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const vm = require('node:vm');
@@ -88,7 +89,7 @@ test('RELEASE GATE: stale app save must preserve newer chat thaw, stock and ledg
 
 test('RELEASE GATE: bridge-created ground meat must not be offered as usable by the app after its strict limit', async ({ page }) => {
   await open(page);
-  const { listInventoryWithSafety } = await import('../workers/conversational-bridge/src/operations/inventory.js');
+  const { listInventoryWithSafety } = await importAcceptedBridge('inventory');
   const row = { id: 'release-mince', name: 'Pork mince', foodType: 'raw-meat', category: 'Protein', quantity: 1,
     unit: 'kg', storage: 'fridge', purchaseDate: '2026-11-29', shelfLifeDays: 3, updatedAt: '2026-11-29T12:00:00.000Z' };
   const bridge = listInventoryWithSafety([row], TODAY)[0].safety;

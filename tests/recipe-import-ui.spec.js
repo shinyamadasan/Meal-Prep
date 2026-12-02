@@ -43,7 +43,7 @@ test('URL import renders a compact transient preview from a mocked Worker respon
     warnings: []
   });
 
-  await page.locator('.tab-btn[data-tab="recipes"]').click();
+  await page.evaluate(() => showTab('recipes'));
   const startingRecipeCount = await page.evaluate(() => AppState.recipes.length);
   await page.getByRole('button', { name: /Import Recipe/ }).click();
   await page.locator('#recipe-import-url').fill('https://panlasangpinoy.com/paksiw-na-baboy/');
@@ -63,7 +63,7 @@ test('URL import renders a compact transient preview from a mocked Worker respon
 test('URL import shows configuration and Worker errors without exposing internals', async ({ page }) => {
   await loadLocalApp(page, { ok: false, errorCode: 'NO_RECIPE_FOUND', message: 'debug detail' });
 
-  await page.locator('.tab-btn[data-tab="recipes"]').click();
+  await page.evaluate(() => showTab('recipes'));
   await page.getByRole('button', { name: /Import Recipe/ }).click();
   await page.evaluate(() => { window.RECIPE_IMPORT_ENDPOINT = ''; });
   await page.locator('#recipe-import-url').fill('https://example.com/recipe');
@@ -93,7 +93,7 @@ test('reviewing an imported draft opens the form and saves through the import fl
     warnings: []
   });
 
-  await page.locator('.tab-btn[data-tab="recipes"]').click();
+  await page.evaluate(() => showTab('recipes'));
   const startingRecipeCount = await page.evaluate(() => AppState.recipes.length);
   await page.getByRole('button', { name: /Import Recipe/ }).click();
   await page.locator('#recipe-import-url').fill('https://example.com/adobo');

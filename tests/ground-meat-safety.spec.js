@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { importAcceptedBridge } = require('./support/accepted-bridge');
 const fixture = require('./fixtures/food-safety-parity-ground.json');
 
 async function openApp(page) {
@@ -16,7 +17,7 @@ async function assertRows(page, cases) {
   const results = await page.evaluate((rows) => rows.map((row) => ({
     usable: pantryLotAvailable(row), rule: pantryFridgeSafety(row), signal: pantryDateSignal(row)
   })), cases.map((c) => c.row));
-  const { listInventoryWithSafety } = await import('../workers/conversational-bridge/src/operations/inventory.js');
+  const { listInventoryWithSafety } = await importAcceptedBridge('inventory');
   for (const [i, c] of cases.entries()) {
     const actual = results[i];
     expect(actual.usable, c.id + ' app').toBe(c.usable);

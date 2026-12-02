@@ -217,3 +217,12 @@
 - Community Feed / shared recipes (`#shared-recipes-modal`, `sharedRecipes`) — Hidden.
 - Storage Guide tab (`#storage`, `renderStorageGuide()`) — Hidden/dead UI.
 - `recipe.highlights` tag chips — rendered, no UI to set.
+
+## Final build day household navigation (TASK-114)
+
+Approved Home/Cook/Kitchen/Shop shell reuses existing functionality. Home makes ready food,
+cooking choices and routine logging direct; Cook retains Instant Food/Quick Cook/Meal Prep
+and both libraries; Kitchen exposes ready stock, prepared flavors/components and ingredients;
+Shop retains existing list, purchase and no-plan functions. Mandatory expiry cannot be
+acknowledged away. No new persisted schema or MCP dependency. Release pending final gates
+and production approval; see planning/FINAL-BUILD-DAY-APP-RELEASE.md.
