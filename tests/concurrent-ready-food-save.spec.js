@@ -142,3 +142,63 @@ test('obsolete same-version load cannot roll back a newer confirmed realtime rea
   expect(result.meal).toMatchObject({ storage: 'freezer', portionsRemaining: 4 });
   expect(result.facts).toHaveLength(1);
 });
+
+for (const scenario of ['final-serving-overdraw', 'final-serving-collision', 'final-serving-duplicate', 'unknown-equal-counters', 'unrelated-historical-collision']) {
+  test('ready-food review regression: ' + scenario, async ({ page }) => {
+    await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+    await page.goto('/index.html');
+    const result = await page.evaluate(async scenario => {
+      const copy = value => JSON.parse(JSON.stringify(value));
+      const fact = (id, meal, count) => ({ id, cookedMealId: meal, recipeId: null,
+        mealName: 'Synthetic dinner', portionsConsumed: count, consumedAt: new Date().toISOString() });
+      const finalServing = scenario.startsWith('final-serving');
+      AppState.currentUser = { uid: 'synthetic-review-owner' }; AppState.isOnline = true;
+      AppState.pantry = []; AppState.deletions = normalizeDeletions({});
+      AppState.mealConsumptionConflicts = [];
+      AppState.cookedMeals = [{ id: 'review-meal', name: 'Synthetic dinner', storage: 'fridge',
+        cookedDate: todayISO(), initialPortions: finalServing ? 1 : 6, portionsRemaining: finalServing ? 1 : 6 }];
+      AppState.mealConsumptions = scenario === 'unrelated-historical-collision' ? [fact('historical', 'removed-meal', 1)] : [];
+      let remote = copy(buildFirestorePayload()), writes = 0; remote.version = 1;
+      window.firebase = { db: {}, doc: () => ({}), getDoc: async () => ({ exists: () => true, data: () => copy(remote) }),
+        runTransaction: async (_, fn) => fn({ get: async () => ({ exists: () => true, data: () => copy(remote) }),
+          set: (_, payload) => { writes++; remote = copy(payload); } }) };
+      if (await loadFromFirestore() !== 'loaded') throw Error('confirmed baseline setup failed');
+      AppState.cloudReady = true; remote.version = 2;
+      if (finalServing) {
+        remote.cookedMeals = []; AppState.cookedMeals = [];
+        remote.mealConsumptions = [fact('remote-last', 'review-meal', 1)];
+        AppState.mealConsumptions = [fact('local-last', 'review-meal', 1)];
+        if (scenario !== 'final-serving-overdraw') {
+          remote.mealConsumptions[0].id = 'shared-last';
+          AppState.mealConsumptions = [copy(remote.mealConsumptions[0])];
+          if (scenario === 'final-serving-collision') AppState.mealConsumptions[0].mealName = 'Conflicting label';
+        }
+        remote.deletions.cookedMeals['review-meal'] = new Date().toISOString();
+        AppState.deletions.cookedMeals['review-meal'] = new Date().toISOString();
+      } else if (scenario === 'unknown-equal-counters') {
+        AppState.cookedMeals[0].portionsRemaining = 5;
+        remote.cookedMeals = copy(AppState.cookedMeals);
+        remote.mealConsumptions = [fact('remote-last', 'review-meal', 1)];
+        AppState.mealConsumptions = [fact('local-last', 'review-meal', 1)];
+        readyCloudBaseline = null;
+      } else AppState.mealConsumptions = [fact('historical', 'removed-meal', 2)];
+      const saved = await saveToFirestore();
+      return { saved, writes, remote, localFacts: AppState.mealConsumptions };
+    }, scenario);
+    if (scenario === 'final-serving-duplicate') {
+      expect(result.saved).toBe(true); expect(result.writes).toBe(1);
+      expect(result.remote.cookedMeals).toEqual([]);
+      expect(result.remote.mealConsumptions.map(fact => fact.id)).toEqual(['shared-last']);
+    } else if (scenario !== 'unrelated-historical-collision') {
+      expect(result.saved).toBe(false); expect(result.writes).toBe(0);
+      expect(result.remote.mealConsumptions.map(fact => fact.id)).toEqual([scenario === 'final-serving-collision' ? 'shared-last' : 'remote-last']);
+      expect(result.localFacts.map(fact => fact.id)).toEqual([scenario === 'final-serving-collision' ? 'shared-last' : 'local-last']);
+    } else {
+      expect(result.saved).toBe(true); expect(result.writes).toBe(1);
+      expect(result.remote.cookedMeals[0].portionsRemaining).toBe(6);
+      expect(result.remote.mealConsumptions[0].portionsConsumed).toBe(1);
+      expect(result.remote.mealConsumptionConflicts).toHaveLength(1);
+      expect(result.remote.mealConsumptionConflicts[0].canonicalVariants.map(fact => fact.portionsConsumed)).toEqual([1, 2]);
+    }
+  });
+}

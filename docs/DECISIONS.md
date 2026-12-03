@@ -4100,3 +4100,30 @@ Verify: app.js contains "function openKitchenSection"
 Verify: app.js contains "function refreshActiveCookHub"
 Verify: index.html contains "cook-navigation"
 Verify: tests/app-shell-update.spec.js contains "meal-prep-v7-rollback"
+
+## D-101 — Ready-food counts reconcile from confirmed reads and immutable facts
+
+Date:2026-12-03 · Status: TASK118 development repair; fresh integrated review required.
+Owner V2 synchronization/data-integrity goal authorizes this necessary supporting client repair.
+
+Local-preferred whole-row merging can overwrite newer conversation counts/storage, even during
+an unrelated app save. Reuse pantry's confirmed-read and cache reconciliation boundary for ready
+food. Keep batch metadata coupled; do not use timestamp order as evidence of stock. Merge distinct
+consumption decrements only when each copy's canonical new immutable facts exactly explain its
+change from a confirmed baseline. Validate aggregate consumption before handling missing rows:
+two final-serving removals cannot consume more than existed. Matching fact identities dedupe.
+
+Unknown baselines require visible retention rather than inferred counts from initialPortions.
+Even identical remaining counters cannot be accepted with different relevant fact sets when both
+copies make a claim. Pure new local batches remain addable. Unrelated historical collisions retain
+accepted canonical facts and exact conflict evidence through the existing ledger protocol; they
+must not block a different unchanged batch or be used to manufacture a decrement.
+
+Transactions, load, same-version realtime, in-flight edits, restart/cache and tombstones share this
+rule. Preserve original authored stamps, existing import/export shape and canonical fact schema.
+Old app/rollback readers lack this safeguard and are not post-V2 fallback targets. Stop bridge
+traffic on a release mismatch, retain canonical data and repair from the reviewed client floor.
+
+Verify: app.js contains "function mergeReadyCopies"
+Verify: app.js contains "var readyCloudBaseline = null"
+Verify: tests/concurrent-ready-food-save.spec.js contains "final-serving-overdraw"

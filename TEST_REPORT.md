@@ -2589,3 +2589,34 @@ Private cloud attempt6 completed cold/warm100-read batches at8191bytes with1000l
 Fresh independent aggregate cloud-evidence review subsequently PASS; exact source/cleanup qualifications are recorded in REVIEW.md. No precise DOCPU/memory headroom is claimed; class metrics were empty and OAuthKV was synthetic memory storage. No production inventory, configuration or paid service was changed. Final full suites and dry-run must follow TASK-118 integration.
 
 Consent-only delta: focused actual-provider/auth20/20 and fullbridge775/775 pass; fresh independent consent review PASS. Scope checks/grants unchanged. Existing qualified cloud runtime proof applies to the comment/HTML-text-only production delta; revised text is not deployed. No additional cloud diagnostic was needed.
+
+## TASK-118 ready-food synchronization · 2026-12-03 · first review and rework
+
+Builder34058b6 integrated as0420c33: app1007/1007,bridge775/775,ledger13/13. Initial draft app run
+was995passed/7failed: five implementation regressions were repaired and two obsolete timestamp
+pin/unpin expectations were replaced with explicitly approved unknown-baseline conflict checks.
+Later red tombstone coverage prevented synthetic loader timestamps resurrecting deleted rows.
+Fresh independent app1007 andledger13, Standardsbridge775 all passed but adversarial review
+still found three genuine missing cases; see REVIEW.md. Root original isolated save probe PASS
+4freezer+fact1. Offline sealed canonical backup compatibility at0420c33:25rootfields,77recipes,
+12flavors,0existing leaf changes/removals,0mockwrites and0productionwrites.
+
+Root actual-app review regressions reproduced all three defects before fixing them. After minimal
+shared reconciliation correction, focused20/20PASS. Full app/bridge reruns in progress; no final
+independent rework acceptance claimed yet. Only original five necessary supporting cases added;
+no skipped/relaxed pantry/safety/ledger assertion. Private browser/cloud fixtures use synthetic data.
+
+Rework full app first rerun:1011passed/1failed. The genuine existing recovery regression showed
+the unknown-fact guard also rejected an explicit restore clearing a confirmed tombstone. Fixed
+that confirmed restore path without permitting unknown equal-counter merges. Existing recovery
+suite40/40 then PASS unchanged. A custom-port attempt was stopped because that suite intentionally
+allows only47813; those blocked-navigation failures are harness failures, not ignored product tests.
+All20ready-food focused cases and a new real-SW repaired-floor reinstall/offline preservation
+case pass. Final full app rerun underway; bridge775/775PASS. No production writes.
+
+Final rework app1013/1013PASS and ledger13/13PASS sequentially; bridge775/775PASS. Original red
+cases remain meaningful, all source/syntax/whitespace checks pass and generated screenshots alone
+were restored. Fresh Standards found only a test-fixture clock race: cloned one exact canonical
+fact for duplicate replay, then targeted final-serving3/3PASS and fresh independent fixture recheck
+PASS. Runtime source is unchanged by that fixture correction. Final Spec recheck pending; no live
+production sync/write or physical-device verification claimed.

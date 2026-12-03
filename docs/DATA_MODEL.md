@@ -372,9 +372,10 @@ six points `normalizeCookedMeals()` runs at.
 
 **Known, accepted limitation: concurrent decrement is not atomic.** `preparedFlavors` merges through
 the same whole-object `unionById()` conflict path as every other synced list. Two devices decrementing
-the same record near-simultaneously can lose one decrement — inherited from `cookedMeals.
-portionsRemaining` (D-056), not new here, and explicitly accepted for v1 rather than fixed. See
-DECISIONS D-074.
+the same prepared-flavor record near-simultaneously can lose one decrement. This limitation was
+inherited from the old cookedMeals behavior and explicitly accepted for v1 (D-074). TASK118 now
+repairs cookedMeals separately using confirmed reads and canonical consumption facts (D-101);
+it does not change preparedFlavors or introduce consumption facts for prepared flavors.
 
 ## Pantry item
 ```js

@@ -465,3 +465,19 @@ canonical; the object does not store inventory or authorization. Transport failu
 without retry/fallback. The class uses SQLite-backed exports declaration on Cloudflare Free.
 See D-098 for rollback and release gates. The static app has no dependency on this binding and
 its final-build-day release can proceed independently of MCP readiness.
+
+## TASK-118 — ready-food synchronization
+
+Ready food uses account-scoped confirmed read baselines and a separate device-cache baseline,
+following the pantry repair. `mergeReadyCopies` runs before cloud transactions and before any
+load/listener/cache acceptance. Storage and other batch metadata stay coupled; remaining portions
+merge independently only when canonical immutable consumption facts prove the exact decrements.
+Combined eating events are checked even when final servings removed both rows. Equal counters
+with different facts and no baseline are ambiguous and fail before any transaction write.
+
+Same-version snapshots and in-flight edits use the same reconciliation; authored timestamps
+remain only for the existing tombstone/restore protocol. A loader must not invent a cooked-meal
+timestamp that resurrects a deleted batch. Rejected merges retain local/cloud copies visibly.
+Unrelated historical fact collisions keep the existing accepted-fact plus exact quarantine
+evidence behavior; they do not supply count evidence for another batch. No new persisted model,
+ledger source field or manual tracking is introduced. See D-101 and TASK118 release gates.

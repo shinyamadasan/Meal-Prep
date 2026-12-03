@@ -1,7 +1,7 @@
 # Tasks
 
 ### TASK-118 · V2 blocker — stale ready-food saves must not overwrite conversation updates
-status: codex
+status: review
 owner: Codex builder; fresh independent Codex reviewers
 source: Owner V2 goal requires legitimate concurrent synchronization and data integrity;
   root isolated confirmed-load/save reproduction on released app bits (2026-12-03).

@@ -3273,3 +3273,14 @@ changed:
 tests: bridge775/775; focused OAuth20/20; independent consent review PASS and existing cloud proof applicability confirmed.
 blockers: TASK118 ready-food synchronization repair and final integrated release gates; production unchanged.
 deviations: none; no new feature, permission, infrastructure or production action.
+
+## TASK-118 — ready-food synchronization repair (branch: v2/conversational-inventory)
+changed:
+  - app.js: confirmed cloud/cache baselines preserve storage/count/fact updates across transactions, loads, listeners, retries and pending saves; ambiguous copies fail visibly.
+  - app.js: validate combined final-serving facts before missing-row handling; reject unknown competing fact sets before writes; retain unrelated historical collision quarantine and confirmed-tombstone restore intent.
+  - sw.js: meal-prep-v8-v2; tests verify exact repaired shell can be reinstalled with fresh cachev9 while preserving ready food/facts offline. Oldv7 is not the V2 sync rollback floor.
+  - tests: twenty actual-app sync regressions, approved correction of two obsolete timestamp-choice assertions, original safety/pantry/ledger assertions unchanged.
+tests: full app1013/1013,bridge775/775,ledger13/13; original actual-save probe and sealed canonical backup compatibility pass; fresh independent final Spec recheck pending.
+blockers: final independent acceptance and release preparation; no production changes.
+deviations: first review found three missing cases despite green suites; red/green evidence retained. Root fixed genuine restore regression and stabilized duplicate fixture rather than relaxing assertions.
+→ status set to review in TASKS.md; owner production approval remains mandatory.

@@ -121,3 +121,49 @@ test('installed old app updates to a complete repaired shell and reloads offline
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test('V2 repaired shell can be reinstalled with a fresh cache without rewinding ready food', async ({ page, context }) => {
+  const candidate = new Map(files.map(file => [file, fs.readFileSync(path.join(root, file))]));
+  const floor = new Map(candidate);
+  const worker = candidate.get('sw.js').toString();
+  expect(worker).toContain("'meal-prep-v8-v2'");
+  floor.set('sw.js', Buffer.from(worker.replace("'meal-prep-v8-v2'", "'meal-prep-v9-v2-floor'")));
+  let stage = candidate;
+  const server = http.createServer((req, res) => {
+    const file = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
+    if (!stage.has(file)) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': contentType(file), 'Cache-Control': 'no-store' });
+    res.end(stage.get(file));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  try {
+    await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    await page.goto(origin + '/index.html');
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    const saved = await page.evaluate(() => {
+      AppState.currentUser = null; AppState.isOnline = false;
+      AppState.pantry = []; AppState.deletions = normalizeDeletions({});
+      AppState.cookedMeals = [{ id: 'v2-floor-meal', name: 'Synthetic dinner', storage: 'freezer',
+        cookedDate: todayISO(), initialPortions: 6, portionsRemaining: 4 }];
+      AppState.mealConsumptions = [{ id: 'v2-floor-eaten', cookedMealId: 'v2-floor-meal',
+        recipeId: null, mealName: 'Synthetic dinner', portionsConsumed: 2, consumedAt: new Date().toISOString() }];
+      AppState.mealConsumptionConflicts = [];
+      saveData();
+      return JSON.parse(JSON.stringify({ meals: AppState.cookedMeals, facts: AppState.mealConsumptions }));
+    });
+    stage = floor;
+    await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
+    await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(['meal-prep-v9-v2-floor']);
+    await page.reload();
+    await page.waitForFunction(() => typeof mergeReadyCopies === 'function');
+    await expectCachedShell(page, file => floor.get(file));
+    await context.setOffline(true);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => typeof mergeReadyCopies === 'function');
+    expect(await page.evaluate(() => ({ meals: AppState.cookedMeals, facts: AppState.mealConsumptions }))).toEqual(saved);
+  } finally {
+    await context.setOffline(false);
+    await new Promise(resolve => server.close(resolve));
+  }
+});

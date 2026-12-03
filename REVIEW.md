@@ -5036,3 +5036,24 @@ This accepts the integrated Worker source in scope, not V2 release readiness. A 
 Fresh independent Codex v2_cloud_final_evidence_review PASS: source/artifact manifests match556c34b Worker/shared throughb879fad; actual entry/BridgeCompute/OAuth/SDK and real external synthetic HTTPS are exercised. Completed attempt6 cold/warm100-read cases contribute valid evidence without relabeling its later invalid-argument failure. Attempt7 complete35request run passes functional batches at most4externalfetches; front/DO controls each hit50. Both Workers absent, namespaces restored and before/after production metadata identical. No production credentials/data forwarded.
 
 The measured capacity blocker is resolved. Memory-backed OAuthKV, empty DOCPU metrics and synthetic Firebase remain explicit qualifications, not exact resource-headroom or live IAM evidence. TASK118, final full suites/dry-run/compatibility, current operational checks and owner release approval remain mandatory.
+
+## TASK-118 first integrated review — REWORK · 2026-12-03
+
+Candidate0420c33 (builder34058b6) first repairs the original stale-save defect. Builder and fresh
+Spec each passed1007app/13ledger; builder and Standards passed775bridge. Fresh Standards found
+one hard must-fix: simultaneous final-serving removals bypassed aggregate fact validation. Fresh
+Spec additionally reproduced unknown-baseline identical counters committing inconsistent distinct
+facts before returning false, and an unrelated historical collision blocking an unchanged batch
+instead of retaining accepted fact/quarantine evidence. Green suites did not waive these findings.
+
+Both reviewers accepted the two changed pin/unpin test expectations: selecting unknown conflicting
+copies by timestamp contradicts TASK118; visible conflict, retained cache and zero writes are the
+required replacement. Original pantry/safety/ledger expectations remain unchanged.
+
+Root added actual-app regressions first: final-serving overdraw committed when it should refuse;
+unknown equal counters performed one write before refusal; unrelated collision refused instead
+of preserving quarantine. All three failed as reproduced. Supporting checks cover duplicate final
+events and conflicting final-event identity. The correction validates totals/conflicts before the
+missing-row branch, refuses unknown competing fact sets before writes, and scopes fact-evidence
+checks to the relevant batch. All20focused regressions now pass; full gates and fresh independent
+re-review remain required. No production change or immutable-fact rewriting.

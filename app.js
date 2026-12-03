@@ -9741,6 +9741,31 @@ function mergeReadyCopies(remote, local, baseline) {
   var deletions = mergePantryDeletions(normalizeDeletions(remote.deletions).cookedMeals,
     normalizeDeletions(local.deletions).cookedMeals, normalizeDeletions(baseline.deletions).cookedMeals);
   var facts = mergeMealConsumptions(remote.mealConsumptions || [], local.mealConsumptions || []);
+  function affectsMeal(conflict, id) {
+    return conflict.canonicalVariants.some(function(fact) { return fact.cookedMealId === id; });
+  }
+  function factsForMeal(data, id) {
+    return (data.mealConsumptions || []).filter(function(fact) { return fact && fact.cookedMealId === id; })
+      .slice().sort(function(a, b) { return String(a.id).localeCompare(String(b.id)); });
+  }
+  // Equal counters alone do not prove equal stock after an offline restart.
+  // A new local-only batch has no competing remote claim and remains addable.
+  originalRows.forEach(function(row) {
+    if (b.some(function(before) { return before.id === row.id; })) return;
+    var baselineDeletion = ownTombstone(normalizeDeletions(baseline.deletions).cookedMeals, row.id);
+    var remoteRow = r.find(function(other) { return other.id === row.id; });
+    var localRow = l.find(function(other) { return other.id === row.id; });
+    // Explicit restore/import clears a confirmed tombstone. Its restored row is
+    // intentional stock, not evidence of two independent eating events.
+    if (baselineDeletion && ((!remoteRow && localRow && !ownTombstone(normalizeDeletions(local.deletions).cookedMeals, row.id)) ||
+        (!localRow && remoteRow && !ownTombstone(normalizeDeletions(remote.deletions).cookedMeals, row.id)))) return;
+    var remoteFacts = factsForMeal(remote, row.id), localFacts = factsForMeal(local, row.id);
+    var remoteClaim = remoteRow ||
+      ownTombstone(normalizeDeletions(remote.deletions).cookedMeals, row.id) || remoteFacts.length;
+    var localClaim = localRow ||
+      ownTombstone(normalizeDeletions(local.deletions).cookedMeals, row.id) || localFacts.length;
+    if (remoteClaim && localClaim && !pantrySyncEqual(remoteFacts, localFacts)) throw readySyncConflict(row.id);
+  });
   var fields = [];
   r.concat(l, b).forEach(function(row) { Object.keys(row).forEach(function(key) {
     if (key !== 'updatedAt' && key !== 'portionsRemaining' && fields.indexOf(key) < 0) fields.push(key);
@@ -9751,7 +9776,7 @@ function mergeReadyCopies(remote, local, baseline) {
     var baseFacts = baseline.mealConsumptions || [];
     function delta(rows) {
       var merged = mergeMealConsumptions(baseFacts, rows || []);
-      if (merged.conflicts.length || merged.rejected.some(function(fact) {
+      if (merged.conflicts.some(function(conflict) { return affectsMeal(conflict, before.id); }) || merged.rejected.some(function(fact) {
         return fact && fact.cookedMealId === before.id;
       })) throw readySyncConflict(before.id);
       return merged.merged.filter(function(fact) { return fact.cookedMealId === before.id &&
@@ -9760,6 +9785,11 @@ function mergeReadyCopies(remote, local, baseline) {
     }
     function content(row) { var copy = Object.assign({}, row); delete copy.updatedAt; return copy; }
     var rd = delta(remote.mealConsumptions), ld = delta(local.mealConsumptions);
+    var combinedDelta = delta(facts.merged);
+    if ((rd || ld) && facts.conflicts.some(function(conflict) { return affectsMeal(conflict, before.id); })) throw readySyncConflict(before.id);
+    // Last-serving actions remove the row. Validate their union before the
+    // missing-row branch so two independent eating events cannot overdraw it.
+    if (combinedDelta && (!Number.isFinite(before.portionsRemaining) || combinedDelta > before.portionsRemaining)) throw readySyncConflict(before.id);
     if (!rr || !ll) {
       var survivor = rr || ll;
       if (survivor && !pantrySyncEqual(content(survivor), content(before))) throw readySyncConflict(before.id);
@@ -9775,8 +9805,8 @@ function mergeReadyCopies(remote, local, baseline) {
     if ((rd && rr.portionsRemaining !== before.portionsRemaining - rd) ||
         (ld && ll.portionsRemaining !== before.portionsRemaining - ld)) throw readySyncConflict(before.id);
     if ((rc && lc) || (rd && ld)) {
-      if (!rd || !ld || facts.conflicts.length) throw readySyncConflict(before.id);
-      var remaining = before.portionsRemaining - delta(facts.merged);
+      if (!rd || !ld || facts.conflicts.some(function(conflict) { return affectsMeal(conflict, before.id); })) throw readySyncConflict(before.id);
+      var remaining = before.portionsRemaining - combinedDelta;
       if (!Number.isFinite(remaining) || remaining < 0) throw readySyncConflict(before.id);
       rr.portionsRemaining = ll.portionsRemaining = remaining;
     }
