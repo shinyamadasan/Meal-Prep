@@ -27,3 +27,50 @@ Do not request extra permissions or retire it as part of this feature.
 Embedded Firestore arrays still require reading a selected whole field internally. Bounded MCP
 pagination controls returned data/serialization, not server-side Firestore row pagination or
 different billing semantics. Recipe contents remain private canonical data, never test fixtures.
+
+## Controlled release checklist (not release authorization)
+
+Engineering must complete and attach evidence before asking for final approval:
+
+- [ ] Integrate the isolated TASK120 commit on the V2.1 development branch; preserve the exact
+      original seventeen tool definitions and existing OAuth read/write boundaries.
+- [ ] Record source SHA, package locks, shared browser asset hashes and Worker dry-run artifact
+      hashes. Run complete app, bridge and ledger suites, then independent Standards/Spec review
+      against the fixed base. Resolve findings and review the final integrated source.
+- [ ] Record six synthetic tool transcripts, strict privacy masks, zero-write assertions, bounded
+      pagination and worst supported response/fetch results. Hosting evidence must distinguish
+      actual external HTTP from mocks and identify any synthetic OAuth-KV qualification.
+- [ ] Remove every temporary diagnostic Worker/namespace and verify production version/bindings
+      unchanged. Record cleanup, Free plan and no paid-service changes.
+- [ ] Confirm compatible rollback source includes D101 ready-food synchronization safeguards,
+      original seventeen tools, the same existing OAuthKV/secret bindings and DO lifecycle.
+      Revert new shared app assets together with their script ordering and cache generation.
+      Never roll back household data or use an old unsafe app reader.
+
+Only during an explicitly approved production release:
+
+- [ ] Check owner apps are closed and no independent release changed main/production. Rebase or
+      integrate only if necessary, rerun affected gates and record the final candidate identity.
+- [ ] Refresh and checksum a canonical backup using existing authorized access, outside the
+      repository. Verify all root fields and preserve recipe/flavor counts, inventory, prepared
+      stock, tombstones and request/consumption evidence. Do not overwrite current household
+      data with a snapshot. If backup authentication is unavailable, explain that exact blocker.
+- [ ] Inspect and retain a selectable same-lifecycle Worker rollback version, configuration,
+      OAuth bindings and compatible app artifact. Do not delete DO/OAuth storage or reset grants.
+- [ ] Merge only the approved source, publish coordinated shared browser assets if changed,
+      deploy the inspected Worker and verify artifact/configuration identity before acceptance.
+- [ ] Public discovery/protected-resource metadata, denied unauthenticated access and unchanged
+      scope enforcement must pass. Existing read OAuth grants should work without reconnection.
+- [ ] In the owner's existing ChatGPT connection discover twenty tools; read inventory and ready
+      food, one recipe search/detail, flavor/prepared stock and shopping list. Check saved methods,
+      missing-time labels and stock/classification readback. No inventory mutation is a smoke test.
+- [ ] Verify existing write authority with an unchanged dry-run preview only, retaining requestId
+      protections. Never create synthetic household meals or consumption facts in production.
+- [ ] D102 remains conditional: existing repository checks do not prove absence of external REST
+      callers. Retain the token unless available authorized evidence clears that gate; no broader
+      permission, new token or repeat policy decision. If cleared, follow D102's inspected
+      versioned retirement and same-lifecycle rollback procedure, then recheck OAuth and REST401.
+- [ ] On failure, contain bridge traffic and restore the inspected compatible artifact/version;
+      retain canonical data and report uncertain writes rather than retrying under new IDs.
+- [ ] Consolidate production verification, access instructions and any qualified evidence; freeze
+      feature development. No V3 implementation or UX changes follow this release.
