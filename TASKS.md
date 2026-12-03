@@ -12,7 +12,7 @@ files: workers/conversational-bridge/src/, workers/conversational-bridge/test/,
   necessary synthetic diagnostics/configuration; TASKS.md, CHANGELOG.md, TEST_REPORT.md,
   REVIEW.md, STATUS.md, planning/MEAL-PREP-V2-RELEASE.md; necessary architecture docs.
 acceptance:
-  - [ ] Reconcile main, development and approvals; preserve TASK109/110 and DO integration.
+  - [x] Reconcile main, development and approvals; preserve TASK109/110 and DO integration.
   - [ ] Prove simplest viable capacity repair early using supported100-call/read/write/mixed
         batches,1000lots, concurrent changes, refusals/replays/undo/restarts; no weakened limits.
   - [ ] Verify owner examples through actual MCP: purchases, out/low, mince/freeze, portions,
