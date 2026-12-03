@@ -28,6 +28,13 @@ Embedded Firestore arrays still require reading a selected whole field internall
 pagination controls returned data/serialization, not server-side Firestore row pagination or
 different billing semantics. Recipe contents remain private canonical data, never test fixtures.
 
+Capacity reference checked2026-12-03: Cloudflare documents Free Workers at10ms CPU,128MB and
+50external subrequests per invocation, with a separate30s default Durable Object CPU allowance.
+These are platform limits, not measured headroom. The accepted front/DO placement remains;
+local timings do not prove either budget. Sources:
+[Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
+[Durable Object limits](https://developers.cloudflare.com/durable-objects/platform/limits/).
+
 ## Controlled release checklist (not release authorization)
 
 Engineering must complete and attach evidence before asking for final approval:
