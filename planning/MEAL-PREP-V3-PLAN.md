@@ -1,5 +1,10 @@
 # Meal Prep V3 — smallest useful plan
 
+**CANCELLED by owner V2.1 decision (2026-12-03).** Do not implement this standalone cooking/
+shopping assistant or recommendation engine. MCP supplies authoritative existing data and
+validated actions; ChatGPT performs reasoning/planning/personalization. Superseded by TASK120
+and planning/MEAL-PREP-V21-RELEASE.md. The text below is historical only.
+
 Planning only, written after V2's independent technical/artifact GO. No implementation authorized
 or started here. Release and use V2 first; use actual household friction to choose the next task.
 
