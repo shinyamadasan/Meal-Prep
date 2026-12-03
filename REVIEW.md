@@ -5006,3 +5006,8 @@ Capacity acceptance remains incomplete: DO CPU datasets empty; front Worker CPU 
 
 ## TASK-113 · final independent review · 2026-12-02
 /root/mcp_final_review source/configPASS,6delegation+128security/safety/ledger/undo/ChronaSense tests. /root/mcp_integrated_diag_review isolationpreflightPASS. /root/mcp_final_capacity_verdict finalMCPNO-GO: valid100-call batch requires>=100externalFirestorefetches perDOinvocation beyondFree50; DOCPU/memorynotproven. Manifest and cleanup/productionmetadataverified. HoldMCPseparately;appreleaseindependent.
+
+
+## TASK-117 — independent V2 domain review (2026-12-03)
+
+Fresh Codex reviewer v2_domain_review: PASS, no must-fix findings for splitStock and setReadyFoodStorage. Focused tests16/16; independent434 quantity/count probes and36 future-day safety comparisons. Split preserves original metadata/clocks, exact decimal quantity and source tombstone without consumption. Ready-food move preserves initial6/remaining4, cookedDate and consumption facts; unsafe source/destination refused. This is domain-only approval: MCP authentication, CAS, ledger, undo wiring, capacity and complete V2 review remain pending.
