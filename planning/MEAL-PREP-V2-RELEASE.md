@@ -107,12 +107,23 @@ changes can deploy immediately. Stage retirement in the approved release version
 read-only REST refusal while OAuth/MCP reads remain available after approval.
 
 Wrangler4.169.0 versioned secret deletion uses versions/latest without a selectable base version.
-After approval, upload the pinned reviewed candidate FIRST, verify latest identifies that upload
-and prevent intervening uploads. Then run `wrangler versions secret delete BRIDGE_API_TOKEN`.
-Inspect the returned undeployed version's code/bindings before activating THAT returned version
-with `wrangler versions deploy <returned-version>@100`. Deleting first can derive from old code;
-omitting a secrets-file entry preserves the secret. Never use ordinary secret delete for staging.
-This sequence is preparation only, not authorization to execute it.
+The first SQLite class must also be provisioned by deployment: versions upload alone does not
+apply that lifecycle change and the new BRIDGE_COMPUTE binding can fail100406 before provision.
+Therefore do not use the earlier upload-only staging sequence for this first release.
+
+After approval, disable Workers.dev/previews and verify disabled readback plus absence of other
+routes/custom domains. Deploy the pinned reviewed candidate using a private otherwise-identical
+configuration with workers_dev:false and preview_urls:false. This applies the approved lifecycle
+change while the endpoint remains unavailable; ordinary deployment must not reenable it. Inspect
+the new SQLite namespace, code, bindings and disabled readback. Prevent intervening uploads, then
+run `wrangler versions secret delete BRIDGE_API_TOKEN`. Inspect the returned undeployed version
+and activate THAT version with `wrangler versions deploy <returned-version>@100` while disabled.
+Verify code/bindings/token absence, then explicitly enable Workers.dev with previews:false and
+smoke. The app continues directly against Firebase during this bounded bridge outage.
+
+Deleting first can derive from old code; omitting a secrets-file entry preserves the secret.
+Never use ordinary secret delete for staging. No lifecycle-crossing rollback to the pre-DO version
+is promised. This sequence is preparation only, not authorization to execute it.
 
 TASK-066's historical incomplete provisioning evidence is retained, not reconstructed or marked
 passed retroactively. It does not alone veto a newly audited release. Current IAM, identity,
@@ -136,7 +147,9 @@ cleanup; no production containment or namespace deletion is authorized now.
 
 An actual rollout must preserve owner/Access identity, existing OAuth KV, all secrets and
 HOUSEHOLD_TIME_ZONE, provision only the approved SQLite BridgeCompute class, refresh client
-tool discovery, and obtain write-scope owner consent if the existing grant is read-only.
+tool discovery, and have the owner confirm expanded write authority through the corrected
+consent flow. A read-only grant needs write-scope consent; an older write grant whose consent
+described append-only ready food must not be treated as evidence of informed V2 consent.
 After approval, begin with unauthenticated refusal/discovery and authenticated read-only
 checks. Even a no-op write creates a ledger record, so a controlled write/undo smoke needs
 explicit production-write authorization or must remain in the isolated synthetic environment.
@@ -151,11 +164,13 @@ tokens and diagnostic secrets must remain outside this repository.
 2. Publish the independently repaired client first, verify served asset hashes and service-worker
    update, and reload participating clients. Old active clients retain the reproduced stale-save
    defect; bridge activation must wait for their refresh. No inventory snapshot restoration.
-3. Upload/inspect the Worker candidate, stage legacy-token retirement as above, then activate only
-   the inspected returned version. Preserve OAuthKV contents, identity secrets and canonical UID;
-   add only the reviewed SQLite binding and Asia/Manila setting. No paid plan or TTL.
+3. Disable/verify all public bridge entrypoints, provision/inspect the candidate with endpoints
+   disabled, stage legacy-token retirement, then activate only the inspected returned version
+   before reenabling Workers.dev as above. Preserve OAuthKV contents, identity secrets and
+   canonical UID; add only the reviewed SQLite binding and Asia/Manila setting. No paid plan/TTL.
 4. Verify unauthenticated refusal/discovery and authenticated read-only inventory/ready-food state.
-   Refresh client discovery; obtain owner write consent only when the existing grant lacks it.
+   Refresh client discovery and confirm the expanded write authority through corrected consent.
+   Reuse existing owner sign-in; no new Cloudflare credential or permission is needed.
    Even no-op writes create ledger records: any production write/undo smoke requires explicit
    production-write authority, otherwise retain the isolated synthetic workflow evidence.
 5. On mismatch stop bridge traffic, preserve all canonical data/ledgers and forward-repair from
