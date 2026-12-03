@@ -2688,3 +2688,11 @@ decision pointersPASS. Test-generated tracked screenshots restored; no unrelated
 SELF_REVIEW/AI QA: code-health and unchanged persistence/safety/schema/loader contracts pass;
 would ship these repaired code paths subject to fresh independent re-review and actual cloud
 capacity. Real-device feel and owner ChatGPT production acceptance are not claimed.
+
+Final Standards residual malformed-quantity case reproduced red (1failed); source quantity/unit,
+scalar flags and source-array shapes now validate before arithmetic/output. Complete final
+test:bridge794/794PASS; final production-config deployment dry runPASS (1913.31KiB/360.66KiBgzip).
+Only Worker read-projection/test code changed after app1013/ledger13/import9PASS; those accepted
+code paths and browser assets remain byte-identical. Cloud first bootstrap failed on a managed
+Cloudflare JWKS path in the synthetic harness; one counted probe confirmed mismatching platform
+keys. Dedicated test-path substitution preserves real OAuth verification. Not a production fault.

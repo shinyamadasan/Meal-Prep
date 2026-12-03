@@ -5097,3 +5097,14 @@ the existing app calculation and statedMinutes semantics through the shared pure
 amount fields, return exact pantry counts with at most5explicit examples/completeness flags,
 retain recorded guidance and build fitting whole-record pages without skips. Focused18PASS;
 full integrated gates and a new fresh independent review remain pending. No review GO yet.
+
+## TASK120 second fresh reviews — SpecPASS / StandardsREWORK (0218045)
+
+Both fresh sessions independently pass36focused checks and exact original17discovery metadata.
+Spec verifies all six cross-tool transcripts and prior repairs. Standards finds malformed source
+quantity can be coerced by shared arithmetic while raw top-level quantity still exposes its object.
+Root adds a red regression, then validates original quantity/unit plus grocery scalar/flag/source
+shapes before arithmetic or output; plannedNeed remains projected to quantity/unit. Six malformed
+shapes now fail without writes or source-object disclosure. Complete bridge794PASS and final
+production-config dry runPASS. App/ledger/import code is unchanged from passing0218045 gates.
+Fresh final independent verification, hosted proof and cleanup remain required.

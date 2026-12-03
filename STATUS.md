@@ -5,6 +5,22 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-03 — V2.1 review repairs and isolated capacity execution
+
+Integrated candidate0218045 passes root app1013/bridge793/ledger13/import9 and decision131 checks.
+Fresh SpecPASS; fresh Standards found one residual malformed quantity projection, repair pending.
+Original17complete tool contracts remain identical;20tools total. No production release approval.
+
+Temporary synthetic Workers mealprep-v21-capacity-data and mealprep-v21-capacity-front are ACTIVE
+for the authorized Free diagnostic. Harness/evidence/counter/resources are outside the repository
+at AppData/Local/Temp/mealprep-v21-capacity-20261203. Hard40client-request bound persists. First
+bootstrap failed because managed /cdn-cgi/access/certs returned unrelated Cloudflare keys; a
+counted probe confirmed this. Harness-only test JWKS path repair is pending; do not weaken OAuth.
+After the final bounded test DELETE BOTH temporary Workers and verify namespace/production state.
+Production remains accepted V2; no household reads/writes, credentials or cookbook data used.
+
+---
+
 ## 2026-12-03 — V2.1 authoritative data access in development
 
 Owner assigns TASK120: exactly three bounded read-only MCP capabilities for recipes, flavors/

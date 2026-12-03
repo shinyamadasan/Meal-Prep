@@ -233,3 +233,13 @@ test('all six owner questions have cross-tool authoritative data transcripts, wi
  for(const transcript of transcripts) console.log('OWNER DATA TRANSCRIPT',JSON.stringify(transcript));
  assert.equal(fake.counters.commits,0);assert.equal(fake.requests.size,0);assert.ok([...byId.values()].every(r=>r.revision===7));
 });
+
+test('review: malformed shopping source shapes are rejected before coercion or raw output',async()=>{
+ const sentinel={privateAccount:'SYNTHETIC_PRIVATE_SENTINEL'};
+ for(const bad of [{quantity:sentinel,plannedNeed:{quantity:2,unit:'kg'}},{unit:sentinel},{plannedNeed:{quantity:sentinel,unit:'kg'}},{custom:sentinel},{sources:[sentinel]},{suggestedReason:sentinel}]) {
+  const fake=fixture();fake.store.fields.groceryList=[{id:'bad',name:'Rice',quantity:1,unit:'kg',...bad}];
+  const reply=(await run(fake,[call(1,'get_shopping_list')])).messages[0];
+  assert.equal(reply.result.isError,true);assert.ok(!JSON.stringify(reply).includes('SYNTHETIC_PRIVATE_SENTINEL'));
+  assert.equal(fake.counters.commits,0);assert.equal(fake.requests.size,0);
+ }
+});

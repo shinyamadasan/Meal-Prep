@@ -64,6 +64,20 @@ function amountFields(value) {
  if ((quantity != null && !['number','string'].includes(typeof quantity)) || (unit != null && typeof unit !== 'string')) throw new Error('invalid_record');
  return { quantity, unit };
 }
+function shoppingFields(row) {
+ const projected = pick(row,SHOP_KEYS);
+ for (const key of ['name','category','suggestedReason']) {
+  if (row[key] != null && typeof row[key] !== 'string') throw new Error('invalid_record');
+ }
+ for (const key of ['checked','userSet','custom','fromStaple','suggested','optional']) {
+  if (row[key] != null && typeof row[key] !== 'boolean') throw new Error('invalid_record');
+ }
+ if (row.sources != null && (!Array.isArray(row.sources) || row.sources.some(source => typeof source !== 'string'))) throw new Error('invalid_record');
+ // Validate original quantities before shared arithmetic can coerce malformed values.
+ Object.assign(projected,amountFields(row));
+ if (row.plannedNeed != null) projected.plannedNeed = amountFields(row.plannedNeed);
+ return projected;
+}
 async function fingerprint(value) {
  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value)));
  return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2,'0')).join('');
@@ -98,12 +112,13 @@ export async function projectKnowledge(tool, doc, day, raw) {
  const projected = selected.map(row => {
   if (tool === 'get_recipes') return culinary(row,detail,false);
   if (tool === 'get_flavors') return args.stockOnly ? row : { ...culinary(row,detail,true), preparedStock: rows(doc.preparedFlavors).filter(p => String(p.flavorId) === row.id).map(p => pick(p,STOCK_KEYS)) };
+  const saved = shoppingFields(row);
   const pantry = rows(doc.pantry), available = p => pantrySafety(p,day).usable === true;
   const matching = pantry.filter(p => shopping.ingredientNamesMatch(row.name,p.name));
   const availableMatches = matching.filter(available);
   const restock = matching.filter(shopping.shouldRestockStaple);
   const examples = list => list.slice(0,MAX_STOCK_EVIDENCE_ITEMS);
-  return { ...pick(row,SHOP_KEYS), ...(row.plannedNeed == null ? {} : {plannedNeed:amountFields(row.plannedNeed)}),
+  return { ...saved,
    amount: amountFields(shopping.groceryRowAmount(row, shopping.groceryUnitsCompatible)),
    role: row.optional === true || /\(optional\)|,\s*optional\b/i.test(row.name) ? 'optional' : 'uncertain',
    available: shopping.groceryItemInPantry(row,pantry,available), selected: shopping.groceryItemChecked(row,pantry,available), purchased: !!row.checked,
