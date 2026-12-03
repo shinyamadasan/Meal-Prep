@@ -91,6 +91,7 @@ function bridge(fields = seed(), { hook } = {}) {
     const method = (init.method || 'GET').toUpperCase();
     let kind = 'other';
     if (u.pathname.endsWith('/documents:commit')) kind = 'commit';
+    else if (u.pathname.endsWith('/documents:batchWrite')) kind = 'batchWrite';
     else if (/\/mcpRequests\//.test(u.pathname)) kind = 'requestGet';
     else if (/\/documents\/users\/[^/]+$/.test(u.pathname)) kind = method === 'GET' ? 'docGet' : 'patch';
     calls.push({ kind, url, init });
@@ -295,9 +296,9 @@ test('a no-op write (already full) leaves the user document alone but spends the
   const message = await b.call('mark_in_stock', { requestId: 'noop-full-01', ingredientId: 'salt', expectedRevision: 3 });
   assert.equal(message.result.structuredContent.unchanged, true);
   assert.equal(message.result.structuredContent.revision, 3);
-  assert.equal(b.count('commit'), 1, 'one record-only commit');
-  // The exact commit body: ONE write, the create-only request record; no user-document write.
-  const body = JSON.parse(b.calls.find((c) => c.kind === 'commit').init.body);
+  assert.equal(b.count('batchWrite'), 1, 'one independent record-only batchWrite');
+  // The exact batchWrite body: ONE write, the create-only request record; no user-document write.
+  const body = JSON.parse(b.calls.find((c) => c.kind === 'batchWrite').init.body);
   assert.equal(body.writes.length, 1);
   assert.match(body.writes[0].update.name, /\/users\/[^/]+\/mcpRequests\/noop-full-01$/);
   assert.deepEqual(body.writes[0].currentDocument, { exists: false });
@@ -314,7 +315,7 @@ test('a no-op write (already full) leaves the user document alone but spends the
   // Lost response, then a retry with the same id: the stored answer, nothing applied.
   const again = await b.call('mark_in_stock', { requestId: 'noop-full-01', ingredientId: 'salt', expectedRevision: 3 });
   assert.deepEqual(again.result.structuredContent, Object.assign({}, message.result.structuredContent, { replayed: true }));
-  assert.equal(b.count('commit'), 1);
+  assert.equal(b.count('batchWrite'), 1);
   // The same id for a different change is refused.
   const reused = await b.call('mark_out_of_stock', { requestId: 'noop-full-01', ingredientId: 'salt', expectedRevision: 3 });
   assert.match(text(reused), /^request_id_reused/);
@@ -351,9 +352,9 @@ test('no-op failure paths: concurrent same-id no-ops give one record and one rep
   assert.equal(b.fake.requestRecord('noop-race-001').tool, 'mark_in_stock');
 
   const aborted = bridge(seed(), {
-    hook: async (kind) => (kind === 'commit'
-      ? new Response(JSON.stringify({ error: { code: 409, status: 'ABORTED', message: 'Transaction aborted.' } }),
-        { status: 409, headers: { 'Content-Type': 'application/json' } })
+    hook: async (kind) => (kind === 'batchWrite'
+      ? new Response(JSON.stringify({ status: [{ code: 10, message: 'Transaction aborted.' }], writeResults: [{}] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } })
       : null)
   });
   const failed = await aborted.call('mark_in_stock', { requestId: 'noop-abort-01', ingredientId: 'salt', expectedRevision: 3 });

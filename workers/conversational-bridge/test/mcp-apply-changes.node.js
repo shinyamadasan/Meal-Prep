@@ -65,7 +65,7 @@ function bridge(fields = seed()) {
   const fake = createFakeFirestore({ fields });
   let commits = 0;
   const fetchImpl = async (url, init = {}) => {
-    if (new URL(url).pathname.endsWith('/documents:commit')) commits += 1;
+    if (/\/documents:(commit|batchWrite)$/.test(new URL(url).pathname)) commits += 1;
     return fake.fetch(url, init);
   };
   let draws = 0;

@@ -56,6 +56,26 @@ export function createFakeFirestore(initial = {}) {
     const method = (init.method || 'GET').toUpperCase();
 
     if (parsed.pathname.endsWith('/documents:commit') && method === 'POST') return commit(init);
+    if (parsed.pathname.endsWith('/documents:batchGet') && method === 'POST') {
+      const body = JSON.parse(init.body);
+      return respond(200, body.documents.map(name => {
+        const match = name.match(REQUEST_PATH);
+        const entry = match && requests.get(match[1]);
+        return entry ? { found: { name, fields: entry.fields, updateTime: entry.updateTime || entry.createTime } } : { missing: name };
+      }).reverse()); // Real batchGet does not promise request order.
+    }
+    if (parsed.pathname.endsWith('/documents:batchWrite') && method === 'POST') {
+      const body = JSON.parse(init.body);
+      const status = [], writeResults = [];
+      for (const write of body.writes) {
+        const response = commit({ body: JSON.stringify({ writes: [write] }) });
+        const result = await response.json();
+        status.push(response.ok ? { code: 0 } : { code: result.error.status === 'ALREADY_EXISTS' ? 6 : 9 });
+        writeResults.push(response.ok ? result.writeResults[0] : {});
+      }
+      return respond(200, { status, writeResults });
+    }
+
 
     const requestMatch = parsed.pathname.match(REQUEST_PATH);
     if (requestMatch) {

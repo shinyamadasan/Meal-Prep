@@ -8,6 +8,7 @@ import {
 } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { getFirestoreAccessToken } from './auth.js';
+import { requestIo, RequestContentionError } from './requestIo.js';
 import { commitRequestWrite, getRequestDocument, getRequestRecord, getUserDocument, RequestAlreadyRecordedError, RevisionConflictError } from './firestore.js';
 import { AmbiguousError, InsufficientServingsError, InsufficientStockError, NotFoundError, ValidationError } from './errors.js';
 import * as inventory from './operations/inventory.js';
@@ -991,99 +992,99 @@ export function createReadServer(env = {}, deps = {}, ctx = {}, onDispatch) {
     server.registerTool(
       'get_inventory',
       TOOL_DEFINITIONS.get_inventory,
-      async () => readTool(env, deps, ctx, (doc, today) => ({
+      async () => readTool(env, deps.toolScope ? deps.toolScope() : deps, ctx, (doc, today) => ({
         ok: true,
         revision: doc.revision,
         items: inventory.listInventoryWithSafety(doc.pantry, today)
-      }))
+      }), 'get_inventory')
     );
 
     server.registerTool(
       'get_ready_food',
       TOOL_DEFINITIONS.get_ready_food,
-      async () => readTool(env, deps, ctx, (doc, today) => ({
+      async () => readTool(env, deps.toolScope ? deps.toolScope() : deps, ctx, (doc, today) => ({
         ok: true,
         revision: doc.revision,
         items: readyFood.listReadyFoodWithSafety(doc.cookedMeals, today)
-      }))
+      }), 'get_ready_food')
     );
 
     server.registerTool(
       'record_ready_food',
       TOOL_DEFINITIONS.record_ready_food,
-      async (args) => recordReadyFoodTool(env, deps, ctx, args)
+      async (args) => recordReadyFoodTool(env, deps.toolScope ? deps.toolScope() : deps, ctx, args)
     );
 
     server.registerTool(
       'consume_ready_food',
       TOOL_DEFINITIONS.consume_ready_food,
-      async (args) => consumeReadyFoodTool(env, deps, ctx, args)
+      async (args) => consumeReadyFoodTool(env, deps.toolScope ? deps.toolScope() : deps, ctx, args)
     );
 
     server.registerTool(
       'mark_out_of_stock',
       TOOL_DEFINITIONS.mark_out_of_stock,
-      async (args) => markOutOfStockTool(env, deps, ctx, args)
+      async (args) => markOutOfStockTool(env, deps.toolScope ? deps.toolScope() : deps, ctx, args)
     );
 
     server.registerTool(
       'mark_in_stock',
       TOOL_DEFINITIONS.mark_in_stock,
-      async (args) => markInStockTool(env, deps, ctx, args)
+      async (args) => markInStockTool(env, deps.toolScope ? deps.toolScope() : deps, ctx, args)
     );
 
     server.registerTool(
       'set_stock_level',
       TOOL_DEFINITIONS.set_stock_level,
-      async (args) => setStockLevelTool(env, deps, ctx, args)
+      async (args) => setStockLevelTool(env, deps.toolScope ? deps.toolScope() : deps, ctx, args)
     );
 
     server.registerTool(
       'set_inventory_quantity',
       TOOL_DEFINITIONS.set_inventory_quantity,
-      async (args) => setInventoryQuantityTool(env, deps, ctx, args)
+      async (args) => setInventoryQuantityTool(env, deps.toolScope ? deps.toolScope() : deps, ctx, args)
     );
 
     server.registerTool(
       'consume_stock',
       TOOL_DEFINITIONS.consume_stock,
-      async (args) => consumeStockTool(env, deps, ctx, args)
+      async (args) => consumeStockTool(env, deps.toolScope ? deps.toolScope() : deps, ctx, args)
     );
 
     server.registerTool(
       'add_stock',
       TOOL_DEFINITIONS.add_stock,
-      async (args) => addStockTool(env, deps, ctx, args)
+      async (args) => addStockTool(env, deps.toolScope ? deps.toolScope() : deps, ctx, args)
     );
 
     server.registerTool(
       'add_pantry_item',
       TOOL_DEFINITIONS.add_pantry_item,
-      async (args) => addPantryItemTool(env, deps, ctx, args)
+      async (args) => addPantryItemTool(env, deps.toolScope ? deps.toolScope() : deps, ctx, args)
     );
 
     server.registerTool(
       'update_pantry_item',
       TOOL_DEFINITIONS.update_pantry_item,
-      async (args) => updatePantryItemTool(env, deps, ctx, args)
+      async (args) => updatePantryItemTool(env, deps.toolScope ? deps.toolScope() : deps, ctx, args)
     );
 
     server.registerTool(
       'convert_stock',
       TOOL_DEFINITIONS.convert_stock,
-      async (args) => convertStockTool(env, deps, ctx, args)
+      async (args) => convertStockTool(env, deps.toolScope ? deps.toolScope() : deps, ctx, args)
     );
 
     server.registerTool(
       'apply_changes',
       TOOL_DEFINITIONS.apply_changes,
-      async (args) => applyChangesTool(env, deps, ctx, args)
+      async (args) => applyChangesTool(env, deps.toolScope ? deps.toolScope() : deps, ctx, args)
     );
 
     server.registerTool(
       'undo_request',
       TOOL_DEFINITIONS.undo_request,
-      async (args) => undoRequestTool(env, deps, ctx, args)
+      async (args) => undoRequestTool(env, deps.toolScope ? deps.toolScope() : deps, ctx, args)
     );
 
   } finally {
@@ -1125,6 +1126,7 @@ async function requestWriteTool(env, deps, ctx, tool, args, plan) {
     const commitWrite = deps.commitRequestWrite || commitRequestWrite;
     const nowMs = typeof deps.now === 'function' ? Number(deps.now()) : Date.now();
 
+    if (deps.enroll) await deps.enroll(plan.preview ? [] : [args[idKey], ...(tool === requests.UNDO_TOOL ? [args.requestId] : [])]);
     const hash = await requests.argsHash(args, cryptoImpl, plan.unhashed);
     const accessToken = await getToken(env, { fetchImpl, cryptoImpl });
     const ownId = args[idKey];
@@ -1170,6 +1172,8 @@ async function requestWriteTool(env, deps, ctx, tool, args, plan) {
     return toolResult(result);
   } catch (error) {
     return (plan.mapError || inventoryStockError)(error, plan.fallback);
+  } finally {
+    if (deps.toolDone) deps.toolDone();
   }
 }
 
@@ -1433,6 +1437,9 @@ function pantryWriteSpec(r) {
 }
 
 function requestError(error) {
+  if (error instanceof RequestContentionError) {
+    return { content: [{ type: 'text', text: 'request_contention: ' + error.message }], isError: true };
+  }
   if (error instanceof requests.RequestIdReusedError) {
     return { content: [{ type: 'text', text: 'request_id_reused: ' + error.message }], isError: true };
   }
@@ -1639,7 +1646,7 @@ function requireValidExpectedRevision(value) {
   }
 }
 
-async function readTool(env, deps, ctx, selectResult) {
+async function readTool(env, deps, ctx, selectResult, projectionKey) {
   try {
     requireMcpReadContext(env, ctx, deps.nowSeconds);
     // Household calendar day (TASK-092): computed before any Firestore access; a missing or
@@ -1649,15 +1656,18 @@ async function readTool(env, deps, ctx, selectResult) {
     const cryptoImpl = deps.cryptoImpl || globalThis.crypto;
     const getToken = deps.getFirestoreAccessToken || getFirestoreAccessToken;
     const readDoc = deps.getUserDocument || getUserDocument;
+    if (deps.enroll) await deps.enroll([]);
     const accessToken = await getToken(env, { fetchImpl, cryptoImpl });
     const doc = await readDoc(env, accessToken, fetchImpl);
-    return toolResult(selectResult(doc, today));
+    return deps.projectRead ? deps.projectRead(projectionKey, doc, today, (snapshot, day) => toolResult(selectResult(snapshot, day))) : toolResult(selectResult(doc, today));
   } catch (error) {
     if (error instanceof McpAuthError) return mcpAuthChallenge(error);
     return {
       content: [{ type: 'text', text: 'The meal-prep data could not be read.' }],
       isError: true
     };
+  } finally {
+    if (deps.toolDone) deps.toolDone();
   }
 }
 
@@ -1668,9 +1678,12 @@ export async function handleMcpRequest(request, env = {}, deps = {}, ctx = {}) {
   // cached authentication context is needed to distinguish tool results from discovery.
   const dispatched = { tool: false, discovery: false };
   const pendingTools = [];
-  const handler = createMcpHandler(() => createReadServer(env, deps, ctx, (kind, invoke) => {
+  const exchangeDeps = requestIo(env, deps);
+  const handler = createMcpHandler(() => createReadServer(env, exchangeDeps, ctx, (kind, invoke) => {
     dispatched[kind] = true;
+    if (kind === 'tool') exchangeDeps.dispatched();
     const result = invoke();
+    if (kind === 'tool') result.finally(() => exchangeDeps.completed()).catch(() => {});
     if (kind === 'tool') pendingTools.push(result);
     return result;
   }), {

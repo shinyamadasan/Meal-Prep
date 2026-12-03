@@ -150,7 +150,7 @@ test('a tool-only legacy batch waits for every pending handler without cloning a
   const entered = new Promise(resolve => { enteredAll = resolve; });
   const deps = dependencies({ getUserDocument: () => new Promise(resolve => {
     pending.push(resolve);
-    if (pending.length === 2) enteredAll();
+    if (pending.length === 1) enteredAll();
   }) });
   try {
     const measured = await countResponseClones(async () => {
@@ -160,16 +160,15 @@ test('a tool-only legacy batch waits for every pending handler without cloning a
         rpc(2, 'tools/call', { name: 'get_ready_food', arguments: {} })
       ]), testEnv(), deps, context()).then(response => { returned = true; return response; });
       await entered;
+      assert.equal(returned, false, 'the exchange must await the shared canonical read');
+      assert.equal(pending.length, 1, 'batch tools share one request-scoped read');
       pending[0]({ revision: 11, pantry: [], cookedMeals: [] });
-      await new Promise(resolve => setImmediate(resolve));
-      assert.equal(returned, false, 'settling one batch member must not finish the exchange');
-      pending[1]({ revision: 22, pantry: [], cookedMeals: [] });
       const response = await completed;
       assert.equal(response.bodyUsed, false);
       return messages(response);
     });
     assert.equal(measured.copies.length, 0);
-    assert.deepEqual(measured.value.map(item => item.result.structuredContent.revision).sort(), [11, 22]);
+    assert.deepEqual(measured.value.map(item => item.result.structuredContent.revision).sort(), [11, 11]);
   } finally {
     for (const finish of pending) finish({ revision: 0, pantry: [], cookedMeals: [] });
   }

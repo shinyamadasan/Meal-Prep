@@ -327,3 +327,39 @@ export async function commitRequestWrite(env, accessToken, { fieldPaths, fields,
     updateTime: (results[0] && results[0].updateTime) || (body && body.commitTime) || null
   };
 }
+
+// Request-local bulk transports. Results are keyed by document name because batchGet may
+// return documents in any order. No user mutation is ever sent through batchWrite.
+export async function batchGetRequestDocuments(env, accessToken, ids, fetchImpl = fetch) {
+  const names = ids.map(id => requestDocumentPath(env, id));
+  const response = await fetchImpl(FIRESTORE_HOST + '/v1/projects/' + env.FIRESTORE_PROJECT_ID + '/databases/(default)/documents:batchGet', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ documents: names })
+  });
+  if (!response.ok) throw new InfrastructureError('Firestore batch request read failed.');
+  const rows = await response.json();
+  if (!Array.isArray(rows)) throw new InfrastructureError('Firestore returned an unreadable batch read.');
+  const found = new Map();
+  for (const row of rows) {
+    if (row.found) found.set(row.found.name, { record: decodeFields(row.found.fields || {}), updateTime: row.found.updateTime || null });
+    else if (row.missing) found.set(row.missing, null);
+  }
+  return ids.map((id, i) => {
+    if (!found.has(names[i])) throw new InfrastructureError('Firestore batch read omitted a document.');
+    return found.get(names[i]);
+  });
+}
+
+export async function batchCreateRequestRecords(env, accessToken, entries, fetchImpl = fetch) {
+  const response = await fetchImpl(FIRESTORE_HOST + '/v1/projects/' + env.FIRESTORE_PROJECT_ID + '/databases/(default)/documents:batchWrite', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes: entries.map(entry => ({
+      update: { name: requestDocumentPath(env, entry.requestId), fields: encodeRequestRecord(entry.record) },
+      currentDocument: { exists: false }
+    })) })
+  });
+  if (!response.ok) throw new InfrastructureError('Firestore batch request write failed.');
+  const body = await response.json();
+  if (!Array.isArray(body.status) || body.status.length !== entries.length) throw new InfrastructureError('Firestore returned an unreadable batch write.');
+  return body.status;
+}
