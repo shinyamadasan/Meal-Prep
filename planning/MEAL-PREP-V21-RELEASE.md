@@ -37,6 +37,13 @@ local timings do not prove either budget. Sources:
 
 ## Controlled release checklist (not release authorization)
 
+Pre-development production baseline2026-12-03: read-only Wrangler deployment/version inspection
+confirms162d32de at100%, existing BridgeCompute/OAuthKV, household timezone and seven secret names.
+Normal existing CLI OAuth succeeds; no credential-file access or new login. The credential-free
+release-readiness-smoke against immutable main967242f passes its six asset hashes, four denied
+unauthenticated paths and two OAuth metadata checks. This is public boundary evidence only,
+not authenticated household readback or a claim that all published assets were rechecked.
+
 Engineering must complete and attach evidence before asking for final approval:
 
 - [ ] Integrate the isolated TASK120 commit on the V2.1 development branch; preserve the exact
