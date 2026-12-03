@@ -780,7 +780,7 @@ export function consumeStock(pantry, deletionsPantry, { ingredientId, quantity, 
   };
 }
 
-const SEPARATE_PURCHASE = 'record the new purchase separately in the app.';
+const SEPARATE_PURCHASE = 'record the new purchase with add_pantry_item.';
 
 // add_stock's bought-date input (TASK-094): optional, a real YYYY-MM-DD calendar day, never after
 // the household day. Checked before any Firestore access (mcp.js precheck) and again here.

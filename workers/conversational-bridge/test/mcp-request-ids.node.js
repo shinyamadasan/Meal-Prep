@@ -25,13 +25,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const OWNER = 'test-owner-subject';
 
 const CHICKEN = { id: 'chicken', name: 'Chicken', quantity: 500, unit: 'g', staple: false, category: 'protein', storage: 'fridge' };
-const EGGS = { id: 'eggs', name: 'Eggs', quantity: 6, unit: 'pcs', staple: false, category: 'dairy', storage: 'fridge' };
+const EGGS = { purchaseDate: '2026-11-27', id: 'eggs', name: 'Eggs', quantity: 6, unit: 'pcs', staple: false, category: 'dairy', storage: 'fridge' };
 const SALT = { id: 'salt', name: 'Salt', staple: true, stockLevel: 'full', quantity: 1, unit: 'kg', category: 'spices' };
 const RICE = { id: 'rice', name: 'Rice', staple: true, stockLevel: 'empty', category: 'grains' };
-const MEAL = { id: 'meal-1', name: 'Chili', recipeId: 'recipe-9', portionsRemaining: 3, storage: 'fridge', cookedDate: '2026-11-26' };
+const MEAL = { initialPortions: 3, id: 'meal-1', name: 'Chili', recipeId: 'recipe-9', portionsRemaining: 3, storage: 'fridge', cookedDate: '2026-11-26' };
 
 // One valid call per write tool against the seed below.
 const VALID_CALLS = {
+  split_stock: { ingredientId: 'eggs', portions: 2, expectedRevision: 3 },
+  set_ready_food_storage: { cookedMealId: 'meal-1', storage: 'freezer', expectedRevision: 3 },
   apply_changes: { operations: [{ tool: 'add_stock', args: { ingredientId: 'eggs', quantity: 6, expectedUnit: 'pcs' } }], expectedRevision: 3 },
   record_ready_food: { name: 'Soup', servings: 2, storage: 'fridge', cookedDate: '2026-11-26', expectedRevision: 3 },
   consume_ready_food: { cookedMealId: 'meal-1', servings: 1, expectedRevision: 3 },
@@ -180,6 +182,8 @@ test('validateRequestId repeats the rule for non-schema callers', () => {
 
 test('each write tool makes exactly ONE documents:commit with the guarded user update and a create-only request record', async () => {
   const expectedMasks = {
+    split_stock: ['deletions.pantry', 'pantry', 'version'],
+    set_ready_food_storage: ['cookedMeals', 'version'],
     record_ready_food: ['cookedMeals', 'version'],
     consume_ready_food: ['cookedMeals', 'mealConsumptions', 'version'],
     mark_out_of_stock: ['pantry', 'version'],

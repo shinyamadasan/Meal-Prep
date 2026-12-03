@@ -68,13 +68,13 @@ function countingDeps(doc) {
   };
 }
 
-test('tools/list exposes exactly fifteen tools and add_stock strict schema, scope, and delta annotations', async () => {
+test('tools/list exposes exactly seventeen tools and add_stock strict schema, scope, and delta annotations', async () => {
   const b = bridge();
   const message = await responseMessage(await routeRequest(request(rpc(1, 'tools/list')), b.env, b.deps, AUTH_CONTEXT()));
   const tools = message.result.tools;
   assert.deepEqual(tools.map((tool) => tool.name), [
     'get_inventory', 'get_ready_food', 'record_ready_food', 'consume_ready_food',
-    'mark_out_of_stock', 'mark_in_stock', 'set_stock_level', 'set_inventory_quantity', 'consume_stock', 'add_stock', 'add_pantry_item', 'update_pantry_item', 'convert_stock', 'apply_changes', 'undo_request'
+    'mark_out_of_stock', 'mark_in_stock', 'set_stock_level', 'set_inventory_quantity', 'consume_stock', 'add_stock', 'add_pantry_item', 'update_pantry_item', 'split_stock', 'set_ready_food_storage', 'convert_stock', 'apply_changes', 'undo_request'
   ]);
   const tool = tools.find((entry) => entry.name === 'add_stock');
   assert.equal(tool.inputSchema.additionalProperties, false);
@@ -251,7 +251,7 @@ test('unit mismatch, unsupported units, expired, check or printed-date lots, and
   }
 });
 
-test('refused lots tell chat to record the new purchase separately in the app', async () => {
+test('refused lots tell chat to record the new purchase with add_pantry_item', async () => {
   for (const row of [
     { ...FRESH_ROW, dateMode: 'expiry', expiryDate: '2027-01-01' },
     { ...RAW_CHICKEN, purchaseDate: '2026-11-20' },
@@ -260,7 +260,7 @@ test('refused lots tell chat to record the new purchase separately in the app', 
     const b = clockBridge(row, MANILA_LATE_EVENING);
     const message = await responseMessage(await b.call('add_stock', { ...VALID, boughtDate: row.purchaseDate || undefined }));
     assert.equal(message.result.isError, true);
-    assert.match(text(message), /record the new purchase separately in the app/);
+    assert.match(text(message), /record the new purchase with add_pantry_item/);
     assert.equal(b.fake.store.fields.version, 4);
     assert.equal(b.fake.requests.size, 0);
   }
@@ -279,7 +279,7 @@ test('fridge safety lot: missing boughtDate is needs_bought_date, a different da
   const different = clockBridge(RAW_CHICKEN, MANILA_LATE_EVENING);
   const refused = await responseMessage(await different.call('add_stock', { ...VALID, boughtDate: '2026-11-26' }));
   assert.equal(refused.result.isError, true);
-  assert.match(text(refused), /record the new purchase separately in the app/);
+  assert.match(text(refused), /record the new purchase with add_pantry_item/);
   assert.equal(different.fake.store.fields.version, 4);
   assert.equal(different.fake.requests.size, 0);
 
@@ -324,7 +324,7 @@ test('household-day boundary: a poultry lot is "Use today" on its last Manila da
   const refused = await responseMessage(await nextDay.call('add_stock', { ...VALID, boughtDate: '2026-11-25' }));
   assert.equal(refused.result.isError, true);
   assert.match(text(refused), /Past safe fridge time/);
-  assert.match(text(refused), /record the new purchase separately in the app/);
+  assert.match(text(refused), /record the new purchase with add_pantry_item/);
   assert.equal(nextDay.fake.store.fields.version, 4);
   assert.equal(nextDay.fake.requests.size, 0);
 });

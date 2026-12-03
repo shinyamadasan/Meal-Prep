@@ -11,6 +11,8 @@ import { getFirestoreAccessToken } from './auth.js';
 import { requestIo, RequestContentionError } from './requestIo.js';
 import { commitRequestWrite, getRequestDocument, getRequestRecord, getUserDocument, RequestAlreadyRecordedError, RevisionConflictError } from './firestore.js';
 import { AmbiguousError, InsufficientServingsError, InsufficientStockError, NotFoundError, ValidationError } from './errors.js';
+import { splitStock } from './operations/splitStock.js';
+import { setReadyFoodStorage } from './operations/readyFoodStorage.js';
 import * as inventory from './operations/inventory.js';
 import * as pantryItems from './operations/pantryItems.js';
 import * as convert from './operations/convert.js';
@@ -709,10 +711,10 @@ const TOOL_DEFINITIONS = Object.freeze({
       'and g/kg or ml/L metric scaling are supported. Do not infer cups, density, pieces-to-mass, ' +
       'or can/package conversions. New stock only joins a lot the shared safety verdict allows: a lot ' +
       'that is expired, unknown, check, or has a printed date is refused, and the user must record the ' +
-      'new purchase separately in the app. For a fridge safety lot (raw meat, poultry, seafood, ground ' +
+      'new purchase with add_pantry_item. For a fridge safety lot (raw meat, poultry, seafood, ground ' +
       'or variety meat, sausage, cooked food) send boughtDate (YYYY-MM-DD, the day the NEW stock was ' +
       'bought); it merges only when it equals the bought date of the lot, otherwise it must be recorded ' +
-      'separately in the app. On needs_bought_date, ask the user when they bought it; use today only ' +
+      'with add_pantry_item. On needs_bought_date, ask the user when they bought it; use today only ' +
       'if they said "today" or "just bought", never guess. A future boughtDate is rejected. Other lots ' +
       'keep their stored dates; stock bought BEFORE the bought date of the lot is refused. Tell the user the ' +
       'bought date and storage of the lot from the result; when lot.storageSource is "inferred", say ' +
@@ -857,6 +859,20 @@ const TOOL_DEFINITIONS = Object.freeze({
     }),
     _meta: { securitySchemes: WRITE_SECURITY_SCHEMES },
     annotations: UPDATE_PANTRY_ITEM_ANNOTATIONS
+  },
+  split_stock: {
+    title: 'Split a raw lot into equal portions',
+    description: 'Repackage one measured raw lot into 2..32 equal portions. Use ingredientId from get_inventory. Preserves dates, storage, classification and history; creates no preparation or consumption. Unsafe, unmeasured, cooked or frozen raw safety lots are refused. State back every portion and safety. Undo restores the whole original lot or refuses changed_since.' + REQUEST_ID_TEXT,
+    inputSchema: z.strictObject({ ingredientId: z.string().min(1), portions: z.number().int().min(2).max(32), requestId: requestIdSchema(), expectedRevision: z.number().int().nonnegative() }),
+    outputSchema: z.strictObject({ ok: z.literal(true), revision: z.number().int().nonnegative(), replayed: REPLAYED_SCHEMA, sourceIngredientId: z.string(), items: z.array(pantryItemReadBackSchema()) }),
+    _meta: { securitySchemes: WRITE_SECURITY_SCHEMES }, annotations: CONVERT_STOCK_ANNOTATIONS
+  },
+  set_ready_food_storage: {
+    title: 'Move an existing ready-food batch',
+    description: 'Move cookedMealId from get_ready_food to fridge or freezer. Preserves initial and remaining portions, original cooked date and consumption history. Creates no consumption or thaw date. Refuses unsafe or unknown food and destinations unsafe under the original cooked date. State back remaining servings, cooked date, storage and safety. Undo also refuses unsafe restoration; same storage is unchanged.' + REQUEST_ID_TEXT,
+    inputSchema: z.strictObject({ cookedMealId: z.string().min(1), storage: z.enum(['fridge', 'freezer']), requestId: requestIdSchema(), expectedRevision: z.number().int().nonnegative() }),
+    outputSchema: z.strictObject({ ok: z.literal(true), revision: z.number().int().nonnegative(), replayed: REPLAYED_SCHEMA, item: readyFoodItemSchema().extend({ safety: safetySchema() }), unchanged: z.boolean() }),
+    _meta: { securitySchemes: WRITE_SECURITY_SCHEMES }, annotations: UPDATE_PANTRY_ITEM_ANNOTATIONS
   },
   convert_stock: {
     title: 'Convert pantry stock into a prepared ingredient',
@@ -1069,6 +1085,12 @@ export function createReadServer(env = {}, deps = {}, ctx = {}, onDispatch) {
       async (args) => updatePantryItemTool(env, deps.toolScope ? deps.toolScope() : deps, ctx, args)
     );
 
+    for (const name of ['split_stock', 'set_ready_food_storage']) {
+      server.registerTool(name, TOOL_DEFINITIONS[name], async (args) => {
+        const scopedDeps = deps.toolScope ? deps.toolScope() : deps;
+        return requestWriteTool(env, scopedDeps, ctx, name, args, workflowOperationPlan(name, args, env, scopedDeps));
+      });
+    }
     server.registerTool(
       'convert_stock',
       TOOL_DEFINITIONS.convert_stock,
@@ -1397,8 +1419,25 @@ async function addStockTool(env, deps, ctx, args) {
   return requestWriteTool(env, deps, ctx, 'add_stock', args, pantryOperationPlan('add_stock', args, env, deps));
 }
 
-// add_pantry_item (TASK-099): one new lot, built by operations/pantryItems.js; one guarded pantry
-// write. The household day and the arguments are checked before any Firestore access.
+// Pure workflow operations share the request adapter and its per-tool I/O scope.
+function workflowOperationPlan(tool, args, env, deps) {
+  let today;
+  return {
+    precheck: () => { today = householdDayFromEnv(env, deps.now); },
+    fallback: 'The inventory workflow could not be applied.',
+    apply: (doc) => {
+      const options = { today, nowMs: toolClock(deps),
+        generateId: () => 'pi_' + (deps.cryptoImpl || globalThis.crypto).randomUUID() };
+      const r = tool === 'split_stock'
+        ? splitStock(doc, { ingredientId: args.ingredientId, portions: args.portions }, options)
+        : setReadyFoodStorage(doc, { cookedMealId: args.cookedMealId, storage: args.storage }, options);
+      return { write: r.write, result: (revision) => tool === 'split_stock'
+        ? { ok: true, revision, sourceIngredientId: args.ingredientId, items: r.items }
+        : { ok: true, revision, item: r.item, unchanged: r.unchanged } };
+    }
+  };
+}
+
 function toolClock(deps) {
   return typeof deps.now === 'function' ? Number(deps.now()) : Date.now();
 }
@@ -1565,7 +1604,7 @@ async function undoRequestTool(env, deps, ctx, args) {
     },
     apply: (doc, original) => {
       const plan = requests.planUndo(original.record, doc, args.requestId, original.nowMs);
-      if (original.record.tool === 'update_pantry_item' || original.record.tool === 'apply_changes') refuseUnsafeRestore(original.record, plan, original.today, args.requestId);
+      if (original.record.tool === 'update_pantry_item' || original.record.tool === 'apply_changes' || original.record.tool === 'split_stock' || original.record.tool === 'set_ready_food_storage') refuseUnsafeRestore(original.record, plan, original.today, args.requestId);
       return {
         write: plan.write,
         undoes: args.requestId,
@@ -1594,10 +1633,28 @@ async function undoRequestTool(env, deps, ctx, args) {
 // planUndo has just matched against the live record) to its `before` copy. A refusal throws before
 // any write, so undoRequestId stays unspent.
 function refuseUnsafeRestore(record, plan, today, requestId) {
+  plan.restored.filter((entry) => entry.collection === 'cookedMeals').forEach((entry) => {
+    const current = record.after.cookedMeals.find((r) => String(r.id) === entry.id);
+    const restored = record.before.cookedMeals.find((r) => String(r.id) === entry.id);
+    if (!current || !restored) return;
+    try {
+      setReadyFoodStorage({ cookedMeals: [current] }, { cookedMealId: entry.id, storage: restored.storage },
+        { today, nowMs: Date.now() });
+    } catch (error) {
+      if (!(error instanceof ValidationError)) throw error;
+      throw new requests.UndoRefusedError('unsafe_restore', 'Request "' + requestId + '" cannot be undone: ' + error.message);
+    }
+  });
   plan.restored.filter((entry) => entry.collection === 'pantry').forEach((entry) => {
     let current = record.after.pantry.find((r) => String(r.id) === entry.id);
     const restored = record.before.pantry.find((r) => String(r.id) === entry.id);
     if (record.tool === 'apply_changes') current = pantryBatch.undoSafetyCurrent(record, entry.id, current, restored, requestId);
+    if (record.tool === 'split_stock' && restored) {
+      const item = pantryItems.readBackItem(restored, today);
+      if (!item.safety.usable || ['expired', 'unknown', 'check'].includes(item.safety.status)) {
+        throw new requests.UndoRefusedError('unsafe_restore', 'The original lot is no longer safe to restore. Nothing was changed.');
+      }
+    }
     if (!current || !restored) return;
     const reason = pantryItems.unsafeRestoreReason(current, restored, today);
     if (reason) {
@@ -1713,6 +1770,8 @@ const TOOL_SECURITY_SCHEMES = {
   add_stock: WRITE_SECURITY_SCHEMES,
   add_pantry_item: WRITE_SECURITY_SCHEMES,
   update_pantry_item: WRITE_SECURITY_SCHEMES,
+  split_stock: WRITE_SECURITY_SCHEMES,
+  set_ready_food_storage: WRITE_SECURITY_SCHEMES,
   convert_stock: WRITE_SECURITY_SCHEMES,
   apply_changes: WRITE_SECURITY_SCHEMES,
   undo_request: WRITE_SECURITY_SCHEMES

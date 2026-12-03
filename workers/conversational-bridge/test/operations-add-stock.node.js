@@ -15,7 +15,7 @@ const freshRow = (overrides = {}) => ({
   ...overrides
 });
 const call = (pantry, args, tombstones = {}, today = TODAY) => addStock(pantry, tombstones, args, today);
-const SEPARATE = /record the new purchase separately in the app/;
+const SEPARATE = /record the new purchase with add_pantry_item/;
 
 test('same-unit and supported metric additions preserve identity and existing lot metadata', () => {
   const row = freshRow();
@@ -241,7 +241,7 @@ test('review fixes: unreadable or non-exact storage is refused; older boughtDate
   for (const storage of [{}, 1, 'Fridge', ' fridge', 'pantry']) {
     // Non-text storage is an unreadable record, refused first as invalid_record (TASK-097 review M1);
     // text that is not exactly fridge/freezer/counter is refused by the TASK-094 lot gate.
-    const expected = typeof storage === 'string' ? /record the new purchase separately in the app/ : /^invalid_record:/;
+    const expected = typeof storage === 'string' ? /record the new purchase with add_pantry_item/ : /^invalid_record:/;
     assert.throws(() => call([chicken(storage)], { ingredientId: 'a', quantity: 1, expectedUnit: 'g', boughtDate: '2026-11-26' }),
       (e) => e instanceof ValidationError && expected.test(e.message), JSON.stringify(storage));
   }
@@ -264,7 +264,7 @@ test('review: empty-string storage behaves like none (inferred; fridge safety ru
   assert.throws(() => call(chicken(), { ingredientId: 'c', quantity: 1, expectedUnit: 'g' }),
     (e) => e instanceof ValidationError && /^needs_bought_date/.test(e.message));
   assert.throws(() => call(chicken(), { ingredientId: 'c', quantity: 1, expectedUnit: 'g', boughtDate: '2026-11-27' }),
-    (e) => e instanceof ValidationError && /record the new purchase separately in the app/.test(e.message));
+    (e) => e instanceof ValidationError && /record the new purchase with add_pantry_item/.test(e.message));
   const merged = call(chicken(), { ingredientId: 'c', quantity: 1, expectedUnit: 'g', boughtDate: '2026-11-26' });
   assert.equal(merged.item.quantity, 501);
   assert.deepEqual(merged.lot, { boughtDate: '2026-11-26', storage: 'fridge', storageSource: 'inferred' });

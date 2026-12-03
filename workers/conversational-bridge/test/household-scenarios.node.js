@@ -26,7 +26,8 @@ function ok(message) {
 
 function household(t, pantry = []) {
   t.mock.timers.enable({ apis: ['Date'], now: START });
-  const fake = createFakeFirestore({ fields: { version: 5, pantry, cookedMeals: [], mealConsumptions: [],
+  const sentinels = { recipes: Array.from({ length: 77 }, (_, id) => ({ id: 'synthetic-recipe-' + id, name: 'Synthetic recipe' })), flavors: Array.from({ length: 12 }, (_, id) => ({ id: 'synthetic-flavor-' + id })), householdOther: { untouched: true } };
+  const fake = createFakeFirestore({ fields: { ...sentinels, version: 5, pantry, cookedMeals: [], mealConsumptions: [],
     deletions: { pantry: {}, cookedMeals: {} } } });
   let offset = 0;
   let commits = 0;
@@ -43,11 +44,11 @@ function household(t, pantry = []) {
       scope: [MCP_SCOPE, MCP_WRITE_SCOPE], userId: 'test-owner-subject', clientId: 'https://chatgpt.com/oauth/client.json' },
     props: { ownerSubject: 'test-owner-subject', issuer: MCP_ISSUER, resource: MCP_RESOURCE, notBefore: AUTH_NOW - 1 }
   };
-  const raw = async (name, args) => {
+  const raw = async (name, args, { method = 'tools/call', scope = [MCP_SCOPE, MCP_WRITE_SCOPE] } = {}) => {
     const response = await routeRequest(new Request('https://localhost/mcp', { method: 'POST',
       headers: { Host: 'localhost', Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })
-    }), testEnv(), deps, context);
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: method === 'tools/list' ? {} : { name, arguments: args } })
+    }), testEnv(), deps, { ...context, auth: { ...context.auth, scope } });
     const body = await response.text();
     return JSON.parse(body.startsWith('event:') || body.startsWith('data:')
       ? body.split(/\r?\n/).find((s) => s.startsWith('data: ')).slice(6) : body);
@@ -58,6 +59,7 @@ function household(t, pantry = []) {
   // Independent app-side evaluation: no bridge safety/readback helper is used as an oracle.
   // Compare the complete decision (status, days left, usability); wording is presentation only.
   async function check() {
+    for (const key of Object.keys(sentinels)) assert.deepEqual(fields()[key], sentinels[key]);
     const beforeRead = snapshot();
     const writesBeforeRead = commits;
     const inventory = ok(await raw('get_inventory', {}));
@@ -143,7 +145,7 @@ function household(t, pantry = []) {
     await check();
     return result;
   }
-  return { fields, step, check, snapshot, commits: () => commits,
+  return { fields, step, check, snapshot, raw, fake, commits: () => commits,
     pantry: (id) => fields().pantry.find((p) => p.id === id),
     advance: async (n) => { assert.ok(n >= offset, 'household time only advances'); offset = n;
       t.mock.timers.setTime(START + offset * DAY_MS); return check(); } };
@@ -271,4 +273,125 @@ test('correcting shopping mistakes preserves safety, undo restores stock, replay
   await b.step('consume_stock', { ingredientId: id, expectedRevision: revision, quantity: 0.25, expectedUnit: 'kg' }, /revision_conflict|conflict/);
   assert.equal(b.pantry(id).quantity, 1);
   assert.equal(b.fields().mealConsumptions.length, 0);
+});
+
+// Synthetic tool transcripts through the MCP SDK, not an LLM conversation.
+test('V2 owner inventory examples preserve household records, mass and cooking facts', async (t) => {
+  const b = household(t, [lot('soy', 'Soy Sauce', { staple: true, stockLevel: 'ok', storage: 'counter', quantity: null, unit: null, shelfLifeDays: 365 })]);
+  const buy = async (name, quantity, unit, foodType, storage) => (await b.step('add_pantry_item', { name, quantity, unit, foodType, storage, boughtDate: day(0) })).item.ingredientId;
+  const chicken = await buy('Chicken Breast', 1000, 'g', 'raw-poultry', 'fridge');
+  const eggs = await buy('Eggs', 12, 'pcs', 'eggs', 'fridge');
+  const broccoli = await buy('Broccoli', 500, 'g', 'produce', 'fridge');
+  const garlic = await buy('Garlic', 500, 'g', 'produce', 'counter');
+  await b.step('mark_out_of_stock', { ingredientId: eggs });
+  await b.step('set_stock_level', { ingredientId: 'soy', level: 'low' });
+  assert.equal(b.pantry('soy').quantity, null);
+  const minced = await b.step('convert_stock', { consume: [line(garlic, 250, 'g')], produce: { name: 'Minced garlic', quantity: 250, unit: 'g', foodType: 'produce', prepared: true, storage: 'freezer' } });
+  assert.equal(b.pantry(garlic).quantity, 250);
+  assert.equal(minced.produced.item.storage, 'freezer');
+  const original = structuredClone(b.pantry(chicken));
+  const splitId = requestId();
+  const split = await b.step('split_stock', { ingredientId: chicken, portions: 4, requestId: splitId });
+  assert.deepEqual(split.items.map(i => i.quantity), [250, 250, 250, 250]);
+  for (const i of split.items) {
+    const row = b.pantry(i.ingredientId);
+    assert.equal(row.purchaseDate, original.purchaseDate);
+    assert.equal(row.foodType, original.foodType);
+    assert.equal(row.prepared, original.prepared);
+  }
+  const replay = await b.step('split_stock', { ingredientId: chicken, portions: 4, requestId: splitId });
+  assert.deepEqual(replay.items, split.items);
+  await b.step('split_stock', { ingredientId: chicken, portions: 2, requestId: splitId }, /^request_id_reused:/);
+  await b.step('undo_request', { requestId: splitId, undoRequestId: requestId() });
+  // Undo stamps restored rows, while all business fields remain exact.
+  const restored = b.pantry(chicken);
+  for (const key of Object.keys(original).filter(k => !['updatedAt', 'historyAt'].includes(k))) assert.deepEqual(restored[key], original[key]);
+  assert.ok(split.items.every(i => !b.pantry(i.ingredientId)));
+  const second = requestId();
+  const portions = await b.step('split_stock', { ingredientId: chicken, portions: 4, requestId: second });
+  await b.step('consume_stock', { ingredientId: portions.items[0].ingredientId, quantity: 200, expectedUnit: 'g' });
+  await b.step('undo_request', { requestId: second, undoRequestId: requestId() }, /^changed_since:/);
+  const meal = await b.step('record_ready_food', { name: 'Taco beef', servings: 6, storage: 'fridge', cookedDate: day(0) });
+  const id = meal.item.cookedMealId;
+  await b.step('consume_ready_food', { cookedMealId: id, servings: 2 });
+  const freezeId = requestId();
+  const freeze = await b.step('set_ready_food_storage', { cookedMealId: id, storage: 'freezer', requestId: freezeId });
+  assert.equal(freeze.item.servingsRemaining, 4);
+  assert.equal(freeze.item.cookedDate, day(0));
+  assert.equal(b.fields().cookedMeals.find(m => m.id === id).initialPortions, 6);
+  assert.equal(b.fields().mealConsumptions[0].portionsConsumed, 2);
+  await b.step('set_ready_food_storage', { cookedMealId: id, storage: 'freezer', requestId: freezeId });
+  await b.step('set_ready_food_storage', { cookedMealId: id, storage: 'freezer' });
+  await b.step('consume_stock', { ingredientId: broccoli, quantity: 200, expectedUnit: 'g' });
+  assert.equal(b.pantry(broccoli).quantity, 300);
+  await b.step('set_inventory_quantity', { ingredientId: broccoli, quantity: 500, expectedUnit: 'g' });
+  assert.equal(b.pantry(broccoli).quantity, 500);
+  await b.advance(5);
+  const undoId = requestId();
+  await b.step('undo_request', { requestId: freezeId, undoRequestId: undoId }, /^unsafe_restore:/);
+  assert.equal(b.fake.requests.has(undoId), false);
+  await b.step('set_ready_food_storage', { cookedMealId: id, storage: 'fridge' }, /^storage_not_usable:/);
+});
+
+test('V2 split and storage CAS conflicts and validation spend no IDs', async (t) => {
+  const b = household(t, [lot('chicken', 'Chicken Breast', { quantity: 1000, unit: 'g', foodType: 'raw-poultry' })]);
+  const invalidId = requestId();
+  await b.step('split_stock', { ingredientId: 'missing', portions: 4, requestId: invalidId }, /^not_found:/);
+  assert.equal(b.fake.requests.has(invalidId), false);
+  // Simulate an app write after the read but before Firestore checks its precondition.
+  const fetch = b.fake.fetch;
+  let armed = true;
+  b.fake.fetch = (url, init) => {
+    if (armed && new URL(url).pathname.endsWith('/documents:commit')) {
+      armed = false;
+      b.fake.store.updateTime = '2026-11-27T04:00:00.000000Z';
+    }
+    return fetch(url, init);
+  };
+  const before = structuredClone(b.fields());
+  const id = requestId();
+  const refused = await b.raw('split_stock', { ingredientId: 'chicken', portions: 4, requestId: id, expectedRevision: b.fields().version });
+  assert.match(refused.result.content[0].text, /^revision_conflict:/);
+  assert.deepEqual(b.fields(), before);
+  assert.equal(b.fake.requests.has(id), false);
+});
+
+test('V2 tools publish strict schemas and write scopes; safe undo and storage CAS are atomic', async (t) => {
+  const b = household(t);
+  const discovery = await b.raw('', {}, { method: 'tools/list' });
+  for (const name of ['split_stock', 'set_ready_food_storage']) {
+    const tool = discovery.result.tools.find(t => t.name === name);
+    assert.equal(tool.inputSchema.additionalProperties, false);
+    assert.equal(tool.outputSchema.additionalProperties, false);
+    assert.deepEqual(tool.securitySchemes, [{ type: 'oauth2', scopes: [MCP_WRITE_SCOPE] }]);
+    assert.deepEqual(tool._meta.securitySchemes, tool.securitySchemes);
+    assert.equal(tool.annotations.readOnlyHint, false);
+    const before = b.snapshot();
+    const args = name === 'split_stock' ? { ingredientId: 'absent', portions: 4 } : { cookedMealId: 'absent', storage: 'freezer' };
+    const envelope = { ...args, requestId: requestId(), expectedRevision: b.fields().version };
+    const denied = await b.raw(name, envelope, { scope: [MCP_SCOPE] });
+    assert.equal(denied.result.isError, true);
+    const invalid = await b.raw(name, { ...envelope, path: 'users/elsewhere' });
+    assert.ok(invalid.error || invalid.result?.isError);
+    assert.equal(b.snapshot(), before);
+  }
+  const meal = await b.step('record_ready_food', { name: 'Taco beef', servings: 6, cookedDate: day(0), storage: 'fridge' });
+  const cookedMealId = meal.item.cookedMealId;
+  const id = requestId();
+  await b.step('set_ready_food_storage', { cookedMealId, storage: 'freezer', requestId: id });
+  await b.step('set_ready_food_storage', { cookedMealId, storage: 'fridge', requestId: id }, /^request_id_reused:/);
+  await b.step('undo_request', { requestId: id, undoRequestId: requestId() });
+  assert.equal(b.fields().cookedMeals[0].storage, 'fridge');
+  assert.equal(b.fields().cookedMeals[0].initialPortions, 6);
+  const fetch = b.fake.fetch;
+  b.fake.fetch = (url, init) => {
+    if (new URL(url).pathname.endsWith('/documents:commit')) b.fake.store.updateTime = '2026-11-27T05:00:00.000000Z';
+    return fetch(url, init);
+  };
+  const before = structuredClone(b.fields());
+  const request = requestId();
+  const refused = await b.raw('set_ready_food_storage', { cookedMealId, storage: 'freezer', requestId: request, expectedRevision: b.fields().version });
+  assert.match(refused.result.content[0].text, /^revision_conflict:/);
+  assert.deepEqual(b.fields(), before);
+  assert.equal(b.fake.requests.has(request), false);
 });
