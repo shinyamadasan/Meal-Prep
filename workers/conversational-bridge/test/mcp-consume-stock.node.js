@@ -5,6 +5,7 @@ import { routeRequest } from '../src/index.js';
 import { MCP_ISSUER, MCP_RESOURCE, MCP_SCOPE, MCP_WRITE_SCOPE } from '../src/mcpAuth.js';
 import { testEnv } from './support/fixtures.js';
 import { createFakeFirestore } from './support/fakeFirestore.js';
+import { withRequestId } from './support/requestIds.js';
 
 const MCP_URL = 'https://localhost/mcp';
 const NOW = 1_800_000_000;
@@ -41,7 +42,7 @@ async function responseMessage(response) {
 }
 
 function rpc(id, method, params = {}) { return { jsonrpc: '2.0', id, method, params }; }
-function toolCall(id, args) { return rpc(id, 'tools/call', { name: NAME, arguments: args }); }
+function toolCall(id, args) { return rpc(id, 'tools/call', { name: NAME, arguments: withRequestId(NAME, args) }); }
 const VALID = { ingredientId: 'chicken', quantity: 300, expectedUnit: 'g', expectedRevision: 4 };
 
 function bridge(initialFields = {}) {
@@ -68,7 +69,7 @@ function countingDeps(doc) {
     nowSeconds: NOW,
     getFirestoreAccessToken: async () => { calls.token += 1; return 'fake-firestore-token'; },
     getUserDocument: async () => { calls.read += 1; return doc; },
-    patchUserDocument: async () => { calls.write += 1; throw new Error('write path reached'); },
+    getRequestRecord: async () => null, commitRequestWrite: async () => { calls.write += 1; throw new Error('write path reached'); },
     fetchImpl: async () => { calls.fetch += 1; throw new Error('external fetch reached'); }
   };
   return { calls, deps };
@@ -79,18 +80,18 @@ function unchangedFields(fake) {
   return { cookedMeals: structuredClone(cookedMeals), mealConsumptions: structuredClone(mealConsumptions), shopping: structuredClone(shopping), recipes: structuredClone(recipes), deletions: structuredClone(deletions) };
 }
 
-test('tools/list exposes exactly nine tools and strict consume_stock input, output, write scope, and non-idempotent annotations', async () => {
+test('tools/list exposes exactly seventeen tools and strict consume_stock input, output, write scope, and non-idempotent annotations', async () => {
   const { fake, env, deps } = bridge();
   const response = await routeRequest(request(rpc(1, 'tools/list')), env, deps, AUTH_CONTEXT());
   const message = await responseMessage(response);
   const tools = message.result.tools;
   assert.deepEqual(tools.map((tool) => tool.name), [
     'get_inventory', 'get_ready_food', 'record_ready_food', 'consume_ready_food',
-    'mark_out_of_stock', 'mark_in_stock', 'set_inventory_quantity', NAME, 'add_stock'
+    'mark_out_of_stock', 'mark_in_stock', 'set_stock_level', 'set_inventory_quantity', NAME, 'add_stock', 'add_pantry_item', 'update_pantry_item', 'split_stock', 'set_ready_food_storage', 'convert_stock', 'apply_changes', 'undo_request'
   ]);
   const tool = tools.find((entry) => entry.name === NAME);
   assert.equal(tool.inputSchema.additionalProperties, false);
-  assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), ['expectedRevision', 'expectedUnit', 'ingredientId', 'quantity']);
+  assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), ['expectedRevision', 'expectedUnit', 'ingredientId', 'quantity', 'requestId']);
   assert.equal(tool.inputSchema.properties.ingredientId.type, 'string');
   assert.equal(tool.inputSchema.properties.ingredientId.minLength, 1);
   assert.equal(tool.inputSchema.properties.quantity.type, 'number');
@@ -248,13 +249,16 @@ test('exact zero staple keeps stable identity and marks stockLevel empty without
   assert.deepEqual(unchangedFields(b.fake), before);
 });
 
-test('over-consume, partial staple, ambiguous staple, blank stored unit, and missing quantity fail without writes', async () => {
+test('over-consume, partial staple, unreadable record, blank stored unit, and missing quantity fail without writes', async () => {
   const cases = [
     [{ id: 'chicken', name: 'Chicken', quantity: 500, unit: 'g', staple: false }, { ingredientId: 'chicken', quantity: 900, expectedUnit: 'g' }, /insufficient_stock/],
     [{ id: 'rice', name: 'Rice', quantity: 500, unit: 'g', staple: true, stockLevel: 'full' }, { ingredientId: 'rice', quantity: 300, expectedUnit: 'g' }, /partial staple consumption is unsupported/i],
-    [{ id: 'x', name: 'Custom', quantity: 500, unit: 'g', category: 'Dairy' }, { ingredientId: 'x', quantity: 500, expectedUnit: 'g' }, /^ambiguous:/],
-    [{ id: 'chicken', name: 'Chicken', quantity: 500, unit: '', staple: false }, { ingredientId: 'chicken', quantity: 10, expectedUnit: 'g' }, /stored unit is missing/i],
-    [{ id: 'chicken', name: 'Chicken', quantity: null, unit: 'g', staple: false }, { ingredientId: 'chicken', quantity: 10, expectedUnit: 'g' }, /stored quantity is missing or invalid/i]
+    // TASK-097: an unflagged non-Pantry row is now the app's non-staple (see the parity tests); a
+    // record whose category the shared rule cannot read is refused as invalid_record instead.
+    [{ id: 'x', name: 'Custom', quantity: 500, unit: 'g', category: { label: 'Dairy' } }, { ingredientId: 'x', quantity: 500, expectedUnit: 'g' }, /^invalid_record:/],
+    // TASK-097: a non-staple without a usable unit or quantity is tracking 'presence'.
+    [{ id: 'chicken', name: 'Chicken', quantity: 500, unit: '', staple: false }, { ingredientId: 'chicken', quantity: 10, expectedUnit: 'g' }, /^presence_only:/],
+    [{ id: 'chicken', name: 'Chicken', quantity: null, unit: 'g', staple: false }, { ingredientId: 'chicken', quantity: 10, expectedUnit: 'g' }, /^presence_only:/]
   ];
   for (const [row, delta, expected] of cases) {
     const b = bridge({ pantry: [row] });
@@ -328,7 +332,7 @@ test('duplicate-name selection follows stable id and persistence errors are sani
   const source = { revision: 4, updateTime: 't', pantry: [first], cookedMeals: [], deletions: {} };
   const before = JSON.stringify(source);
   const deps = { nowSeconds: NOW, getFirestoreAccessToken: async () => 'token', getUserDocument: async () => source,
-    patchUserDocument: async () => { throw new Error('secret-firestore-detail'); } };
+    getRequestRecord: async () => null, commitRequestWrite: async () => { throw new Error('secret-firestore-detail'); } };
   const failed = await responseMessage(await routeRequest(request(toolCall(8, VALID)), testEnv(), deps, AUTH_CONTEXT()));
   assert.equal(failed.result.isError, true);
   assert.doesNotMatch(JSON.stringify(failed), /secret-firestore-detail/);

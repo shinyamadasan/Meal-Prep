@@ -5,6 +5,50 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-03 — Final hosted PASS; permanent conditional REST retirement
+
+Run47177545388 at6e59412 passed1013candidate/155published-app checks,4existingnotification skips.
+D-102 records owner approval permanently: verify no active dependency, candidate OAuth and
+same-lifecycle rollback before retirement; retain token if evidence is inconclusive. No repeat
+policy question. This is not deployment approval; PR9 remains draft and production unchanged.
+
+---
+
+## 2026-12-03 — V2 independently verified; awaiting release approval
+
+Runtime d5ccca0 is independently accepted after actual-ready-food sync rework. Full app1013,
+bridge775,ledger13PASS; fresh rework61case Spec/Standards and final artifact auditGO. Free
+capacity proof passes measured workloads with documented DOCPU/memory/KV qualifications; all
+temporary resources removed. Canonical Git asset hashes and compatible repaired cachev9floor
+verified; sealed snapshot25fields/77recipes/12flavors preserves all existing leaves with0writes.
+Production main9921ff7 remains untouched. Historical TASK114/115 publication reconciled rather
+than repeated; accepted old main smoke fixes retained. V3 plan only, no implementation.
+
+Remaining owner steps: confirm legacyRESTexternaldependencies absent, close app clients and
+approve V2 app/main publication plus bounded bridge rollout; after deployment confirm expanded
+OAuthwrite consent. Existingcredentials/leastprivilegeIAMreused, Spark/Free unchanged. No
+production inventory write, new paid service or premature merge/deployment. Release checklist:
+planning/MEAL-PREP-V2-RELEASE.md. Current production app remains usable at existing URL.
+
+---
+
+## 2026-12-03 — V2 capacity verified; ready-food sync repair in progress
+
+Development branch v2/conversational-inventory recovers8b32fd8 rather than main's older MCP.
+Seventeen-tool Worker integration independently passes775bridge/992app/13ledger. Fresh actual
+Free-cloud evidence review closes the measured external-fetch blocker:100-read batches use2/1
+fetches cold/warm, tested mutation/mixed batches at most4, platform controls enforce50. Synthetic
+Workers/namespace cleaned up; production metadata unchanged. Exact DOCPU/memory headroom and real
+OAuthKV transport remain qualified. Consent wording corrected/reviewed; fullbridge775PASS.
+
+Root actual-app probe then exposed stale cookedMeals overwriting4freezer as6fridge while retaining
+consumption2. TASK118 isolated builder has original probe green and regression work underway;
+final integrated independent review/full gates remain mandatory. Current production remains
+unchanged; owner advised one active app session until repair release. No main merge, deployment,
+production inventory write, paid service or V3 implementation. Release remains NO-GO.
+
+---
+
 ## 2026-12-02 — Integrated repairs independently accepted; production NO-GO
 
 Runtime895022f: fresh Standards and Spec PASS, no must-fix. Independently rerun app976, bridge696,
@@ -4856,7 +4900,3 @@ All temporary Workers removed; final original production settings/subdomain/depl
 
 ## Final Build Day — approved app implementation, separate MCP hold
 Owner accepted recovered Home/Cook/Kitchen/Shop, compactHome/directlogging/mandatorysafety. TASK114 implemented; finalselectiveartifactgate/reviewpending. Source review fixed swapclaim, ReadyHomeviewtarget, staleInstantstock and Home manual-log refresh; directCookedaction reusesexistingdeduction flow. No persistedmodel/backendchange. MCP TASK113 independentlyNO-GO(validlegacybatch exceedsFreeexternalcap); no furtherMCP workblocksapp.
-
-## FINAL BUILD DAY — APP GO / AWAITING PRODUCTION APPROVAL
-TASK114approved: exact app-onlyartifactae2dd40 passes992tests and89freshindependentchecks. Home/Cook/Kitchen/Shop andall8dailyworkflows ready. Task115awaitsownerclose/reloadwindow+explicitapp-onlyproductionapproval; agentwillrefreshbackup,publish,verify9servedassetSHAs andsigned-outsmokes. Currentproductionunchanged. MCPheldindependentlyFreebatchrequestlimit; no feature/Phase3workcontinues. Verifiedrollbacktagapp-rollback-final-build-day retainscurrentsafetyflooranddata.
-Needs humanverification:firstactualphoneuse feel/polish afterrelease; headless360/390/1280checksPASS.

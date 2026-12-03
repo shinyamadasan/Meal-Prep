@@ -199,7 +199,7 @@ test('live: an expired record is never merged into', async ({ page }) => {
   expect(result.oldStillExpired).toBe(true);
 });
 
-test('live: Home shows Needs Attention with Keep / Remove and bulk cleanup', async ({ page }) => {
+test('live: Home limits Still good to quality checks and offers expired removal and bulk cleanup', async ({ page }) => {
   await loadLiveApp(page);
 
   // D-088: only a passed PRINTED use-by is bulk-removable Expired; an estimated
@@ -232,18 +232,32 @@ test('live: Home shows Needs Attention with Keep / Remove and bulk cleanup', asy
   await expect(checkRows).toHaveCount(1);
   await expect(checkRows).toContainText('Old Broccoli');   // estimate past its window: Check, not Expired
   await expect(card).toContainText('Soon Tofu');
-  await expect(expiredRows.locator('.dash-keep-btn')).toHaveCount(2);
-  await expect(expiredRows.locator('.dash-keep-btn').first()).toHaveText('Keep');
+  await expect(expiredRows.locator('.dash-keep-btn')).toHaveCount(0);
   await expect(expiredRows.locator('.dash-remove-btn')).toHaveCount(2);
   await expect(expiredRows.locator('.dash-remove-btn').first()).toHaveText('Remove');
   await expect(checkRows.locator('.dash-keep-btn')).toHaveText('Still good');
   await expect(checkRows.locator('.dash-remove-btn')).toHaveText('Toss');
-  // Use-soon rows carry no Keep/Remove: card-wide counts are exactly Expired (2) + Check (1).
-  await expect(card.locator('.dash-keep-btn')).toHaveCount(3);
+  // Mandatory expiry cannot be acknowledged; only the advisory Check has Still good.
+  await expect(card.locator('.dash-keep-btn')).toHaveCount(1);
   await expect(card.locator('.dash-remove-btn')).toHaveCount(3);
   // Only the printed use-by is in the bulk set; the safety lot is per-row only.
   await expect(card.locator('.dash-remove-all-btn')).toHaveCount(1);
   await expect(card.locator('.dash-remove-all-btn')).toContainText('Remove expired (1)');
+
+  // Even a direct stale handler must refuse both printed and fridge-safety expiry.
+  const refusal = await page.evaluate(() => {
+    const before = JSON.stringify(AppState.pantry);
+    keepAttentionItem('pantry', 'prod_e1');
+    keepAttentionItem('pantry', 'prod_safe1');
+    return {
+      unchanged: JSON.stringify(AppState.pantry) === before,
+      expired: collectAttentionItems().expired.map((item) => item.id).sort(),
+      bulk: getExpiredPantryItems().map((item) => item.id)
+    };
+  });
+  expect(refusal.unchanged).toBe(true);
+  expect(refusal.expired).toEqual(['prod_e1', 'prod_safe1']);
+  expect(refusal.bulk).toEqual(['prod_e1']);
 
   // The destructive control is a real tap target in production, not a text link.
   const box = await card.locator('.dash-remove-all-btn').boundingBox();
@@ -353,15 +367,15 @@ test('live: bulk cleanup crosses MASS_DELETE_GUARD, tombstones every id, and spa
   );
 });
 
-test('live: Keep invents no date and lapses the next day', async ({ page }) => {
+test('live: advisory Still good invents no date and lapses the next day', async ({ page }) => {
   await loadLiveApp(page);
 
   const dayN = await page.evaluate((dayFnSrc) => {
     const day = eval(dayFnSrc);
     AppState.deletions = {};
-    // A printed use-by in the past: genuinely Expired and bulk-removable (D-088).
+    // Estimated vegetable quality is advisory; mandatory expiry cannot be kept.
     AppState.pantry = [
-      { id: 'prod_keep', name: 'Old Yogurt', category: 'Dairy', dateMode: 'expiry', expiryDate: day(3), storage: 'fridge' }
+      { id: 'prod_keep', name: 'Old Broccoli', category: 'Vegetable', purchaseDate: day(9), shelfLifeDays: 5, storage: 'fridge' }
     ];
     AppState.cookedMeals = [];
     const beforeSignal = pantryDateSignal(AppState.pantry[0]).kind;
@@ -371,20 +385,20 @@ test('live: Keep invents no date and lapses the next day', async ({ page }) => {
     return {
       beforeSignal,
       beforeBulk,
-      dateUnchanged: p.expiryDate === day(3) && p.dateMode === 'expiry' && p.purchaseDate === undefined,
-      stillExpired: pantryDaysLeft(p) < 0 && pantryDateSignal(p).kind === 'expired',
-      attention: collectAttentionItems().expired.length,
+      dateUnchanged: p.expiryDate === undefined && p.dateMode === undefined && p.purchaseDate === day(9),
+      stillCheck: pantryDaysLeft(p) < 0 && pantryDateSignal(p).kind === 'check',
+      attention: collectAttentionItems().check.length,
       bulk: getExpiredPantryItems().length,
-      banner: getFreshnessAlerts().expired,
+      banner: getFreshnessAlerts().check,
       keptOn: p.keptOn,
       today: todayISO()
     };
   }, DAY_FN);
 
-  expect(dayN.beforeSignal).toBe('expired');
-  expect(dayN.beforeBulk).toBe(1);
+  expect(dayN.beforeSignal).toBe('check');
+  expect(dayN.beforeBulk).toBe(0);
   expect(dayN.dateUnchanged).toBe(true);   // no invented expiry
-  expect(dayN.stillExpired).toBe(true);    // Inventory still tells the truth
+  expect(dayN.stillCheck).toBe(true);    // Inventory still tells the truth
   expect(dayN.attention).toBe(0);
   expect(dayN.bulk).toBe(0);
   expect(dayN.banner).toBe(0);
@@ -399,9 +413,9 @@ test('live: Keep invents no date and lapses the next day', async ({ page }) => {
   const dayN1 = await page.evaluate(() => ({
     today: todayISO(),
     keptOn: AppState.pantry[0].keptOn,
-    attention: collectAttentionItems().expired.map((e) => String(e.id)),
+    attention: collectAttentionItems().check.map((e) => String(e.id)),
     bulk: getExpiredPantryItems().length,
-    banner: getFreshnessAlerts().expired,
+    banner: getFreshnessAlerts().check,
     pantryCount: AppState.pantry.length
   }));
 
@@ -409,7 +423,7 @@ test('live: Keep invents no date and lapses the next day', async ({ page }) => {
   expect(dayN1.keptOn).toBe(dayN.today);        // record not rewritten
   expect(dayN1.pantryCount).toBe(1);            // nothing auto-removed
   expect(dayN1.attention).toEqual(['prod_keep']);
-  expect(dayN1.bulk).toBe(1);
+  expect(dayN1.bulk).toBe(0);
   expect(dayN1.banner).toBe(1);
 });
 

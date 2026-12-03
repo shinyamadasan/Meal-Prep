@@ -377,6 +377,7 @@ test('Food Attention behaviour is untouched by the recommendation card', async (
     AppState.cookHistory = [];
     AppState.pantry = [
       { id: 950701, name: 'Smoke Expired Chicken', category: 'Protein', purchaseDate: daysAgo(30), shelfLifeDays: 3 },
+      { id: 950703, name: 'Smoke Quality Check Broccoli', category: 'Vegetable', purchaseDate: daysAgo(9), shelfLifeDays: 5 },
       { id: 950702, name: 'Smoke Use Soon Veg', category: 'Vegetable', purchaseDate: daysAgo(4), shelfLifeDays: 5 }
     ];
     AppState.cookedMeals = [];
@@ -389,6 +390,7 @@ test('Food Attention behaviour is untouched by the recommendation card', async (
       alertsOff: loadFoodAlertPrefs().enabled,
       permissionNotRequested: typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
       expired: a.expired.map((e) => e.name),
+      check: a.check.map((e) => e.name),
       useSoon: a.useSoon.map((e) => e.name),
       attentionCard: document.querySelectorAll('.dash-card--warn').length,
       keepBtns: document.querySelectorAll('.dash-keep-btn').length,
@@ -401,6 +403,7 @@ test('Food Attention behaviour is untouched by the recommendation card', async (
   expect(result.alertsOff).toBe(false);
   expect(result.permissionNotRequested).not.toBe('granted'); // nothing auto-asked
   expect(result.expired).toContain('Smoke Expired Chicken');
+  expect(result.check).toContain('Smoke Quality Check Broccoli');
   expect(result.useSoon).toContain('Smoke Use Soon Veg');
   expect(result.attentionCard).toBe(1);
   expect(result.keepBtns).toBeGreaterThan(0);

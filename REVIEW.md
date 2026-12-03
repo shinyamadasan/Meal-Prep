@@ -5007,5 +5007,74 @@ Capacity acceptance remains incomplete: DO CPU datasets empty; front Worker CPU 
 ## TASK-113 · final independent review · 2026-12-02
 /root/mcp_final_review source/configPASS,6delegation+128security/safety/ledger/undo/ChronaSense tests. /root/mcp_integrated_diag_review isolationpreflightPASS. /root/mcp_final_capacity_verdict finalMCPNO-GO: valid100-call batch requires>=100externalFirestorefetches perDOinvocation beyondFree50; DOCPU/memorynotproven. Manifest and cleanup/productionmetadataverified. HoldMCPseparately;appreleaseindependent.
 
-## TASK-114 final selective artifact review · 2026-12-02
-Fresh /root/app_artifact_final_verdict GO for ae2dd402639d9c5e705b18bd769a36d3e9665dbd:89/89 independent checksPASS(26daily/mandatorydate+1actualSWupdate/offline/rollback+62concurrency/history/ledger/R1R2/parity). Worker treeunchanged0aaa270; runtimeequalsreviewed8b32fd8; frozenfixturesunchanged, test-onlybridgeimports preserveassertions. Fullapp-onlynpmtest992/992PASS. Rollbacktag a2f4f8aa pins9exactSW-testedassets withstrictsafetyfloor. Productionapproval/writerpause/refreshbackup remainownerreleasegate.
+
+## TASK-117 — independent V2 domain review (2026-12-03)
+
+Fresh Codex reviewer v2_domain_review: PASS, no must-fix findings for splitStock and setReadyFoodStorage. Focused tests16/16; independent434 quantity/count probes and36 future-day safety comparisons. Split preserves original metadata/clocks, exact decimal quantity and source tombstone without consumption. Ready-food move preserves initial6/remaining4, cookedDate and consumption facts; unsafe source/destination refused. This is domain-only approval: MCP authentication, CAS, ledger, undo wiring, capacity and complete V2 review remain pending.
+
+
+## TASK-117 capacity stage — independent Standards and Spec (2026-12-03)
+
+### Standards
+Fresh Codex review at b56dc3b versus8d151ed: zero hard violations/must-fixes. One optional style finding: repeated per-tool scope selection in createReadServer; no unrelated refactor required. Auth/validation, request-local isolation, atomic user writes and independent no-op status handling otherwise conform.
+
+### Spec
+Initial review reproduced two must-fixes: batchWrite malformed array status falsely reported success without a durable ledger record; batchGet ambiguous/duplicate/unexpected rows could discard replay evidence. Fixed underlying adapter validation in5201cda, with16 wire regressions. Fresh independent re-check PASS: fullbridge772/772 and focused29/29, plus actual-MCP malformed-response probes returning errors with zero ledger records and unchanged inventory. Valid protobuf empty-object success retains one durable record.
+
+Cold100reads/8191bytes/1000lots use2externalfetches,51noops use4,49undos use5. External CAS changes, per-write outcomes, replay/unspent refusals, auth isolation and bounded contention pass. This is local transport approval, not Free-cloud or full V2 release approval. New domain operations independently passed16 tests and adversarial probes; authenticated tool integration remains pending.
+
+Standards:0must-fixes/1optional style judgment. Spec:2initial must-fixes, both fixed and independently rechecked;0remaining in capacity stage.
+
+## TASK-117 integrated source review · 2026-12-03
+
+Fresh independent Codex Standards and Spec reviewed556c34b against recovered8b32fd8. Standards:0must-fixes,1optional repeated-scope-helper observation. Spec independently reran775bridge,992app and13ledger tests and exercised expired split undo, refused-ID reuse, storage/consume changed_since, immutable facts, storage no-op replay and duplicate split conservation. No original test guard was weakened.
+
+This accepts the integrated Worker source in scope, not V2 release readiness. A subsequent root actual-app load/save reproduction exposed stale ready-food overwrite outside those assertions. TASK-118 requires a separate client repair, complete regression and fresh independent integrated review. Actual Free-cloud aggregate evidence is under fresh independent review; no production GO is inferred.
+
+## TASK-117 actual Free-cloud aggregate evidence review · 2026-12-03
+
+Fresh independent Codex v2_cloud_final_evidence_review PASS: source/artifact manifests match556c34b Worker/shared throughb879fad; actual entry/BridgeCompute/OAuth/SDK and real external synthetic HTTPS are exercised. Completed attempt6 cold/warm100-read cases contribute valid evidence without relabeling its later invalid-argument failure. Attempt7 complete35request run passes functional batches at most4externalfetches; front/DO controls each hit50. Both Workers absent, namespaces restored and before/after production metadata identical. No production credentials/data forwarded.
+
+The measured capacity blocker is resolved. Memory-backed OAuthKV, empty DOCPU metrics and synthetic Firebase remain explicit qualifications, not exact resource-headroom or live IAM evidence. TASK118, final full suites/dry-run/compatibility, current operational checks and owner release approval remain mandatory.
+
+## TASK-118 first integrated review — REWORK · 2026-12-03
+
+Candidate0420c33 (builder34058b6) first repairs the original stale-save defect. Builder and fresh
+Spec each passed1007app/13ledger; builder and Standards passed775bridge. Fresh Standards found
+one hard must-fix: simultaneous final-serving removals bypassed aggregate fact validation. Fresh
+Spec additionally reproduced unknown-baseline identical counters committing inconsistent distinct
+facts before returning false, and an unrelated historical collision blocking an unchanged batch
+instead of retaining accepted fact/quarantine evidence. Green suites did not waive these findings.
+
+Both reviewers accepted the two changed pin/unpin test expectations: selecting unknown conflicting
+copies by timestamp contradicts TASK118; visible conflict, retained cache and zero writes are the
+required replacement. Original pantry/safety/ledger expectations remain unchanged.
+
+Root added actual-app regressions first: final-serving overdraw committed when it should refuse;
+unknown equal counters performed one write before refusal; unrelated collision refused instead
+of preserving quarantine. All three failed as reproduced. Supporting checks cover duplicate final
+events and conflicting final-event identity. The correction validates totals/conflicts before the
+missing-row branch, refuses unknown competing fact sets before writes, and scopes fact-evidence
+checks to the relevant batch. All20focused regressions now pass; full gates and fresh independent
+re-review remain required. No production change or immutable-fact rewriting.
+
+## TASK-118 final rework acceptance and V2 artifacts · 2026-12-03
+
+Fresh Spec v2_sync_rework_spec PASS61/61 independent actual-app cases:20sync,40unchangedrecovery,
+one same-version cross-tab pantry-cache probe. Unknown conflicting counters and final-serving
+overdraw refuse before writes; accepted historical facts retain exact quarantine; explicit restore
+still works. Fresh Standards found no runtime/doc hard violations and only a nondeterministic
+duplicate fixture timestamp. Exact fact cloning fixes that; fresh fixture recheck PASS with
+collision distinctness and zero-write assertions retained. Full rootapp1013/bridge775/ledger13PASS.
+
+Fresh artifact/release audit v2_final_artifact_release_audit: technicalGO at d5ccca0. All9assets
+and27Worker/shared inputs match canonical Git bytes/blob IDs and separate worktree hashes.
+Corrected release hashes use GitLF for Pages; physical WindowsCRLF is separate evidence.
+Canonical private compatible floor actualSW/cache-hash/offline proof preserves6initial/4freezer
+andimmutable2consumed. Dry-run bundle139differences are only138comments+1modulepathlabel;
+Worker graph unchanged after consent-only delta. Sealed backup checksum/25fields/77recipes/
+12flavors and0leafchanges/0writes verified. Main-history merge changes no runtime/test/config.
+
+TechnicalcandidateGO; productionheld for externalRESTcaller confirmation, writerpause/freshbackup,
+explicit release approval and corrected ownerOAuthconsent afterdeployment. No oldv7client or
+preDO/oldtwotoolbridge rollback is promised. No production write smoke authorized or performed.

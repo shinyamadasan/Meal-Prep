@@ -5,6 +5,7 @@ import { routeRequest } from '../src/index.js';
 import { MCP_ISSUER, MCP_RESOURCE, MCP_SCOPE, MCP_WRITE_SCOPE } from '../src/mcpAuth.js';
 import { testEnv, request } from './support/fixtures.js';
 import { createFakeFirestore } from './support/fakeFirestore.js';
+import { withRequestId } from './support/requestIds.js';
 
 const MCP_URL = 'https://localhost/mcp';
 const NOW = 1_800_000_000;
@@ -35,7 +36,7 @@ function rpcRequest(id, method, params = {}) {
 }
 
 function toolCall(id, name, args = {}) {
-  return rpcRequest(id, 'tools/call', { name, arguments: args });
+  return rpcRequest(id, 'tools/call', { name, arguments: withRequestId(name, args) });
 }
 
 function contextWithScope(scope, overrides = {}) {
@@ -65,7 +66,7 @@ function countingDeps(doc) {
       nowSeconds: NOW,
       getFirestoreAccessToken: async () => { calls.token += 1; return 'fake-firestore-token'; },
       getUserDocument: async () => { calls.read += 1; return doc; },
-      patchUserDocument: async () => { calls.write += 1; throw new Error('write path reached'); },
+      getRequestRecord: async () => null, commitRequestWrite: async () => { calls.write += 1; throw new Error('write path reached'); },
       fetchImpl: async () => { calls.fetch += 1; throw new Error('external fetch reached'); }
     }
   };
@@ -104,14 +105,14 @@ function snapshotUnrelated(store) {
   });
 }
 
-test('tools/list exposes exactly nine tools with strict stock schemas and annotations', async () => {
+test('tools/list exposes exactly seventeen tools with strict stock schemas and annotations', async () => {
   const response = await routeRequest(
     mcpRequest(rpcRequest(1, 'tools/list')), testEnv(), { nowSeconds: NOW }, contextWithScope([MCP_SCOPE, MCP_WRITE_SCOPE])
   );
   const tools = (await responseMessage(response)).result.tools;
   assert.deepEqual(tools.map((tool) => tool.name), [
     'get_inventory', 'get_ready_food', 'record_ready_food', 'consume_ready_food',
-    'mark_out_of_stock', 'mark_in_stock', 'set_inventory_quantity', 'consume_stock', 'add_stock'
+    'mark_out_of_stock', 'mark_in_stock', 'set_stock_level', 'set_inventory_quantity', 'consume_stock', 'add_stock', 'add_pantry_item', 'update_pantry_item', 'split_stock', 'set_ready_food_storage', 'convert_stock', 'apply_changes', 'undo_request'
   ]);
   assert.doesNotMatch(tools.map((tool) => tool.name).join(' '), /create_inventory|mutate_inventory|shopping/i);
 
@@ -121,7 +122,7 @@ test('tools/list exposes exactly nine tools with strict stock schemas and annota
     assert.deepEqual(tool.securitySchemes, [{ type: 'oauth2', scopes: ['mealprep:write'] }]);
     assert.deepEqual(tool._meta.securitySchemes, [{ type: 'oauth2', scopes: ['mealprep:write'] }]);
     assert.equal(tool.inputSchema.additionalProperties, false);
-    assert.deepEqual([...tool.inputSchema.required].sort(), ['expectedRevision', 'ingredientId']);
+    assert.deepEqual([...tool.inputSchema.required].sort(), ['expectedRevision', 'ingredientId', 'requestId']);
     assert.equal(tool.inputSchema.properties.ingredientId.type, 'string');
     assert.equal(tool.inputSchema.properties.ingredientId.minLength, 1);
     assert.equal(tool.inputSchema.properties.expectedRevision.type, 'integer');
@@ -136,7 +137,9 @@ test('tools/list exposes exactly nine tools with strict stock schemas and annota
   assert.equal(out.annotations.destructiveHint, true);
   assert.equal(inStock.annotations.destructiveHint, false);
   assert.match(out.description, /permanently removed/);
-  assert.match(out.description, /ambiguous/);
+  // TASK-097: staple classification is the app's rule; only an unreadable record is refused.
+  assert.match(out.description, /tracking "level"/);
+  assert.match(out.description, /invalid_record/);
 });
 
 test('stock tools require write scope; read-only, wrong-owner, missing-scope and no-token calls touch no Firestore', async () => {
@@ -253,13 +256,15 @@ test('already-empty and already-tombstoned out-of-stock calls are unchanged succ
   assert.equal(removed.fake.store.fields.version, 0);
 });
 
-test('ambiguous and unknown out-of-stock ids return distinct canonical errors with zero mutation', async () => {
-  const ambiguous = bridge({ pantry: [{ id: 'x', name: 'Garlic', category: 'Vegetable' }] });
+test('unreadable and unknown out-of-stock ids return distinct canonical errors with zero mutation', async () => {
+  // TASK-097: an unflagged non-Pantry row (formerly ambiguous) now follows the app's rule (see
+  // mcp-staple-parity.node.js); a category the shared rule cannot read is refused instead.
+  const ambiguous = bridge({ pantry: [{ id: 'x', name: 'Garlic', category: { name: 'Vegetable' } }] });
   const before = JSON.stringify(ambiguous.fake.store);
   const ambiguousMessage = await responseMessage(await ambiguous.call('mark_out_of_stock', { ingredientId: 'x', expectedRevision: 0 }));
   assert.equal(ambiguousMessage.result.isError, true);
-  assert.match(ambiguousMessage.result.content[0].text, /^ambiguous:/);
-  assert.match(ambiguousMessage.result.content[0].text, /Set an explicit staple value/);
+  assert.match(ambiguousMessage.result.content[0].text, /^invalid_record:/);
+  assert.match(ambiguousMessage.result.content[0].text, /check it in the app/);
   assert.equal(JSON.stringify(ambiguous.fake.store), before);
 
   const unknown = bridge({ pantry: [] });
@@ -348,7 +353,7 @@ test('persistence failures are sanitized and do not mutate the source document',
       nowSeconds: NOW,
       getFirestoreAccessToken: async () => 'token',
       getUserDocument: async () => source,
-      patchUserDocument: async () => { throw new Error('secret-firestore-detail'); }
+      getRequestRecord: async () => null, commitRequestWrite: async () => { throw new Error('secret-firestore-detail'); }
     };
     const message = await responseMessage(await routeRequest(
       mcpRequest(toolCall(1, name, { ingredientId: 'staple-1', expectedRevision: 0 })),

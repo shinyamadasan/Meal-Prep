@@ -3255,9 +3255,48 @@ deviations: none; no productioninventorywrites/mainmerge/deploy/paidservices.
 
 TASK114safetyextension: reject hard-expiredstaples beforestock-levelavailability/purchasemergeshortcuts; preservebestbeforequalitychecks, oldlotidentity/freshpurchase separationandundo. No dates/thresholds/words/schema changed. Historicaloraclefixesareexplicitnarrowexpectedavailabilitydeltas, notwholesaleregeneration. Rollback floor retainsnewguards.
 
-## TASK-114 — ready for app-only release (branch: release/final-build-day-app)
-changed: approved household UX and strict hard-date stock/purchase safeguards, preserving existing functions/model.
-tests: exact selectiveartifact992/992PASS; fresh independent89/89PASS; immutablefixtures/freshremotehistory and verifiedcode-onlyrollback.
-blockers: ownerdeploymentapproval and writerpause only forapp;MCPheldseparately.
-deviations: none; noproductionmerge/deploy/inventorywrites/paidservices.
-→ TASK114approved; TASK115blockedpendingproductionapproval.
+
+## TASK-117 — V2 capacity stage (branch: v2/conversational-inventory; task remains open)
+changed:
+  - Recovered integrated8b32fd8 rather than older MCP on main; retained released app runtime and accepted five navigation smoke corrections.
+  - requestIo request-local token/user/projection sharing, enrolled ledger batch reads and guarded mutation scheduling. Independent no-op records use per-write batch outcomes; user-data changes retain atomic CAS commits.
+  - batchGetRequestDocuments and batchCreateRequestRecords reject malformed/ambiguous wire results following independent review.
+  - Independently reviewed splitStock and setReadyFoodStorage pure plans; no MCP tool integration claim yet.
+tests: independent bridge772pass; focused29pass; domain16pass plus adversarial conservation/safety probes.
+blockers: real Free network proof and full workflow wiring/release verification remain open.
+deviations: no production changes; root-task status stays codex until entire V2 acceptance is complete.
+## TASK-117 — release evidence and consent correction (branch: v2/conversational-inventory)
+changed:
+  - workers/conversational-bridge/src/oauth.js: consentPage describes existing seventeen-tool write authority accurately; scope enforcement unchanged.
+  - workers/conversational-bridge/test/mcp-auth.node.js: assert read-only, write-only and combined consent authority, rejecting obsolete append-only wording.
+  - release records: independent source/cloud evidence, qualified resource limits, exact versioned REST-secret retirement order, TASK118 hold.
+tests: bridge775/775; focused OAuth20/20; independent consent review PASS and existing cloud proof applicability confirmed.
+blockers: TASK118 ready-food synchronization repair and final integrated release gates; production unchanged.
+deviations: none; no new feature, permission, infrastructure or production action.
+
+## TASK-118 — ready-food synchronization repair (branch: v2/conversational-inventory)
+changed:
+  - app.js: confirmed cloud/cache baselines preserve storage/count/fact updates across transactions, loads, listeners, retries and pending saves; ambiguous copies fail visibly.
+  - app.js: validate combined final-serving facts before missing-row handling; reject unknown competing fact sets before writes; retain unrelated historical collision quarantine and confirmed-tombstone restore intent.
+  - sw.js: meal-prep-v8-v2; tests verify exact repaired shell can be reinstalled with fresh cachev9 while preserving ready food/facts offline. Oldv7 is not the V2 sync rollback floor.
+  - tests: twenty actual-app sync regressions, approved correction of two obsolete timestamp-choice assertions, original safety/pantry/ledger assertions unchanged.
+tests: full app1013/1013,bridge775/775,ledger13/13; original actual-save probe and sealed canonical backup compatibility pass; fresh independent final Spec recheck pending.
+blockers: final independent acceptance and release preparation; no production changes.
+deviations: first review found three missing cases despite green suites; red/green evidence retained. Root fixed genuine restore regression and stabilized duplicate fixture rather than relaxing assertions.
+→ status set to review in TASKS.md; owner production approval remains mandatory.
+
+## V2 development reconciliation — main9921ff7 retained
+
+Merged published app history into the V2 development branch only. Conflicts retain independently
+reviewed repaired runtime and current V2 contracts; all runtime/test/config bytes match the
+pre-merge candidate exactly. Accepted production screenshots/manifests and owner checklist/history
+are preserved. TASK114/115 statuses now reflect completed approved publication rather than queued
+work; no implementation or deployment repeated. Production/main refs and household data unchanged.
+
+## V2 final release preparation — D-102
+
+Permanent owner decision: retire legacy REST during controlled release only after dependency,
+candidate OAuth and compatible rollback verification; retain if uncertain, never repeat policy
+question. Verify OAuth before removal and preserve the same-lifecycle pre-retirement version.
+Hosted workflow1013candidate/155published-app PASS,4existing skips. Documentation only; no main
+merge, deployment, token revocation or inventory write.

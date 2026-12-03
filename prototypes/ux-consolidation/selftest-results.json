@@ -1,0 +1,618 @@
+[
+  {
+    "config": "390x844 light",
+    "jobs": [
+      "PASS 1 What can I eat now (1 taps)",
+      "PASS 2 Cook something quick (deducts amounts, never deletes untracked) (4 taps)",
+      "PASS 3 Plan a meal-prep batch (from Home) (4 taps)",
+      "PASS 4 I just shopped (2 taps)",
+      "PASS 5 We're out of X (egg ranks Eggs first) (3 taps)",
+      "PASS 6 Make a sauce / cooked prep-ahead (4 taps)",
+      "PASS 7 Find a flavor (1 taps)",
+      "PASS 8 Shop without a plan (2 taps)",
+      "PASS 9 Flavor authoring: add, edit, delete, undo, style filter, starters (4 taps)",
+      "PASS 10 Favorites (none hidden by the mode) (2 taps)",
+      "PASS 11 Method chips (D-060) + filters (2 taps)",
+      "PASS 12 Undo restores only its own change (3 taps)",
+      "PASS 13 Serving scaler in recipe sheet (2 taps)",
+      "PASS 14 Cook history (Settings › History) (2 taps)",
+      "PASS 15 Remove expired (Kitchen ⋯): confirm names each record, then Undo (4 taps)",
+      "PASS 16 Shop \"Not anymore?\" (3 taps)",
+      "PASS 17 Keep an expired item (today only, date unchanged) (2 taps)",
+      "PASS 18 Matching (D-086): Eggs is not Egg noodles (2 taps)",
+      "PASS 19 Homes: Something different, balance line, Clear all data (3 taps)",
+      "PASS 20 Keep never makes expired food available (Mung Bean Stew still needs Pechay) (3 taps)",
+      "PASS 21 Attention tiers: Use soon has no Still good; Check has Still good (2 taps)",
+      "PASS 22 Meal prep Done deducts like I cooked this (and Undo restores) (3 taps)",
+      "PASS 23 Made it says what happens to the existing batch (3 taps)",
+      "PASS 24 Matcher is the app's, verbatim (incl. its Soy-Calamansi false positive)",
+      "PASS 25 Remove expired leaves safety-expired lots out (D-089) and re-checks on confirm",
+      "PASS 26 Use-soon ready food offers Eat 1, not Cook (1 taps)",
+      "PASS 27 Expired lot sheet never offers Cook with it (2 taps)",
+      "PASS 28 Made it defaults copy openPrepareFlavorDialog()",
+      "PASS 29 Nits: Replace batch label, Kitchen filter resets, no doubled \"with\"",
+      "PASS 30 Prepared-raw pantry lots count as stock and show in attention",
+      "PASS 31 Cooked prep-aheads land in Ready food with portions, a date and Eat 1",
+      "PASS 32 Marinating raw chicken preserves its bought date and fridge clock",
+      "PASS 33 Made it Undo restores only its own writes in every path",
+      "PASS 34 Cooked prep-aheads use cooked dates and Ready storage limits",
+      "PASS 35 Prepared-raw lots inherit stock clocks and deduct their sources with Undo",
+      "PASS 36 Eating the last cooked rice refreshes the planned Shop list",
+      "PASS 37 Inherited printed use-by expires across midnight",
+      "PASS 38 External marinated chicken keeps its fridge safety class",
+      "PASS 39 Source picker includes Chicken thigh added through Kitchen",
+      "PASS 40 Stock actions and Undo immediately refresh planned Shop rows",
+      "PASS 41 Buying Cooked rice adds Ready food and leaves raw Rice Out",
+      "PASS 42 A typed fridge use-by can only shorten the cooked default",
+      "PASS 43 Absolute clocks advance across midnight and Keep expires",
+      "PASS 44 Every stock, Shop and plan mutation refreshes Shop, including Undo",
+      "PASS 45 Every entry point preserves preparation class, safety class and clock",
+      "PASS 46 Expired ready food appears only in Review across suggestion surfaces",
+      "PASS 47 State writes must run inside commit",
+      "PASS 48 Ready list surfaces must use the availability helpers",
+      "PASS 49 Open take-out sheets and raw source picker refresh across midnight",
+      "PASS 50 Shop dismissals follow batches and We’re out writes before publication",
+      "PASS 51 Made it replaces expired batches in place",
+      "PASS 52 Chicken Adobo freezer life is 90 days",
+      "PASS 53 Manual leftovers record today and freezer use-by gets the right wording",
+      "PASS 54 Purchased ingredients use app shelf life and storage",
+      "PASS 55 Cooked names use Ready clocks at every entry point",
+      "PASS 56 Only the stock factory creates pantry, Ready and sauce records",
+      "PASS 57 Made it replacement shows the actual recipe clock and expiry reason",
+      "PASS 58 Legacy cooked pantry lots with invalid bought dates are expired and unavailable",
+      "PASS 59 Free-typed Chicken wings get the poultry fridge limit",
+      "PASS 60 An overdue condiment stays out of Review while a perishable gets checked",
+      "PASS 61 Kitchen Add stores a valid exp date and quantity",
+      "PASS 62 Kitchen Add shows a past exp date as Expired in Review",
+      "PASS 63 Kitchen Add keeps rejected dates editable and adds valid lines",
+      "PASS 64 Kitchen Add accepts trailing Bulk Add dates and gives exp precedence",
+      "PASS 65 Kitchen Add follows Bulk Add names, quantities and expiry syntax",
+      "PASS 66 Chicken Review leads with fridge safety and detail shows the printed use-by",
+      "PASS 67 Kitchen Add save outcomes match app Bulk Add",
+      "PASS 68 Repeat purchases obey their own clocks and preserve shown amounts",
+      "PASS 69 Ready actions preserve measured, portion and untracked amounts through Undo",
+      "PASS 70 A new purchase leaves past-use-by and unavailable lots intact",
+      "PASS 71 Storage clocks and actions agree across food classes and places",
+      "PASS 72 Restock follows all lots of the item after purchase and Undo",
+      "PASS 73 Fractional writes and consumes display the saved quantity",
+      "PASS 74 Ready move previews effective destination deadline with printed caps and Undo",
+      "PASS 75 Staple hard dates gate stock restock and purchase with advisory siblings and Undo",
+      "PASS 76 Prepared transfers normalize once across fractions units sources and Undo"
+    ],
+    "consoleErrors": [],
+    "networkRequests": [],
+    "horizontalOverflow": [],
+    "textSamples": 3063,
+    "textBelow45": [],
+    "minTextContrast": {
+      "el": "button.btn.sm.primary \"Eat some\"",
+      "ratio": 4.65,
+      "at": "home+toast"
+    },
+    "uiSamples": 1746,
+    "uiBelow3": [],
+    "minUiContrast": {
+      "kind": "border",
+      "el": "#cook-q \"Search recipes and flavors\"",
+      "ratio": 3.88,
+      "at": "cook-quick"
+    },
+    "uiByKind": {
+      "badge": {
+        "samples": 94,
+        "min": {
+          "kind": "badge",
+          "el": "#kitchen-badge \"7\"",
+          "ratio": 6.61,
+          "at": "home"
+        }
+      },
+      "focus": {
+        "samples": 1528,
+        "min": {
+          "kind": "focus",
+          "el": "button.btn.sm \"Open Shop\"",
+          "ratio": 6.88,
+          "at": "picker"
+        }
+      },
+      "selected": {
+        "samples": 42,
+        "min": {
+          "kind": "selected",
+          "el": "button \"Quick cook\"",
+          "ratio": 6.89,
+          "at": "cook-quick"
+        }
+      },
+      "border": {
+        "samples": 67,
+        "min": {
+          "kind": "border",
+          "el": "#cook-q \"Search recipes and flavors\"",
+          "ratio": 3.88,
+          "at": "cook-quick"
+        }
+      },
+      "checkbox": {
+        "samples": 15,
+        "min": {
+          "kind": "checkbox",
+          "el": "span.check \"\"",
+          "ratio": 6.67,
+          "at": "picker"
+        }
+      }
+    },
+    "tapSamples": 1528,
+    "tapsBelow44": [],
+    "minTap": {
+      "el": "button.icon-btn \"\"",
+      "w": 44,
+      "h": 44,
+      "at": "home"
+    }
+  },
+  {
+    "config": "390x844 dark",
+    "jobs": [
+      "PASS 1 What can I eat now (1 taps)",
+      "PASS 2 Cook something quick (deducts amounts, never deletes untracked) (4 taps)",
+      "PASS 3 Plan a meal-prep batch (from Home) (4 taps)",
+      "PASS 4 I just shopped (2 taps)",
+      "PASS 5 We're out of X (egg ranks Eggs first) (3 taps)",
+      "PASS 6 Make a sauce / cooked prep-ahead (4 taps)",
+      "PASS 7 Find a flavor (1 taps)",
+      "PASS 8 Shop without a plan (2 taps)",
+      "PASS 9 Flavor authoring: add, edit, delete, undo, style filter, starters (4 taps)",
+      "PASS 10 Favorites (none hidden by the mode) (2 taps)",
+      "PASS 11 Method chips (D-060) + filters (2 taps)",
+      "PASS 12 Undo restores only its own change (3 taps)",
+      "PASS 13 Serving scaler in recipe sheet (2 taps)",
+      "PASS 14 Cook history (Settings › History) (2 taps)",
+      "PASS 15 Remove expired (Kitchen ⋯): confirm names each record, then Undo (4 taps)",
+      "PASS 16 Shop \"Not anymore?\" (3 taps)",
+      "PASS 17 Keep an expired item (today only, date unchanged) (2 taps)",
+      "PASS 18 Matching (D-086): Eggs is not Egg noodles (2 taps)",
+      "PASS 19 Homes: Something different, balance line, Clear all data (3 taps)",
+      "PASS 20 Keep never makes expired food available (Mung Bean Stew still needs Pechay) (3 taps)",
+      "PASS 21 Attention tiers: Use soon has no Still good; Check has Still good (2 taps)",
+      "PASS 22 Meal prep Done deducts like I cooked this (and Undo restores) (3 taps)",
+      "PASS 23 Made it says what happens to the existing batch (3 taps)",
+      "PASS 24 Matcher is the app's, verbatim (incl. its Soy-Calamansi false positive)",
+      "PASS 25 Remove expired leaves safety-expired lots out (D-089) and re-checks on confirm",
+      "PASS 26 Use-soon ready food offers Eat 1, not Cook (1 taps)",
+      "PASS 27 Expired lot sheet never offers Cook with it (2 taps)",
+      "PASS 28 Made it defaults copy openPrepareFlavorDialog()",
+      "PASS 29 Nits: Replace batch label, Kitchen filter resets, no doubled \"with\"",
+      "PASS 30 Prepared-raw pantry lots count as stock and show in attention",
+      "PASS 31 Cooked prep-aheads land in Ready food with portions, a date and Eat 1",
+      "PASS 32 Marinating raw chicken preserves its bought date and fridge clock",
+      "PASS 33 Made it Undo restores only its own writes in every path",
+      "PASS 34 Cooked prep-aheads use cooked dates and Ready storage limits",
+      "PASS 35 Prepared-raw lots inherit stock clocks and deduct their sources with Undo",
+      "PASS 36 Eating the last cooked rice refreshes the planned Shop list",
+      "PASS 37 Inherited printed use-by expires across midnight",
+      "PASS 38 External marinated chicken keeps its fridge safety class",
+      "PASS 39 Source picker includes Chicken thigh added through Kitchen",
+      "PASS 40 Stock actions and Undo immediately refresh planned Shop rows",
+      "PASS 41 Buying Cooked rice adds Ready food and leaves raw Rice Out",
+      "PASS 42 A typed fridge use-by can only shorten the cooked default",
+      "PASS 43 Absolute clocks advance across midnight and Keep expires",
+      "PASS 44 Every stock, Shop and plan mutation refreshes Shop, including Undo",
+      "PASS 45 Every entry point preserves preparation class, safety class and clock",
+      "PASS 46 Expired ready food appears only in Review across suggestion surfaces",
+      "PASS 47 State writes must run inside commit",
+      "PASS 48 Ready list surfaces must use the availability helpers",
+      "PASS 49 Open take-out sheets and raw source picker refresh across midnight",
+      "PASS 50 Shop dismissals follow batches and We’re out writes before publication",
+      "PASS 51 Made it replaces expired batches in place",
+      "PASS 52 Chicken Adobo freezer life is 90 days",
+      "PASS 53 Manual leftovers record today and freezer use-by gets the right wording",
+      "PASS 54 Purchased ingredients use app shelf life and storage",
+      "PASS 55 Cooked names use Ready clocks at every entry point",
+      "PASS 56 Only the stock factory creates pantry, Ready and sauce records",
+      "PASS 57 Made it replacement shows the actual recipe clock and expiry reason",
+      "PASS 58 Legacy cooked pantry lots with invalid bought dates are expired and unavailable",
+      "PASS 59 Free-typed Chicken wings get the poultry fridge limit",
+      "PASS 60 An overdue condiment stays out of Review while a perishable gets checked",
+      "PASS 61 Kitchen Add stores a valid exp date and quantity",
+      "PASS 62 Kitchen Add shows a past exp date as Expired in Review",
+      "PASS 63 Kitchen Add keeps rejected dates editable and adds valid lines",
+      "PASS 64 Kitchen Add accepts trailing Bulk Add dates and gives exp precedence",
+      "PASS 65 Kitchen Add follows Bulk Add names, quantities and expiry syntax",
+      "PASS 66 Chicken Review leads with fridge safety and detail shows the printed use-by",
+      "PASS 67 Kitchen Add save outcomes match app Bulk Add",
+      "PASS 68 Repeat purchases obey their own clocks and preserve shown amounts",
+      "PASS 69 Ready actions preserve measured, portion and untracked amounts through Undo",
+      "PASS 70 A new purchase leaves past-use-by and unavailable lots intact",
+      "PASS 71 Storage clocks and actions agree across food classes and places",
+      "PASS 72 Restock follows all lots of the item after purchase and Undo",
+      "PASS 73 Fractional writes and consumes display the saved quantity",
+      "PASS 74 Ready move previews effective destination deadline with printed caps and Undo",
+      "PASS 75 Staple hard dates gate stock restock and purchase with advisory siblings and Undo",
+      "PASS 76 Prepared transfers normalize once across fractions units sources and Undo"
+    ],
+    "consoleErrors": [],
+    "networkRequests": [],
+    "horizontalOverflow": [],
+    "textSamples": 3063,
+    "textBelow45": [],
+    "minTextContrast": {
+      "el": "div.thumb \"T\"",
+      "ratio": 4.8,
+      "at": "home"
+    },
+    "uiSamples": 1746,
+    "uiBelow3": [],
+    "minUiContrast": {
+      "kind": "border",
+      "el": "#cook-q \"Search recipes and flavors\"",
+      "ratio": 3.76,
+      "at": "cook-quick"
+    },
+    "uiByKind": {
+      "badge": {
+        "samples": 94,
+        "min": {
+          "kind": "badge",
+          "el": "#kitchen-badge \"7\"",
+          "ratio": 5.3,
+          "at": "home"
+        }
+      },
+      "focus": {
+        "samples": 1528,
+        "min": {
+          "kind": "focus",
+          "el": "button.btn.sm \"Open Shop\"",
+          "ratio": 5.07,
+          "at": "picker"
+        }
+      },
+      "selected": {
+        "samples": 42,
+        "min": {
+          "kind": "selected",
+          "el": "button \"All 9\"",
+          "ratio": 6.31,
+          "at": "cook-quick"
+        }
+      },
+      "border": {
+        "samples": 67,
+        "min": {
+          "kind": "border",
+          "el": "#cook-q \"Search recipes and flavors\"",
+          "ratio": 3.76,
+          "at": "cook-quick"
+        }
+      },
+      "checkbox": {
+        "samples": 15,
+        "min": {
+          "kind": "checkbox",
+          "el": "span.check \"\"",
+          "ratio": 6.92,
+          "at": "picker"
+        }
+      }
+    },
+    "tapSamples": 1528,
+    "tapsBelow44": [],
+    "minTap": {
+      "el": "button.icon-btn \"\"",
+      "w": 44,
+      "h": 44,
+      "at": "home"
+    }
+  },
+  {
+    "config": "360x780 light",
+    "jobs": [
+      "PASS 1 What can I eat now (1 taps)",
+      "PASS 2 Cook something quick (deducts amounts, never deletes untracked) (4 taps)",
+      "PASS 3 Plan a meal-prep batch (from Home) (4 taps)",
+      "PASS 4 I just shopped (2 taps)",
+      "PASS 5 We're out of X (egg ranks Eggs first) (3 taps)",
+      "PASS 6 Make a sauce / cooked prep-ahead (4 taps)",
+      "PASS 7 Find a flavor (1 taps)",
+      "PASS 8 Shop without a plan (2 taps)",
+      "PASS 9 Flavor authoring: add, edit, delete, undo, style filter, starters (4 taps)",
+      "PASS 10 Favorites (none hidden by the mode) (2 taps)",
+      "PASS 11 Method chips (D-060) + filters (2 taps)",
+      "PASS 12 Undo restores only its own change (3 taps)",
+      "PASS 13 Serving scaler in recipe sheet (2 taps)",
+      "PASS 14 Cook history (Settings › History) (2 taps)",
+      "PASS 15 Remove expired (Kitchen ⋯): confirm names each record, then Undo (4 taps)",
+      "PASS 16 Shop \"Not anymore?\" (3 taps)",
+      "PASS 17 Keep an expired item (today only, date unchanged) (2 taps)",
+      "PASS 18 Matching (D-086): Eggs is not Egg noodles (2 taps)",
+      "PASS 19 Homes: Something different, balance line, Clear all data (3 taps)",
+      "PASS 20 Keep never makes expired food available (Mung Bean Stew still needs Pechay) (3 taps)",
+      "PASS 21 Attention tiers: Use soon has no Still good; Check has Still good (2 taps)",
+      "PASS 22 Meal prep Done deducts like I cooked this (and Undo restores) (3 taps)",
+      "PASS 23 Made it says what happens to the existing batch (3 taps)",
+      "PASS 24 Matcher is the app's, verbatim (incl. its Soy-Calamansi false positive)",
+      "PASS 25 Remove expired leaves safety-expired lots out (D-089) and re-checks on confirm",
+      "PASS 26 Use-soon ready food offers Eat 1, not Cook (1 taps)",
+      "PASS 27 Expired lot sheet never offers Cook with it (2 taps)",
+      "PASS 28 Made it defaults copy openPrepareFlavorDialog()",
+      "PASS 29 Nits: Replace batch label, Kitchen filter resets, no doubled \"with\"",
+      "PASS 30 Prepared-raw pantry lots count as stock and show in attention",
+      "PASS 31 Cooked prep-aheads land in Ready food with portions, a date and Eat 1",
+      "PASS 32 Marinating raw chicken preserves its bought date and fridge clock",
+      "PASS 33 Made it Undo restores only its own writes in every path",
+      "PASS 34 Cooked prep-aheads use cooked dates and Ready storage limits",
+      "PASS 35 Prepared-raw lots inherit stock clocks and deduct their sources with Undo",
+      "PASS 36 Eating the last cooked rice refreshes the planned Shop list",
+      "PASS 37 Inherited printed use-by expires across midnight",
+      "PASS 38 External marinated chicken keeps its fridge safety class",
+      "PASS 39 Source picker includes Chicken thigh added through Kitchen",
+      "PASS 40 Stock actions and Undo immediately refresh planned Shop rows",
+      "PASS 41 Buying Cooked rice adds Ready food and leaves raw Rice Out",
+      "PASS 42 A typed fridge use-by can only shorten the cooked default",
+      "PASS 43 Absolute clocks advance across midnight and Keep expires",
+      "PASS 44 Every stock, Shop and plan mutation refreshes Shop, including Undo",
+      "PASS 45 Every entry point preserves preparation class, safety class and clock",
+      "PASS 46 Expired ready food appears only in Review across suggestion surfaces",
+      "PASS 47 State writes must run inside commit",
+      "PASS 48 Ready list surfaces must use the availability helpers",
+      "PASS 49 Open take-out sheets and raw source picker refresh across midnight",
+      "PASS 50 Shop dismissals follow batches and We’re out writes before publication",
+      "PASS 51 Made it replaces expired batches in place",
+      "PASS 52 Chicken Adobo freezer life is 90 days",
+      "PASS 53 Manual leftovers record today and freezer use-by gets the right wording",
+      "PASS 54 Purchased ingredients use app shelf life and storage",
+      "PASS 55 Cooked names use Ready clocks at every entry point",
+      "PASS 56 Only the stock factory creates pantry, Ready and sauce records",
+      "PASS 57 Made it replacement shows the actual recipe clock and expiry reason",
+      "PASS 58 Legacy cooked pantry lots with invalid bought dates are expired and unavailable",
+      "PASS 59 Free-typed Chicken wings get the poultry fridge limit",
+      "PASS 60 An overdue condiment stays out of Review while a perishable gets checked",
+      "PASS 61 Kitchen Add stores a valid exp date and quantity",
+      "PASS 62 Kitchen Add shows a past exp date as Expired in Review",
+      "PASS 63 Kitchen Add keeps rejected dates editable and adds valid lines",
+      "PASS 64 Kitchen Add accepts trailing Bulk Add dates and gives exp precedence",
+      "PASS 65 Kitchen Add follows Bulk Add names, quantities and expiry syntax",
+      "PASS 66 Chicken Review leads with fridge safety and detail shows the printed use-by",
+      "PASS 67 Kitchen Add save outcomes match app Bulk Add",
+      "PASS 68 Repeat purchases obey their own clocks and preserve shown amounts",
+      "PASS 69 Ready actions preserve measured, portion and untracked amounts through Undo",
+      "PASS 70 A new purchase leaves past-use-by and unavailable lots intact",
+      "PASS 71 Storage clocks and actions agree across food classes and places",
+      "PASS 72 Restock follows all lots of the item after purchase and Undo",
+      "PASS 73 Fractional writes and consumes display the saved quantity",
+      "PASS 74 Ready move previews effective destination deadline with printed caps and Undo",
+      "PASS 75 Staple hard dates gate stock restock and purchase with advisory siblings and Undo",
+      "PASS 76 Prepared transfers normalize once across fractions units sources and Undo"
+    ],
+    "consoleErrors": [],
+    "networkRequests": [],
+    "horizontalOverflow": [],
+    "textSamples": 3010,
+    "textBelow45": [],
+    "minTextContrast": {
+      "el": "button.btn.sm.primary \"Eat some\"",
+      "ratio": 4.65,
+      "at": "home+toast"
+    },
+    "uiSamples": 1722,
+    "uiBelow3": [],
+    "minUiContrast": {
+      "kind": "border",
+      "el": "#cook-q \"Search recipes and flavors\"",
+      "ratio": 3.88,
+      "at": "cook-quick"
+    },
+    "uiByKind": {
+      "badge": {
+        "samples": 94,
+        "min": {
+          "kind": "badge",
+          "el": "#kitchen-badge \"7\"",
+          "ratio": 6.61,
+          "at": "home"
+        }
+      },
+      "focus": {
+        "samples": 1505,
+        "min": {
+          "kind": "focus",
+          "el": "button.btn.sm \"Open Shop\"",
+          "ratio": 6.88,
+          "at": "picker"
+        }
+      },
+      "selected": {
+        "samples": 41,
+        "min": {
+          "kind": "selected",
+          "el": "button \"Quick cook\"",
+          "ratio": 6.89,
+          "at": "cook-quick"
+        }
+      },
+      "border": {
+        "samples": 67,
+        "min": {
+          "kind": "border",
+          "el": "#cook-q \"Search recipes and flavors\"",
+          "ratio": 3.88,
+          "at": "cook-quick"
+        }
+      },
+      "checkbox": {
+        "samples": 15,
+        "min": {
+          "kind": "checkbox",
+          "el": "span.check \"\"",
+          "ratio": 6.67,
+          "at": "picker"
+        }
+      }
+    },
+    "tapSamples": 1505,
+    "tapsBelow44": [],
+    "minTap": {
+      "el": "button.icon-btn \"\"",
+      "w": 44,
+      "h": 44,
+      "at": "home"
+    }
+  },
+  {
+    "config": "360x780 dark",
+    "jobs": [
+      "PASS 1 What can I eat now (1 taps)",
+      "PASS 2 Cook something quick (deducts amounts, never deletes untracked) (4 taps)",
+      "PASS 3 Plan a meal-prep batch (from Home) (4 taps)",
+      "PASS 4 I just shopped (2 taps)",
+      "PASS 5 We're out of X (egg ranks Eggs first) (3 taps)",
+      "PASS 6 Make a sauce / cooked prep-ahead (4 taps)",
+      "PASS 7 Find a flavor (1 taps)",
+      "PASS 8 Shop without a plan (2 taps)",
+      "PASS 9 Flavor authoring: add, edit, delete, undo, style filter, starters (4 taps)",
+      "PASS 10 Favorites (none hidden by the mode) (2 taps)",
+      "PASS 11 Method chips (D-060) + filters (2 taps)",
+      "PASS 12 Undo restores only its own change (3 taps)",
+      "PASS 13 Serving scaler in recipe sheet (2 taps)",
+      "PASS 14 Cook history (Settings › History) (2 taps)",
+      "PASS 15 Remove expired (Kitchen ⋯): confirm names each record, then Undo (4 taps)",
+      "PASS 16 Shop \"Not anymore?\" (3 taps)",
+      "PASS 17 Keep an expired item (today only, date unchanged) (2 taps)",
+      "PASS 18 Matching (D-086): Eggs is not Egg noodles (2 taps)",
+      "PASS 19 Homes: Something different, balance line, Clear all data (3 taps)",
+      "PASS 20 Keep never makes expired food available (Mung Bean Stew still needs Pechay) (3 taps)",
+      "PASS 21 Attention tiers: Use soon has no Still good; Check has Still good (2 taps)",
+      "PASS 22 Meal prep Done deducts like I cooked this (and Undo restores) (3 taps)",
+      "PASS 23 Made it says what happens to the existing batch (3 taps)",
+      "PASS 24 Matcher is the app's, verbatim (incl. its Soy-Calamansi false positive)",
+      "PASS 25 Remove expired leaves safety-expired lots out (D-089) and re-checks on confirm",
+      "PASS 26 Use-soon ready food offers Eat 1, not Cook (1 taps)",
+      "PASS 27 Expired lot sheet never offers Cook with it (2 taps)",
+      "PASS 28 Made it defaults copy openPrepareFlavorDialog()",
+      "PASS 29 Nits: Replace batch label, Kitchen filter resets, no doubled \"with\"",
+      "PASS 30 Prepared-raw pantry lots count as stock and show in attention",
+      "PASS 31 Cooked prep-aheads land in Ready food with portions, a date and Eat 1",
+      "PASS 32 Marinating raw chicken preserves its bought date and fridge clock",
+      "PASS 33 Made it Undo restores only its own writes in every path",
+      "PASS 34 Cooked prep-aheads use cooked dates and Ready storage limits",
+      "PASS 35 Prepared-raw lots inherit stock clocks and deduct their sources with Undo",
+      "PASS 36 Eating the last cooked rice refreshes the planned Shop list",
+      "PASS 37 Inherited printed use-by expires across midnight",
+      "PASS 38 External marinated chicken keeps its fridge safety class",
+      "PASS 39 Source picker includes Chicken thigh added through Kitchen",
+      "PASS 40 Stock actions and Undo immediately refresh planned Shop rows",
+      "PASS 41 Buying Cooked rice adds Ready food and leaves raw Rice Out",
+      "PASS 42 A typed fridge use-by can only shorten the cooked default",
+      "PASS 43 Absolute clocks advance across midnight and Keep expires",
+      "PASS 44 Every stock, Shop and plan mutation refreshes Shop, including Undo",
+      "PASS 45 Every entry point preserves preparation class, safety class and clock",
+      "PASS 46 Expired ready food appears only in Review across suggestion surfaces",
+      "PASS 47 State writes must run inside commit",
+      "PASS 48 Ready list surfaces must use the availability helpers",
+      "PASS 49 Open take-out sheets and raw source picker refresh across midnight",
+      "PASS 50 Shop dismissals follow batches and We’re out writes before publication",
+      "PASS 51 Made it replaces expired batches in place",
+      "PASS 52 Chicken Adobo freezer life is 90 days",
+      "PASS 53 Manual leftovers record today and freezer use-by gets the right wording",
+      "PASS 54 Purchased ingredients use app shelf life and storage",
+      "PASS 55 Cooked names use Ready clocks at every entry point",
+      "PASS 56 Only the stock factory creates pantry, Ready and sauce records",
+      "PASS 57 Made it replacement shows the actual recipe clock and expiry reason",
+      "PASS 58 Legacy cooked pantry lots with invalid bought dates are expired and unavailable",
+      "PASS 59 Free-typed Chicken wings get the poultry fridge limit",
+      "PASS 60 An overdue condiment stays out of Review while a perishable gets checked",
+      "PASS 61 Kitchen Add stores a valid exp date and quantity",
+      "PASS 62 Kitchen Add shows a past exp date as Expired in Review",
+      "PASS 63 Kitchen Add keeps rejected dates editable and adds valid lines",
+      "PASS 64 Kitchen Add accepts trailing Bulk Add dates and gives exp precedence",
+      "PASS 65 Kitchen Add follows Bulk Add names, quantities and expiry syntax",
+      "PASS 66 Chicken Review leads with fridge safety and detail shows the printed use-by",
+      "PASS 67 Kitchen Add save outcomes match app Bulk Add",
+      "PASS 68 Repeat purchases obey their own clocks and preserve shown amounts",
+      "PASS 69 Ready actions preserve measured, portion and untracked amounts through Undo",
+      "PASS 70 A new purchase leaves past-use-by and unavailable lots intact",
+      "PASS 71 Storage clocks and actions agree across food classes and places",
+      "PASS 72 Restock follows all lots of the item after purchase and Undo",
+      "PASS 73 Fractional writes and consumes display the saved quantity",
+      "PASS 74 Ready move previews effective destination deadline with printed caps and Undo",
+      "PASS 75 Staple hard dates gate stock restock and purchase with advisory siblings and Undo",
+      "PASS 76 Prepared transfers normalize once across fractions units sources and Undo"
+    ],
+    "consoleErrors": [],
+    "networkRequests": [],
+    "horizontalOverflow": [],
+    "textSamples": 3010,
+    "textBelow45": [],
+    "minTextContrast": {
+      "el": "div.thumb \"T\"",
+      "ratio": 4.8,
+      "at": "home"
+    },
+    "uiSamples": 1722,
+    "uiBelow3": [],
+    "minUiContrast": {
+      "kind": "border",
+      "el": "#cook-q \"Search recipes and flavors\"",
+      "ratio": 3.76,
+      "at": "cook-quick"
+    },
+    "uiByKind": {
+      "badge": {
+        "samples": 94,
+        "min": {
+          "kind": "badge",
+          "el": "#kitchen-badge \"7\"",
+          "ratio": 5.3,
+          "at": "home"
+        }
+      },
+      "focus": {
+        "samples": 1505,
+        "min": {
+          "kind": "focus",
+          "el": "button.btn.sm \"Open Shop\"",
+          "ratio": 5.07,
+          "at": "picker"
+        }
+      },
+      "selected": {
+        "samples": 41,
+        "min": {
+          "kind": "selected",
+          "el": "button \"All 9\"",
+          "ratio": 6.31,
+          "at": "cook-quick"
+        }
+      },
+      "border": {
+        "samples": 67,
+        "min": {
+          "kind": "border",
+          "el": "#cook-q \"Search recipes and flavors\"",
+          "ratio": 3.76,
+          "at": "cook-quick"
+        }
+      },
+      "checkbox": {
+        "samples": 15,
+        "min": {
+          "kind": "checkbox",
+          "el": "span.check \"\"",
+          "ratio": 6.92,
+          "at": "picker"
+        }
+      }
+    },
+    "tapSamples": 1505,
+    "tapsBelow44": [],
+    "minTap": {
+      "el": "button.icon-btn \"\"",
+      "w": 44,
+      "h": 44,
+      "at": "home"
+    }
+  }
+]

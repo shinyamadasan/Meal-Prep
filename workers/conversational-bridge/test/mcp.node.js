@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { routeRequest } from '../src/index.js';
 import { MCP_ISSUER, MCP_RESOURCE, MCP_SCOPE } from '../src/mcpAuth.js';
 import { testEnv } from './support/fixtures.js';
+import { withRequestId } from './support/requestIds.js';
 
 const MCP_URL = 'https://localhost/mcp';
 const NOW = 1_800_000_000;
@@ -36,7 +37,7 @@ function rpcRequest(id, method, params = {}) {
 }
 
 function toolCall(id, name, args = {}) {
-  return rpcRequest(id, 'tools/call', { name, arguments: args });
+  return rpcRequest(id, 'tools/call', { name, arguments: withRequestId(name, args) });
 }
 
 function validContext(overrides = {}) {
@@ -64,9 +65,11 @@ function readDeps(doc) {
     calls,
     deps: {
       nowSeconds: NOW,
+      // TASK-092: fixed household clock (2027-01-15 16:00 in Asia/Manila).
+      now: () => new Date(NOW * 1000),
       getFirestoreAccessToken: async () => { calls.token += 1; return 'fake-firestore-token'; },
       getUserDocument: async () => { calls.read += 1; return doc; },
-      patchUserDocument: async () => { calls.write += 1; throw new Error('write path reached'); },
+      getRequestRecord: async () => null, commitRequestWrite: async () => { calls.write += 1; throw new Error('write path reached'); },
       fetchImpl: async () => { calls.fetch += 1; throw new Error('external fetch reached'); }
     }
   };
@@ -84,7 +87,7 @@ test('MCP initialize handshake succeeds for an authenticated owner context', asy
   assert.equal(message.result.serverInfo.name, 'meal-prep-private-reads');
 });
 
-test('tools/list exposes exactly nine tools total — two read, seven write — with correct annotations', async () => {
+test('tools/list exposes exactly seventeen tools total — two read, fifteen write — with correct annotations', async () => {
   const response = await routeRequest(
     mcpRequest(rpcRequest(2, 'tools/list')),
     testEnv(),
@@ -94,7 +97,7 @@ test('tools/list exposes exactly nine tools total — two read, seven write — 
   const message = await responseMessage(response);
   assert.deepEqual(message.result.tools.map((tool) => tool.name), [
     'get_inventory', 'get_ready_food', 'record_ready_food', 'consume_ready_food',
-    'mark_out_of_stock', 'mark_in_stock', 'set_inventory_quantity', 'consume_stock', 'add_stock'
+    'mark_out_of_stock', 'mark_in_stock', 'set_stock_level', 'set_inventory_quantity', 'consume_stock', 'add_stock', 'add_pantry_item', 'update_pantry_item', 'split_stock', 'set_ready_food_storage', 'convert_stock', 'apply_changes', 'undo_request'
   ]);
 
   const [getInventory, getReadyFood, recordReadyFood, consumeReadyFood] = message.result.tools;
@@ -114,14 +117,14 @@ test('tools/list exposes exactly nine tools total — two read, seven write — 
   assert.deepEqual(recordReadyFood._meta.securitySchemes, [{ type: 'oauth2', scopes: ['mealprep:write'] }]);
   assert.deepEqual(recordReadyFood.annotations, {
     readOnlyHint: false,
-    destructiveHint: false,
+    destructiveHint: true,
     idempotentHint: false,
     openWorldHint: false
   });
   assert.equal(recordReadyFood.inputSchema.additionalProperties, false);
   assert.deepEqual(
     new Set(Object.keys(recordReadyFood.inputSchema.properties)),
-    new Set(['name', 'servings', 'storage', 'cookedDate', 'recipeId', 'source', 'expectedRevision'])
+    new Set(['name', 'servings', 'storage', 'cookedDate', 'recipeId', 'source', 'consume', 'requestId', 'expectedRevision'])
   );
   assert.deepEqual(recordReadyFood.inputSchema.properties.source.enum, ['leftovers', 'takeout']);
   assert.equal(recordReadyFood.inputSchema.properties.servings.type, 'integer');
@@ -139,7 +142,7 @@ test('tools/list exposes exactly nine tools total — two read, seven write — 
   assert.equal(consumeReadyFood.inputSchema.additionalProperties, false);
   assert.deepEqual(
     new Set(Object.keys(consumeReadyFood.inputSchema.properties)),
-    new Set(['cookedMealId', 'servings', 'expectedRevision'])
+    new Set(['cookedMealId', 'servings', 'requestId', 'expectedRevision'])
   );
 
   const toolNames = message.result.tools.map((tool) => tool.name).join(' ');
@@ -166,7 +169,14 @@ test('get_inventory preserves the canonical revision and stable ingredient ids w
       staple: true,
       stockLevel: 'ok',
       storage: 'pantry',
-      updatedAt: null
+      updatedAt: null,
+      tracking: 'level',
+      category: null,
+      purchaseDate: null,
+      expiryDate: null,
+      dateMode: null,
+      printedDateKind: null,
+      safety: { status: 'ok', reason: 'no-date', label: 'No date recorded', daysLeft: null, usable: true }
     }]
   });
   assert.deepEqual(read.calls, { token: 1, read: 1, write: 0, fetch: 0 });
@@ -192,7 +202,14 @@ test('get_ready_food preserves the canonical revision and stable cooked-meal ids
       trackedPortions: true,
       storage: 'fridge',
       cookedDate: '2026-09-30',
-      updatedAt: null
+      updatedAt: null,
+      safety: {
+        status: 'expired',
+        reason: 'past-safety-limit',
+        label: 'Past safe fridge time - do not eat (4-day limit)',
+        daysLeft: -103,
+        usable: false
+      }
     }]
   });
   assert.deepEqual(read.calls, { token: 1, read: 1, write: 0, fetch: 0 });

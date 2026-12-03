@@ -261,7 +261,11 @@ test('authorization GET names write and combined authority exactly as requested 
   assert.equal(writeResponse.status, 200);
   assert.match(writeHtml, /<code>mealprep:write<\/code>/);
   assert.doesNotMatch(writeHtml, /read-only access/);
-  assert.match(writeHtml, /record one new ready-to-eat batch/);
+  assert.match(writeHtml, /record purchases, change or remove stock, split portions/);
+  assert.match(writeHtml, /prepare or freeze food, record consumption, correct quantities/);
+  assert.match(writeHtml, /undo supported changes, subject to validation and food-safety rules/);
+  assert.match(writeHtml, /does not grant access to read tools/);
+  assert.doesNotMatch(writeHtml, /one new ready-to-eat batch|cannot .*edit.*existing record/i);
 
   const combinedResponse = await handleDefaultRequest(authorizeRequest(token), testEnv(), {
     oauth: oauthFor([MCP_SCOPE, MCP_WRITE_SCOPE]),
@@ -271,8 +275,11 @@ test('authorization GET names write and combined authority exactly as requested 
   const combinedHtml = await combinedResponse.text();
   assert.equal(combinedResponse.status, 200);
   assert.match(combinedHtml, /<code>mealprep:read mealprep:write<\/code>/);
-  assert.match(combinedHtml, /read-only access/);
-  assert.match(combinedHtml, /record one new ready-to-eat batch/);
+  assert.match(combinedHtml, /read access to your meal-prep data AND/);
+  assert.match(combinedHtml, /record purchases, change or remove stock, split portions/);
+  assert.match(combinedHtml, /prepare or freeze food, record consumption, correct quantities/);
+  assert.match(combinedHtml, /undo supported changes, subject to validation and food-safety rules/);
+  assert.doesNotMatch(combinedHtml, /read-only access|one new ready-to-eat batch|cannot .*edit.*existing record/i);
 });
 
 test('authorization POST grants only mealprep:read to the configured owner and fixed resource', async () => {

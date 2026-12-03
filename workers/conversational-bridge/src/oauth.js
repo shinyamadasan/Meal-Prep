@@ -24,9 +24,9 @@ let oauthWorkerPromise = null;
 //     (/.well-known/oauth-protected-resource/mcp `scopes_supported`, and the default
 //     WWW-Authenticate challenge for a request carrying no token at all): what a caller needs
 //     just to reach `/mcp`.
-// Two of the three tools (get_inventory, get_ready_food) only ever need mealprep:read, so the
+// Read tools (including get_inventory and get_ready_food) only need mealprep:read, so the
 // resource's baseline requirement is genuinely read-only. mealprep:write is per-tool elevated
-// authority: a client discovers it through record_ready_food's own `securitySchemes` and obtains
+// authority: a client discovers it through each write tool's `securitySchemes` and obtains
 // it via that tool's own insufficient_scope step-up challenge (mcpAuthChallenge() in
 // mcp.js/mcpAuth.js), never through the resource-wide baseline.
 export const OAUTH_PROVIDER_CONFIG = Object.freeze({
@@ -157,10 +157,11 @@ function consentPage(details, handle) {
   const scope = [...new Set(Array.isArray(details.scope) ? details.scope : [])].sort();
   const hasRead = scope.includes(MCP_SCOPE);
   const hasWrite = scope.includes(MCP_WRITE_SCOPE);
+  const writeDescription = 'record purchases, change or remove stock, split portions, prepare or freeze food, record consumption, correct quantities, and undo supported changes, subject to validation and food-safety rules';
   const authorityDescription = hasRead && hasWrite
-    ? 'read-only access to inventory and ready food, AND the ability to record one new ready-to-eat batch. It cannot edit, remove, or finish any existing record.'
+    ? 'read access to your meal-prep data AND the ability to ' + writeDescription + '.'
     : hasWrite
-      ? 'the ability to record one new ready-to-eat batch. It cannot read, edit, remove, or finish any existing record.'
+      ? 'the ability to ' + writeDescription + '. This does not grant access to read tools; write results include readback of the changes.'
       : 'read-only access to inventory and ready food. It cannot write or delete data.';
   const scopeLabel = scope.map(escapeHtml).join(' ');
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +

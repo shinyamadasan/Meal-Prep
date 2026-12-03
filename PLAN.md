@@ -4,6 +4,40 @@
 
 ## Goal
 
+**Meal Prep V2 — Effortless Conversational Inventory**, owner assignment2026-12-03, supersedes
+the earlier MCP development freeze while protecting the already released app. Recover completed
+Phase1/2, prove Free capacity, preserve immutable facts/safety/legitimate concurrent updates and
+prepare a reviewed release candidate. Firebase stays Spark/canonical, Cloudflare Free. No main
+merge, production deployment/inventory writes or V3 implementation without the applicable owner
+authority. Current execution contract: TASK117/118; checklist planning/MEAL-PREP-V2-RELEASE.md.
+
+The app-only release was approved and published as PR7/main9921ff7. Do not repeat TASK114/115 or
+recover old MCP from main. V2 includes accepted17tool workflows, bounded actual-Free capacity,
+and the independently repaired ready-food client. Source integration into this development branch
+preserves main ancestry; main itself is untouched. Final artifacts/approval gates remain tracked.
+
+## Previous release-readiness goal (historical)
+
+**PROP-041 release readiness — Phase 1 + Phase 2**, owner assignment 2026-12-02. Prepare one
+combined release train only when data/safety/compatibility gates pass. Firebase stays Spark; no
+paid service, main merge, deployment or production inventory mutation. The single execution
+checklist is planning/PROP-041-RELEASE.md; the older Phase 1 guide is historical/superseded.
+
+## Release status and next action
+
+Bounded R1/R2 repairs are implemented in runtime candidate `895022f` under the owner's D-090
+exception. TASK-109 and TASK-110 passed fresh integrated Standards/Spec review; independently
+rerun app976, bridge696 and ledger13 all pass. Complete local gates pass: app 976, bridge 696, ledger
+13, recipe Worker 9, deployment dry-run. No further repair-scope approval is needed. Overall release
+remains NO-GO for unresolved operational gates in the single checklist. Current production auth/
+IAM/bindings/rollback/CPU checks are enumerated, not asserted passed. TASK-066's missing historical
+artifacts alone do not veto a current evidence-based release. No redo of old provisioning.
+
+UX prototype remains at its separate reviewed branch for owner usability review; redesign,
+additional features and MCP Phase 3 are deferred until the present improvements are released.
+
+## Completed development goal (reference)
+
 **PROP-041 Phase 2 — chat records and changes household food safely** (owner-approved; autonomous
 execution confirmed 2026-11-29). Chat can register purchases and prepared-but-raw ingredients, edit
 storage and dates with full storage history (D-094), convert raw to prepared or cooked without double
@@ -14,7 +48,7 @@ owner's release approval (`planning/PROP-041-P1-RELEASE.md`). App feature scope 
 
 - Sequential, solo, High risk (Hard Rule 10): TASK-103 (thaw history, D-094) → TASK-100 (convert,
   preparation state) → TASK-101 (`apply_changes`) → TASK-104 (household scenario suite, test-only).
-  Each: builder → independent STRICT review → Claude verdict in REVIEW.md → merge into `prop041-p2`
+  Each: Codex builder → fresh independent Codex STRICT review → verdict in REVIEW.md → integrate into `prop041-p2`
   as `approved` (held). Done: TASK-097, TASK-098, TASK-099.
 - No new ingredient-name words (D-094 item 7); failures are fixed by declared type, preparation state,
   structured validation and class-level tests.
@@ -36,8 +70,13 @@ Autonomous Execution": thaw, classification, verification and boundary rules →
 
 ## Status
 
-in-progress — TASK-097/098/099/103 `approved` (held, merged into `prop041-p2`); TASK-100 `codex`;
-TASK-101, TASK-104 `todo` (sequential); TASK-102 and TASK-105 `approved` (held, from `main`).
+complete (development; release held) — TASK-097/098/099/100/103 `approved` (held, integrated into `prop041-p2`);
+TASK-101/104 also `approved` and integrated. TASK-106 prototype is independently approved on its
+separate development branch; TASK-107 documentation is approved and integrated here. TASK-102/105 approved fixture repairs are included
+on the development track. Owner continuation (2026-12-01) authorizes planning, implementation,
+independent Codex review and development integration across remaining Phase 2, followed by the
+separate UX consolidation prototype and other unblocked authorized work. Main/deployment holds
+remain. No stop between authorized tasks; record real blockers rather than bypassing failures.
 
 ## Previous milestone — PROP-041 Phase 1 (complete; release held for owner approval)
 

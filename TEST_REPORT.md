@@ -2574,9 +2574,64 @@ TASK114finalsafetyextension: explicitexpiredUseBy staplewasavailable andfreshpur
 
 Post-safety fullbridge727/727PASS. Immutablepreoptimizationoraclebytesretained; accepted9debaseline reproducesall4originaldigests. Currentcompletecasesdifferonlyby121availability+124registration booleans true→false for validpastprintedhardexpiry staples, checkedscoped/unscoped. Explicitnamedparitycorrectionleavesallotherfrozenexpectationsunchanged. MCPstillNO-GOexternalrequestcapacity, notfailedfunctionaltests.
 
-## TASK-114 · FINAL APP-ONLY ARTIFACT · 2026-12-02
-suite: npm test on release/final-build-day-app ae2dd402639d9c5e705b18bd769a36d3e9665dbd
-result:992passed,0failed(2.2m), no skippedgenuinefailures. Fresh independent89/89PASS. Decisionpointers120/120PASS; freshnonshallowremoteclone contains0aaa/9de/54b/ae2fixtures. Nine publishedassetexpectedSHA256s pinned; no Worker treechanges.
-rollback:9taggedassets byte-identical toactualSW-testedpreUXrepairedfallback; pantryhistory/unsafeclock/hardstaple/acknowledgement/purchaserefusal preserved, no datarestore.
-backup:canonical25rootfields,checksumverified,currentappisolatedroundtrip0changedexistingfields/0mockwrites/0productionwrites; user-onlyACL verified. Refreshafterwriterpauseatapprovedwindow.
-untested:personalphonefeel; realpostdeploymentservedbytesandCI/smokes pendingapproval. Currentproductionunchanged.
+
+## TASK-117 capacity stage · 2026-12-03
+suite: npm run test:bridge; node --test workers/conversational-bridge/test/firestore-batch-wire.node.js workers/conversational-bridge/test/request-capacity.node.js
+result: fresh independent772passed,0failed; focused29passed. Earlier builder755pass predates final rejected-refresh latch; initial independent756pass exposed malformed-wire defects despite green tests. Corrective16wire tests and actual-MCP probes close both findings on5201cda.
+untested: actual Free capacity and full new-tool integration remain open; no production data used. Isolated cloud attempt1 fixture deploy rejected10021 due global random generation before tests; both Workers absent, namespaces restored, production metadata unchanged. Failure evidence preserved privately. Reviewed corrected attempt2 running, not yet a pass. Existing app hosted verification run46984308313 attempt2:992local/155production passed,4existingnotification skips. No main merge/deploy.
+
+## TASK-117 integrated tools and cloud execution checkpoint · 2026-12-03
+
+Source556c34b: builder and fresh independent Spec review each passed775bridge,992app and13ledger tests. Independent Standards found0must-fixes and1optional repeated-scope-helper observation. Actual MCP synthetic owner scenarios preserve77recipe/12flavor sentinels, request replay, guarded undo and immutable facts. These green suites did not establish stale app ready-food synchronization: a subsequent actual confirmed-load/save probe reproduced6fridge overwriting remote4freezer while retaining the consumption2 fact. TASK-118 now blocks release; original reproduction uses mocked Firestore and0productionwrites.
+
+Private cloud attempt6 completed cold/warm100-read batches at8191bytes with1000lots per result and2/1actual external HTTP fetches respectively; complete responses were99314390bytes, client wall4575.4ms/4412.134ms. Its later write test omitted required expectedUnit and failed validation; attempt6 overall remains FAIL. Attempt7 corrected and locally schema-validated operator arguments, then completed35operatorrequests: mixed discovery,20competing writes,49undos, lost commit response/replay, split/replay/undo, cook6/eat2/freeze4,51no-op writes and51replays. Both actual front and DO55-fetch controls completed50 then hit the external limit. Controller cleanup reports both temporary Workers absent, original namespace set restored, production metadata unchanged and no cleanup failures.
+
+Fresh independent aggregate cloud-evidence review subsequently PASS; exact source/cleanup qualifications are recorded in REVIEW.md. No precise DOCPU/memory headroom is claimed; class metrics were empty and OAuthKV was synthetic memory storage. No production inventory, configuration or paid service was changed. Final full suites and dry-run must follow TASK-118 integration.
+
+Consent-only delta: focused actual-provider/auth20/20 and fullbridge775/775 pass; fresh independent consent review PASS. Scope checks/grants unchanged. Existing qualified cloud runtime proof applies to the comment/HTML-text-only production delta; revised text is not deployed. No additional cloud diagnostic was needed.
+
+## TASK-118 ready-food synchronization · 2026-12-03 · first review and rework
+
+Builder34058b6 integrated as0420c33: app1007/1007,bridge775/775,ledger13/13. Initial draft app run
+was995passed/7failed: five implementation regressions were repaired and two obsolete timestamp
+pin/unpin expectations were replaced with explicitly approved unknown-baseline conflict checks.
+Later red tombstone coverage prevented synthetic loader timestamps resurrecting deleted rows.
+Fresh independent app1007 andledger13, Standardsbridge775 all passed but adversarial review
+still found three genuine missing cases; see REVIEW.md. Root original isolated save probe PASS
+4freezer+fact1. Offline sealed canonical backup compatibility at0420c33:25rootfields,77recipes,
+12flavors,0existing leaf changes/removals,0mockwrites and0productionwrites.
+
+Root actual-app review regressions reproduced all three defects before fixing them. After minimal
+shared reconciliation correction, focused20/20PASS. Full app/bridge reruns in progress; no final
+independent rework acceptance claimed yet. Only original five necessary supporting cases added;
+no skipped/relaxed pantry/safety/ledger assertion. Private browser/cloud fixtures use synthetic data.
+
+Rework full app first rerun:1011passed/1failed. The genuine existing recovery regression showed
+the unknown-fact guard also rejected an explicit restore clearing a confirmed tombstone. Fixed
+that confirmed restore path without permitting unknown equal-counter merges. Existing recovery
+suite40/40 then PASS unchanged. A custom-port attempt was stopped because that suite intentionally
+allows only47813; those blocked-navigation failures are harness failures, not ignored product tests.
+All20ready-food focused cases and a new real-SW repaired-floor reinstall/offline preservation
+case pass. Final full app rerun underway; bridge775/775PASS. No production writes.
+
+Final rework app1013/1013PASS and ledger13/13PASS sequentially; bridge775/775PASS. Original red
+cases remain meaningful, all source/syntax/whitespace checks pass and generated screenshots alone
+were restored. Fresh Standards found only a test-fixture clock race: cloned one exact canonical
+fact for duplicate replay, then targeted final-serving3/3PASS and fresh independent fixture recheck
+PASS. Runtime source is unchanged by that fixture correction. Final Spec recheck pending; no live
+production sync/write or physical-device verification claimed.
+
+Final independent rework61/61PASS; artifact hashes9+27PASS; canonical Git-byte realSW floor
+update/offline preservationPASS. Sealed backup checksum/25fields/77recipes/12flavorsPASS;
+existing-leaf changes/removals0, mockwrites0 andproductionwrites0. Original private stale-save
+probe repeated after development main-history reconciliationPASS4freezer+fact1; no runtime/
+test/config bytes changed by merge. Deploymentdryruns bothPASS with no upload. FinalFree proof
+retains all telemetry/KV/backend qualifications; no new diagnostic resources left behind.
+
+## V2 final hosted gate and D-102 · 2026-12-03
+
+Workflow47177545388 at6e59412 SUCCESS: fresh Linux local1013passed; current published-app smokes
+155passed,4existingnotification-permission skips. No V2 deployment. PR check-log adapter had no
+attached job; authoritative workflow/job metadata and completed logs read through GitHub API.
+Logs retained privately. D-102/checklist edits are documentation only; runtime/tests/configuration
+unchanged from independently accepted source. No production writes.

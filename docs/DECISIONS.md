@@ -4001,9 +4001,9 @@ independent review are necessary but do not replace representative edge CPU/star
 No persisted fields, safety vocabulary/thresholds, framework, dependency or paid service changed.
 
 Verify: shared/foodSafety.js contains "function withPantryEvaluation"
-Held MCP development-branch verification (excluded from app-only release): workers/conversational-bridge/src/mcp.js contains "const TOOL_DEFINITIONS"
-Held MCP development-branch verification (excluded from app-only release): workers/conversational-bridge/src/mcp.js contains "await Promise.allSettled(pendingTools)"
-Held MCP development-branch verification (excluded from app-only release): workers/conversational-bridge/src/householdDay.js contains "const FORMATTER_CACHE_LIMIT = 8"
+Verify: workers/conversational-bridge/src/mcp.js contains "const TOOL_DEFINITIONS"
+Verify: workers/conversational-bridge/src/mcp.js contains "await Promise.allSettled(pendingTools)"
+Verify: workers/conversational-bridge/src/householdDay.js contains "const FORMATTER_CACHE_LIMIT = 8"
 
 ## D-098 — Durable Object compute, Firestore canonical; app release independent
 
@@ -4026,8 +4026,50 @@ and OAuth KV; retire a class only through an explicit approved deleted-class dec
 checking dependencies. Free capacity, operational compatibility and production approval remain
 release gates. The frontend does not depend on this compute path and can release independently.
 
-Held MCP development-branch verification (excluded from app-only release): workers/conversational-bridge/src/index.js contains "retry: { maxRetries: 0 }"
-Held MCP development-branch verification (excluded from app-only release): workers/conversational-bridge/src/index.js contains "export class BridgeCompute"
+Verify: workers/conversational-bridge/src/index.js contains "retry: { maxRetries: 0 }"
+Verify: workers/conversational-bridge/src/index.js contains "export class BridgeCompute"
+
+## D-100 — Request-local canonical I/O sharing for conversational inventory batches
+
+Date: 2026-12-03 · Status: independently reviewed V2 source and bounded actual-Free capacity PASS;
+production held for client synchronization repair and final release approval.
+Owner authority: Meal Prep V2 explicitly authorizes request batching, reuse, necessary repairs
+and architecture simplification while preserving Firebase Spark, Cloudflare Free and production.
+
+The SDK accepts a valid100-read batch within8192bytes. Repeating token exchanges, user-document
+reads and identical projections per call exceeds the Free external-fetch budget. Even shared
+reads do not solve51 independent no-op request records fitting in one valid envelope.
+
+Each handleMcpRequest owns a fresh requestIo broker. Authorization and input validation still
+run for every tool. The broker waits for validated callbacks to enroll or finish, coalesces
+one token exchange and initial canonical user read, batch-reads only enrolled request IDs,
+and reuses read projections only for that same document, tool and household day. No owner,
+authorization, canonical inventory or safety result survives the HTTP exchange. Invalid-only
+and unauthorized-only exchanges perform no database work. There is no alternate canonical store.
+
+Tools in one SDK exchange use its initial document snapshot. A successful mutation never makes
+a guessed future expectedRevision eligible in another call from that exchange. User-changing
+operations retain the original atomic Firestore commit: canonical patch plus create-only request
+record, and the guarded original-record update for undo. The mutation queue avoids sending plans
+already defeated by an authoritative successful commit or external CAS conflict. It does not
+retry uncertain writes. Concurrent ledger races retain replay/hash classification; pathological
+continued contention ends with explicit retryable non-success rather than spending uncommitted IDs.
+
+Only independent recordOnly no-ops use Firestore batchWrite, with create-only preconditions and
+separate per-write outcomes. These contain no user-data mutations and do not combine requests
+into a new atomic household transaction. Successful siblings remain recorded when another fails.
+Malformed statuses or ambiguous/missing/duplicate/unexpected batchGet results fail closed;
+uncertain replies cannot be reported as durable success. Fresh conflict ledger/user reads and
+their failures are shared to prevent an external error from causing an unbounded request storm.
+
+This extends D-097's reuse boundary within a single canonical snapshot while preserving fresh
+per-tool authorization/day checks. D-098 compute placement is retained; it is not a capacity PASS.
+Local fetch counts and mocks do not establish real Free CPU, subrequest or memory headroom.
+Actual-entry synthetic cloud proof must traverse real outgoing HTTP and verify cleanup.
+
+Verify: workers/conversational-bridge/src/requestIo.js contains "export function requestIo"
+Verify: workers/conversational-bridge/src/firestore.js contains "export async function batchGetRequestDocuments"
+Verify: workers/conversational-bridge/src/firestore.js contains "export async function batchCreateRequestRecords"
 
 ## D-099 — Approved four-area household app, independently releasable
 
@@ -4058,3 +4100,56 @@ Verify: app.js contains "function openKitchenSection"
 Verify: app.js contains "function refreshActiveCookHub"
 Verify: index.html contains "cook-navigation"
 Verify: tests/app-shell-update.spec.js contains "meal-prep-v7-rollback"
+
+## D-101 — Ready-food counts reconcile from confirmed reads and immutable facts
+
+Date:2026-12-03 · Status: TASK118 development repair; fresh integrated review required.
+Owner V2 synchronization/data-integrity goal authorizes this necessary supporting client repair.
+
+Local-preferred whole-row merging can overwrite newer conversation counts/storage, even during
+an unrelated app save. Reuse pantry's confirmed-read and cache reconciliation boundary for ready
+food. Keep batch metadata coupled; do not use timestamp order as evidence of stock. Merge distinct
+consumption decrements only when each copy's canonical new immutable facts exactly explain its
+change from a confirmed baseline. Validate aggregate consumption before handling missing rows:
+two final-serving removals cannot consume more than existed. Matching fact identities dedupe.
+
+Unknown baselines require visible retention rather than inferred counts from initialPortions.
+Even identical remaining counters cannot be accepted with different relevant fact sets when both
+copies make a claim. Pure new local batches remain addable. Unrelated historical collisions retain
+accepted canonical facts and exact conflict evidence through the existing ledger protocol; they
+must not block a different unchanged batch or be used to manufacture a decrement.
+
+Transactions, load, same-version realtime, in-flight edits, restart/cache and tombstones share this
+rule. Preserve original authored stamps, existing import/export shape and canonical fact schema.
+Old app/rollback readers lack this safeguard and are not post-V2 fallback targets. Stop bridge
+traffic on a release mismatch, retain canonical data and repair from the reviewed client floor.
+
+Verify: app.js contains "function mergeReadyCopies"
+Verify: app.js contains "var readyCloudBaseline = null"
+Verify: tests/concurrent-ready-food-save.spec.js contains "final-serving-overdraw"
+
+## D-102 — Permanently retire legacy REST after dependency and OAuth verification
+
+Date:2026-12-03 · Status: owner-approved standing decision; production execution held.
+The owner approves retiring BRIDGE_API_TOKEN during the controlled release, provided no active
+external integration depends on it. Do not ask the owner to decide this policy again.
+
+Repository inspection finds no app/automation caller; this alone cannot establish absence of
+external callers. Record known integration/configuration and available recent route-usage evidence.
+Any known dependency must be migrated and verified first. Inconclusive evidence is not permission
+to revoke: retain the token and report the unresolved dependency gate without repeating the policy
+question. No new credential, broader permission or paid logging service to manufacture proof.
+
+Before retirement verify authenticated OAuth/MCP reads on the new deployed candidate, correct
+owner/canonical target, scope enforcement and client discovery. Preserve the candidate version
+with its existing REST secret as the same-lifecycle rollback checkpoint. Only after those checks
+and dependency clearance disable public endpoints again, derive the versioned secret deletion
+from that inspected latest candidate, inspect and activate the returned version, then reenable
+and verify OAuth reads plus REST401 refusal. No production inventory-writing smoke is authorized.
+
+If retirement verification fails, contain traffic and restore the verified same-lifecycle version
+with its retained encrypted secret binding; verify code/bindings before reenabling. Never roll
+back across initial DO provisioning, delete its namespace, rewind inventory or replay uncertain
+writes under new IDs. If the safe checkpoint cannot be selected, retain the token and forward-repair.
+
+This decision is not approval to merge main, deploy, change production inventory or revoke now.

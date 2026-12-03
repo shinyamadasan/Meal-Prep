@@ -1,5 +1,12 @@
 # PROP-041 Phase 1 — controlled release checklist
 
+> **SUPERSEDED 2026-12-02. Do not execute this historical checklist.** Use the single current
+> [combined release plan](PROP-041-RELEASE.md), currently NO-GO on two reproduced safety/data gates.
+> The owner requires Spark: no Blaze, TTL or paid service. The old TTL free-quota statement below
+> is incorrect. Old secret-rotation steps are deployments, old no-op smokes write request records,
+> and blanket app rollback is unsafe after Phase 2 history writes. Retained text is historical
+> evidence, not current instructions, acceptance, owner actions or release approval.
+
 Status: **PREPARED 2026-11-27 — awaiting owner approval. Nothing merged, nothing deployed.**
 Candidate: branch `prop041-p1` (TASK-091..095, all `approved` (held)). Owner accepted the reported
 independent review and QA on 2026-11-27. Production inventory is not modified by any step here.

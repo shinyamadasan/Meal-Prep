@@ -1,31 +1,77 @@
 # Tasks
 
-### TASK-115 · Publish the verified app-only release after owner approval
-status: blocked
-owner: Owner release approval; Codex executes and verifies afterward
-source: FINAL BUILD DAY; app-only independent release; production approval remains mandatory
-objective: Publish the verified Home/Cook/Kitchen/Shop app without deploying MCP or changing
-  production inventory, then freeze feature development.
-files: release/final-build-day-app; nine assets in planning/FINAL-BUILD-DAY-APP-MANIFEST.json;
-  private canonical backup, release evidence and app-only rollback manifest
+### TASK-118 · V2 blocker — stale ready-food saves must not overwrite conversation updates
+status: approved
+release: held; fresh independent Spec61/61 and Standards/fixture recheck PASS after rework.
+owner: Codex builder; fresh independent Codex reviewers
+source: Owner V2 goal requires legitimate concurrent synchronization and data integrity;
+  root isolated confirmed-load/save reproduction on released app bits (2026-12-03).
+objective: Fix the shared ready-food synchronization cause across transactions, load/realtime,
+  pending saves and device cache, reusing the confirmed-read approach rather than timestamps.
+files: app.js, sw.js (cache version only), relevant tests/; root owns documentation/journals.
 acceptance:
-  - [ ] Owner closes Meal Prep tabs/PWAs on all devices and explicitly approves main merge /
-        GitHub Pages publication, with code-only repaired UI rollback if material smokes fail.
-  - [ ] Agent refreshes canonical private backup and validates checksum/current-app compatibility.
-  - [ ] Approved app-only candidate published; exact nine served asset hashes verified, CI and
-        isolated signed-out daily smokes checked. No authenticated inventory smoke writes.
-  - [ ] Release evidence and owner access recorded; feature development frozen afterward.
-constraints: No MCP deploy, paid service, new role or production inventory restore/write.
-  Rollback tag app-rollback-final-build-day retains strict safety/sync floor; never bare old main.
-verification: App992/992 and independent89/89 already PASS; approved rollout must verify actual
-  served bytes and stop/contain on a genuine mismatch. No merge/deployment before approval.
+  - [x] Regression first: known baseline6fridge, remote4freezer+consumption2, unrelated stale
+        app save must retain4freezer and the fact. Existing released code reproduces6fridge.
+  - [x] Preserve independent ready-food edits/consumptions with confirmed baselines, including
+        same-version remote changes, transaction retries and actions while awaiting a commit.
+  - [x] Use immutable consumption facts only when they establish exact independent decrements;
+        preserve both legitimate eating events without phantom portions or duplicated facts.
+        Ambiguous edits, inconsistent counters/facts, negative totals or unknown conflicting
+        copies fail visibly, retaining local/cloud copies and unspent pending changes.
+  - [x] Cloud load, realtime, offline/reconnect, restart and cross-tab cache cannot reintroduce
+        the loss; respect account changes and read-before-write/cloudReady guards.
+  - [x] Preserve tombstones, removal/restore/undo, recipes77/flavors12 and all other household
+        data. Never erase/correct immutable consumption facts to make counters agree.
+  - [x] Original R1 pantry and R2 shared-safety regressions remain unchanged and green;
+        complete app/bridge/ledger gates and fresh independent review pass after integration.
+  - [x] No UI redesign or persistent model change; bump service-worker cache for approved
+        future app update and verify compatibility/rollback. No production changes now.
+constraints: Necessary safety/data-integrity repair only, authorized by V2 goal. No main merge,
+  deployment, production data writes, paid services, speculative feature work or V3 implementation.
+  Preserve source request/capacity repair and keep all cookbook material private.
+verification: Root private probe-ready-food-sync.cjs reproduces actual saveToFirestore with
+  mocked canonical read/transaction and external requests blocked,0productionwrites. Add fast
+  public synthetic regressions at actual app call sites, then full relevant suites/reviews.
+
+### TASK-117 · Meal Prep V2 — conversational inventory and Free capacity
+status: approved
+release: Technical GO after independent source/capacity/artifact reviews; production held for
+  writer pause, explicit release approval and owner consent. D-102 permanently approves conditional
+  REST retirement; agent verifies dependencies, candidate OAuth and rollback before removal.
+owner: Codex builder; fresh independent Codex reviewers
+source: Owner GOAL — Meal Prep V2: Effortless Conversational Inventory (2026-12-03)
+objective: Recover completed Phase1/2, eliminate redundant requests/processing, verify useful
+  conversational inventory workflows and Free hosting capacity, prepare the release candidate.
+baseline: origin/prop041-release-repairs 8b32fd89a518d1b45a3c9ad583923639098e1db7;
+  released app runtime matches origin/main9921ff7; main has older MCP. Do not rebuild completed work.
+files: workers/conversational-bridge/src/, workers/conversational-bridge/test/,
+  necessary synthetic diagnostics/configuration; TASKS.md, CHANGELOG.md, TEST_REPORT.md,
+  REVIEW.md, STATUS.md, planning/MEAL-PREP-V2-RELEASE.md, planning/MEAL-PREP-V2-MANIFEST.json,
+  planning/MEAL-PREP-V3-PLAN.md (plan only after readiness); necessary architecture docs.
+acceptance:
+  - [x] Reconcile main, development and approvals; preserve TASK109/110 and DO integration.
+  - [x] Prove simplest viable capacity repair early using supported100-call/read/write/mixed
+        batches,1000lots, concurrent changes, refusals/replays/undo/restarts; no weakened limits.
+  - [x] Verify owner examples through actual MCP: purchases, out/low, mince/freeze, portions,
+        cook/eat/freeze, consume and quantity correction; safe classification/history/readback.
+  - [x] Complete relevant bridge/app/ledger suites and dry run; fresh independent Codex review.
+  - [x] Actual-entry isolated Free capacity proof passes and temporary resources cleaned up.
+  - [x] Consolidate IAM/authentication, Spark/Free, backup/compatible rollback, REST retirement,
+        smoke and approval gates; only after V2 readiness draft smallest useful V3 plan.
+constraints: Explicit owner V2 assignment reopens MCP development only. No production inventory
+  writes, main merge/deploy, paid services, public cookbook content or V3 implementation.
+  Preserve77recipes,12flavors and all household data; production UI unchanged. Synthetic isolated
+  diagnostics only, no production data/credentials in test Worker. No speculative infrastructure.
+verification: Request/fetch counts, safety/concurrency, bounded actual-entry cloud diagnostics,
+  full relevant suites, dry run, independent review and realistic workflow evidence.
 
 ### TASK-113 · Final build day — MCP Durable Object integration
-status: blocked
-blocker: Independent capacity review NO-GO. SDK accepts100readcalls in8191bytes in one DO
-  invocation; each independently fetches Firestore. At least100external calls exceed Free50.
-  Synthetic transport bypasses this limit. Hold MCP separately; do not delay the app or weaken
-  supported behavior. Cloud70/94 functional passes and verified cleanup do not close this gate.
+status: approved
+resolution: Historical external-request blocker closed under TASK117 source556c34b request-local
+  I/O repair and fresh independent actual-Free evidence review. Completed100read batches use2/1
+  externalfetches cold/warm, functional write/mixed batches at most4; front/DO controls enforce50.
+  Earlier failed evidence remains preserved. No exact DOCPU/memory headroom or realKV quota claim.
+  Production remains held for TASK118 client sync repair, final integrated review and owner approval.
 owner: Codex builder; fresh independent Codex reviewer; separate from app delivery
 source: Owner FINAL BUILD DAY explicitly approves Durable Object compute, Firebase canonical
 objective: Integrate the proven compute placement with unchanged OAuth/MCP, safety and guarded
@@ -36,7 +82,7 @@ acceptance:
         cached authorization, automatic retries of writes or alternate canonical storage.
   - [x] Existing safety, CAS, request ledger, duplicate protection, undo, scopes and ChronaSense
         compatibility preserved; regression and representative concurrent/restart tests pass.
-  - [ ] Fresh independent review, complete relevant suites, deployment dry-run and bounded
+  - [x] Fresh independent review, complete relevant suites, deployment dry-run and bounded
         synthetic Free capacity evidence pass; qualify telemetry gaps truthfully.
   - [x] Temporary resources removed, production unchanged; namespace-aware containment recorded.
 constraints: Spark/Free only; no production writes, main merge, production deploy or paid/new scope;
@@ -44,8 +90,30 @@ constraints: Spark/Free only; no production writes, main merge, production deplo
 verification: bridge full tests, relevant ledger/compatibility tests, dry-run; fresh reviewer;
   isolated bounded actual-entry capacity test with verified cleanup.
 
+### TASK-115 · Publish the verified app-only release after owner approval
+status: done
+owner: Owner approved; Codex executed publication and verification
+source: Historical explicit app-only approval, apps closed; reconciled during V2 recovery.
+objective: Publish the verified Home/Cook/Kitchen/Shop app independently of MCP.
+files: release/final-build-day-app, nine assets in FINAL-BUILD-DAY-APP-MANIFEST;
+  private canonical backup and publication evidence; no new work assigned.
+acceptance:
+  - [x] Owner approval and writer pause recorded; private canonical backup verified.
+  - [x] PR7 merged9921ff7; Pages run46979846727 succeeded; all nine served hashes verified.
+  - [x] Independent app verification retained; later hosted run46984308313 attempt2 passed
+        992local/155production checks,4existing notification skips. Old main CI had stale smoke
+        selectors; accepted five test repairs are carried into V2, not asserted already merged.
+  - [x] Existing household data preserved, no authenticated inventory smoke writes; MCP held.
+constraints: Historical acceptance does not authorize any V2 merge/deployment. Preserve data,
+  Spark/Free and all current release gates. Old UI rollback is not the TASK118 sync floor.
+verification: Private release-execution/public-assets reports and current main ancestry;
+  TASK114/app-only manifest. No publication repeated during reconciliation.
+
 ### TASK-114 · Final build day — usable mobile app UX delivery
-status: approved
+status: done
+release: Published under explicit owner approval in PR7/main9921ff7; nine served asset hashes
+  verified. Existing app992 and independent89 workflow checks, later hosted155 smoke pass.
+  Reconciled historical status only; no implementation or deployment repeated.
 owner: Codex app builder; fresh independent reviewer
 source: Owner FINAL BUILD DAY; UX implementation depends on quick prototype usability approval
 objective: Recover reviewed TASK-106 prototype, present for approval, then implement its simplified

@@ -5,6 +5,7 @@ import { routeRequest } from '../src/index.js';
 import { MCP_ISSUER, MCP_RESOURCE, MCP_SCOPE, MCP_WRITE_SCOPE } from '../src/mcpAuth.js';
 import { testEnv, request } from './support/fixtures.js';
 import { createFakeFirestore } from './support/fakeFirestore.js';
+import { withRequestId } from './support/requestIds.js';
 
 const MCP_URL = 'https://localhost/mcp';
 const NOW = 1_800_000_000;
@@ -36,7 +37,7 @@ function rpcRequest(id, method, params = {}) {
 }
 
 function toolCall(id, name, args = {}) {
-  return rpcRequest(id, 'tools/call', { name, arguments: args });
+  return rpcRequest(id, 'tools/call', { name, arguments: withRequestId(name, args) });
 }
 
 function contextWithScope(scope, overrides = {}) {
@@ -66,7 +67,7 @@ function countingDeps(doc) {
       nowSeconds: NOW,
       getFirestoreAccessToken: async () => { calls.token += 1; return 'fake-firestore-token'; },
       getUserDocument: async () => { calls.read += 1; return doc; },
-      patchUserDocument: async () => { calls.write += 1; throw new Error('write path reached'); },
+      getRequestRecord: async () => null, commitRequestWrite: async () => { calls.write += 1; throw new Error('write path reached'); },
       fetchImpl: async () => { calls.fetch += 1; throw new Error('external fetch reached'); }
     }
   };
@@ -109,7 +110,7 @@ function text(message) {
   return message.result.content[0].text;
 }
 
-test('tools/list exposes exactly nine tools; set_inventory_quantity has a strict schema with an expectedUnit precondition and no unit', async () => {
+test('tools/list exposes exactly seventeen tools; set_inventory_quantity has a strict schema with an expectedUnit precondition and an optional presence-only unit', async () => {
   const response = await routeRequest(
     mcpRequest(rpcRequest(1, 'tools/list')), testEnv(), { nowSeconds: NOW }, contextWithScope([MCP_SCOPE, MCP_WRITE_SCOPE])
   );
@@ -117,16 +118,17 @@ test('tools/list exposes exactly nine tools; set_inventory_quantity has a strict
   const names = tools.map((tool) => tool.name);
   assert.deepEqual(names, [
     'get_inventory', 'get_ready_food', 'record_ready_food', 'consume_ready_food',
-    'mark_out_of_stock', 'mark_in_stock', NAME, 'consume_stock', 'add_stock'
+    'mark_out_of_stock', 'mark_in_stock', 'set_stock_level', NAME, 'consume_stock', 'add_stock', 'add_pantry_item', 'update_pantry_item', 'split_stock', 'set_ready_food_storage', 'convert_stock', 'apply_changes', 'undo_request'
   ]);
-  assert.doesNotMatch(names.join(' '), /create_inventory|mutate_inventory|shopping|convert|leftover/i);
+  assert.doesNotMatch(names.join(' '), /create_inventory|mutate_inventory|shopping|convert(?!_stock\b)|leftover/i);
 
   const tool = tools.find((t) => t.name === NAME);
   assert.deepEqual(tool.securitySchemes, [{ type: 'oauth2', scopes: ['mealprep:write'] }]);
   assert.deepEqual(tool._meta.securitySchemes, [{ type: 'oauth2', scopes: ['mealprep:write'] }]);
   assert.equal(tool.inputSchema.additionalProperties, false);
-  assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), ['expectedRevision', 'expectedUnit', 'ingredientId', 'quantity']);
-  assert.deepEqual([...tool.inputSchema.required].sort(), ['expectedRevision', 'expectedUnit', 'ingredientId', 'quantity']);
+  // TASK-098: optional unit (presence-only items), never required.
+  assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), ['expectedRevision', 'expectedUnit', 'ingredientId', 'quantity', 'requestId', 'unit']);
+  assert.deepEqual([...tool.inputSchema.required].sort(), ['expectedRevision', 'expectedUnit', 'ingredientId', 'quantity', 'requestId']);
   assert.equal(tool.inputSchema.properties.quantity.exclusiveMinimum, 0);
   assert.equal(tool.inputSchema.properties.expectedRevision.minimum, 0);
   assert.deepEqual(tool.annotations, { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false });
@@ -287,7 +289,10 @@ test('F: blank, null, missing and non-string stored units are rejected with zero
       const b = bridge({ pantry: [row] });
       const before = JSON.stringify(b.fake.store);
       const message = await responseMessage(await b.call(NAME, { ingredientId: 'x', quantity: 2, expectedUnit, expectedRevision: 0 }));
-      assert.match(text(message), /^unit_mismatch:.*no stored unit/, String(unit));
+      // TASK-097: a non-staple without a usable unit is tracking 'presence', refused before the
+      // unit precondition (still zero mutation). A non-text unit is an unreadable record (the read
+      // flags it invalid-record), refused as invalid_record (TASK-097 review M1).
+      assert.match(text(message), typeof unit === 'number' ? /^invalid_record:/ : /^presence_only:/, String(unit));
       assert.equal(JSON.stringify(b.fake.store), before);
     }
   }
@@ -304,14 +309,16 @@ test('I/J: unit mismatch with a current revision mutates nothing; correct unit w
   assert.equal(JSON.stringify(b.fake.store), before);
 });
 
-test('G: missing, empty and non-string expectedUnit fail the schema before Firestore; unit key is still rejected', async () => {
+test('G: missing, empty and non-string expectedUnit fail the schema before Firestore; an unsupported unit is rejected', async () => {
   for (const extra of [{}, { expectedUnit: '' }, { expectedUnit: 5 }, { expectedUnit: null }, { expectedUnit: ['g'] }]) {
     const args = Object.assign({ ingredientId: 'eggs', quantity: 7, expectedRevision: 0 }, extra);
     const result = await rejected(NAME, args, contextWithScope([MCP_WRITE_SCOPE]));
     assert.match(text(result.message), /input validation error/i, JSON.stringify(extra));
     assert.deepEqual(result.calls, NO_ACCESS);
   }
-  const withUnit = await rejected(NAME, Object.assign({}, VALID, { unit: 'kg' }), contextWithScope([MCP_WRITE_SCOPE]));
+  // TASK-098: unit is accepted only from the inventory unit list (and only for presence items, checked
+  // by the operation); anything else still fails the schema before Firestore.
+  const withUnit = await rejected(NAME, Object.assign({}, VALID, { unit: 'kilos' }), contextWithScope([MCP_WRITE_SCOPE]));
   assert.match(text(withUnit.message), /input validation error/i);
   assert.deepEqual(withUnit.calls, NO_ACCESS);
 });
@@ -336,11 +343,15 @@ test('duplicate-name rows: only the named id changes', async () => {
   assert.equal(fake.store.fields.pantry[1].quantity, 700);
 });
 
-test('staple, ambiguous and unknown rows are refused with distinct messages and zero mutation', async () => {
+test('staple, presence-only, unreadable and unknown rows are refused with distinct messages and zero mutation', async () => {
   const cases = [
     [{ id: 'eggs', name: 'Rice', staple: true, stockLevel: 'full' }, /^(?!ambiguous|not_found).*mark_in_stock or mark_out_of_stock/],
     [{ id: 'eggs', name: 'Salt', category: 'Pantry' }, /^(?!ambiguous|not_found).*mark_in_stock or mark_out_of_stock/],
-    [{ id: 'eggs', name: 'Garlic', category: 'Vegetable' }, /^ambiguous:.*Set an explicit staple value/]
+    // TASK-097: INGREDIENT_DB staple by exact name (category Vegetable) is a staple, as in the app.
+    [{ id: 'eggs', name: 'Garlic (Bawang)', category: 'Vegetable', quantity: 3, unit: 'pcs' }, /^(?!ambiguous|not_found).*mark_in_stock or mark_out_of_stock/],
+    // Was ambiguous before TASK-097; the app calls it non-staple, and with no amount it is presence-only.
+    [{ id: 'eggs', name: 'Garlic', category: 'Vegetable' }, /^presence_only:.*ask the user/],
+    [{ id: 'eggs', name: 'Garlic', category: ['Vegetable'] }, /^invalid_record:/]
   ];
   for (const [row, pattern] of cases) {
     const b = bridge({ pantry: [row] });
@@ -407,7 +418,7 @@ test('persistence failure is sanitized and does not mutate the source document',
     nowSeconds: NOW,
     getFirestoreAccessToken: async () => 'token',
     getUserDocument: async () => source,
-    patchUserDocument: async () => { throw new Error('secret-firestore-detail'); }
+    getRequestRecord: async () => null, commitRequestWrite: async () => { throw new Error('secret-firestore-detail'); }
   };
   const message = await responseMessage(await routeRequest(
     mcpRequest(toolCall(1, NAME, VALID)), testEnv(), deps, contextWithScope([MCP_WRITE_SCOPE])
