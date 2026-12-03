@@ -340,9 +340,20 @@ export async function batchGetRequestDocuments(env, accessToken, ids, fetchImpl 
   const rows = await response.json();
   if (!Array.isArray(rows)) throw new InfrastructureError('Firestore returned an unreadable batch read.');
   const found = new Map();
+  const expected = new Set(names);
   for (const row of rows) {
-    if (row.found) found.set(row.found.name, { record: decodeFields(row.found.fields || {}), updateTime: row.found.updateTime || null });
-    else if (row.missing) found.set(row.missing, null);
+    const object = value => value != null && typeof value === 'object' && !Array.isArray(value);
+    if (!object(row) || Object.hasOwn(row, 'found') === Object.hasOwn(row, 'missing')) {
+      throw new InfrastructureError('Firestore returned an ambiguous batch read.');
+    }
+    const name = row.found?.name ?? row.missing;
+    if (typeof name !== 'string' || !expected.has(name) || found.has(name) ||
+        (Object.hasOwn(row, 'found') && (!object(row.found) ||
+          (row.found.fields != null && !object(row.found.fields))))) {
+      throw new InfrastructureError('Firestore returned an unexpected batch document.');
+    }
+    found.set(name, Object.hasOwn(row, 'found')
+      ? { record: decodeFields(row.found.fields || {}), updateTime: row.found.updateTime || null } : null);
   }
   return ids.map((id, i) => {
     if (!found.has(names[i])) throw new InfrastructureError('Firestore batch read omitted a document.');
@@ -361,5 +372,10 @@ export async function batchCreateRequestRecords(env, accessToken, entries, fetch
   if (!response.ok) throw new InfrastructureError('Firestore batch request write failed.');
   const body = await response.json();
   if (!Array.isArray(body.status) || body.status.length !== entries.length) throw new InfrastructureError('Firestore returned an unreadable batch write.');
+  if (body.status.some(status => status == null || typeof status !== 'object' || Array.isArray(status) ||
+      (Object.hasOwn(status, 'code') && (!Number.isInteger(status.code) || status.code < 0 || status.code > 16)) ||
+      (!Object.hasOwn(status, 'code') && Object.keys(status).length !== 0))) {
+    throw new InfrastructureError('Firestore returned an unreadable batch write status.');
+  }
   return body.status;
 }
