@@ -2696,3 +2696,23 @@ Only Worker read-projection/test code changed after app1013/ledger13/import9PASS
 code paths and browser assets remain byte-identical. Cloud first bootstrap failed on a managed
 Cloudflare JWKS path in the synthetic harness; one counted probe confirmed mismatching platform
 keys. Dedicated test-path substitution preserves real OAuth verification. Not a production fault.
+
+## TASK-120 final capacity/artifact acceptance · 2026-12-03
+
+Actual isolated defaultWorker/BridgeCompute/OAuthPKCE/externalHTTP run25/25casesPASS on frozen
+f856999. Dataset77synthetic recipes/12flavors/1000lots; canonical952246B, estimated stored954952B.
+Max8192B batches:68repeated details1422823B/1fetch;67distinct details1402415B/1fetch;
+74mixed13424513B/4fetch;24distinct queries171087B/3fetch. Bodies fully consumed, IDs/facts/scopes/
+pagination/cursors/budgets asserted. Final27requests;39/40overall including failed attempts/cleanup.
+
+Preserved failures: managedJWKS intercepted synthetic route; immediate post-redeploy control403
+then verified bindings/next success without code change; invalid synthetic ready-food source
+correctly read unknown before fixture correction. Full25case local convergence preceded final
+cloud run; no actual source guards/assertions weakened. Zero production household reads/writes.
+
+Fresh source reviewer37PASS; separate artifact auditorGO verifies10assets/29inputs/dryrunhash,
+24stagedfiles/5endpoint substitutions, all final cloud evidence and qualified cleanup. CLI Worker
+deletes succeeded before optional unrelated KV403; both Worker APIs10007/endpoints404, owned
+namespace cascade documented. No KV/container created, no extra permissions, paid service or
+production changes. Public production baseline smokePASS after teardown. Physical OAuthKV and
+numeric CloudflareCPU/memory are not measured; measured workloads, not universal capacity claim.

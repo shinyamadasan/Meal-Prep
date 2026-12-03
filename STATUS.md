@@ -5,6 +5,23 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-03 — V2.1 independently verified release candidate GO
+
+TASK120approved; runtimef856999 on v21/authoritative-data-access. Three new bounded read tools,
+original17contracts exact,20total; original app behavior/safety/OAuth/data integrity retained.
+Rootapp1013/bridge794/ledger13/import9PASS; final fresh source37PASS and separate artifactGO.
+Actual isolated Free25casesPASS including8192B/1000lot/near1MiB representative workloads.
+39/40requests including failure history/cleanup. Both temporary Workers DELETED, endpoints404;
+owned namespace cascade qualification recorded. Production remains accepted V2, no household
+access/writes or V2.1 merge/deploy. D102 REST retained; standalone V3 cancelled; feature work stops.
+
+Next: final owner release approval/apps closed, then controlled fresh backup/compatible checkpoint,
+coordinated publication and existing-connection authenticated acceptance. No OAuth reconnection
+preemptively requested. Source/artifact/capacity/checklist: planning/MEAL-PREP-V21-RELEASE.md,
+MEAL-PREP-V21-MANIFEST.json and MEAL-PREP-V21-CAPACITY.json. No technical candidate blocker.
+
+---
+
 ## 2026-12-03 — V2.1 review repairs and isolated capacity execution
 
 Integrated candidate0218045 passes root app1013/bridge793/ledger13/import9 and decision131 checks.

@@ -1,7 +1,9 @@
 # Tasks
 
 ### TASK-120 · V2.1 authoritative recipe, flavor and shopping reads
-status: codex
+status: approved
+release: held for final owner approval; independently verified runtime f856999, manifest and
+  measured isolated Free capacity GO. No production merge/deployment or household writes.
 owner: Codex builder; separate fresh independent Codex reviewers
 source: Owner GOAL Meal Prep V2.1 Complete AI Data Access; standalone V3 cancelled.
 objective: Add exactly3read-only MCP capabilities get_recipes, get_flavors, get_shopping_list.
@@ -12,48 +14,48 @@ files: workers/conversational-bridge/src/ and test/; minimal pure shared read-mo
   app.js/index.html/sw.js loader/cache wrappers only where needed to reuse unchanged grocery
   semantics; necessary tests/; root owns journals/status/architecture/release records.
 acceptance:
-  - [ ] Preserve all17existing tools' metadata, auth, schemas, safety, CAS, replay, undo and
+  - [x] Preserve all17existing tools' metadata, auth, schemas, safety, CAS, replay, undo and
         immutable consumption contracts. Three new tools use existing mealprep:read and owner
         OAuth, readonly annotations; no new scope, arbitrary field/path/UID or recommendation API.
-  - [ ] Recipes: mutually exclusive bounded search/filter/list or stable-ID full detail. Preserve
+  - [x] Recipes: mutually exclusive bounded search/filter/list or stable-ID full detail. Preserve
         saved ingredients/quantities/servings/instructions/methods/equipment and source/adaptation
         labels. Declared active time is distinct from total/fallback estimate; missing stays null.
         Include relevant saved metadata/nutrition when present; no recipe enrichment/invention.
-  - [ ] Flavors: bounded search/detail plus prepared-stock facts using current records; no duplicate
+  - [x] Flavors: bounded search/detail plus prepared-stock facts using current records; no duplicate
         records or invented safety clocks. Library freezer-friendly style is not actual frozen
         stock. Orphan prepared-stock records remain retrievable with explicit missing-library flag.
-  - [ ] Shopping: stored grocery list enriched by existing pure presentation/availability/role
+  - [x] Shopping: stored grocery list enriched by existing pure presentation/availability/role
         logic. Distinguish required/optional/uncertain role, available/selected/purchased, low-stock
         restock evidence and suggested rows as overlapping facts. fromStaple alone does not mean
         essential; presence coverage is not quantity sufficiency; do not subtract quantities or
         invent optional provenance from recipe display strings. No generator/replenishment writes.
-  - [ ] Reuse a minimal shared pure seam for existing ingredient/grocery rules if needed, retaining
+  - [x] Reuse a minimal shared pure seam for existing ingredient/grocery rules if needed, retaining
         app wrappers and all prior behavior. Browser uses existing availability; Worker uses V2's
         stricter pantrySafety.usable. No importing/executing app.js in Worker or new shopping engine.
-  - [ ] Bounded strict inputs and whole-record output pages, stable deterministic order and ID
+  - [x] Bounded strict inputs and whole-record output pages, stable deterministic order and ID
         handling. Default10/max20 rows; complete tool-result budgets32KiB lists/64KiB details,
         including duplicated structured/text content; account for JSONRPC envelope in capacity.
         Never silently truncate instructions/ingredients, drop records to fit, or loop oversized
         pages: explicit record_too_large refusal. Clear completion/nextCursor and stale refusal.
-  - [ ] Cursor context includes capability, normalized args/order, position, schema version,
+  - [x] Cursor context includes capability, normalized args/order, position, schema version,
         canonical updateTime and revision (same-version changes exist), household day when stock/
         safety affects response. Cursors cannot influence paths/owner or bypass limits.
-  - [ ] Existing V2 Firestore mask/decoder stays unchanged. New separate fixed-mask readers select
+  - [x] Existing V2 Firestore mask/decoder stays unchanged. New separate fixed-mask readers select
         only capability-required fields; shopping uses one coherent union-mask snapshot. Request-
         local coalescing per fixed reader identity shares token safely; parameterized projection
         cache keys include normalized args/cursor. No cross-request canonical/auth/safety cache.
-  - [ ] Exact mask-aware transport/sentinel tests prove no unrelated household/ledger/recipe
+  - [x] Exact mask-aware transport/sentinel tests prove no unrelated household/ledger/recipe
         leakage. All read paths make zero commits/PATCH/ledger reads or records/app saves, even
         failures/refusals. Malformed records fail safely without mutation or edible claims.
-  - [ ] Verify early actual-SDK capacity with synthetic representative77recipes/12flavors and a
+  - [x] Verify early actual-SDK capacity with synthetic representative77recipes/12flavors and a
         near-limit canonical document, repeated/distinct searches/details/pages and maximum8192B
         valid/mixed batches. Keep existing supported limits; actual response bytes/fetch bounds,
         full response consumption, no test weakening. Then bounded isolated Free proof if existing
         authorized access permits, with real external synthetic transport and verified teardown.
-  - [ ] Acceptance transcripts demonstrate data needed for all6owner questions; ChatGPT supplies
+  - [x] Acceptance transcripts demonstrate data needed for all6owner questions; ChatGPT supplies
         reasoning, not server ranking/recommendations. Full relevant app/bridge/ledger gates,
         deployment dry-run, fresh independent Spec/Standards review and repairs pass.
-  - [ ] One frozen candidate + consolidated checklist; no production inventory writes, merge,
+  - [x] One frozen candidate + consolidated checklist; no production inventory writes, merge,
         deployment, paid service, extra feature development or private cookbook data in repo/tests.
 constraints: Spark/Free/Firebase canonical, existing17tools/OAuth, safety/privacy/integrity and
   ChronaSense preserved. D102 token stays until its independent gates pass; do not ask policy again.

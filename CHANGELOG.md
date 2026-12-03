@@ -3333,3 +3333,14 @@ tests: root app1013, bridge793, ledger13, recipe-import9PASS; five regression-fi
   checksPASS. Synthetic-only, no household writes or private cookbook fixtures.
 blockers: fresh re-review and final isolated Free capacity/cleanup pending; no release GO yet.
 deviations: none; no UI/engine/database, main merge, production deployment or token retirement.
+
+## TASK-120 — approved development candidate (branch: v21/authoritative-data-access)
+changed: final typed grocery projection rejects malformed source fields before arithmetic/output;
+  release manifest/checklist and qualified capacity evidence freeze runtime f856999.
+tests: app1013/bridge794/ledger13/import9PASS; independent source37PASS and artifactGO;
+  actual isolated Free25casesPASS,39/40total diagnostic requests, complete responses consumed.
+blockers: none for technical candidate. Production held for final approval, fresh backup,
+  inspected compatible rollback and authenticated production acceptance.
+deviations: memoryOAuthKV/numericCPU-memory and namespace cascade qualifications documented;
+  all temporary Workers deleted, production unchanged, D102 REST retained. No further features.
+→ status set to `approved` in TASKS.md after fresh independent reviews; release remains held.
