@@ -1,5 +1,24 @@
 # Conversational Control Bridge Worker
 
+## Current release boundary — V2 live, V2.1 in development
+
+Accepted production V2 exposes seventeen tools with the existing OAuth connection. See
+`planning/MEAL-PREP-V2-PRODUCTION.md` for actual deployment/acceptance; older checkpoints below
+describe their original historical state and do not override that production report.
+
+TASK120 develops exactly three additional read-only capabilities: `get_recipes`, `get_flavors`
+and `get_shopping_list`. They use the existing `mealprep:read` scope and household identity.
+Meal Prep supplies authoritative records and validated actions; ChatGPT reasons and plans.
+The standalone V3 assistant/recommendation engine is cancelled (D103). No production V2.1
+merge/deployment or household mutation is authorized. Candidate gates, capacity qualifications
+and the consolidated deployment/rollback checklist: `planning/MEAL-PREP-V21-RELEASE.md`.
+
+Recipes retain saved methods and adaptation labels; unstated times remain unknown. Flavor
+library styles do not establish actual prepared stock or food safety. Shopping access reads
+the saved list with shared pure presentation/availability rules; it never generates a list,
+replenishes staples or saves data. Pagination bounds returned content, not embedded Firestore
+field reads. Private cookbook content belongs only in the canonical private store, never here.
+
 ## V2 development checkpoint (TASK-117, 2026-12-03)
 
 Production deployment is held. Current source includes the completed Phase1/2 implementation
