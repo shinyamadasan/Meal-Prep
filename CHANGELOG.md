@@ -3318,3 +3318,18 @@ blockers: none for current accepted workflows. Initial read failure cause remain
   D102 token retirement deferred because historical-usage403 prevents dependency clearance.
 deviations: investigation did not identify a reproducible functional defect; no permanent fix
   claimed, no household data repair or fabricated consumption, no unrelated development/V3.
+
+## TASK-120 — integrated read capabilities and review repairs (branch: v21/authoritative-data-access)
+changed:
+  - knowledge.js fixed masks/projections, stable-ID detail and bounded snapshot pages for recipes,
+    flavors/prepared stock and shopping; requestIo reuses fixed readers only within one exchange.
+  - shared/shoppingRead.js reuses existing matcher, grocery and statedMinutes behavior with app
+    wrappers; index.html/sw.js coordinate script loading and a fresh cache generation.
+  - Independent Spec/Standards findings repaired with unknown-time preservation, stored guidance,
+    amount-field whitelist, adaptive whole-record pages and bounded derived pantry examples with
+    exact counts/completeness. Existing17tools retained unchanged; ChatGPT owns reasoning.
+tests: root app1013, bridge793, ledger13, recipe-import9PASS; five regression-first failures now
+  pass; frozen app parity and six cross-tool question transcripts included. Syntax/diff/131decision
+  checksPASS. Synthetic-only, no household writes or private cookbook fixtures.
+blockers: fresh re-review and final isolated Free capacity/cleanup pending; no release GO yet.
+deviations: none; no UI/engine/database, main merge, production deployment or token retirement.

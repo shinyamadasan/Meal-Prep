@@ -11513,14 +11513,7 @@ function getPrepSessionEntries() {
 // A stated number of minutes, or null. Deliberately NOT recipePrepMinutes(): that
 // returns 0 for a missing time, and "0 min" in a brief would be an invented fact.
 function statedMinutes(primary, legacy) {
-  var vals = [primary, legacy];
-  for (var i = 0; i < vals.length; i++) {
-    var v = vals[i];
-    if (v == null || String(v).trim() === '') continue;
-    var n = Number(v);
-    if (Number.isFinite(n) && n >= 0) return n;
-  }
-  return null;
+  return MealPrepShoppingRead.statedMinutes(primary, legacy);
 }
 
 function statedPositive(v) {

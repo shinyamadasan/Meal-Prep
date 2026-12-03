@@ -19,6 +19,17 @@ the saved list with shared pure presentation/availability rules; it never genera
 replenishes staples or saves data. Pagination bounds returned content, not embedded Firestore
 field reads. Private cookbook content belongs only in the canonical private store, never here.
 
+Recipe `activeTime` is the declared value, with `prepMinutes`, `cookMinutes` and `totalMinutes`
+null when the corresponding recorded information is missing. `appActiveMinutesEstimate` is a
+separate fallback, never substituted for declared hands-on time. Detail retains full saved
+instructions and storage/adaptation notes. Pages return a fitting whole-record prefix and a
+snapshot-bound cursor; an individually oversized record refuses explicitly without being skipped.
+
+Shopping `amount` and `plannedNeed` contain only quantity/unit. Derived pantry-evidence arrays
+contain at most five examples, with exact count and completeness fields and a restock summary;
+they are not the complete pantry when completeness is false. Use existing `get_inventory` for
+full lot records. Stored grocery rows are not silently dropped or clipped to bound this enrichment.
+
 ## V2 development checkpoint (TASK-117, 2026-12-03)
 
 Production deployment is held. Current source includes the completed Phase1/2 implementation

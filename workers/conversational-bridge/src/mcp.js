@@ -523,7 +523,7 @@ const TOOL_DEFINITIONS = Object.freeze({
   },
   get_shopping_list: {
     title: 'Get shopping list',
-    description: 'Read stored shopping rows with existing presentation flags and coherent pantry evidence. Availability, selection, purchased, suggestions and restock facts overlap; coverage is presence, not quantity sufficiency. Roles can be uncertain. No list generation. Equipment/effort/stockOnly filters are unsupported. Default10/max20 whole rows, stable-ID pages; id detail excludes search/filters/cursor. Oversized results refuse explicitly. Returns saved facts only; ChatGPT reasons. ',
+    description: 'Read stored shopping rows with existing presentation flags and coherent pantry evidence. Stock evidence arrays contain at most5examples with exact counts and explicit completeness flags; get_inventory supplies full pantry records. Availability, selection, purchased, suggestions and restock facts overlap; coverage is presence, not quantity sufficiency. Roles can be uncertain. No list generation. Equipment/effort/stockOnly filters are unsupported. Default10/max20 whole rows, stable-ID pages; id detail excludes search/filters/cursor. Oversized individual records refuse explicitly. Returns saved facts only; ChatGPT reasons. ',
     inputSchema: knowledgeInput,
     outputSchema: z.object({ ok: z.boolean(), revision: z.number(), items: z.array(z.unknown()), complete: z.boolean(), nextCursor: z.string().nullable(), updateTime: z.string().nullable() }),
     annotations: READ_ANNOTATIONS,

@@ -5078,3 +5078,22 @@ Worker graph unchanged after consent-only delta. Sealed backup checksum/25fields
 TechnicalcandidateGO; productionheld for externalRESTcaller confirmation, writerpause/freshbackup,
 explicit release approval and corrected ownerOAuthconsent afterdeployment. No oldv7client or
 preDO/oldtwotoolbridge rollback is promised. No production write smoke authorized or performed.
+
+## TASK120 initial independent reviews — REWORK (cce4efa)
+
+Fresh Codex Spec and Standards sessions independently compared the integrated source with
+7d8b11a and the frozen seventeen-tool SDK metadata. Both confirm exact original contracts,
+fixed capability masks, OAuth boundaries and retained V2 write/safety behavior. Focused suites
+pass, but passing tests did not establish completeness of the new read projections.
+
+Must-fixes: unknown/null cooking times become zero; recorded storage guidance and shopping
+reason omitted; oversized pages refuse despite a fitting whole-record prefix; shared amount
+calculation can expose raw grocery/plannedNeed fields; unbounded derived pantry evidence makes
+a small shopping row unreadable at the supported1000-lot maximum. Add cross-tool evidence for
+all six owner questions rather than describing six unrelated examples as complete acceptance.
+
+Root regressions reproduce all five failures before repair (5failed/0passed). Repairs preserve
+the existing app calculation and statedMinutes semantics through the shared pure seam, whitelist
+amount fields, return exact pantry counts with at most5explicit examples/completeness flags,
+retain recorded guidance and build fitting whole-record pages without skips. Focused18PASS;
+full integrated gates and a new fresh independent review remain pending. No review GO yet.

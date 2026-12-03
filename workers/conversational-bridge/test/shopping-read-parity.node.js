@@ -12,7 +12,7 @@ function extract(name) {
  while(depth) { if(original[end]==='{')depth++; if(original[end]==='}')depth--; end++; }
  return original.slice(start,end);
 }
-const names=['normalizeIngredientName','ingredientNameSegments','hasIngredientIdentityModifier','ingredientMatchWords','ingredientNamesMatch','ingredientLineRole','normalizeUnit','stockUnitKey','groceryUnitsCompatible','groceryRowAmount','shouldRestockStaple','pantryMatchesForShop','isInPantry','groceryItemInPantry','groceryItemChecked'];
+const names=['statedMinutes','normalizeIngredientName','ingredientNameSegments','hasIngredientIdentityModifier','ingredientMatchWords','ingredientNamesMatch','ingredientLineRole','normalizeUnit','stockUnitKey','groceryUnitsCompatible','groceryRowAmount','shouldRestockStaple','pantryMatchesForShop','isInPantry','groceryItemInPantry','groceryItemChecked'];
 const constants=original.slice(original.indexOf('const SERVING_INGREDIENT_NOTE'),original.indexOf('function ingredientLineRole'))+original.slice(original.indexOf('const INGREDIENT_IDENTITY_MODIFIERS'),original.indexOf('function hasIngredientIdentityModifier'));
 const aliases=original.slice(original.indexOf('const INGREDIENT_AVAILABILITY_ALIASES'),original.indexOf('function filterIngredients'));
 const baseline=vm.createContext({ MealPrepFoodSafety:globalThis.MealPrepFoodSafety,
@@ -21,6 +21,11 @@ const baseline=vm.createContext({ MealPrepFoodSafety:globalThis.MealPrepFoodSafe
 vm.runInContext(constants+names.map(extract).join('\n')+aliases,baseline);
 const shared=globalThis.MealPrepShoppingRead;
 const clone=x=>JSON.parse(JSON.stringify(x));
+
+test('frozen stated-minutes parity preserves unknown, fallback and zero',()=>{
+ for(const primary of [undefined,null,'',0,'0',5,'5',-1,'bad']) for(const legacy of [undefined,null,'',0,'0',12,'12',-1,'bad'])
+  assert.equal(shared.statedMinutes(primary,legacy),baseline.statedMinutes(primary,legacy));
+});
 test('frozen pre-extraction matcher/role parity covers complete DB names and aliases',()=>{
  const db=globalThis.MealPrepFoodSafety.INGREDIENT_DB;
  const names=db.flatMap(row=>[row.name,...row.aliases||[]]).concat(['coconut milk','milk','Rice, for serving','Water','Salt (optional)','Boneless, skinless chicken thighs']);

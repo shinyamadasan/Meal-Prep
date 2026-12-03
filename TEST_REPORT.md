@@ -2671,3 +2671,20 @@ untested: V2.1 final integrated gates, adaptive-page/unknown-time/privacy review
 actual cloud capacity pending. Fresh independent reviews are in progress; no candidate GO claimed.
 Dependency audit: unchanged pinned SDK has2high advisories. Upstream documented existing
 fresh-server factory and8192B body workaround qualifications are recorded in the release checklist.
+
+## TASK-120 independent-review repairs · 2026-12-03
+
+suite: node --test --test-name-pattern='review:' knowledge.node.js, then knowledge plus frozen parity
+result: five new regressions fail before repair (0passed/5failed); after repair focused18/18PASS.
+Coverage: unknown/legacy/zero times; saved guidance/reason; adaptive Unicode whole-record traversal
+and oversized next-row refusal; four raw-amount/privacy shapes;1000matchinglots with bounded
+examples/exact counts; frozen original statedMinutes parity; all six owner cross-tool transcripts.
+No safety rule, existing V2 oracle or supported lot limit changed. Each read retains zero commits
+and request records. Full integrated gates/cloud proof/re-review are pending.
+
+Root integrated gates after these repairs: npm test1013/1013PASS (2.3m), test:bridge793/793PASS,
+sequential test:ledger-contract13/13PASS, test:worker9/9PASS. Syntax, git diff --check and all131
+decision pointersPASS. Test-generated tracked screenshots restored; no unrelated artifacts staged.
+SELF_REVIEW/AI QA: code-health and unchanged persistence/safety/schema/loader contracts pass;
+would ship these repaired code paths subject to fresh independent re-review and actual cloud
+capacity. Real-device feel and owner ChatGPT production acceptance are not claimed.

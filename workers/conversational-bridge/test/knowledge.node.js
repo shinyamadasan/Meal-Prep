@@ -149,3 +149,87 @@ test('invalid capability filters and exclusive detail reject before token or dat
  for(const [tool,args] of [['get_recipes',{stockOnly:true}],['get_shopping_list',{equipment:'oven'}],['get_recipes',{id:'a',query:'b'}],['get_flavors',{limit:0}],['get_shopping_list',{unexpected:true}]])
   assert.equal((await run(fixture(),[call(1,tool,args)])).urls.length,0);
 });
+
+test('review: unknown and legacy times preserve recorded facts, including genuine zero',async()=>{
+ for(const [fields,prep,cook,total] of [[{},null,null,null],[{basePrepTime:null,prepTime:5,baseCookTime:'',cookTime:12},5,12,17],[{basePrepTime:0,baseCookTime:0},0,0,0],[{basePrepTime:-1,baseCookTime:4},null,4,null]]) {
+  const fake=fixture();Object.assign(fake.store.fields.recipes[0],fields);
+  const saved=data((await run(fake,[call(1,'get_recipes',{id:'recipe-00'})])).messages[0]).items[0];
+  assert.equal(saved.prepMinutes,prep);assert.equal(saved.cookMinutes,cook);assert.equal(saved.totalMinutes,total);
+  assert.equal(saved.activeTime,5);assert.equal(saved.appActiveMinutesEstimate,5);
+ }
+ const fake=fixture();fake.store.fields.recipes[1].activeTime=null;
+ const missing=data((await run(fake,[call(1,'get_recipes',{id:'recipe-01'})])).messages[0]).items[0];
+ assert.equal(missing.appActiveMinutesEstimate,null);
+});
+
+test('review: saved storage guidance, adaptation notes and shopping reasons survive detail',async()=>{
+ const fake=fixture();fake.store.fields.recipes[0].storageNotes='Recorded refrigerator guidance.';
+ Object.assign(fake.store.fields.flavors[0],{storageNotes:'Recorded freezer guidance.',adaptationNotes:'Saved adaptation label.'});
+ fake.store.fields.groceryList[0].suggestedReason='Low stock';
+ for(const [tool,id,key,value] of [['get_recipes','recipe-00','storageNotes','Recorded refrigerator guidance.'],['get_flavors','flavor-0','storageNotes','Recorded freezer guidance.'],['get_flavors','flavor-0','adaptationNotes','Saved adaptation label.'],['get_shopping_list','grocery','suggestedReason','Low stock']])
+  assert.equal(data((await run(fake,[call(1,tool,{id})])).messages[0]).items[0][key],value);
+});
+
+test('review: adaptive pages retain whole records, traverse once and never skip an oversized next record',async()=>{
+ const fake=fixture();fake.store.fields.recipes=Array.from({length:4},(_,i)=>({id:'r'+i,name:'Recipe '+i,sourceSite:'米"'.repeat(1400),ingredients:[]}));
+ const seen=[];let cursor;
+ do {
+  const reply=(await run(fake,[call(1,'get_recipes',cursor?{cursor}:{})])).messages[0];const page=data(reply);
+  assert.ok(page.items.length>0 && page.items.length<4);assert.ok(Buffer.byteLength(JSON.stringify(reply))<=32768);
+  seen.push(...page.items.map(r=>r.id));cursor=page.nextCursor;assert.ok(seen.length<=4);
+ }while(cursor);
+ assert.deepEqual(seen,['r0','r1','r2','r3']);
+ fake.store.fields.recipes=[{id:'a',name:'Small',ingredients:[]},{id:'b',name:'Large',sourceSite:'x'.repeat(40000),ingredients:[]}];
+ const first=data((await run(fake,[call(1,'get_recipes')])).messages[0]);assert.deepEqual(first.items.map(r=>r.id),['a']);assert.ok(first.nextCursor);
+ assert.equal((await run(fake,[call(1,'get_recipes',{cursor:first.nextCursor})])).messages[0].result.content[0].text,'record_too_large');
+ assert.equal(fake.counters.commits,0);assert.equal(fake.requests.size,0);
+});
+
+test('review: shopping amount and planned need never expose raw source objects',async()=>{
+ const sentinel='SYNTHETIC_PRIVATE_SENTINEL';
+ for(const fields of [{quantity:1,unit:'kg'},{plannedNeed:{quantity:2,unit:'g',privateAccount:sentinel}},{quantity:1,unit:'kg',plannedNeed:{quantity:2,unit:'g',privateAccount:sentinel}},{quantity:1,unit:'kg',plannedNeed:{quantity:2,unit:'kg',privateAccount:sentinel}}]) {
+  const fake=fixture();fake.store.fields.groceryList=[{id:'row',name:'Rice',privateAccount:sentinel,...fields}];
+  const reply=(await run(fake,[call(1,'get_shopping_list')])).messages[0];const row=data(reply).items[0];
+  assert.deepEqual(Object.keys(row.amount).sort(),['quantity','unit']);assert.ok(!JSON.stringify(reply).includes(sentinel));
+  assert.equal(fake.counters.commits,0);assert.equal(fake.requests.size,0);
+ }
+});
+
+test('review: derived evidence is bounded and explicitly complete while all1000matchinglots remain counted',async()=>{
+ const fake=fixture();fake.store.fields.pantry=Array.from({length:1000},(_,i)=>({id:'lot-'+i,name:'Rice',quantity:100,unit:'g',storage:'counter',staple:true,stockLevel:'low',inStock:true}));
+ for(const args of [{},{limit:1},{id:'grocery'}]) {
+  const reply=(await run(fake,[call(1,'get_shopping_list',args)])).messages[0];const row=data(reply).items[0];
+  assert.equal(row.availableMatchCount,1000);assert.equal(row.restockEvidenceCount,1000);assert.equal(row.restockCount,1000);
+  assert.equal(row.availableMatchesComplete,false);assert.equal(row.restockEvidenceComplete,false);assert.equal(row.restockComplete,false);
+  assert.equal(row.restockSummary.low,1000);assert.equal(row.restockSummary.staples,1000);
+  assert.ok(row.availableMatches.length<=5 && row.restockEvidence.length<=5 && row.restock.length<=5);
+  assert.ok(Buffer.byteLength(JSON.stringify(reply))<=32768);assert.equal(fake.counters.commits,0);assert.equal(fake.requests.size,0);
+ }
+});
+
+test('all six owner questions have cross-tool authoritative data transcripts, with reasoning left to ChatGPT',async()=>{
+ const fake=fixture();fake.store.fields.recipes=[
+  {id:'air',name:'Synthetic chicken',baseIngredients:[{name:'Chicken Breast',baseQuantity:200,unit:'g'}],baseServings:2,activeTime:4,basePrepTime:4,baseCookTime:20,equipment:['air-fryer'],instructions:'Synthetic recorded air-fryer method.'},
+  {id:'rice',name:'Synthetic rice',baseIngredients:[{name:'Rice',baseQuantity:1,unit:'cup'}],baseServings:2,activeTime:2,basePrepTime:2,baseCookTime:30,equipment:['rice-cooker'],instructions:'Synthetic recorded rice-cooker method.'}
+ ];
+ fake.store.fields.pantry.push({id:'chicken',name:'Chicken Breast',foodType:'raw-poultry',storage:'fridge',purchaseDate:'2027-01-14',quantity:500,unit:'g'});
+ Object.assign(fake.store.fields.flavors[0],{worksWith:['chicken','tofu'],storageNotes:'Synthetic recorded guidance.'});
+ Object.assign(fake.store.fields.groceryList[0],{fromStaple:true,suggested:true,suggestedReason:'low_stock'});
+ fake.store.fields.pantry[0].stockLevel='low';
+ const calls=[call(1,'get_inventory'),call(2,'get_recipes'),call(3,'get_flavors',{id:'flavor-0'}),call(4,'get_shopping_list'),call(5,'get_recipes',{id:'air'})];
+ const replies=(await run(fake,calls)).messages;const byId=new Map(replies.map(r=>[r.id,data(r)]));
+ const inventory=byId.get(1),recipes=byId.get(2),flavor=byId.get(3).items[0],shop=byId.get(4).items[0],detail=byId.get(5).items[0];
+ const chicken=inventory.items.find(p=>p.ingredientId==='chicken');assert.equal(chicken.safety.usable,true);assert.equal(chicken.safety.status,'use-soon');
+ assert.deepEqual(recipes.items.map(r=>r.activeTime),[4,2]);assert.deepEqual(recipes.items.flatMap(r=>r.equipment),['air-fryer','rice-cooker']);
+ assert.equal(detail.instructions,'Synthetic recorded air-fryer method.');assert.deepEqual(flavor.worksWith,['chicken','tofu']);assert.equal(shop.restockSummary.low,1);
+ const transcripts=[
+  {question:'What can I cook with my available ingredients?',tools:[calls[0],calls[1]],facts:{inventory:inventory.items.map(p=>({id:p.ingredientId,name:p.name,safety:p.safety})),recipes:recipes.items.map(r=>({id:r.id,ingredients:r.ingredients}))}},
+  {question:'Which existing recipes require the least hands-on effort?',tools:[calls[1]],facts:recipes.items.map(r=>({id:r.id,activeTime:r.activeTime,totalMinutes:r.totalMinutes}))},
+  {question:'What should I cook before ingredients expire?',tools:[calls[0],calls[1]],facts:{inventory:chicken,recipeIngredients:recipes.items.map(r=>({id:r.id,ingredients:r.ingredients}))}},
+  {question:'Which sauces can I use across multiple meals?',tools:[calls[2]],facts:{id:flavor.id,worksWith:flavor.worksWith,storageNotes:flavor.storageNotes,preparedStock:flavor.preparedStock}},
+  {question:'What should I buy without committing to a weekly meal plan?',tools:[calls[0],calls[3]],facts:{row:shop,coverage:shop.coverage}},
+  {question:'How can I prepare several meals efficiently using different appliances?',tools:[calls[1],calls[4]],facts:{recipes:recipes.items.map(r=>({id:r.id,equipment:r.equipment,activeTime:r.activeTime,totalMinutes:r.totalMinutes})),detail:{id:detail.id,instructions:detail.instructions}}}
+ ];
+ for(const transcript of transcripts) console.log('OWNER DATA TRANSCRIPT',JSON.stringify(transcript));
+ assert.equal(fake.counters.commits,0);assert.equal(fake.requests.size,0);assert.ok([...byId.values()].every(r=>r.revision===7));
+});

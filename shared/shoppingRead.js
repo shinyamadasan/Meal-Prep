@@ -139,7 +139,17 @@ function stockUnitKey(value) {
 function groceryUnitsCompatible(a, b) {
   return a.quantity == null || b.quantity == null || stockUnitKey(a.unit) === stockUnitKey(b.unit);
 }
-globalThis.MealPrepShoppingRead = Object.freeze({ normalizeIngredientName, ingredientNameSegments, ingredientMatchWords, hasIngredientIdentityModifier, normalizeUnit, stockUnitKey, INGREDIENT_AVAILABILITY_ALIASES, ingredientNamesMatch, ingredientLineRole, groceryUnitsCompatible,
+function statedMinutes(primary, legacy) {
+  var vals = [primary, legacy];
+  for (var i = 0; i < vals.length; i++) {
+    var v = vals[i];
+    if (v == null || String(v).trim() === '') continue;
+    var n = Number(v);
+    if (Number.isFinite(n) && n >= 0) return n;
+  }
+  return null;
+}
+globalThis.MealPrepShoppingRead = Object.freeze({ statedMinutes, normalizeIngredientName, ingredientNameSegments, ingredientMatchWords, hasIngredientIdentityModifier, normalizeUnit, stockUnitKey, INGREDIENT_AVAILABILITY_ALIASES, ingredientNamesMatch, ingredientLineRole, groceryUnitsCompatible,
  groceryItemInPantry, groceryItemChecked, groceryRowAmount, shouldRestockStaple });
 
 })();
