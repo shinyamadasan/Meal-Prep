@@ -1,3 +1,5 @@
+import { knowledgeInput, projectKnowledge, validateKnowledgeArgs } from './knowledge.js';
+import { getKnowledgeDocument } from './firestore.js';
 import {
   McpServer,
   createMcpHandler,
@@ -503,6 +505,30 @@ const REQUEST_ID_TEXT = ' requestId is required: generate a new unique id (8-128
 // Tool schemas and descriptive metadata are static. Construct them once at isolate startup;
 // each request still creates its own server, callbacks and authorization context.
 const TOOL_DEFINITIONS = Object.freeze({
+  get_recipes: {
+    title: 'Get recipes',
+    description: 'Search recipe names, ingredients and tags; filter exact equipment, effort or tag. Detail preserves saved culinary instructions, servings, source and adaptations. activeTime is declared, appActiveMinutesEstimate is a separate fallback. Default10/max20 whole rows, stable-ID pages; id detail excludes search/filters/cursor. Oversized results refuse explicitly. Returns saved facts only; ChatGPT reasons. ',
+    inputSchema: knowledgeInput,
+    outputSchema: z.object({ ok: z.boolean(), revision: z.number(), items: z.array(z.unknown()), complete: z.boolean(), nextCursor: z.string().nullable(), updateTime: z.string().nullable() }),
+    annotations: READ_ANNOTATIONS,
+    _meta: { securitySchemes: READ_SECURITY_SCHEMES }
+  },
+  get_flavors: {
+    title: 'Get flavors',
+    description: 'Search flavor knowledge or fetch id detail. stockOnly reads prepared batches by their own ids, including orphan batches. Library preparationStyle is not actual stock; missing expiry makes no safety claim. Equipment/effort filters are unsupported. Default10/max20 whole rows, stable-ID pages; id detail excludes search/filters/cursor. Oversized results refuse explicitly. Returns saved facts only; ChatGPT reasons. ',
+    inputSchema: knowledgeInput,
+    outputSchema: z.object({ ok: z.boolean(), revision: z.number(), items: z.array(z.unknown()), complete: z.boolean(), nextCursor: z.string().nullable(), updateTime: z.string().nullable() }),
+    annotations: READ_ANNOTATIONS,
+    _meta: { securitySchemes: READ_SECURITY_SCHEMES }
+  },
+  get_shopping_list: {
+    title: 'Get shopping list',
+    description: 'Read stored shopping rows with existing presentation flags and coherent pantry evidence. Availability, selection, purchased, suggestions and restock facts overlap; coverage is presence, not quantity sufficiency. Roles can be uncertain. No list generation. Equipment/effort/stockOnly filters are unsupported. Default10/max20 whole rows, stable-ID pages; id detail excludes search/filters/cursor. Oversized results refuse explicitly. Returns saved facts only; ChatGPT reasons. ',
+    inputSchema: knowledgeInput,
+    outputSchema: z.object({ ok: z.boolean(), revision: z.number(), items: z.array(z.unknown()), complete: z.boolean(), nextCursor: z.string().nullable(), updateTime: z.string().nullable() }),
+    annotations: READ_ANNOTATIONS,
+    _meta: { securitySchemes: READ_SECURITY_SCHEMES }
+  },
   get_inventory: {
     title: 'Get inventory',
     description: 'Read the owner\'s current canonical pantry inventory. ' + TRACKING_TEXT + ' ' + SAFETY_RULES_TEXT,
@@ -1108,6 +1134,27 @@ export function createReadServer(env = {}, deps = {}, ctx = {}, onDispatch) {
       TOOL_DEFINITIONS.undo_request,
       async (args) => undoRequestTool(env, deps.toolScope ? deps.toolScope() : deps, ctx, args)
     );
+
+    for (const name of ['get_recipes', 'get_flavors', 'get_shopping_list']) {
+      server.registerTool(name, TOOL_DEFINITIONS[name], async args => {
+        const scope = deps.toolScope ? deps.toolScope() : deps;
+        try {
+          requireMcpReadContext(env, ctx, scope.nowSeconds);
+          args = validateKnowledgeArgs(name,args);
+          const today = householdDayFromEnv(env, scope.now);
+          if (scope.enroll) await scope.enroll([]);
+          const token = await (scope.getFirestoreAccessToken || getFirestoreAccessToken)(env, { fetchImpl:scope.fetchImpl || fetch, cryptoImpl:scope.cryptoImpl || globalThis.crypto });
+          const doc = await (scope.getKnowledgeDocument || getKnowledgeDocument)(env, token, name, scope.fetchImpl || fetch);
+          const key = name + ':' + JSON.stringify(args);
+          const select = () => projectKnowledge(name,doc,today,args);
+          return await (scope.projectRead ? scope.projectRead(key,doc,today,select) : select());
+        } catch (error) {
+          if (error instanceof McpAuthError) return mcpAuthChallenge(error);
+          const code = ['record_too_large','invalid_record','duplicate_id','invalid_cursor','stale_cursor','not_found','invalid_arguments'].includes(error.message) ? error.message : 'read_failed';
+          return { isError:true, content:[{type:'text',text:code}] };
+        } finally { scope.toolDone?.(); }
+      });
+    }
 
   } finally {
     if (onDispatch) server.server.setRequestHandler = setRequestHandler;
@@ -1758,6 +1805,7 @@ export async function handleMcpRequest(request, env = {}, deps = {}, ctx = {}) {
 }
 
 const TOOL_SECURITY_SCHEMES = {
+  get_recipes: READ_SECURITY_SCHEMES, get_flavors: READ_SECURITY_SCHEMES, get_shopping_list: READ_SECURITY_SCHEMES,
   get_inventory: READ_SECURITY_SCHEMES,
   get_ready_food: READ_SECURITY_SCHEMES,
   record_ready_food: WRITE_SECURITY_SCHEMES,

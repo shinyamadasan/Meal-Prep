@@ -68,13 +68,13 @@ function countingDeps(doc) {
   };
 }
 
-test('tools/list exposes exactly seventeen tools and add_stock strict schema, scope, and delta annotations', async () => {
+test('tools/list exposes exactly twenty tools and add_stock strict schema, scope, and delta annotations', async () => {
   const b = bridge();
   const message = await responseMessage(await routeRequest(request(rpc(1, 'tools/list')), b.env, b.deps, AUTH_CONTEXT()));
   const tools = message.result.tools;
   assert.deepEqual(tools.map((tool) => tool.name), [
     'get_inventory', 'get_ready_food', 'record_ready_food', 'consume_ready_food',
-    'mark_out_of_stock', 'mark_in_stock', 'set_stock_level', 'set_inventory_quantity', 'consume_stock', 'add_stock', 'add_pantry_item', 'update_pantry_item', 'split_stock', 'set_ready_food_storage', 'convert_stock', 'apply_changes', 'undo_request'
+    'mark_out_of_stock', 'mark_in_stock', 'set_stock_level', 'set_inventory_quantity', 'consume_stock', 'add_stock', 'add_pantry_item', 'update_pantry_item', 'split_stock', 'set_ready_food_storage', 'convert_stock', 'apply_changes', 'undo_request', 'get_recipes', 'get_flavors', 'get_shopping_list'
   ]);
   const tool = tools.find((entry) => entry.name === 'add_stock');
   assert.equal(tool.inputSchema.additionalProperties, false);

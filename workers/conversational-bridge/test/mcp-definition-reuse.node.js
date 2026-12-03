@@ -55,7 +55,7 @@ test('fresh servers reuse all static definitions, schemas and JSON conversions, 
   const first = captureDefinitions(() => createReadServer(testEnv(), {}, context()));
   const second = captureDefinitions(() => createReadServer(testEnv(), {}, context([MCP_WRITE_SCOPE])));
   assert.notEqual(first.server, second.server);
-  assert.equal(first.definitions.size, 17);
+  assert.equal(first.definitions.size, 20);
   for (const [name, current] of first.definitions) {
     const next = second.definitions.get(name);
     assert.equal(current.definition, next.definition, name + ' definition must not be rebuilt per request');
@@ -73,9 +73,9 @@ test('fresh servers reuse all static definitions, schemas and JSON conversions, 
 test('existing-tool discovery retains accepted baseline except the corrected add_stock guidance', async () => {
   const current = await message(await handleMcpRequest(request('tools/list'), testEnv(), { nowSeconds: NOW }, context()));
   const prior = oracle.tools;
-  assert.equal(current.result.tools.length, 17);
+  assert.equal(current.result.tools.length, 20);
   const existing = structuredClone(current);
-  existing.result.tools = existing.result.tools.filter(t => !['split_stock', 'set_ready_food_storage'].includes(t.name));
+  existing.result.tools = existing.result.tools.filter(t => !['split_stock', 'set_ready_food_storage', 'get_recipes', 'get_flavors', 'get_shopping_list'].includes(t.name));
   const addStock = existing.result.tools.find(t => t.name === 'add_stock');
   assert.match(addStock.description, /new purchase with add_pantry_item/);
   addStock.description = addStock.description.replace('new purchase with add_pantry_item.', 'new purchase separately in the app.').replace('with add_pantry_item. On needs_bought_date', 'separately in the app. On needs_bought_date');

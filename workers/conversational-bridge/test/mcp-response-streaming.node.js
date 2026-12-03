@@ -66,7 +66,7 @@ test('legacy mixed discovery/tool batches keep all discovery security schemes', 
     const result = await messages(measured.value);
     const listed = result.find(message => message.result?.tools);
     assert.ok(listed, 'supported legacy batch must retain discovery');
-    assert.equal(listed.result.tools.length, 17);
+    assert.equal(listed.result.tools.length, 20);
     for (const tool of listed.result.tools) assert.deepEqual(tool.securitySchemes, tool._meta.securitySchemes);
     assert.equal(result.find(message => message.result?.structuredContent)?.result.structuredContent.revision, 7);
     assert.equal(measured.copies.length, 1, 'mixed discovery must retain its decorator');
@@ -81,7 +81,7 @@ test('discovery keeps security schemes for supported JSON and SSE response modes
     assert.equal(measured.value.status, 200);
     contentTypes.add(measured.value.headers.get('Content-Type').split(';')[0]);
     const [listed] = await messages(measured.value);
-    assert.equal(listed.result.tools.length, 17);
+    assert.equal(listed.result.tools.length, 20);
     for (const tool of listed.result.tools) assert.deepEqual(tool.securitySchemes, tool._meta.securitySchemes);
     assert.equal(measured.copies.length, 1);
   }
@@ -127,7 +127,7 @@ test('interleaved requests keep independent markers and await tool completion wi
       assert.equal(returned, false, 'tool completion remains part of the existing await contract');
       const listed = await handleMcpRequest(request(rpc(2, 'tools/list')), env, dependencies(), ctx);
       const [discovery] = await messages(listed);
-      assert.equal(discovery.result.tools.length, 17);
+      assert.equal(discovery.result.tools.length, 20);
       for (const item of discovery.result.tools) assert.deepEqual(item.securitySchemes, item._meta.securitySchemes);
       assert.equal(returned, false);
       finishRead({ revision: 9, pantry: [], cookedMeals: [] });
