@@ -5057,3 +5057,24 @@ events and conflicting final-event identity. The correction validates totals/con
 missing-row branch, refuses unknown competing fact sets before writes, and scopes fact-evidence
 checks to the relevant batch. All20focused regressions now pass; full gates and fresh independent
 re-review remain required. No production change or immutable-fact rewriting.
+
+## TASK-118 final rework acceptance and V2 artifacts · 2026-12-03
+
+Fresh Spec v2_sync_rework_spec PASS61/61 independent actual-app cases:20sync,40unchangedrecovery,
+one same-version cross-tab pantry-cache probe. Unknown conflicting counters and final-serving
+overdraw refuse before writes; accepted historical facts retain exact quarantine; explicit restore
+still works. Fresh Standards found no runtime/doc hard violations and only a nondeterministic
+duplicate fixture timestamp. Exact fact cloning fixes that; fresh fixture recheck PASS with
+collision distinctness and zero-write assertions retained. Full rootapp1013/bridge775/ledger13PASS.
+
+Fresh artifact/release audit v2_final_artifact_release_audit: technicalGO at d5ccca0. All9assets
+and27Worker/shared inputs match canonical Git bytes/blob IDs and separate worktree hashes.
+Corrected release hashes use GitLF for Pages; physical WindowsCRLF is separate evidence.
+Canonical private compatible floor actualSW/cache-hash/offline proof preserves6initial/4freezer
+andimmutable2consumed. Dry-run bundle139differences are only138comments+1modulepathlabel;
+Worker graph unchanged after consent-only delta. Sealed backup checksum/25fields/77recipes/
+12flavors and0leafchanges/0writes verified. Main-history merge changes no runtime/test/config.
+
+TechnicalcandidateGO; productionheld for externalRESTcaller confirmation, writerpause/freshbackup,
+explicit release approval and corrected ownerOAuthconsent afterdeployment. No oldv7client or
+preDO/oldtwotoolbridge rollback is promised. No production write smoke authorized or performed.

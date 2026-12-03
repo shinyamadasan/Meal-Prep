@@ -10,21 +10,21 @@ objective: Fix the shared ready-food synchronization cause across transactions, 
   pending saves and device cache, reusing the confirmed-read approach rather than timestamps.
 files: app.js, sw.js (cache version only), relevant tests/; root owns documentation/journals.
 acceptance:
-  - [ ] Regression first: known baseline6fridge, remote4freezer+consumption2, unrelated stale
+  - [x] Regression first: known baseline6fridge, remote4freezer+consumption2, unrelated stale
         app save must retain4freezer and the fact. Existing released code reproduces6fridge.
-  - [ ] Preserve independent ready-food edits/consumptions with confirmed baselines, including
+  - [x] Preserve independent ready-food edits/consumptions with confirmed baselines, including
         same-version remote changes, transaction retries and actions while awaiting a commit.
-  - [ ] Use immutable consumption facts only when they establish exact independent decrements;
+  - [x] Use immutable consumption facts only when they establish exact independent decrements;
         preserve both legitimate eating events without phantom portions or duplicated facts.
         Ambiguous edits, inconsistent counters/facts, negative totals or unknown conflicting
         copies fail visibly, retaining local/cloud copies and unspent pending changes.
-  - [ ] Cloud load, realtime, offline/reconnect, restart and cross-tab cache cannot reintroduce
+  - [x] Cloud load, realtime, offline/reconnect, restart and cross-tab cache cannot reintroduce
         the loss; respect account changes and read-before-write/cloudReady guards.
-  - [ ] Preserve tombstones, removal/restore/undo, recipes77/flavors12 and all other household
+  - [x] Preserve tombstones, removal/restore/undo, recipes77/flavors12 and all other household
         data. Never erase/correct immutable consumption facts to make counters agree.
-  - [ ] Original R1 pantry and R2 shared-safety regressions remain unchanged and green;
+  - [x] Original R1 pantry and R2 shared-safety regressions remain unchanged and green;
         complete app/bridge/ledger gates and fresh independent review pass after integration.
-  - [ ] No UI redesign or persistent model change; bump service-worker cache for approved
+  - [x] No UI redesign or persistent model change; bump service-worker cache for approved
         future app update and verify compatibility/rollback. No production changes now.
 constraints: Necessary safety/data-integrity repair only, authorized by V2 goal. No main merge,
   deployment, production data writes, paid services, speculative feature work or V3 implementation.
@@ -34,7 +34,9 @@ verification: Root private probe-ready-food-sync.cjs reproduces actual saveToFir
   public synthetic regressions at actual app call sites, then full relevant suites/reviews.
 
 ### TASK-117 · Meal Prep V2 — conversational inventory and Free capacity
-status: codex
+status: approved
+release: Technical GO after independent source/capacity/artifact reviews; production held for
+  external REST dependency confirmation, writer pause, explicit release approval and owner consent.
 owner: Codex builder; fresh independent Codex reviewers
 source: Owner GOAL — Meal Prep V2: Effortless Conversational Inventory (2026-12-03)
 objective: Recover completed Phase1/2, eliminate redundant requests/processing, verify useful
@@ -43,16 +45,17 @@ baseline: origin/prop041-release-repairs 8b32fd89a518d1b45a3c9ad583923639098e1db
   released app runtime matches origin/main9921ff7; main has older MCP. Do not rebuild completed work.
 files: workers/conversational-bridge/src/, workers/conversational-bridge/test/,
   necessary synthetic diagnostics/configuration; TASKS.md, CHANGELOG.md, TEST_REPORT.md,
-  REVIEW.md, STATUS.md, planning/MEAL-PREP-V2-RELEASE.md; necessary architecture docs.
+  REVIEW.md, STATUS.md, planning/MEAL-PREP-V2-RELEASE.md, planning/MEAL-PREP-V2-MANIFEST.json,
+  planning/MEAL-PREP-V3-PLAN.md (plan only after readiness); necessary architecture docs.
 acceptance:
   - [x] Reconcile main, development and approvals; preserve TASK109/110 and DO integration.
-  - [ ] Prove simplest viable capacity repair early using supported100-call/read/write/mixed
+  - [x] Prove simplest viable capacity repair early using supported100-call/read/write/mixed
         batches,1000lots, concurrent changes, refusals/replays/undo/restarts; no weakened limits.
-  - [ ] Verify owner examples through actual MCP: purchases, out/low, mince/freeze, portions,
+  - [x] Verify owner examples through actual MCP: purchases, out/low, mince/freeze, portions,
         cook/eat/freeze, consume and quantity correction; safe classification/history/readback.
-  - [ ] Complete relevant bridge/app/ledger suites and dry run; fresh independent Codex review.
-  - [ ] Actual-entry isolated Free capacity proof passes and temporary resources cleaned up.
-  - [ ] Consolidate IAM/authentication, Spark/Free, backup/compatible rollback, REST retirement,
+  - [x] Complete relevant bridge/app/ledger suites and dry run; fresh independent Codex review.
+  - [x] Actual-entry isolated Free capacity proof passes and temporary resources cleaned up.
+  - [x] Consolidate IAM/authentication, Spark/Free, backup/compatible rollback, REST retirement,
         smoke and approval gates; only after V2 readiness draft smallest useful V3 plan.
 constraints: Explicit owner V2 assignment reopens MCP development only. No production inventory
   writes, main merge/deploy, paid services, public cookbook content or V3 implementation.
@@ -62,7 +65,7 @@ verification: Request/fetch counts, safety/concurrency, bounded actual-entry clo
   full relevant suites, dry run, independent review and realistic workflow evidence.
 
 ### TASK-113 · Final build day — MCP Durable Object integration
-status: review
+status: approved
 resolution: Historical external-request blocker closed under TASK117 source556c34b request-local
   I/O repair and fresh independent actual-Free evidence review. Completed100read batches use2/1
   externalfetches cold/warm, functional write/mixed batches at most4; front/DO controls enforce50.
@@ -78,7 +81,7 @@ acceptance:
         cached authorization, automatic retries of writes or alternate canonical storage.
   - [x] Existing safety, CAS, request ledger, duplicate protection, undo, scopes and ChronaSense
         compatibility preserved; regression and representative concurrent/restart tests pass.
-  - [ ] Fresh independent review, complete relevant suites, deployment dry-run and bounded
+  - [x] Fresh independent review, complete relevant suites, deployment dry-run and bounded
         synthetic Free capacity evidence pass; qualify telemetry gaps truthfully.
   - [x] Temporary resources removed, production unchanged; namespace-aware containment recorded.
 constraints: Spark/Free only; no production writes, main merge, production deploy or paid/new scope;

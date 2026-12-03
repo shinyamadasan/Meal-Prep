@@ -1,10 +1,10 @@
 # Meal Prep V2 — conversational inventory release record
 
-Status: development, no release approval requested. Production app continues independently.
-Release blocker TASK-118: actual stale app transaction reproduced ready-food4freezer becoming
-6fridge while retaining its consumption fact. This is a confirmed synchronization defect, not a
-capacity/test-only issue. V2 release is held for the necessary client repair and fresh review.
-Source556c34b's earlier green suites do not cover this newly exposed requirement.
+Status: independently verified technical GO; production held for owner confirmation/approval.
+Runtime source d5ccca042f059c2c270a486f20121cc0c57fd2c4 is pinned in MEAL-PREP-V2-MANIFEST.json.
+TASK118's confirmed stale-save defect and three independent review findings are repaired: full
+app1013/1013, bridge775/775, ledger13/13; fresh independent recheck61/61 and Standards/fixture
+recheck PASS. Earlier failing evidence remains preserved. Production app continues unchanged.
 Owner authority: GOAL — Meal Prep V2: Effortless Conversational Inventory, 2026-12-03.
 
 ## Recovered baseline
@@ -15,6 +15,9 @@ TASK109/110 safety/synchronization repairs, TASK111 optimization and TASK113 Dur
 integration. `origin/main` `9921ff792e5d89ed0abb29363621bad50483c9ee` has the released app but
 older MCP code. Its app runtime matches the integrated baseline; do not recover MCP from main.
 The five accepted navigation smoke corrections from `0580bbd` are retained separately.
+Published main9921ff7 was fetched and merged into V2 development only. Conflict resolution keeps
+all reviewed runtime/test/config bytes exactly identical to4da6838 and preserves production
+manifests/screenshots/history. TASK114/115 are completed publication, not new queued development.
 No unfinished historical alternative implementation or delayed reviewer report replaces this base.
 
 Fresh independent recovery audit confirmed these source relationships and existing workflow
@@ -63,30 +66,41 @@ capacity blocker; it does not claim sustained daily capacity, exact DOCPU/memory
 OAuthKV network quota (memory-backed in the fixture). No extra cloud test is required merely to
 repeat completed assertions; runtime changes must be assessed against these source pins.
 
-## Workflow evidence still required
+## Workflow evidence and limitations
 
-Use actual MCP tools against synthetic household state for all seven owner examples. Distinguish
+Actual MCP tools against synthetic household state cover all seven owner examples. Distinguish
 purchase delta from absolute correction and consumption. A low-stock statement must not invent
 a quantity. Verify safe original storage history, atomic writes, replay, refused writes leaving
 IDs unspent, legitimate concurrent app updates, undo and plain readback. Tool-level transcripts
-are not evidence of an actual ChatGPT model conversation; qualify what was tested.
+are not evidence of an actual ChatGPT model conversation. Source17-tool workflows and guarded
+MCP readback are verified; the owner's live ChatGPT client discovery/consent is a rollout step.
 
 ## Consolidated release gates
 
-- [ ] Complete relevant bridge/app/ledger suites and deployment dry run after TASK-118. Prior source556c34b:
-      independent775bridge,992app,13ledger; production-config dry run compiled without upload.
-- [ ] Fresh independent integrated review after TASK-118. Prior source review both axes passed. Earlier malformed-wire defects
-      fixed and independently rechecked. Final cloud/evidence review remains required.
+- [x] Complete relevant suites: app1013,bridge775,ledger13; no original R1/R2 guard weakened.
+      Worker/public-config dry-run1888.10KiB/gzip353.80; disabled-config1895.36KiB/gzip354.44,
+      no upload. The two bundles differ only in138source comments and1module-path label.
+- [x] Fresh independent integrated review after TASK118 rework: Spec61/61 and Standards PASS.
+      Initial three findings plus deterministic duplicate-fixture correction independently closed.
 - [x] Real-network representative Free capacity proof, qualified telemetry, cleanup independently verified.
-- [ ] Verify repaired app compatibility after TASK-118. Prior app/shared runtime byte-identical to main; ChronaSense ledger13pass and SDK
-      scenarios retain77recipe/12flavor sentinels plus unrelated household fields.
-- [ ] Existing Wrangler account/permissions reused; actual deployment IAM/bindings verified.
-- [ ] Firebase Spark and Cloudflare Free retained; no TTL or paid service enabled.
-- [ ] OAuth owner/client/scope/authentication requirements consolidated; secrets remain private.
-- [ ] Legacy REST dependencies checked before approved token retirement; no premature rotation.
-- [ ] Fresh private backup procedure and post-write-compatible rollback/containment verified.
-- [ ] Final production smoke checklist uses synthetic or explicitly approved data only.
-- [ ] Only after V2 is independently release-ready, smallest useful V3 plan prepared.
+- [x] Repaired-client sealed-backup compatibility:25rootfields,0existing leaves changed/removed,
+      zero writes; canonical library77recipes/12flavors. Actual stale-save probe4freezer+fact1PASS.
+      Real SW reinstallation/offline test preserves ready-food facts/counts and repaired code.
+- [x] Existing Wrangler account/permissions reused; active3-permission IAM role/direct binding
+      and live binding names verified. Sealed values stay sealed; authenticated rollout smoke
+      must confirm the live canonical target before household writes.
+- [x] Firebase Spark and Cloudflare Free retained; no TTL or paid service enabled.
+- [x] OAuth owner/client/scope requirements consolidated; existing secrets/KV preserved, expanded
+      write consent requires owner confirmation at rollout. No new Cloudflare token/role needed.
+- [x] Repository REST dependencies checked; no app/automation caller found. External-client absence
+      needs one owner confirmation before retirement; no token changed during preparation.
+- [x] Sealed private backup/checksum and full-field compatibility pass; refresh at writer pause.
+      Compatible repaired client floor and bridge containment preserve data/ledgers/namespace.
+- [x] Production smoke is signed-out or authenticated read-only. Production write/undo smoke
+      remains excluded unless separately explicitly authorized, even for no-op ledger writes.
+- [x] Independent final artifact audit GO: canonical Git hashes, compatible floor, dry-run bundles,
+      sealed-backup fields/counts and unchanged runtime/test/config across main-history merge.
+- [x] After V2 technical readiness, smallest useful V3 plan prepared in MEAL-PREP-V3-PLAN.md.
 - [ ] Owner explicitly approves production merge/deployment; no approval inferred from development.
 
 ## Current operational evidence and exact rollout hold
@@ -131,10 +145,18 @@ bindings, canonical backup, review, capacity and rollout evidence are the releva
 
 ## Data-safe containment and rollback
 
-The already published app keeps operating directly against Firebase. Its verified code-only
-rollback tag remains app-rollback-final-build-day; never restore a stale inventory snapshot to
-undo a release. Refresh a sealed canonical backup only at the approved rollout window and
+The already published app keeps operating directly against Firebase. Historical rollback tag
+app-rollback-final-build-day lacks TASK118 and is NOT a V2-compatible fallback. The private frozen
+compatible-floor-d5ccca0-git package retains the exact repaired client and changes only SW cache to
+meal-prep-v9-v2-floor; real update/cache-hash/offline preservation tests pass. It is a known repaired
+floor for reinstallation/forward repair, not a claim that an older unsafe reader becomes safe.
+Its nine hashes are pinned in MEAL-PREP-V2-MANIFEST.json. Never restore a stale inventory snapshot
+to undo a release. Refresh the sealed canonical backup only at the approved rollout window and
 retain checksums/field-complete compatibility evidence privately.
+
+Manifest release hashes use canonical Git blob bytes, matching Pages publication. Windows
+worktree CRLF hashes are recorded separately as tested-checkout evidence; do not compare those
+against served LF assets or silently normalize a failed production hash comparison.
 
 After V2 writes, the old two-tool production bridge and pre-workflow source are not approved
 post-write rollback targets: they do not include every new safe-undo guard. On a serious bridge
@@ -175,3 +197,15 @@ tokens and diagnostic secrets must remain outside this repository.
    production-write authority, otherwise retain the isolated synthetic workflow evidence.
 5. On mismatch stop bridge traffic, preserve all canonical data/ledgers and forward-repair from
    the pinned reviewed source. Keep the client safety/sync repair as the compatible rollback floor.
+
+## Remaining owner actions
+
+- Confirm no external client still needs the legacy REST connection before token retirement.
+- Close household app tabs/PWAs and explicitly approve the app/main publication plus the bounded
+  bridge rollout/outage. Approval must be current; old app-only approval does not authorize V2.
+- After deployment, reuse the existing owner sign-in to refresh ChatGPT discovery and confirm
+  expanded write consent. No new Cloudflare token or billing permission is required.
+
+The agent performs backup refresh, merge/publication, disabled-endpoint provisioning, inspected
+versioned token retirement, availability restoration and read-only smoke only after that approval.
+No authenticated production inventory mutation is part of this prepared smoke procedure.

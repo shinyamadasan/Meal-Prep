@@ -1,0 +1,309 @@
+{
+  "sourceRef": "d5ccca042f059c2c270a486f20121cc0c57fd2c4",
+  "productionMain": "9921ff792e5d89ed0abb29363621bad50483c9ee",
+  "appBase": "https://shinyamadasan.github.io/Meal-Prep/",
+  "serviceWorkerCache": "meal-prep-v8-v2",
+  "assets": {
+    "index.html": {
+      "bytes": 94672,
+      "sha256": "bffe35a022fe834a6cd4ea955ad72774979b92c5bd84a6e3d085050f2f58b12d",
+      "gitBlob": "7dc360220df135cd0c5235221897932390983768",
+      "worktreeBytes": 96234,
+      "worktreeSha256": "9be41d03429025b17a7de02f3f407339ed15935c1378e3b7d6d49c091ea74e88"
+    },
+    "app.js": {
+      "bytes": 819672,
+      "sha256": "af5f1f0345d918cb27950a56d7e31bf09f7aa2420a172e40051e87e6b3a03d17",
+      "gitBlob": "2bd1d9d7e156161e1cbcb571c3b40d270a469cdb",
+      "worktreeBytes": 837129,
+      "worktreeSha256": "708ed3ccbbc48d8fe9865622912594fb76181633dbb10e73e9f719cd4087b274"
+    },
+    "style.css": {
+      "bytes": 200329,
+      "sha256": "c86fe104614fef9fe656d586b2ff98d46864a2ca798922b5ef42a0cbd78c1479",
+      "gitBlob": "f37c5512634096f12c5a33c7f0f4f6cd5ea67405",
+      "worktreeBytes": 208274,
+      "worktreeSha256": "b0a75810cb6d15e5607bb8b4af1b02d19be1e88d541009477197eb43c6a0ade6"
+    },
+    "sw.js": {
+      "bytes": 2843,
+      "sha256": "725cfdd3d9a0d71bab5bad843be3a9a2ee5d63847666053bf44f41c3bbe575ae",
+      "gitBlob": "8107a80232342eca3cc5fce8310d172ce02a6ed2",
+      "worktreeBytes": 2924,
+      "worktreeSha256": "1312323a09685e36486bbef00d2b9d6d3be394051110e153a21c62e36eb1d22b"
+    },
+    "chart.min.js": {
+      "bytes": 205889,
+      "sha256": "9653a0813db743bbe78332a3896e28c7bc7546e4fff51e7e979e908d1f0471d1",
+      "gitBlob": "4c59ad2f9a978966de767e52406a8621e4bdb167",
+      "worktreeBytes": 205909,
+      "worktreeSha256": "be7cd403507dca063ba366bcf6dd84b5c24b4c88c0a089d6dc42c7fdb091229c"
+    },
+    "shared/readyFoodContract.js": {
+      "bytes": 266,
+      "sha256": "832706a6e70da71e43e137eb43ab0f93a307384abd5d620caed9a9c0a1461226",
+      "gitBlob": "99789df1067a24957c1d3a330f583e4659589b09",
+      "worktreeBytes": 274,
+      "worktreeSha256": "93e6cf08585d9cf23de9ac73d183bfc2c53c36b01556716033d3c754e6de88b2"
+    },
+    "shared/foodSafety.js": {
+      "bytes": 101614,
+      "sha256": "5710b55eeb434d93086a7048fc33e6d0e184976177c8cd93dce95b7ad51e51bc",
+      "gitBlob": "fdf1a48075232efbf06b412f9ab53bbfceb7d85b",
+      "worktreeBytes": 102701,
+      "worktreeSha256": "6550d80d71772217ee5c5a4d7d3e7cbeb07b6312b2d5ee521ba2f05c2b856017"
+    },
+    "icon.svg": {
+      "bytes": 419,
+      "sha256": "e4f62edd71b3db60ee0d4293ecb10256533191576c83648019b11cda924f56aa",
+      "gitBlob": "8be26aecbb424513f51c83b853c779c094348862",
+      "worktreeBytes": 424,
+      "worktreeSha256": "236c8481ee4bacbb0414617aee66831f0f91c966c59017f280d44fa5a8806195"
+    },
+    "manifest.json": {
+      "bytes": 473,
+      "sha256": "d863a5c268b4f1c7fd4bce9d885167fd75a6b316aec252b9f0ccdfbc6035e904",
+      "gitBlob": "952485d5c403c34a324829a7f963daef58b1dab0",
+      "worktreeBytes": 492,
+      "worktreeSha256": "57c30bb21e5c4f58b83e90556403b8784864b4e38598ac31e4dfd5e3f172dd32"
+    }
+  },
+  "workerAndSharedInputs": {
+    "package-lock.json": {
+      "bytes": 2259,
+      "sha256": "974e85ecbe5406d938e2692c02c9ea1e99187edeb0b4d345258526ff8121f357",
+      "gitBlob": "e63c51fa1411d8901d3991f9136ed86d2fe7fe88",
+      "worktreeBytes": 2338,
+      "worktreeSha256": "2ee622c2716658b1cc6a6ef41cd3ee0e36777b0134d8a31c674fe14ec52b3909"
+    },
+    "package.json": {
+      "bytes": 1282,
+      "sha256": "30e71c8196169b2278ccdd96afa96e8039cff0bd9700e4729f353302410674d1",
+      "gitBlob": "cd969452277fbe6c2309fab54f940c4c4a399227",
+      "worktreeBytes": 1315,
+      "worktreeSha256": "6fa4d73ea2163990e187a6ad992838b0c1de7ece0243375b9e0f7516db648f7e"
+    },
+    "shared/foodSafety.js": {
+      "bytes": 101614,
+      "sha256": "5710b55eeb434d93086a7048fc33e6d0e184976177c8cd93dce95b7ad51e51bc",
+      "gitBlob": "fdf1a48075232efbf06b412f9ab53bbfceb7d85b",
+      "worktreeBytes": 102701,
+      "worktreeSha256": "6550d80d71772217ee5c5a4d7d3e7cbeb07b6312b2d5ee521ba2f05c2b856017"
+    },
+    "shared/readyFoodContract.js": {
+      "bytes": 266,
+      "sha256": "832706a6e70da71e43e137eb43ab0f93a307384abd5d620caed9a9c0a1461226",
+      "gitBlob": "99789df1067a24957c1d3a330f583e4659589b09",
+      "worktreeBytes": 274,
+      "worktreeSha256": "93e6cf08585d9cf23de9ac73d183bfc2c53c36b01556716033d3c754e6de88b2"
+    },
+    "workers/conversational-bridge/package-lock.json": {
+      "bytes": 2329,
+      "sha256": "21efc8635f17483dc1ba57cc23e31d4fc38a128e5e44e35e18fa15091a0ab604",
+      "gitBlob": "5420784d896573f4536fd51aae965f979fc79a82",
+      "worktreeBytes": 2394,
+      "worktreeSha256": "2df33fd9b63235c89346c176b548991c4fc18e51d7d1c53d2ab1769cd3b8cfea"
+    },
+    "workers/conversational-bridge/package.json": {
+      "bytes": 350,
+      "sha256": "367cf04318da575088ed05b36c94ce38ef5d2e0de6eb7a69fb417f391a6d2f20",
+      "gitBlob": "6d9fa893244ed1e0eab4051c7ff341c6f0a1cd37",
+      "worktreeBytes": 365,
+      "worktreeSha256": "d081b8e3aa0e331fa84973c844d1ad3a7ded8a7bf15317579eb9641bc99b7da2"
+    },
+    "workers/conversational-bridge/src/auth.js": {
+      "bytes": 5766,
+      "sha256": "d5dcef5941fc005a28538d251f75da53d4d142cab5a12572c81fa8ba384049e7",
+      "gitBlob": "feb295d75fda8922ed2834daf23eb83af96f102c",
+      "worktreeBytes": 5910,
+      "worktreeSha256": "634094749669d850e969b5595e4ade6e57e8ff58c3ed48751b3473d19b52045b"
+    },
+    "workers/conversational-bridge/src/errors.js": {
+      "bytes": 2282,
+      "sha256": "e4e52d761be6e68018e9b89f267177adf2a7833543b0c735b6daa600db2eae2d",
+      "gitBlob": "248c38147bec590e7c3f6c71f9dd64858544ee91",
+      "worktreeBytes": 2345,
+      "worktreeSha256": "51e41accb2dc0a25e691b75a44809b4a686fea15a36de366ed4890b15e169762"
+    },
+    "workers/conversational-bridge/src/firestore.js": {
+      "bytes": 17937,
+      "sha256": "e7ff6d25919e9388d067bded0552891c5d02d10c13d078967b74b93f78a85b61",
+      "gitBlob": "e14c48c689872e9fa61448c5d064a74f45846b00",
+      "worktreeBytes": 18318,
+      "worktreeSha256": "6260f300ae1ae3a0ee633bcc3ed3901e344e8af638fa354b485d08de42d35bc4"
+    },
+    "workers/conversational-bridge/src/householdDay.js": {
+      "bytes": 2649,
+      "sha256": "67747136aec631ecf3e8e64273895cb97166ecdc5f0ca2d099c0434a0fda3167",
+      "gitBlob": "524d132f5b0c64902337fb5a1c8f09c825649824",
+      "worktreeBytes": 2706,
+      "worktreeSha256": "b56037171fd44f3f1a4c11b9102c3ee169d8028a5edfd794b4dd0fa9af5ad1b2"
+    },
+    "workers/conversational-bridge/src/index.js": {
+      "bytes": 13196,
+      "sha256": "35d43798b8c4f5476d92ea033c6a316a95951c249f74aa2f7727b6691e0e1a84",
+      "gitBlob": "206c6d4576cf02a1f3af060af670cb669c1d1af6",
+      "worktreeBytes": 13477,
+      "worktreeSha256": "be6623d88851711a849cc1b7da0e295b08da88817d0ee9f7abde317cc17b6609"
+    },
+    "workers/conversational-bridge/src/mcp.js": {
+      "bytes": 98246,
+      "sha256": "55ea4e9119453f19edb1e32ad6b1b37afd824c94a112de45e6207b1c8b99b668",
+      "gitBlob": "0ed2337fcdbdbb17b5f3090f1f7406c778d4ea23",
+      "worktreeBytes": 100075,
+      "worktreeSha256": "cac409e21d8810b0a7b5d9d377c7f3823d31dcc9b0b3a6c9b75f7672a9a760ce"
+    },
+    "workers/conversational-bridge/src/mcpAuth.js": {
+      "bytes": 5507,
+      "sha256": "2f3577d951774edb87152b48e09ec2a3027beed6dcb365cd75898647140219cd",
+      "gitBlob": "ce1767144faa49397a9d689a627e76528c7ed75c",
+      "worktreeBytes": 5650,
+      "worktreeSha256": "4e844215b6082b6442b9e6329ab2caf39c91464c90828c8c58ebbf192b838309"
+    },
+    "workers/conversational-bridge/src/oauth.js": {
+      "bytes": 11138,
+      "sha256": "f95b74d5668ea8d6bab29e70ee695354512ec7cdcd0fa32106c49c1371a6e486",
+      "gitBlob": "0a23b1666d9c37121b43258ecdd152aa5b4f6852",
+      "worktreeBytes": 11383,
+      "worktreeSha256": "678f7ff4e840b79c67a82bcd273bb4c081ef885eec9230bb8a38e52a5b16f683"
+    },
+    "workers/conversational-bridge/src/operations/applyChanges.js": {
+      "bytes": 3945,
+      "sha256": "fb7f8bf609530eca30f7234ac7ba08cff1d17c824f67c8761abdab478b40c67c",
+      "gitBlob": "cae273e4fb8f82cd69033bf15169e176d6e860f3",
+      "worktreeBytes": 4014,
+      "worktreeSha256": "9a94ec7cb4cae15470f8888ea38d2d7f614f8c845d85026139e7430a0089d9aa"
+    },
+    "workers/conversational-bridge/src/operations/convert.js": {
+      "bytes": 23410,
+      "sha256": "bc1de837b99326fac229bf580153a05e54a1ddc56ee50b71401d49f85da8ccb5",
+      "gitBlob": "58227263b19152de74ba7f22ec5ba035955ddabf",
+      "worktreeBytes": 23791,
+      "worktreeSha256": "aaf78c181d491968aea83b80c83c3343b6f079ff5a6a8dd674c50fa623fdb239"
+    },
+    "workers/conversational-bridge/src/operations/historyStamp.js": {
+      "bytes": 4881,
+      "sha256": "a949c4c851112b4b705ef8127a54279e67e3f130a82b8c93846bcdb00f02dff3",
+      "gitBlob": "c605b87ded276d65dd121710c4f5b37f60a33f0a",
+      "worktreeBytes": 4970,
+      "worktreeSha256": "3c4942bef1a908b278d3487aca8eaf9fad23fc0b203b7ced34bdd8dd5a968af6"
+    },
+    "workers/conversational-bridge/src/operations/inventory.js": {
+      "bytes": 51232,
+      "sha256": "868f153c3500bc8b24f9daa952a66af79a95d2b50adc7c2d13cc8686e976bdcd",
+      "gitBlob": "468f94ea4969adcbbae9a64547c99a5569336e8d",
+      "worktreeBytes": 52144,
+      "worktreeSha256": "4df3e1b51d3e0d5d34c5caf21c31d6b1c32f42718459075f7b3f0f6b4d9a3577"
+    },
+    "workers/conversational-bridge/src/operations/nameSafety.js": {
+      "bytes": 14777,
+      "sha256": "a5bf4b9c426eccb11929ab38e2d7cb19da008d95d49899399e92c0181c1092d1",
+      "gitBlob": "631e77552b9b66089ecddc80e95c6f166b902c38",
+      "worktreeBytes": 15018,
+      "worktreeSha256": "2633fbce475a8beac5caa01bf515e222eff3a74ec0dcb0f8a4cc90deebcd90f9"
+    },
+    "workers/conversational-bridge/src/operations/pantryItems.js": {
+      "bytes": 88622,
+      "sha256": "ba29188779764ebbf0b6599a0b4fdf90ef3a6c267538703010cb5e983a72dd55",
+      "gitBlob": "d0333fe88a68e185f2bc269a1bd959485d05c770",
+      "worktreeBytes": 89954,
+      "worktreeSha256": "9ac574aec5da5f0aa375f7b79c71d2b47ae27a9360a948266128ef6c3aa5a497"
+    },
+    "workers/conversational-bridge/src/operations/quantity.js": {
+      "bytes": 2596,
+      "sha256": "ad293614b35686a6c2d126695887c2400af3e0a994a9e0661253e83826ceded2",
+      "gitBlob": "c1b4028ebbde9cb52bed2eebfe382e026215ecb7",
+      "worktreeBytes": 2650,
+      "worktreeSha256": "256c46ab3ef45e6c8e28c60cff2771abad3d79777850f8eda7165c13a80572ef"
+    },
+    "workers/conversational-bridge/src/operations/readyFood.js": {
+      "bytes": 18321,
+      "sha256": "7b9f912de51e03886ed3d65a5d2c4f4589dede456f9dc17550ece1b3e6ca7103",
+      "gitBlob": "459a18786894402e3ab6f4b3d2b71ef62abe7770",
+      "worktreeBytes": 18686,
+      "worktreeSha256": "019e216885827184709624980a33144ffb00f261f1c6d7cfbf918dbdef966199"
+    },
+    "workers/conversational-bridge/src/operations/readyFoodStorage.js": {
+      "bytes": 3756,
+      "sha256": "f4980c1935d04010ddcec04b4ce27b87170dc99fdae82a31e00bcbb27f4d518a",
+      "gitBlob": "1d2740af2e326304c64ccc4d3e938c488782f809",
+      "worktreeBytes": 3756,
+      "worktreeSha256": "f4980c1935d04010ddcec04b4ce27b87170dc99fdae82a31e00bcbb27f4d518a"
+    },
+    "workers/conversational-bridge/src/operations/requests.js": {
+      "bytes": 19908,
+      "sha256": "24b34fa25f72f2b55c34d7fb38a76004f6109af4e298b414353663041893b10f",
+      "gitBlob": "719b35cf16e18f221dcf3604225106128237893a",
+      "worktreeBytes": 20301,
+      "worktreeSha256": "0d99b0ac7bd3c17d637a9603836aad9c1cdbda776ae9ed1fcf1b58e500a0c091"
+    },
+    "workers/conversational-bridge/src/operations/splitStock.js": {
+      "bytes": 7299,
+      "sha256": "a64396b791cfcd3d2437c2f783310c48ca50d1a9aad58c355a993e67999760df",
+      "gitBlob": "4430495c97d537efb91a9f8e9df720436deac7b8",
+      "worktreeBytes": 7299,
+      "worktreeSha256": "a64396b791cfcd3d2437c2f783310c48ca50d1a9aad58c355a993e67999760df"
+    },
+    "workers/conversational-bridge/src/requestIo.js": {
+      "bytes": 9598,
+      "sha256": "0627c043f9b26c14d8a2d1b17f2a076a77d0054594fca0f4ba10db779b5087b1",
+      "gitBlob": "0d673c936006fd5c03f81538a37c0ef6abd5bd0d",
+      "worktreeBytes": 9780,
+      "worktreeSha256": "b5545951d73b7c8f251df7993d8cb0921c9adc8c51fe08fbbd09042bc7f93870"
+    },
+    "workers/conversational-bridge/wrangler.jsonc": {
+      "bytes": 1108,
+      "sha256": "ddc3c64782420c22b792bbc6852434665d4f610d38d7fe701effd6c854497bd6",
+      "gitBlob": "cda1fea0c077c5ffef71cd0c0c7faea10e0c72f6",
+      "worktreeBytes": 1140,
+      "worktreeSha256": "88ba19cea16012cfe6f5f5363c746134d48bc7b54c673d21a65ac823121d8cca"
+    }
+  },
+  "capacityRuntime": "556c34bf032c23b1103de8f32a40bb3725215ab2",
+  "capacityDelta": "oauth.js comments and consent HTML only; independently accepted; app repair outside Worker graph",
+  "compatibleFloor": {
+    "cache": "meal-prep-v9-v2-floor",
+    "description": "Exact repaired client, fresh cache, no inventory restore; old pre-V2 readers unsafe",
+    "assets": {
+      "index.html": {
+        "bytes": 94672,
+        "sha256": "bffe35a022fe834a6cd4ea955ad72774979b92c5bd84a6e3d085050f2f58b12d"
+      },
+      "app.js": {
+        "bytes": 819672,
+        "sha256": "af5f1f0345d918cb27950a56d7e31bf09f7aa2420a172e40051e87e6b3a03d17"
+      },
+      "style.css": {
+        "bytes": 200329,
+        "sha256": "c86fe104614fef9fe656d586b2ff98d46864a2ca798922b5ef42a0cbd78c1479"
+      },
+      "sw.js": {
+        "bytes": 2849,
+        "sha256": "d8d792c3aa0bbef8bb4b179fc03b369ca6fdc9830df9ab8fea7d2c892c045830"
+      },
+      "chart.min.js": {
+        "bytes": 205889,
+        "sha256": "9653a0813db743bbe78332a3896e28c7bc7546e4fff51e7e979e908d1f0471d1"
+      },
+      "shared/readyFoodContract.js": {
+        "bytes": 266,
+        "sha256": "832706a6e70da71e43e137eb43ab0f93a307384abd5d620caed9a9c0a1461226"
+      },
+      "shared/foodSafety.js": {
+        "bytes": 101614,
+        "sha256": "5710b55eeb434d93086a7048fc33e6d0e184976177c8cd93dce95b7ad51e51bc"
+      },
+      "icon.svg": {
+        "bytes": 419,
+        "sha256": "e4f62edd71b3db60ee0d4293ecb10256533191576c83648019b11cda924f56aa"
+      },
+      "manifest.json": {
+        "bytes": 473,
+        "sha256": "d863a5c268b4f1c7fd4bce9d885167fd75a6b316aec252b9f0ccdfbc6035e904"
+      }
+    },
+    "package": "compatible-floor-d5ccca0-git"
+  },
+  "productionActions": 0,
+  "assetEncoding": "Canonical Git blob bytes for Pages publication; worktreeBytes/worktreeSha256 record the CRLF-tested checkout separately"
+}

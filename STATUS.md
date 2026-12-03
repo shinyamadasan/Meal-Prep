@@ -5,6 +5,24 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-03 — V2 independently verified; awaiting release approval
+
+Runtime d5ccca0 is independently accepted after actual-ready-food sync rework. Full app1013,
+bridge775,ledger13PASS; fresh rework61case Spec/Standards and final artifact auditGO. Free
+capacity proof passes measured workloads with documented DOCPU/memory/KV qualifications; all
+temporary resources removed. Canonical Git asset hashes and compatible repaired cachev9floor
+verified; sealed snapshot25fields/77recipes/12flavors preserves all existing leaves with0writes.
+Production main9921ff7 remains untouched. Historical TASK114/115 publication reconciled rather
+than repeated; accepted old main smoke fixes retained. V3 plan only, no implementation.
+
+Remaining owner steps: confirm legacyRESTexternaldependencies absent, close app clients and
+approve V2 app/main publication plus bounded bridge rollout; after deployment confirm expanded
+OAuthwrite consent. Existingcredentials/leastprivilegeIAMreused, Spark/Free unchanged. No
+production inventory write, new paid service or premature merge/deployment. Release checklist:
+planning/MEAL-PREP-V2-RELEASE.md. Current production app remains usable at existing URL.
+
+---
+
 ## 2026-12-03 — V2 capacity verified; ready-food sync repair in progress
 
 Development branch v2/conversational-inventory recovers8b32fd8 rather than main's older MCP.
