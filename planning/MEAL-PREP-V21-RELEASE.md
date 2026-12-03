@@ -44,6 +44,15 @@ release-readiness-smoke against immutable main967242f passes its six asset hashe
 unauthenticated paths and two OAuth metadata checks. This is public boundary evidence only,
 not authenticated household readback or a claim that all published assets were rechecked.
 
+Dependency qualification: builder reports two high advisories on unchanged pinned MCP server2.2.0.
+Do not call npm audit clean. The upstream
+[shared transport advisory](https://github.com/advisories/GHSA-jm63-cq47-j5jp) explicitly excludes
+createMcpHandler with a fresh-server factory; existing handleMcpRequest creates that factory inside
+each exchange. The [validation-memory advisory](https://github.com/advisories/GHSA-46jr-4wx8-v453)
+documents lowering maxRequestBodySize as the workaround without an upgrade; this bridge already
+sets8192bytes and places OAuth before SDK dispatch. Independent review must verify those conditions
+remain true. No dependency upgrade or claim of eliminating every denial-of-service risk is implied.
+
 Engineering must complete and attach evidence before asking for final approval:
 
 - [ ] Integrate the isolated TASK120 commit on the V2.1 development branch; preserve the exact
