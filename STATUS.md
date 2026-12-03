@@ -5,6 +5,17 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-03 — V2 deployed; owner OAuth verification pending
+
+Explicit approval/apps closed received. PR9 merged967242f, Pages deployed, all9served assets
+verified. Bridge162d32de deployed inspected/enabled with SQLite namespace, same OAuthKV and7secrets;
+live discovery200/unauthenticatedMCP401 checks pass. Sealed backup/current business data preserved,
+77recipes/12flavors. REST token retained under D-102 pending owner OAuth/dependency verification.
+Operator ChatGPT browser is signed out: genuine owner reconnect/consent needed. No bypass/newtoken,
+inventory write or V3 work. See planning/MEAL-PREP-V2-PRODUCTION.md; final production GO not claimed.
+
+---
+
 ## 2026-12-03 — Final hosted PASS; permanent conditional REST retirement
 
 Run47177545388 at6e59412 passed1013candidate/155published-app checks,4existingnotification skips.
