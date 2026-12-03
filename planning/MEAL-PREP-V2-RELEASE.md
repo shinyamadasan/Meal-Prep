@@ -93,7 +93,8 @@ MCP readback are verified; the owner's live ChatGPT client discovery/consent is 
 - [x] OAuth owner/client/scope requirements consolidated; existing secrets/KV preserved, expanded
       write consent requires owner confirmation at rollout. No new Cloudflare token/role needed.
 - [x] Repository REST dependencies checked; no app/automation caller found. External-client absence
-      needs one owner confirmation before retirement; no token changed during preparation.
+      remains an agent verification gate under D-102. If inconclusive retain the token; no repeat
+      policy question and no token changed during preparation.
 - [x] Sealed private backup/checksum and full-field compatibility pass; refresh at writer pause.
       Compatible repaired client floor and bridge containment preserve data/ledgers/namespace.
 - [x] Production smoke is signed-out or authenticated read-only. Production write/undo smoke
@@ -115,8 +116,8 @@ do not request billing permissions or another token merely to repeat that check.
 The production app and repository automation contain no legacy bridge REST-token dependency
 in app.js/index.html/.github/scripts/shared. This does not prove an external client does not
 exist. Before retirement, establish current external REST usage from metadata where available;
-if that cannot resolve it, consolidate the single owner dependency confirmation with release
-approval. Do not rotate/delete the production REST secret during preparation: ordinary secret
+if that cannot resolve it, retain the token pending evidence; do not ask the owner to choose the
+retirement policy again (D-102). Do not rotate/delete it during preparation: ordinary secret
 changes can deploy immediately. Stage retirement in the approved release version and verify
 read-only REST refusal while OAuth/MCP reads remain available after approval.
 
@@ -129,11 +130,20 @@ After approval, disable Workers.dev/previews and verify disabled readback plus a
 routes/custom domains. Deploy the pinned reviewed candidate using a private otherwise-identical
 configuration with workers_dev:false and preview_urls:false. This applies the approved lifecycle
 change while the endpoint remains unavailable; ordinary deployment must not reenable it. Inspect
-the new SQLite namespace, code, bindings and disabled readback. Prevent intervening uploads, then
-run `wrangler versions secret delete BRIDGE_API_TOKEN`. Inspect the returned undeployed version
+the new SQLite namespace, code, bindings and disabled readback. Preserve its version ID as the
+same-lifecycle pre-retirement checkpoint, including the existing encrypted secret binding. Enable
+Workers.dev temporarily with previews:false and verify actual authenticated OAuth/MCP reads,
+owner/canonical target and scopes BEFORE token removal. Confirm no active REST dependency using
+available integration/route-usage evidence; missing evidence does not prove absence. If uncertain,
+retain the token. After successful OAuth/dependency checks, disable endpoints again and verify
+readback. Prevent intervening uploads, then run `wrangler versions secret delete BRIDGE_API_TOKEN`.
+Inspect the returned undeployed version
 and activate THAT version with `wrangler versions deploy <returned-version>@100` while disabled.
 Verify code/bindings/token absence, then explicitly enable Workers.dev with previews:false and
-smoke. The app continues directly against Firebase during this bounded bridge outage.
+smoke. If retirement breaks OAuth, disable traffic and restore the verified same-lifecycle
+pre-retirement version with its retained secret binding, inspect/readback, then reenable. If that
+version cannot be selected safely, do not retire; use containment/forward repair. No inventory
+restoration or pre-DO rollback. The app continues directly against Firebase during bridge outages.
 
 Deleting first can derive from old code; omitting a secrets-file entry preserves the secret.
 Never use ordinary secret delete for staging. No lifecycle-crossing rollback to the pre-DO version
@@ -187,7 +197,8 @@ tokens and diagnostic secrets must remain outside this repository.
    update, and reload participating clients. Old active clients retain the reproduced stale-save
    defect; bridge activation must wait for their refresh. No inventory snapshot restoration.
 3. Disable/verify all public bridge entrypoints, provision/inspect the candidate with endpoints
-   disabled, stage legacy-token retirement, then activate only the inspected returned version
+   disabled, verify OAuth on the candidate while its legacy token remains, preserve a selectable
+   same-lifecycle checkpoint, then disable again and stage conditional token retirement. Activate only the inspected returned version
    before reenabling Workers.dev as above. Preserve OAuthKV contents, identity secrets and
    canonical UID; add only the reviewed SQLite binding and Asia/Manila setting. No paid plan/TTL.
 4. Verify unauthenticated refusal/discovery and authenticated read-only inventory/ready-food state.
@@ -200,7 +211,9 @@ tokens and diagnostic secrets must remain outside this repository.
 
 ## Remaining owner actions
 
-- Confirm no external client still needs the legacy REST connection before token retirement.
+- Legacy REST retirement policy is permanently approved under D-102; no repeat decision request.
+  Agent must establish no active dependency and verify candidate OAuth/rollback first. If evidence
+  is inconclusive, retain the token rather than infer clearance or revoke prematurely.
 - Close household app tabs/PWAs and explicitly approve the app/main publication plus the bounded
   bridge rollout/outage. Approval must be current; old app-only approval does not authorize V2.
 - After deployment, reuse the existing owner sign-in to refresh ChatGPT discovery and confirm
@@ -209,3 +222,9 @@ tokens and diagnostic secrets must remain outside this repository.
 The agent performs backup refresh, merge/publication, disabled-endpoint provisioning, inspected
 versioned token retirement, availability restoration and read-only smoke only after that approval.
 No authenticated production inventory mutation is part of this prepared smoke procedure.
+
+## Final hosted verification
+
+Workflow47177545388 succeeded at6e59412: fresh Linux candidate1013passed; published-app155passed,
+4existingnotification-permission skips. It did not deploy V2. Later D-102 edits are documentation
+only and leave reviewed runtime/tests/config unchanged.

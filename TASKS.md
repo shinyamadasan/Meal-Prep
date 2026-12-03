@@ -36,7 +36,8 @@ verification: Root private probe-ready-food-sync.cjs reproduces actual saveToFir
 ### TASK-117 · Meal Prep V2 — conversational inventory and Free capacity
 status: approved
 release: Technical GO after independent source/capacity/artifact reviews; production held for
-  external REST dependency confirmation, writer pause, explicit release approval and owner consent.
+  writer pause, explicit release approval and owner consent. D-102 permanently approves conditional
+  REST retirement; agent verifies dependencies, candidate OAuth and rollback before removal.
 owner: Codex builder; fresh independent Codex reviewers
 source: Owner GOAL — Meal Prep V2: Effortless Conversational Inventory (2026-12-03)
 objective: Recover completed Phase1/2, eliminate redundant requests/processing, verify useful

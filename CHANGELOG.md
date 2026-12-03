@@ -3292,3 +3292,11 @@ reviewed repaired runtime and current V2 contracts; all runtime/test/config byte
 pre-merge candidate exactly. Accepted production screenshots/manifests and owner checklist/history
 are preserved. TASK114/115 statuses now reflect completed approved publication rather than queued
 work; no implementation or deployment repeated. Production/main refs and household data unchanged.
+
+## V2 final release preparation — D-102
+
+Permanent owner decision: retire legacy REST during controlled release only after dependency,
+candidate OAuth and compatible rollback verification; retain if uncertain, never repeat policy
+question. Verify OAuth before removal and preserve the same-lifecycle pre-retirement version.
+Hosted workflow1013candidate/155published-app PASS,4existing skips. Documentation only; no main
+merge, deployment, token revocation or inventory write.

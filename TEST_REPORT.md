@@ -2627,3 +2627,11 @@ existing-leaf changes/removals0, mockwrites0 andproductionwrites0. Original priv
 probe repeated after development main-history reconciliationPASS4freezer+fact1; no runtime/
 test/config bytes changed by merge. Deploymentdryruns bothPASS with no upload. FinalFree proof
 retains all telemetry/KV/backend qualifications; no new diagnostic resources left behind.
+
+## V2 final hosted gate and D-102 · 2026-12-03
+
+Workflow47177545388 at6e59412 SUCCESS: fresh Linux local1013passed; current published-app smokes
+155passed,4existingnotification-permission skips. No V2 deployment. PR check-log adapter had no
+attached job; authoritative workflow/job metadata and completed logs read through GitHub API.
+Logs retained privately. D-102/checklist edits are documentation only; runtime/tests/configuration
+unchanged from independently accepted source. No production writes.

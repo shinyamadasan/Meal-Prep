@@ -4127,3 +4127,29 @@ traffic on a release mismatch, retain canonical data and repair from the reviewe
 Verify: app.js contains "function mergeReadyCopies"
 Verify: app.js contains "var readyCloudBaseline = null"
 Verify: tests/concurrent-ready-food-save.spec.js contains "final-serving-overdraw"
+
+## D-102 — Permanently retire legacy REST after dependency and OAuth verification
+
+Date:2026-12-03 · Status: owner-approved standing decision; production execution held.
+The owner approves retiring BRIDGE_API_TOKEN during the controlled release, provided no active
+external integration depends on it. Do not ask the owner to decide this policy again.
+
+Repository inspection finds no app/automation caller; this alone cannot establish absence of
+external callers. Record known integration/configuration and available recent route-usage evidence.
+Any known dependency must be migrated and verified first. Inconclusive evidence is not permission
+to revoke: retain the token and report the unresolved dependency gate without repeating the policy
+question. No new credential, broader permission or paid logging service to manufacture proof.
+
+Before retirement verify authenticated OAuth/MCP reads on the new deployed candidate, correct
+owner/canonical target, scope enforcement and client discovery. Preserve the candidate version
+with its existing REST secret as the same-lifecycle rollback checkpoint. Only after those checks
+and dependency clearance disable public endpoints again, derive the versioned secret deletion
+from that inspected latest candidate, inspect and activate the returned version, then reenable
+and verify OAuth reads plus REST401 refusal. No production inventory-writing smoke is authorized.
+
+If retirement verification fails, contain traffic and restore the verified same-lifecycle version
+with its retained encrypted secret binding; verify code/bindings before reenabling. Never roll
+back across initial DO provisioning, delete its namespace, rewind inventory or replay uncertain
+writes under new IDs. If the safe checkpoint cannot be selected, retain the token and forward-repair.
+
+This decision is not approval to merge main, deploy, change production inventory or revoke now.

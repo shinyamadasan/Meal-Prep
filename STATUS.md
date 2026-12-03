@@ -5,6 +5,15 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-03 — Final hosted PASS; permanent conditional REST retirement
+
+Run47177545388 at6e59412 passed1013candidate/155published-app checks,4existingnotification skips.
+D-102 records owner approval permanently: verify no active dependency, candidate OAuth and
+same-lifecycle rollback before retirement; retain token if evidence is inconclusive. No repeat
+policy question. This is not deployment approval; PR9 remains draft and production unchanged.
+
+---
+
 ## 2026-12-03 — V2 independently verified; awaiting release approval
 
 Runtime d5ccca0 is independently accepted after actual-ready-food sync rework. Full app1013,
