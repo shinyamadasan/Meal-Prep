@@ -1,5 +1,8 @@
 # V2 production verification — accepted, REST retirement deferred
 
+Main post-deployment workflow47192444426 completed successfully. Current application/Worker
+runtime source matches published main; subsequent local changes contain acceptance records only.
+
 Final authenticated acceptance was executed by the owner through the existing ChatGPT connection:
 inventory and ready-food reads both succeeded at the same revision, each once; apply_changes
 dryRun preview on an already available item succeeded unchanged with removedCount0 and no commit.
