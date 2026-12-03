@@ -1,4 +1,14 @@
-# PROP-041 release capacity verdict — NO-GO
+# PROP-041 historical capacity failure — resolved for measured V2 workload
+
+2026-12-03 update: retain the evidence below as the failed ordinary-Worker architecture record.
+V2's approved Durable Object placement and request-local I/O repair now pass fresh independent
+actual-Free evidence review: valid100-read batches/1000lots use2/1externalfetches cold/warm;
+write/mixed batches use at most4, and front/DO controls reproduce50externalfetch enforcement.
+See planning/MEAL-PREP-V2-RELEASE.md for qualifications and exact source attribution. This closes
+the measured hosting blocker, not production approval. TASK118 client sync repair and final
+integrated verification/operational gates still hold release. No historical failure is erased.
+
+## Original ordinary-Worker verdict
 
 The current full-inventory, single-request Worker architecture does not reliably satisfy Workers
 Free for its accepted inventory contract. This is the owner's architectural stop condition, not

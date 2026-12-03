@@ -5024,3 +5024,15 @@ Initial review reproduced two must-fixes: batchWrite malformed array status fals
 Cold100reads/8191bytes/1000lots use2externalfetches,51noops use4,49undos use5. External CAS changes, per-write outcomes, replay/unspent refusals, auth isolation and bounded contention pass. This is local transport approval, not Free-cloud or full V2 release approval. New domain operations independently passed16 tests and adversarial probes; authenticated tool integration remains pending.
 
 Standards:0must-fixes/1optional style judgment. Spec:2initial must-fixes, both fixed and independently rechecked;0remaining in capacity stage.
+
+## TASK-117 integrated source review · 2026-12-03
+
+Fresh independent Codex Standards and Spec reviewed556c34b against recovered8b32fd8. Standards:0must-fixes,1optional repeated-scope-helper observation. Spec independently reran775bridge,992app and13ledger tests and exercised expired split undo, refused-ID reuse, storage/consume changed_since, immutable facts, storage no-op replay and duplicate split conservation. No original test guard was weakened.
+
+This accepts the integrated Worker source in scope, not V2 release readiness. A subsequent root actual-app load/save reproduction exposed stale ready-food overwrite outside those assertions. TASK-118 requires a separate client repair, complete regression and fresh independent integrated review. Actual Free-cloud aggregate evidence is under fresh independent review; no production GO is inferred.
+
+## TASK-117 actual Free-cloud aggregate evidence review · 2026-12-03
+
+Fresh independent Codex v2_cloud_final_evidence_review PASS: source/artifact manifests match556c34b Worker/shared throughb879fad; actual entry/BridgeCompute/OAuth/SDK and real external synthetic HTTPS are exercised. Completed attempt6 cold/warm100-read cases contribute valid evidence without relabeling its later invalid-argument failure. Attempt7 complete35request run passes functional batches at most4externalfetches; front/DO controls each hit50. Both Workers absent, namespaces restored and before/after production metadata identical. No production credentials/data forwarded.
+
+The measured capacity blocker is resolved. Memory-backed OAuthKV, empty DOCPU metrics and synthetic Firebase remain explicit qualifications, not exact resource-headroom or live IAM evidence. TASK118, final full suites/dry-run/compatibility, current operational checks and owner release approval remain mandatory.

@@ -39,7 +39,7 @@ Prior actual ordinary Worker1000-lot CPU failure remains preserved. DO integrati
 functional diagnostics but failed coverage for a valid8191-byte100-read batch. The previous mock
 transport did not enforce the external-network ceiling and is not capacity proof.
 
-Request-scoped I/O coordination is being evaluated before additional production infrastructure:
+Request-scoped I/O coordination now passes source review and actual bounded Free execution:
 coalesce token/user reads, batch request-ledger reads, avoid redundant result computation,
 preserve guarded mutation commits and independent no-op request outcomes. Read state and
 authorization cannot persist across requests; original safety checks remain authoritative.
@@ -50,6 +50,18 @@ Local fetch counts establish bounds but not Free hosting capacity. Isolated clou
 traverse real external HTTP to a synthetic backend; every original backend call must count as
 an actual outgoing fetch. No production data or credentials in test Workers. Preserve denied
 and failed tests, freeze manifests, cap requests and verify deletion/namespace cleanup.
+
+Fresh independent cloud-evidence review PASS at source556c34b (unchanged Worker/shared through
+b879fad): attempt6's completed cold/warm100-read batches returned1000lots per result, all100
+results and99314390responsebytes, using2/1externalfetches respectively. Its later invalid write
+arguments keep that run FAIL overall. Attempt7 PASS35operatorrequests covers competing writes,
+49undos, lost-response/replay, split/undo, cook6/eat2/freeze4,51noops and51replays; functional
+batches use at most4externalfetches. Both front and DO controls hit50completedexternalfetches.
+Both temporary Workers are absent, original namespace sets restored and production metadata
+unchanged. Private frozen source/artifact manifests match. This closes the measured external-I/O
+capacity blocker; it does not claim sustained daily capacity, exact DOCPU/memory headroom or real
+OAuthKV network quota (memory-backed in the fixture). No extra cloud test is required merely to
+repeat completed assertions; runtime changes must be assessed against these source pins.
 
 ## Workflow evidence still required
 
@@ -65,7 +77,7 @@ are not evidence of an actual ChatGPT model conversation; qualify what was teste
       independent775bridge,992app,13ledger; production-config dry run compiled without upload.
 - [ ] Fresh independent integrated review after TASK-118. Prior source review both axes passed. Earlier malformed-wire defects
       fixed and independently rechecked. Final cloud/evidence review remains required.
-- [ ] Real-network representative Free capacity proof, qualified telemetry, cleanup verified.
+- [x] Real-network representative Free capacity proof, qualified telemetry, cleanup independently verified.
 - [ ] Verify repaired app compatibility after TASK-118. Prior app/shared runtime byte-identical to main; ChronaSense ledger13pass and SDK
       scenarios retain77recipe/12flavor sentinels plus unrelated household fields.
 - [ ] Existing Wrangler account/permissions reused; actual deployment IAM/bindings verified.
@@ -93,6 +105,14 @@ if that cannot resolve it, consolidate the single owner dependency confirmation 
 approval. Do not rotate/delete the production REST secret during preparation: ordinary secret
 changes can deploy immediately. Stage retirement in the approved release version and verify
 read-only REST refusal while OAuth/MCP reads remain available after approval.
+
+Wrangler4.169.0 versioned secret deletion uses versions/latest without a selectable base version.
+After approval, upload the pinned reviewed candidate FIRST, verify latest identifies that upload
+and prevent intervening uploads. Then run `wrangler versions secret delete BRIDGE_API_TOKEN`.
+Inspect the returned undeployed version's code/bindings before activating THAT returned version
+with `wrangler versions deploy <returned-version>@100`. Deleting first can derive from old code;
+omitting a secrets-file entry preserves the secret. Never use ordinary secret delete for staging.
+This sequence is preparation only, not authorization to execute it.
 
 TASK-066's historical incomplete provisioning evidence is retained, not reconstructed or marked
 passed retroactively. It does not alone veto a newly audited release. Current IAM, identity,
@@ -123,3 +143,20 @@ explicit production-write authorization or must remain in the isolated synthetic
 
 The current household library is preserved. Cookbook PDFs, extracted recipes, private snapshots,
 tokens and diagnostic secrets must remain outside this repository.
+
+## Approval-window execution order
+
+1. Pause household writers, refresh the sealed canonical backup and verify checksums. Preserve
+   request subcollections and photos in place; a user-document snapshot is not their full backup.
+2. Publish the independently repaired client first, verify served asset hashes and service-worker
+   update, and reload participating clients. Old active clients retain the reproduced stale-save
+   defect; bridge activation must wait for their refresh. No inventory snapshot restoration.
+3. Upload/inspect the Worker candidate, stage legacy-token retirement as above, then activate only
+   the inspected returned version. Preserve OAuthKV contents, identity secrets and canonical UID;
+   add only the reviewed SQLite binding and Asia/Manila setting. No paid plan or TTL.
+4. Verify unauthenticated refusal/discovery and authenticated read-only inventory/ready-food state.
+   Refresh client discovery; obtain owner write consent only when the existing grant lacks it.
+   Even no-op writes create ledger records: any production write/undo smoke requires explicit
+   production-write authority, otherwise retain the isolated synthetic workflow evidence.
+5. On mismatch stop bridge traffic, preserve all canonical data/ledgers and forward-repair from
+   the pinned reviewed source. Keep the client safety/sync repair as the compatible rollback floor.

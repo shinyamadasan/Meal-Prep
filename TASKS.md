@@ -61,11 +61,12 @@ verification: Request/fetch counts, safety/concurrency, bounded actual-entry clo
   full relevant suites, dry run, independent review and realistic workflow evidence.
 
 ### TASK-113 · Final build day — MCP Durable Object integration
-status: blocked
-blocker: Independent capacity review NO-GO. SDK accepts100readcalls in8191bytes in one DO
-  invocation; each independently fetches Firestore. At least100external calls exceed Free50.
-  Synthetic transport bypasses this limit. Hold MCP separately; do not delay the app or weaken
-  supported behavior. Cloud70/94 functional passes and verified cleanup do not close this gate.
+status: review
+resolution: Historical external-request blocker closed under TASK117 source556c34b request-local
+  I/O repair and fresh independent actual-Free evidence review. Completed100read batches use2/1
+  externalfetches cold/warm, functional write/mixed batches at most4; front/DO controls enforce50.
+  Earlier failed evidence remains preserved. No exact DOCPU/memory headroom or realKV quota claim.
+  Production remains held for TASK118 client sync repair, final integrated review and owner approval.
 owner: Codex builder; fresh independent Codex reviewer; separate from app delivery
 source: Owner FINAL BUILD DAY explicitly approves Durable Object compute, Firebase canonical
 objective: Integrate the proven compute placement with unchanged OAuth/MCP, safety and guarded

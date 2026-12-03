@@ -3265,3 +3265,12 @@ changed:
 tests: independent bridge772pass; focused29pass; domain16pass plus adversarial conservation/safety probes.
 blockers: real Free network proof and full workflow wiring/release verification remain open.
 deviations: no production changes; root-task status stays codex until entire V2 acceptance is complete.
+## TASK-117 — release evidence and consent correction (branch: v2/conversational-inventory)
+changed:
+  - workers/conversational-bridge/src/oauth.js: consentPage describes existing seventeen-tool write authority accurately; scope enforcement unchanged.
+  - workers/conversational-bridge/test/mcp-auth.node.js: assert read-only, write-only and combined consent authority, rejecting obsolete append-only wording.
+  - release records: independent source/cloud evidence, qualified resource limits, exact versioned REST-secret retirement order, TASK118 hold.
+tests: bridge775/775; focused OAuth20/20; independent consent review PASS and existing cloud proof applicability confirmed.
+blockers: TASK118 ready-food synchronization repair and final integrated release gates; production unchanged.
+deviations: none; no new feature, permission, infrastructure or production action.
+
