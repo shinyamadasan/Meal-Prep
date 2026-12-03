@@ -226,3 +226,12 @@ and both libraries; Kitchen exposes ready stock, prepared flavors/components and
 Shop retains existing list, purchase and no-plan functions. Mandatory expiry cannot be
 acknowledged away. No new persisted schema or MCP dependency. Release pending final gates
 and production approval; see planning/FINAL-BUILD-DAY-APP-RELEASE.md.
+
+## V2.1 authoritative MCP reads (TASK120 — development, not deployed)
+
+get_recipes searches/filters existing library records and retrieves stable-ID detail;
+get_flavors reads existing flavor knowledge and prepared-stock records including orphan stock;
+get_shopping_list reads existing saved purchases with shared amount, selection, availability and
+restock evidence. Existing OAuth read scope protects all three. ChatGPT reasons over these facts;
+no recommendation engine, UI, persisted tracking or database is introduced. Release status and
+capacity/compatibility qualifications: planning/MEAL-PREP-V21-RELEASE.md.

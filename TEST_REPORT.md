@@ -2655,3 +2655,19 @@ approved e6639f4,775/775PASS. Independent rollback/preview-contract auditPASS. I
 unattributed, no permanent fix claimed. D102 external-usage query403 => REST token retained.
 Final Firebase backup refresh unavailable (prior CLI account absent); retained sealed snapshot
 checksum/compatibilityPASS but no fresh final full-field comparison claimed.
+
+## TASK-120 builder and integration baseline · 2026-12-03
+
+suite: isolated builder npm test, test:bridge, test:ledger-contract, test:worker; early actual SDK
+result: builder logs confirm1013app,786bridge,13ledger,9recipe-import testsPASS. Final small
+duplicate-guard cleanup received focused knowledge9PASS; root full integrated rerun still pending.
+Early8192B SDK batches fully consumed73repeated/73distinct/81mixed calls with2/2/5fetches;
+existing100read capacity retained. Builder dry runPASS. Synthetic fixtures only.
+Root actual SDK discovery verifies20tools and deep-equal original17complete metadata/schemas/
+annotations/securitySchemes against the frozen V2 capture, with zero network calls.
+Root read-only production smoke passes six existing asset hashes, four unauthenticated refusals
+and two OAuth metadata endpoints. Wrangler inspection confirms accepted V2 version/bindings.
+untested: V2.1 final integrated gates, adaptive-page/unknown-time/privacy review repairs and
+actual cloud capacity pending. Fresh independent reviews are in progress; no candidate GO claimed.
+Dependency audit: unchanged pinned SDK has2high advisories. Upstream documented existing
+fresh-server factory and8192B body workaround qualifications are recorded in the release checklist.

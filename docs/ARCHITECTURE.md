@@ -481,3 +481,23 @@ timestamp that resurrects a deleted batch. Rejected merges retain local/cloud co
 Unrelated historical fact collisions keep the existing accepted-fact plus exact quarantine
 evidence behavior; they do not supply count evidence for another batch. No new persisted model,
 ledger source field or manual tracking is introduced. See D-101 and TASK118 release gates.
+
+## TASK-120 — authoritative library and shopping reads (development)
+
+The existing OAuth owner/read-scope boundary protects get_recipes, get_flavors and
+get_shopping_list. getKnowledgeDocument uses fixed masks for recipes/version,
+flavors/preparedFlavors/version and groceryList/pantry/version. The V2 five-field user reader
+and all seventeen existing tools retain their accepted contracts. No new canonical store or
+request ledger write is used by knowledge reads.
+
+requestIo shares knowledge read promises by capability only within one SDK exchange. Projection
+keys additionally include normalized arguments/cursor. projectKnowledge selects stored culinary
+fields and pure shopping facts; snapshot-bound cursors use revision and updateTime plus household
+day where stock matters. Returned pages and stable-ID detail have byte budgets covering both
+structured and text representations. Embedded arrays are still whole-field database reads.
+
+shared/shoppingRead.js holds the existing pure ingredient/unit/grocery calculations. Browser
+wrappers keep AppState and pantryLotAvailable; Worker projection supplies stricter pantrySafety
+availability. The shared classic script loads before app.js and is cached with the app shell.
+Never call the mutating shopping generator or import app.js into the Worker. D103 assigns all
+recommendation/planning reasoning to ChatGPT. Final review/capacity and deployment remain held.
