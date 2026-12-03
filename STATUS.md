@@ -5,6 +5,21 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-03 — V2.1 authoritative data access in development
+
+Owner assigns TASK120: exactly three bounded read-only MCP capabilities for recipes, flavors/
+prepared stock and the stored shopping list. ChatGPT reasons; the standalone V3 assistant plan
+is cancelled under D103. Isolated Codex builder starts from committed7d8b11a; root branch
+v21/authoritative-data-access owns integration/evidence and separate fresh independent reviews.
+
+Production remains accepted V2: read-only Wrangler inspection confirms162d32de at100%, existing
+OAuthKV, BridgeCompute, timezone and seven secret names unchanged. Existing administrative OAuth
+works without a new token or sign-in. No production household access/write or V2.1 deployment.
+Early synthetic actual-SDK and isolated Free capacity checks are pending, not claimed passed.
+See TASKS.md and planning/MEAL-PREP-V21-RELEASE.md for scope, gates and the controlled checklist.
+
+---
+
 ## 2026-12-03 — V2 authenticated production acceptance PASS
 
 Existing connection exposes17tools. Owner post-rollback reads and zero-write apply_changes
