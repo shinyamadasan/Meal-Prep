@@ -2635,3 +2635,11 @@ Workflow47177545388 at6e59412 SUCCESS: fresh Linux local1013passed; current publ
 attached job; authoritative workflow/job metadata and completed logs read through GitHub API.
 Logs retained privately. D-102/checklist edits are documentation only; runtime/tests/configuration
 unchanged from independently accepted source. No production writes.
+
+## TASK-119 · 2026-12-03 · diagnostic preparation
+
+Private snapshot/source/exact-bundle SDK replay passes both read tools at reported revision;
+production remains two failed ready-food calls with successful inventory. Added4tests assert
+fixed-stage categories and sentinel non-disclosure. Focused4/4,fullbridge779/779,app1013/1013PASS.
+Fresh independent reviewPASS for diagnostic-only patch, not root-cause acceptance. No source
+data copied to public repository or test Worker, no production inventory writes.

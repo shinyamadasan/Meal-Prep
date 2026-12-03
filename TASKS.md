@@ -1,5 +1,22 @@
 # Tasks
 
+### TASK-119 · Production get_ready_food read failure
+status: codex
+source: Owner live acceptance: inventory97/revision35240 succeeds, ready-food read fails twice.
+objective: Diagnose and repair only the ready-food production read failure, finish authenticated
+  acceptance and D-102 gates without another OAuth reconnection unless evidence requires it.
+files: workers/conversational-bridge/src/mcp.js, necessary bridge tests/; release evidence/journals.
+acceptance:
+  - [ ] Reproduce/isolate root cause; preserve both ready-food rows and all household data.
+  - [ ] If needed add bounded privacy-safe stage diagnostics, never credentials/record contents.
+  - [ ] Regression/full relevant gates and fresh independent Codex review before production fix.
+  - [ ] Verify live authenticated readback; no speculative feature or unrelated development.
+  - [ ] Keep REST token until D-102 dependency/OAuth/compatible rollback gates pass.
+constraints: Spark/Free, existing safety/data-integrity/ChronaSense preserved, no invented meal
+  consumption facts or household stock writes. Use existing owner connection; no auth bypass.
+verification: private canonical snapshot and exact-bundle local replay pass97inventory/2ready rows;
+  narrow production diagnostic evidence, bridge suites, actual owner-tool acceptance.
+
 ### TASK-118 · V2 blocker — stale ready-food saves must not overwrite conversation updates
 status: approved
 release: held; fresh independent Spec61/61 and Standards/fixture recheck PASS after rework.

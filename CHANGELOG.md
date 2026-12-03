@@ -3300,3 +3300,11 @@ candidate OAuth and compatible rollback verification; retain if uncertain, never
 question. Verify OAuth before removal and preserve the same-lifecycle pre-retirement version.
 Hosted workflow1013candidate/155published-app PASS,4existing skips. Documentation only; no main
 merge, deployment, token revocation or inventory write.
+
+## TASK-119 — bounded ready-food failure diagnostics
+changed: readTool records only fixed tool/stage/category on non-auth read failure; response,
+  authentication, safety and persistence unchanged. No error text, stack, credentials or food data.
+tests: focused4/4,bridge779/779,app1013/1013PASS; fresh independent diagnostics reviewPASS.
+blockers: original production failure not yet isolated; exact snapshot/source/bundle SDK replay
+  reads both collections successfully. No OAuth reconnection or data repair proposed.
+deviations: diagnostic support only, not claimed as a fix. REST token retained under D-102.
