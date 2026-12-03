@@ -1704,34 +1704,21 @@ function requireValidExpectedRevision(value) {
 }
 
 async function readTool(env, deps, ctx, selectResult, projectionKey) {
-  let stage = 'authorization';
   try {
     requireMcpReadContext(env, ctx, deps.nowSeconds);
     // Household calendar day (TASK-092): computed before any Firestore access; a missing or
     // invalid HOUSEHOLD_TIME_ZONE fails the read closed instead of guessing a day.
-    stage = 'calendar';
     const today = householdDayFromEnv(env, deps.now);
     const fetchImpl = deps.fetchImpl || fetch;
     const cryptoImpl = deps.cryptoImpl || globalThis.crypto;
     const getToken = deps.getFirestoreAccessToken || getFirestoreAccessToken;
     const readDoc = deps.getUserDocument || getUserDocument;
-    stage = 'enrollment';
     if (deps.enroll) await deps.enroll([]);
-    stage = 'token';
     const accessToken = await getToken(env, { fetchImpl, cryptoImpl });
-    stage = 'document';
     const doc = await readDoc(env, accessToken, fetchImpl);
-    stage = 'projection';
     return deps.projectRead ? deps.projectRead(projectionKey, doc, today, (snapshot, day) => toolResult(selectResult(snapshot, day))) : toolResult(selectResult(doc, today));
   } catch (error) {
     if (error instanceof McpAuthError) return mcpAuthChallenge(error);
-    // Only fixed categories/stages: never log record contents, error messages,
-    // credentials or stack traces while diagnosing a production read failure.
-    console.warn('MCP read failed', {
-      tool: projectionKey === 'get_ready_food' ? 'get_ready_food' : 'get_inventory',
-      stage,
-      category: error instanceof TypeError ? 'type' : error instanceof ReferenceError ? 'reference' : 'other'
-    });
     return {
       content: [{ type: 'text', text: 'The meal-prep data could not be read.' }],
       isError: true

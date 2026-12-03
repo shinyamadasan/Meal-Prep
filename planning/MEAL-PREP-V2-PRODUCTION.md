@@ -1,4 +1,34 @@
-# V2 controlled production rollout — owner authentication pending
+# V2 production verification — accepted, REST retirement deferred
+
+Final authenticated acceptance was executed by the owner through the existing ChatGPT connection:
+inventory and ready-food reads both succeeded at the same revision, each once; apply_changes
+dryRun preview on an already available item succeeded unchanged with removedCount0 and no commit.
+No OAuth reconnection. Full private readbacks are kept outside the repository, without food names
+in this report. All17tools are discovered and write-scope preview authorization succeeds.
+
+The earlier ready-food failures remain unattributed. Source and exact-bundle local replay succeed;
+bounded diagnostic capture saw2events/no diagnostic failures but cannot be attributed to the
+reported successful call. Do not claim a permanent root-cause fix. Temporary instrumentation was
+removed by actually restoring approved same-lifecycle version162d32de at100%; subsequent owner
+reads and preview PASS. OAuthKV, namespace and secret bindings preserved. Source is byte-identical
+to the approved runtime; restored bridge775/775PASS. Reopen only for a demonstrated recurrence.
+
+D-102 outcome: OAuth/compatible rollback accepted; REST retirement NOT performed. Repository
+checks found no caller, but historical usage query with existing access returned403. Active
+external dependency absence remains unverified, so the permanent decision requires retaining
+the token. No broader credential/permission, paid service or repeat policy decision requested.
+
+Household protection: zero operator inventory writes; owner acceptance performed no writes or
+fabricated meal-consumption facts. Existing sealed canonical snapshots/compatibility checks
+verify77recipes/12flavors and25rootfields. Final refresh attempt found the prior Firebase CLI
+account unavailable; it did not read new data or write anything. The retained snapshot checksum
+and compatibility pass, but do not claim that an end-of-acceptance full snapshot was refreshed.
+
+Using V2: in the already connected ChatGPT conversation, select/@mention Meal Prep and describe
+real purchases, usage, corrections, preparation or portioning. Review write confirmations and
+readbacks. No new connection or token is needed. V3 implementation remains unstarted.
+
+## Historical rollout checkpoint (superseded by acceptance above)
 
 Owner explicitly approved V2 release/apps closed2026-12-03. PR9 merged as
 967242fb736c29550624d1ea2e6068aaae91601d. Pages deployment47192418637 succeeded; all9served

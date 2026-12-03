@@ -5,6 +5,19 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-03 — V2 authenticated production acceptance PASS
+
+Existing connection exposes17tools. Owner post-rollback reads and zero-write apply_changes
+previewPASS without OAuth reconnection. Approved version162d32de restored at100%, temporary
+diagnostics removed,775bridgePASS; independent rollback auditPASS. Original read failure
+unattributed and not claimed permanently fixed. Reopen only for demonstrated recurrence.
+REST retained underD102: external-usage query403, absence of dependencies unverified. Final
+Firebase backup refresh unavailable; prior sealed snapshots retained/verified, no final fresh
+full-field comparison claimed. Zero operator stock writes, no V3. Full production report:
+planning/MEAL-PREP-V2-PRODUCTION.md.
+
+---
+
 ## 2026-12-03 — V2 deployed; owner OAuth verification pending
 
 Explicit approval/apps closed received. PR9 merged967242f, Pages deployed, all9served assets

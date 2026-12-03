@@ -2643,3 +2643,15 @@ production remains two failed ready-food calls with successful inventory. Added4
 fixed-stage categories and sentinel non-disclosure. Focused4/4,fullbridge779/779,app1013/1013PASS.
 Fresh independent reviewPASS for diagnostic-only patch, not root-cause acceptance. No source
 data copied to public repository or test Worker, no production inventory writes.
+
+## TASK-119 final acceptance · 2026-12-03
+
+Owner-reported successful ready-food read before rollback; then owner-executed post-rollback
+inventory/ready-food reads once each and apply_changes dryRun preview PASS unchanged/removed0,
+same revision. No commit, consumption, food creation, other writes or OAuth reconnection.
+These are owner-executed authenticated checks, not operator-automated MCP calls. Temporary
+diagnostics removed via actual same-lifecycle version restore; current bridge source matches
+approved e6639f4,775/775PASS. Independent rollback/preview-contract auditPASS. Initial root cause
+unattributed, no permanent fix claimed. D102 external-usage query403 => REST token retained.
+Final Firebase backup refresh unavailable (prior CLI account absent); retained sealed snapshot
+checksum/compatibilityPASS but no fresh final full-field comparison claimed.

@@ -1,17 +1,23 @@
 # Tasks
 
 ### TASK-119 · Production get_ready_food read failure
-status: codex
+status: done
+outcome: Live acceptance recovered and post-rollback reads/zero-write preview PASS. Initial cause
+  remains unattributed; no functional fix, data repair or OAuth reset claimed. Reopen on recurrence.
 source: Owner live acceptance: inventory97/revision35240 succeeds, ready-food read fails twice.
 objective: Diagnose and repair only the ready-food production read failure, finish authenticated
   acceptance and D-102 gates without another OAuth reconnection unless evidence requires it.
 files: workers/conversational-bridge/src/mcp.js, necessary bridge tests/; release evidence/journals.
 acceptance:
-  - [ ] Reproduce/isolate root cause; preserve both ready-food rows and all household data.
-  - [ ] If needed add bounded privacy-safe stage diagnostics, never credentials/record contents.
-  - [ ] Regression/full relevant gates and fresh independent Codex review before production fix.
-  - [ ] Verify live authenticated readback; no speculative feature or unrelated development.
-  - [ ] Keep REST token until D-102 dependency/OAuth/compatible rollback gates pass.
+  - [x] Investigate with exact snapshot/source/bundle replay; record unisolated cause honestly
+        when live failure does not reproduce. Preserve rows/data; never invent a permanent fix.
+  - [x] Bounded privacy-safe diagnostics reviewed/deployed, then removed; no sensitive logs.
+  - [x] Diagnostic gates779bridge/1013app/13ledger; restored approved source775bridgePASS.
+        Independent diagnostic and rollback/preview-contract audits PASS.
+  - [x] Owner-executed post-rollback inventory/ready-food reads and dryRun preview PASS;
+        no commits, consumption, food creation or OAuth reconnection.
+  - [x] REST retained under D-102: OAuth/rollback pass, external dependency clearance unverified
+        because existing historical-usage permission returns403. No extra permission requested.
 constraints: Spark/Free, existing safety/data-integrity/ChronaSense preserved, no invented meal
   consumption facts or household stock writes. Use existing owner connection; no auth bypass.
 verification: private canonical snapshot and exact-bundle local replay pass97inventory/2ready rows;

@@ -3308,3 +3308,13 @@ tests: focused4/4,bridge779/779,app1013/1013PASS; fresh independent diagnostics 
 blockers: original production failure not yet isolated; exact snapshot/source/bundle SDK replay
   reads both collections successfully. No OAuth reconnection or data repair proposed.
 deviations: diagnostic support only, not claimed as a fix. REST token retained under D-102.
+
+## TASK-119 — accepted live reads and removed temporary instrumentation
+changed: restored the exact approved Worker runtime and removed its diagnostic-only tests;
+  actual same-lifecycle production version restore verified with bindings/namespace retained.
+tests: restored bridge775PASS; earlier app1013/ledger13PASS; independent rollback auditPASS;
+  owner live post-rollback reads and zero-write previewPASS without reconnection.
+blockers: none for current accepted workflows. Initial read failure cause remains unknown;
+  D102 token retirement deferred because historical-usage403 prevents dependency clearance.
+deviations: investigation did not identify a reproducible functional defect; no permanent fix
+  claimed, no household data repair or fabricated consumption, no unrelated development/V3.
