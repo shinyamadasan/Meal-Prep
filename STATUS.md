@@ -5,6 +5,23 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-03 — V2 capacity verified; ready-food sync repair in progress
+
+Development branch v2/conversational-inventory recovers8b32fd8 rather than main's older MCP.
+Seventeen-tool Worker integration independently passes775bridge/992app/13ledger. Fresh actual
+Free-cloud evidence review closes the measured external-fetch blocker:100-read batches use2/1
+fetches cold/warm, tested mutation/mixed batches at most4, platform controls enforce50. Synthetic
+Workers/namespace cleaned up; production metadata unchanged. Exact DOCPU/memory headroom and real
+OAuthKV transport remain qualified. Consent wording corrected/reviewed; fullbridge775PASS.
+
+Root actual-app probe then exposed stale cookedMeals overwriting4freezer as6fridge while retaining
+consumption2. TASK118 isolated builder has original probe green and regression work underway;
+final integrated independent review/full gates remain mandatory. Current production remains
+unchanged; owner advised one active app session until repair release. No main merge, deployment,
+production inventory write, paid service or V3 implementation. Release remains NO-GO.
+
+---
+
 ## 2026-12-02 — Integrated repairs independently accepted; production NO-GO
 
 Runtime895022f: fresh Standards and Spec PASS, no must-fix. Independently rerun app976, bridge696,
