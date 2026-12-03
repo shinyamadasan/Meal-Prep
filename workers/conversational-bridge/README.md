@@ -1,5 +1,26 @@
 # Conversational Control Bridge Worker
 
+## V2 development checkpoint (TASK-117, 2026-12-03)
+
+Production deployment is held. Current source includes the completed Phase1/2 implementation
+and adds only two missing owner workflows: `split_stock` repackages an existing measured raw
+lot into equal quantities without resetting safety history; `set_ready_food_storage` moves an
+existing cooked batch while preserving its original cooked date, initial/remaining portions
+and immutable consumption facts. Both use the existing guarded request/CAS/replay/undo adapter.
+Unknown amounts, unsafe history or unsafe restoration fail closed. No new persisted schema,
+recipe/flavor records, app UI or canonical database is introduced.
+
+Request-local I/O coordination shares initial canonical reads and projections, bulk-reads
+enrolled request ledgers and batches only independent no-op ledger creates. User-data writes
+retain atomic Firestore commits. See D-100 and `planning/MEAL-PREP-V2-RELEASE.md` for the current
+contract and gates. Local tests do not establish actual Free capacity.
+
+Historical v1 deployment/checkpoint notes below remain evidence of their original scope; they
+are not a claim that the current development Worker is deployed or that September provisioning
+must be repeated. Existing `apply_changes` handles multiple pantry updates. Purchase deltas,
+absolute quantity corrections and reported consumption remain separate operations. A recorded
+eating event is immutable; supported inventory/request undo must not erase consumption facts.
+
 Single-account Cloudflare Worker that lets an authenticated external caller (eventually ChatGPT)
 read and write the SAME canonical `pantry` (raw inventory) and `cookedMeals` (ready-to-eat food)
 state the app itself uses — never a competing model, never raw Firestore CRUD. Full design

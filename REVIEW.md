@@ -5011,3 +5011,16 @@ Capacity acceptance remains incomplete: DO CPU datasets empty; front Worker CPU 
 ## TASK-117 — independent V2 domain review (2026-12-03)
 
 Fresh Codex reviewer v2_domain_review: PASS, no must-fix findings for splitStock and setReadyFoodStorage. Focused tests16/16; independent434 quantity/count probes and36 future-day safety comparisons. Split preserves original metadata/clocks, exact decimal quantity and source tombstone without consumption. Ready-food move preserves initial6/remaining4, cookedDate and consumption facts; unsafe source/destination refused. This is domain-only approval: MCP authentication, CAS, ledger, undo wiring, capacity and complete V2 review remain pending.
+
+
+## TASK-117 capacity stage — independent Standards and Spec (2026-12-03)
+
+### Standards
+Fresh Codex review at b56dc3b versus8d151ed: zero hard violations/must-fixes. One optional style finding: repeated per-tool scope selection in createReadServer; no unrelated refactor required. Auth/validation, request-local isolation, atomic user writes and independent no-op status handling otherwise conform.
+
+### Spec
+Initial review reproduced two must-fixes: batchWrite malformed array status falsely reported success without a durable ledger record; batchGet ambiguous/duplicate/unexpected rows could discard replay evidence. Fixed underlying adapter validation in5201cda, with16 wire regressions. Fresh independent re-check PASS: fullbridge772/772 and focused29/29, plus actual-MCP malformed-response probes returning errors with zero ledger records and unchanged inventory. Valid protobuf empty-object success retains one durable record.
+
+Cold100reads/8191bytes/1000lots use2externalfetches,51noops use4,49undos use5. External CAS changes, per-write outcomes, replay/unspent refusals, auth isolation and bounded contention pass. This is local transport approval, not Free-cloud or full V2 release approval. New domain operations independently passed16 tests and adversarial probes; authenticated tool integration remains pending.
+
+Standards:0must-fixes/1optional style judgment. Spec:2initial must-fixes, both fixed and independently rechecked;0remaining in capacity stage.

@@ -1,6 +1,10 @@
 # Meal Prep V2 — conversational inventory release record
 
 Status: development, no release approval requested. Production app continues independently.
+Release blocker TASK-118: actual stale app transaction reproduced ready-food4freezer becoming
+6fridge while retaining its consumption fact. This is a confirmed synchronization defect, not a
+capacity/test-only issue. V2 release is held for the necessary client repair and fresh review.
+Source556c34b's earlier green suites do not cover this newly exposed requirement.
 Owner authority: GOAL — Meal Prep V2: Effortless Conversational Inventory, 2026-12-03.
 
 ## Recovered baseline
@@ -57,10 +61,13 @@ are not evidence of an actual ChatGPT model conversation; qualify what was teste
 
 ## Consolidated release gates
 
-- [ ] Complete relevant bridge/app/ledger suites and deployment dry run on pinned candidate.
-- [ ] Fresh independent Codex review; all must-fixes repaired and independently rechecked.
+- [ ] Complete relevant bridge/app/ledger suites and deployment dry run after TASK-118. Prior source556c34b:
+      independent775bridge,992app,13ledger; production-config dry run compiled without upload.
+- [ ] Fresh independent integrated review after TASK-118. Prior source review both axes passed. Earlier malformed-wire defects
+      fixed and independently rechecked. Final cloud/evidence review remains required.
 - [ ] Real-network representative Free capacity proof, qualified telemetry, cleanup verified.
-- [ ] Compatibility with current app and ChronaSense; existing77recipes/12flavors unaffected.
+- [ ] Verify repaired app compatibility after TASK-118. Prior app/shared runtime byte-identical to main; ChronaSense ledger13pass and SDK
+      scenarios retain77recipe/12flavor sentinels plus unrelated household fields.
 - [ ] Existing Wrangler account/permissions reused; actual deployment IAM/bindings verified.
 - [ ] Firebase Spark and Cloudflare Free retained; no TTL or paid service enabled.
 - [ ] OAuth owner/client/scope/authentication requirements consolidated; secrets remain private.
@@ -69,6 +76,50 @@ are not evidence of an actual ChatGPT model conversation; qualify what was teste
 - [ ] Final production smoke checklist uses synthetic or explicitly approved data only.
 - [ ] Only after V2 is independently release-ready, smallest useful V3 plan prepared.
 - [ ] Owner explicitly approves production merge/deployment; no approval inferred from development.
+
+## Current operational evidence and exact rollout hold
+
+Live IAM readback2026-12-03 confirms the existing custom role is active with exactly
+datastore.entities.get/create/update, one service-account binding and no permission expansion.
+The bulk methods reuse these permissions; no paid plan, TTL or additional role is needed.
+Existing Wrangler credentials successfully deployed/retired only isolated test resources.
+Firebase Spark and Cloudflare Free remain fixed. Owner already confirmed Free in the dashboard;
+do not request billing permissions or another token merely to repeat that check.
+
+The production app and repository automation contain no legacy bridge REST-token dependency
+in app.js/index.html/.github/scripts/shared. This does not prove an external client does not
+exist. Before retirement, establish current external REST usage from metadata where available;
+if that cannot resolve it, consolidate the single owner dependency confirmation with release
+approval. Do not rotate/delete the production REST secret during preparation: ordinary secret
+changes can deploy immediately. Stage retirement in the approved release version and verify
+read-only REST refusal while OAuth/MCP reads remain available after approval.
+
+TASK-066's historical incomplete provisioning evidence is retained, not reconstructed or marked
+passed retroactively. It does not alone veto a newly audited release. Current IAM, identity,
+bindings, canonical backup, review, capacity and rollout evidence are the relevant gates.
+
+## Data-safe containment and rollback
+
+The already published app keeps operating directly against Firebase. Its verified code-only
+rollback tag remains app-rollback-final-build-day; never restore a stale inventory snapshot to
+undo a release. Refresh a sealed canonical backup only at the approved rollout window and
+retain checksums/field-complete compatibility evidence privately.
+
+After V2 writes, the old two-tool production bridge and pre-workflow source are not approved
+post-write rollback targets: they do not include every new safe-undo guard. On a serious bridge
+mismatch, stop new bridge traffic using the verified Workers.dev availability-disable sequence,
+retain Firestore, request ledgers, OAuth KV and the DO namespace, and forward-repair from the
+pinned reviewed source. In-flight uncertain writes may have committed; never retry with a new
+request ID or rewind household data. Resume only after the same request IDs replay safely and
+readback matches canonical state. Isolated controllers verify disable/readback and resource
+cleanup; no production containment or namespace deletion is authorized now.
+
+An actual rollout must preserve owner/Access identity, existing OAuth KV, all secrets and
+HOUSEHOLD_TIME_ZONE, provision only the approved SQLite BridgeCompute class, refresh client
+tool discovery, and obtain write-scope owner consent if the existing grant is read-only.
+After approval, begin with unauthenticated refusal/discovery and authenticated read-only
+checks. Even a no-op write creates a ledger record, so a controlled write/undo smoke needs
+explicit production-write authorization or must remain in the isolated synthetic environment.
 
 The current household library is preserved. Cookbook PDFs, extracted recipes, private snapshots,
 tokens and diagnostic secrets must remain outside this repository.

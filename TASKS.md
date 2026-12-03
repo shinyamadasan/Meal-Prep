@@ -1,5 +1,37 @@
 # Tasks
 
+### TASK-118 · V2 blocker — stale ready-food saves must not overwrite conversation updates
+status: codex
+owner: Codex builder; fresh independent Codex reviewers
+source: Owner V2 goal requires legitimate concurrent synchronization and data integrity;
+  root isolated confirmed-load/save reproduction on released app bits (2026-12-03).
+objective: Fix the shared ready-food synchronization cause across transactions, load/realtime,
+  pending saves and device cache, reusing the confirmed-read approach rather than timestamps.
+files: app.js, sw.js (cache version only), relevant tests/; root owns documentation/journals.
+acceptance:
+  - [ ] Regression first: known baseline6fridge, remote4freezer+consumption2, unrelated stale
+        app save must retain4freezer and the fact. Existing released code reproduces6fridge.
+  - [ ] Preserve independent ready-food edits/consumptions with confirmed baselines, including
+        same-version remote changes, transaction retries and actions while awaiting a commit.
+  - [ ] Use immutable consumption facts only when they establish exact independent decrements;
+        preserve both legitimate eating events without phantom portions or duplicated facts.
+        Ambiguous edits, inconsistent counters/facts, negative totals or unknown conflicting
+        copies fail visibly, retaining local/cloud copies and unspent pending changes.
+  - [ ] Cloud load, realtime, offline/reconnect, restart and cross-tab cache cannot reintroduce
+        the loss; respect account changes and read-before-write/cloudReady guards.
+  - [ ] Preserve tombstones, removal/restore/undo, recipes77/flavors12 and all other household
+        data. Never erase/correct immutable consumption facts to make counters agree.
+  - [ ] Original R1 pantry and R2 shared-safety regressions remain unchanged and green;
+        complete app/bridge/ledger gates and fresh independent review pass after integration.
+  - [ ] No UI redesign or persistent model change; bump service-worker cache for approved
+        future app update and verify compatibility/rollback. No production changes now.
+constraints: Necessary safety/data-integrity repair only, authorized by V2 goal. No main merge,
+  deployment, production data writes, paid services, speculative feature work or V3 implementation.
+  Preserve source request/capacity repair and keep all cookbook material private.
+verification: Root private probe-ready-food-sync.cjs reproduces actual saveToFirestore with
+  mocked canonical read/transaction and external requests blocked,0productionwrites. Add fast
+  public synthetic regressions at actual app call sites, then full relevant suites/reviews.
+
 ### TASK-117 · Meal Prep V2 — conversational inventory and Free capacity
 status: codex
 owner: Codex builder; fresh independent Codex reviewers

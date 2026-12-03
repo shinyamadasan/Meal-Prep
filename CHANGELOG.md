@@ -3254,3 +3254,14 @@ blockers: productionapproval/writerwindow pending finalartifactverification; MCP
 deviations: none; no productioninventorywrites/mainmerge/deploy/paidservices.
 
 TASK114safetyextension: reject hard-expiredstaples beforestock-levelavailability/purchasemergeshortcuts; preservebestbeforequalitychecks, oldlotidentity/freshpurchase separationandundo. No dates/thresholds/words/schema changed. Historicaloraclefixesareexplicitnarrowexpectedavailabilitydeltas, notwholesaleregeneration. Rollback floor retainsnewguards.
+
+
+## TASK-117 — V2 capacity stage (branch: v2/conversational-inventory; task remains open)
+changed:
+  - Recovered integrated8b32fd8 rather than older MCP on main; retained released app runtime and accepted five navigation smoke corrections.
+  - requestIo request-local token/user/projection sharing, enrolled ledger batch reads and guarded mutation scheduling. Independent no-op records use per-write batch outcomes; user-data changes retain atomic CAS commits.
+  - batchGetRequestDocuments and batchCreateRequestRecords reject malformed/ambiguous wire results following independent review.
+  - Independently reviewed splitStock and setReadyFoodStorage pure plans; no MCP tool integration claim yet.
+tests: independent bridge772pass; focused29pass; domain16pass plus adversarial conservation/safety probes.
+blockers: real Free network proof and full workflow wiring/release verification remain open.
+deviations: no production changes; root-task status stays codex until entire V2 acceptance is complete.
