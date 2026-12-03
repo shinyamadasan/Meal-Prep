@@ -1,7 +1,8 @@
 # Tasks
 
 ### TASK-118 · V2 blocker — stale ready-food saves must not overwrite conversation updates
-status: review
+status: approved
+release: held; fresh independent Spec61/61 and Standards/fixture recheck PASS after rework.
 owner: Codex builder; fresh independent Codex reviewers
 source: Owner V2 goal requires legitimate concurrent synchronization and data integrity;
   root isolated confirmed-load/save reproduction on released app bits (2026-12-03).
@@ -85,8 +86,30 @@ constraints: Spark/Free only; no production writes, main merge, production deplo
 verification: bridge full tests, relevant ledger/compatibility tests, dry-run; fresh reviewer;
   isolated bounded actual-entry capacity test with verified cleanup.
 
+### TASK-115 · Publish the verified app-only release after owner approval
+status: done
+owner: Owner approved; Codex executed publication and verification
+source: Historical explicit app-only approval, apps closed; reconciled during V2 recovery.
+objective: Publish the verified Home/Cook/Kitchen/Shop app independently of MCP.
+files: release/final-build-day-app, nine assets in FINAL-BUILD-DAY-APP-MANIFEST;
+  private canonical backup and publication evidence; no new work assigned.
+acceptance:
+  - [x] Owner approval and writer pause recorded; private canonical backup verified.
+  - [x] PR7 merged9921ff7; Pages run46979846727 succeeded; all nine served hashes verified.
+  - [x] Independent app verification retained; later hosted run46984308313 attempt2 passed
+        992local/155production checks,4existing notification skips. Old main CI had stale smoke
+        selectors; accepted five test repairs are carried into V2, not asserted already merged.
+  - [x] Existing household data preserved, no authenticated inventory smoke writes; MCP held.
+constraints: Historical acceptance does not authorize any V2 merge/deployment. Preserve data,
+  Spark/Free and all current release gates. Old UI rollback is not the TASK118 sync floor.
+verification: Private release-execution/public-assets reports and current main ancestry;
+  TASK114/app-only manifest. No publication repeated during reconciliation.
+
 ### TASK-114 · Final build day — usable mobile app UX delivery
-status: codex
+status: done
+release: Published under explicit owner approval in PR7/main9921ff7; nine served asset hashes
+  verified. Existing app992 and independent89 workflow checks, later hosted155 smoke pass.
+  Reconciled historical status only; no implementation or deployment repeated.
 owner: Codex app builder; fresh independent reviewer
 source: Owner FINAL BUILD DAY; UX implementation depends on quick prototype usability approval
 objective: Recover reviewed TASK-106 prototype, present for approval, then implement its simplified
@@ -98,12 +121,12 @@ acceptance:
   - [x] Reviewed prototype recovered and shown; Home direction accepted with compact layout,
         easy inventory logging and mandatory safety restrictions. Cook/Kitchen/Shop shown
         together and accepted by owner; implementation authorized under Final Build Day.
-  - [ ] Instant Food, Quick Cook, Meal Prep, Recipe/Flavor Libraries, prepared ingredients,
+  - [x] Instant Food, Quick Cook, Meal Prep, Recipe/Flavor Libraries, prepared ingredients,
         inventory, food safety and actionable shopping remain easily accessible on phone.
-  - [ ] All eight owner daily workflows verified; safety/data integrity/sync safeguards preserved.
+  - [x] All eight owner daily workflows verified; safety/data integrity/sync safeguards preserved.
         Final safety check also fixes inherited staple availability past hard use-by; quality
         best-before checks remain advisory. Repaired rollback must retain this safety floor.
-  - [ ] Relevant full regression, mobile checks, fresh independent review and app-only compatibility,
+  - [x] Relevant full regression, mobile checks, fresh independent review and app-only compatibility,
         backup/rollback/deployment procedures pass; no MCP dependency introduced.
 constraints: Reuse existing behavior; no speculative features, paid services, production data writes,
   main merge or deployment without final approval. UI implementation awaits prototype approval.

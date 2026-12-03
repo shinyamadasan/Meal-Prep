@@ -4,6 +4,20 @@
 
 ## Goal
 
+**Meal Prep V2 — Effortless Conversational Inventory**, owner assignment2026-12-03, supersedes
+the earlier MCP development freeze while protecting the already released app. Recover completed
+Phase1/2, prove Free capacity, preserve immutable facts/safety/legitimate concurrent updates and
+prepare a reviewed release candidate. Firebase stays Spark/canonical, Cloudflare Free. No main
+merge, production deployment/inventory writes or V3 implementation without the applicable owner
+authority. Current execution contract: TASK117/118; checklist planning/MEAL-PREP-V2-RELEASE.md.
+
+The app-only release was approved and published as PR7/main9921ff7. Do not repeat TASK114/115 or
+recover old MCP from main. V2 includes accepted17tool workflows, bounded actual-Free capacity,
+and the independently repaired ready-food client. Source integration into this development branch
+preserves main ancestry; main itself is untouched. Final artifacts/approval gates remain tracked.
+
+## Previous release-readiness goal (historical)
+
 **PROP-041 release readiness — Phase 1 + Phase 2**, owner assignment 2026-12-02. Prepare one
 combined release train only when data/safety/compatibility gates pass. Firebase stays Spark; no
 paid service, main merge, deployment or production inventory mutation. The single execution

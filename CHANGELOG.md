@@ -3284,3 +3284,11 @@ tests: full app1013/1013,bridge775/775,ledger13/13; original actual-save probe a
 blockers: final independent acceptance and release preparation; no production changes.
 deviations: first review found three missing cases despite green suites; red/green evidence retained. Root fixed genuine restore regression and stabilized duplicate fixture rather than relaxing assertions.
 → status set to review in TASKS.md; owner production approval remains mandatory.
+
+## V2 development reconciliation — main9921ff7 retained
+
+Merged published app history into the V2 development branch only. Conflicts retain independently
+reviewed repaired runtime and current V2 contracts; all runtime/test/config bytes match the
+pre-merge candidate exactly. Accepted production screenshots/manifests and owner checklist/history
+are preserved. TASK114/115 statuses now reflect completed approved publication rather than queued
+work; no implementation or deployment repeated. Production/main refs and household data unchanged.
