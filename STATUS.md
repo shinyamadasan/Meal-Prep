@@ -5,6 +5,20 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-05 — V2.1 deployed to production; owner acceptance pending
+
+Owner approved V2.1 and closed the apps. Saves stopped at version 37460. The earlier open-client
+saves were the existing unconditional 30s autosave (same values, key order only). Stale-save suites
+106/106 PASS, including the release gate. Fresh canonical backup saved to the private release folder.
+PR #10 merged as main 47e97f1 (tree identical to frozen candidate). Pages serves all 10 manifest
+assets exactly. Worker 249d1cc6 at 100% with bindings identical to rollback 162d32de. Public smoke
+PASS. No household writes. D-102 REST token retained.
+
+Next: the owner runs the authenticated ChatGPT acceptance in planning/MEAL-PREP-V21-PRODUCTION.md.
+On pass, the feature freeze applies and future work must be justified by actual household usage.
+On failure, deploy 162d32de@100; never roll back household data.
+---
+
 ## 2026-12-03 — V2.1 independently verified release candidate GO
 
 TASK120approved; runtimef856999 on v21/authoritative-data-access. Three new bounded read tools,

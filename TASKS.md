@@ -2,8 +2,9 @@
 
 ### TASK-120 · V2.1 authoritative recipe, flavor and shopping reads
 status: approved
-release: held for final owner approval; independently verified runtime f856999, manifest and
-  measured isolated Free capacity GO. No production merge/deployment or household writes.
+release: DEPLOYED 2026-12-05 under owner approval. main 47e97f1 (PR #10), Worker 249d1cc6 at
+  100%, rollback 162d32de. Public smoke PASS. Owner authenticated ChatGPT acceptance pending;
+  see planning/MEAL-PREP-V21-PRODUCTION.md. Feature freeze follows acceptance.
 owner: Codex builder; separate fresh independent Codex reviewers
 source: Owner GOAL Meal Prep V2.1 Complete AI Data Access; standalone V3 cancelled.
 objective: Add exactly3read-only MCP capabilities get_recipes, get_flavors, get_shopping_list.

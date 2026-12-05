@@ -4,7 +4,7 @@ Development only. No production merge/deployment approval. TASK120 is the execut
 Owner cancels the standalone V3 intelligent cooking/grocery assistant: ChatGPT performs reasoning
 and personalization; Meal Prep supplies authoritative existing data and validated actions.
 
-**Final technical verdict: GO — awaiting production release approval.** Frozen runtime:
+**Released 2026-12-05: main 47e97f1, Worker 249d1cc6 (see MEAL-PREP-V21-PRODUCTION.md).** Final technical verdict: GO. Frozen runtime:
 f856999ac982ee6f22217b819cbfd8aa31f7d0d7 on v21/authoritative-data-access. Fresh independent source
 review37focused checksPASS; fresh artifact/hosting auditGO. The manifest records10app assets,
 29Worker inputs and the actual dry-run bundle. No production V2.1 change has occurred.
@@ -49,7 +49,7 @@ Do not request extra permissions or retire it as part of this feature.
       recommendation engine. Distinguish tool evidence from actual model conversation.
 - [x] Complete relevant tests/dry run and fresh independent reviews pass without weakened guards.
 - [x] Frozen source/artifact manifest and compatible deployment/rollback/owner consent checklist.
-- [ ] Final owner approval before any production merge/deployment. No follow-on features.
+- [x] Final owner approval before any production merge/deployment. No follow-on features.
 
 Embedded Firestore arrays still require reading a selected whole field internally. Bounded MCP
 pagination controls returned data/serialization, not server-side Firestore row pagination or
@@ -99,24 +99,24 @@ Engineering must complete and attach evidence before asking for final approval:
 
 Only during an explicitly approved production release:
 
-- [ ] Check owner apps are closed and no independent release changed main/production. Rebase or
+- [x] Check owner apps are closed and no independent release changed main/production. Rebase or
       integrate only if necessary, rerun affected gates and record the final candidate identity.
-- [ ] Refresh and checksum a canonical backup using existing authorized access, outside the
+- [x] Refresh and checksum a canonical backup using existing authorized access, outside the
       repository. Verify all root fields and preserve recipe/flavor counts, inventory, prepared
       stock, tombstones and request/consumption evidence. Do not overwrite current household
       data with a snapshot. If backup authentication is unavailable, explain that exact blocker.
-- [ ] Inspect and retain a selectable same-lifecycle Worker rollback version, configuration,
+- [x] Inspect and retain a selectable same-lifecycle Worker rollback version, configuration,
       OAuth bindings and compatible app artifact. Do not delete DO/OAuth storage or reset grants.
-- [ ] Merge only the approved source, publish coordinated shared browser assets if changed,
+- [x] Merge only the approved source, publish coordinated shared browser assets if changed,
       deploy the inspected Worker and verify artifact/configuration identity before acceptance.
-- [ ] Public discovery/protected-resource metadata, denied unauthenticated access and unchanged
+- [x] Public discovery/protected-resource metadata, denied unauthenticated access and unchanged
       scope enforcement must pass. Existing read OAuth grants should work without reconnection.
 - [ ] In the owner's existing ChatGPT connection discover twenty tools; read inventory and ready
       food, one recipe search/detail, flavor/prepared stock and shopping list. Check saved methods,
       missing-time labels and stock/classification readback. No inventory mutation is a smoke test.
 - [ ] Verify existing write authority with an unchanged dry-run preview only, retaining requestId
       protections. Never create synthetic household meals or consumption facts in production.
-- [ ] D102 remains conditional: existing repository checks do not prove absence of external REST
+- [x] D102 remains conditional: existing repository checks do not prove absence of external REST
       callers. Retain the token unless available authorized evidence clears that gate; no broader
       permission, new token or repeat policy decision. If cleared, follow D102's inspected
       versioned retirement and same-lifecycle rollback procedure, then recheck OAuth and REST401.
