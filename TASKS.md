@@ -1,5 +1,91 @@
 # Tasks
 
+### TASK-120 · V2.1 authoritative recipe, flavor and shopping reads
+status: approved
+release: held for final owner approval; independently verified runtime f856999, manifest and
+  measured isolated Free capacity GO. No production merge/deployment or household writes.
+owner: Codex builder; separate fresh independent Codex reviewers
+source: Owner GOAL Meal Prep V2.1 Complete AI Data Access; standalone V3 cancelled.
+objective: Add exactly3read-only MCP capabilities get_recipes, get_flavors, get_shopping_list.
+  MCP exposes authoritative data/validated actions; ChatGPT reasons, recommends and plans.
+baseline: Local463a98c includes accepted V2/119 records; deployed runtime matches main967242f,
+  Worker162d32de. Do not recover older MCP or repeat accepted V2 development.
+files: workers/conversational-bridge/src/ and test/; minimal pure shared read-model module and
+  app.js/index.html/sw.js loader/cache wrappers only where needed to reuse unchanged grocery
+  semantics; necessary tests/; root owns journals/status/architecture/release records.
+acceptance:
+  - [x] Preserve all17existing tools' metadata, auth, schemas, safety, CAS, replay, undo and
+        immutable consumption contracts. Three new tools use existing mealprep:read and owner
+        OAuth, readonly annotations; no new scope, arbitrary field/path/UID or recommendation API.
+  - [x] Recipes: mutually exclusive bounded search/filter/list or stable-ID full detail. Preserve
+        saved ingredients/quantities/servings/instructions/methods/equipment and source/adaptation
+        labels. Declared active time is distinct from total/fallback estimate; missing stays null.
+        Include relevant saved metadata/nutrition when present; no recipe enrichment/invention.
+  - [x] Flavors: bounded search/detail plus prepared-stock facts using current records; no duplicate
+        records or invented safety clocks. Library freezer-friendly style is not actual frozen
+        stock. Orphan prepared-stock records remain retrievable with explicit missing-library flag.
+  - [x] Shopping: stored grocery list enriched by existing pure presentation/availability/role
+        logic. Distinguish required/optional/uncertain role, available/selected/purchased, low-stock
+        restock evidence and suggested rows as overlapping facts. fromStaple alone does not mean
+        essential; presence coverage is not quantity sufficiency; do not subtract quantities or
+        invent optional provenance from recipe display strings. No generator/replenishment writes.
+  - [x] Reuse a minimal shared pure seam for existing ingredient/grocery rules if needed, retaining
+        app wrappers and all prior behavior. Browser uses existing availability; Worker uses V2's
+        stricter pantrySafety.usable. No importing/executing app.js in Worker or new shopping engine.
+  - [x] Bounded strict inputs and whole-record output pages, stable deterministic order and ID
+        handling. Default10/max20 rows; complete tool-result budgets32KiB lists/64KiB details,
+        including duplicated structured/text content; account for JSONRPC envelope in capacity.
+        Never silently truncate instructions/ingredients, drop records to fit, or loop oversized
+        pages: explicit record_too_large refusal. Clear completion/nextCursor and stale refusal.
+  - [x] Cursor context includes capability, normalized args/order, position, schema version,
+        canonical updateTime and revision (same-version changes exist), household day when stock/
+        safety affects response. Cursors cannot influence paths/owner or bypass limits.
+  - [x] Existing V2 Firestore mask/decoder stays unchanged. New separate fixed-mask readers select
+        only capability-required fields; shopping uses one coherent union-mask snapshot. Request-
+        local coalescing per fixed reader identity shares token safely; parameterized projection
+        cache keys include normalized args/cursor. No cross-request canonical/auth/safety cache.
+  - [x] Exact mask-aware transport/sentinel tests prove no unrelated household/ledger/recipe
+        leakage. All read paths make zero commits/PATCH/ledger reads or records/app saves, even
+        failures/refusals. Malformed records fail safely without mutation or edible claims.
+  - [x] Verify early actual-SDK capacity with synthetic representative77recipes/12flavors and a
+        near-limit canonical document, repeated/distinct searches/details/pages and maximum8192B
+        valid/mixed batches. Keep existing supported limits; actual response bytes/fetch bounds,
+        full response consumption, no test weakening. Then bounded isolated Free proof if existing
+        authorized access permits, with real external synthetic transport and verified teardown.
+  - [x] Acceptance transcripts demonstrate data needed for all6owner questions; ChatGPT supplies
+        reasoning, not server ranking/recommendations. Full relevant app/bridge/ledger gates,
+        deployment dry-run, fresh independent Spec/Standards review and repairs pass.
+  - [x] One frozen candidate + consolidated checklist; no production inventory writes, merge,
+        deployment, paid service, extra feature development or private cookbook data in repo/tests.
+constraints: Spark/Free/Firebase canonical, existing17tools/OAuth, safety/privacy/integrity and
+  ChronaSense preserved. D102 token stays until its independent gates pass; do not ask policy again.
+  Use synthetic fixtures only; no credential/private-key files or live household data needed.
+verification: Synthetic actualSDK/read-projection tests, complete pre/post extraction parity,
+  pagination/byte/cursor/concurrency tests, early capacity evidence and fresh independent reviews.
+
+### TASK-119 · Production get_ready_food read failure
+status: done
+outcome: Live acceptance recovered and post-rollback reads/zero-write preview PASS. Initial cause
+  remains unattributed; no functional fix, data repair or OAuth reset claimed. Reopen on recurrence.
+source: Owner live acceptance: inventory97/revision35240 succeeds, ready-food read fails twice.
+objective: Diagnose and repair only the ready-food production read failure, finish authenticated
+  acceptance and D-102 gates without another OAuth reconnection unless evidence requires it.
+files: workers/conversational-bridge/src/mcp.js, necessary bridge tests/; release evidence/journals.
+acceptance:
+  - [x] Investigate with exact snapshot/source/bundle replay; record unisolated cause honestly
+        when live failure does not reproduce. Preserve rows/data; never invent a permanent fix.
+  - [x] Bounded privacy-safe diagnostics reviewed/deployed, then removed; no sensitive logs.
+  - [x] Diagnostic gates779bridge/1013app/13ledger; restored approved source775bridgePASS.
+        Independent diagnostic and rollback/preview-contract audits PASS.
+  - [x] Owner-executed post-rollback inventory/ready-food reads and dryRun preview PASS;
+        no commits, consumption, food creation or OAuth reconnection.
+  - [x] REST retained under D-102: OAuth/rollback pass, external dependency clearance unverified
+        because existing historical-usage permission returns403. No extra permission requested.
+constraints: Spark/Free, existing safety/data-integrity/ChronaSense preserved, no invented meal
+  consumption facts or household stock writes. Use existing owner connection; no auth bypass.
+verification: private canonical snapshot and exact-bundle local replay pass97inventory/2ready rows;
+  narrow production diagnostic evidence, bridge suites, actual owner-tool acceptance.
+
 ### TASK-118 · V2 blocker — stale ready-food saves must not overwrite conversation updates
 status: approved
 release: held; fresh independent Spec61/61 and Standards/fixture recheck PASS after rework.

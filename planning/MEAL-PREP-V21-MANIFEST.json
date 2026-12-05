@@ -1,0 +1,325 @@
+{
+  "sourceRef": "f856999ac982ee6f22217b819cbfd8aa31f7d0d7",
+  "baselineMain": "967242fb736c29550624d1ea2e6068aaae91601d",
+  "productionWorkerBaseline": "162d32de-fc57-4916-8073-769b872ac0ac",
+  "releaseApproved": false,
+  "tools": {
+    "total": 20,
+    "originalPreserved": 17,
+    "added": [
+      "get_recipes",
+      "get_flavors",
+      "get_shopping_list"
+    ]
+  },
+  "serviceWorkerCache": "meal-prep-v10-v21",
+  "assets": {
+    "index.html": {
+      "bytes": 94723,
+      "sha256": "2686a29f6dc472ee2a391c6906d540e3800f586155cac942288fdb933a9b4139",
+      "gitBlob": "dca1dc6837b6e29f8f8543ebae15e27e898f1765",
+      "worktreeBytes": 96286,
+      "worktreeSha256": "c4b6799426acace9f0013f8142e94e48d15c0b1596baeaa892053d9ff421720e"
+    },
+    "app.js": {
+      "bytes": 814521,
+      "sha256": "e293d45d66c2f10178afdefb711fc27199a4d3ac1968a9d78249524371201682",
+      "gitBlob": "325bf56627bd25dc56393e024d028a4eadbdffb0",
+      "worktreeBytes": 831876,
+      "worktreeSha256": "12c60e74a8bde9f5555d803be43b7c23b8a3fd6cca69adec9965c63808300b20"
+    },
+    "style.css": {
+      "bytes": 200329,
+      "sha256": "c86fe104614fef9fe656d586b2ff98d46864a2ca798922b5ef42a0cbd78c1479",
+      "gitBlob": "f37c5512634096f12c5a33c7f0f4f6cd5ea67405",
+      "worktreeBytes": 208274,
+      "worktreeSha256": "b0a75810cb6d15e5607bb8b4af1b02d19be1e88d541009477197eb43c6a0ade6"
+    },
+    "sw.js": {
+      "bytes": 2873,
+      "sha256": "200703c7bd6082a94adad1e57a56274747162e28c9074d4ae5b5072fa04ec0d3",
+      "gitBlob": "53188fc1ce1de90ac7ffffd5ca266230a610fe45",
+      "worktreeBytes": 2954,
+      "worktreeSha256": "1e6557322335127283a97672ad2dca377bec135c9af1d8774772d95732d1cbe7"
+    },
+    "chart.min.js": {
+      "bytes": 205889,
+      "sha256": "9653a0813db743bbe78332a3896e28c7bc7546e4fff51e7e979e908d1f0471d1",
+      "gitBlob": "4c59ad2f9a978966de767e52406a8621e4bdb167",
+      "worktreeBytes": 205909,
+      "worktreeSha256": "be7cd403507dca063ba366bcf6dd84b5c24b4c88c0a089d6dc42c7fdb091229c"
+    },
+    "icon.svg": {
+      "bytes": 419,
+      "sha256": "e4f62edd71b3db60ee0d4293ecb10256533191576c83648019b11cda924f56aa",
+      "gitBlob": "8be26aecbb424513f51c83b853c779c094348862",
+      "worktreeBytes": 424,
+      "worktreeSha256": "236c8481ee4bacbb0414617aee66831f0f91c966c59017f280d44fa5a8806195"
+    },
+    "manifest.json": {
+      "bytes": 473,
+      "sha256": "d863a5c268b4f1c7fd4bce9d885167fd75a6b316aec252b9f0ccdfbc6035e904",
+      "gitBlob": "952485d5c403c34a324829a7f963daef58b1dab0",
+      "worktreeBytes": 492,
+      "worktreeSha256": "57c30bb21e5c4f58b83e90556403b8784864b4e38598ac31e4dfd5e3f172dd32"
+    },
+    "shared/foodSafety.js": {
+      "bytes": 101614,
+      "sha256": "5710b55eeb434d93086a7048fc33e6d0e184976177c8cd93dce95b7ad51e51bc",
+      "gitBlob": "fdf1a48075232efbf06b412f9ab53bbfceb7d85b",
+      "worktreeBytes": 102701,
+      "worktreeSha256": "6550d80d71772217ee5c5a4d7d3e7cbeb07b6312b2d5ee521ba2f05c2b856017"
+    },
+    "shared/readyFoodContract.js": {
+      "bytes": 266,
+      "sha256": "832706a6e70da71e43e137eb43ab0f93a307384abd5d620caed9a9c0a1461226",
+      "gitBlob": "99789df1067a24957c1d3a330f583e4659589b09",
+      "worktreeBytes": 274,
+      "worktreeSha256": "93e6cf08585d9cf23de9ac73d183bfc2c53c36b01556716033d3c754e6de88b2"
+    },
+    "shared/shoppingRead.js": {
+      "bytes": 7290,
+      "sha256": "2d203cc8e442b00b7b21342b26ba75030cf545c5d1e5ae5c93e6dfcc3b572904",
+      "gitBlob": "d103edb080fee65ec7a3da537aa0d007306a5b50",
+      "worktreeBytes": 7445,
+      "worktreeSha256": "95400c02579692da0297345b40569d6c821ea2df9473cb8e1a4d95772fc1ae57"
+    }
+  },
+  "workerInputs": {
+    "shared/foodSafety.js": {
+      "bytes": 101614,
+      "sha256": "5710b55eeb434d93086a7048fc33e6d0e184976177c8cd93dce95b7ad51e51bc",
+      "gitBlob": "fdf1a48075232efbf06b412f9ab53bbfceb7d85b",
+      "worktreeBytes": 102701,
+      "worktreeSha256": "6550d80d71772217ee5c5a4d7d3e7cbeb07b6312b2d5ee521ba2f05c2b856017"
+    },
+    "shared/readyFoodContract.js": {
+      "bytes": 266,
+      "sha256": "832706a6e70da71e43e137eb43ab0f93a307384abd5d620caed9a9c0a1461226",
+      "gitBlob": "99789df1067a24957c1d3a330f583e4659589b09",
+      "worktreeBytes": 274,
+      "worktreeSha256": "93e6cf08585d9cf23de9ac73d183bfc2c53c36b01556716033d3c754e6de88b2"
+    },
+    "shared/shoppingRead.js": {
+      "bytes": 7290,
+      "sha256": "2d203cc8e442b00b7b21342b26ba75030cf545c5d1e5ae5c93e6dfcc3b572904",
+      "gitBlob": "d103edb080fee65ec7a3da537aa0d007306a5b50",
+      "worktreeBytes": 7445,
+      "worktreeSha256": "95400c02579692da0297345b40569d6c821ea2df9473cb8e1a4d95772fc1ae57"
+    },
+    "workers/conversational-bridge/src/auth.js": {
+      "bytes": 5766,
+      "sha256": "d5dcef5941fc005a28538d251f75da53d4d142cab5a12572c81fa8ba384049e7",
+      "gitBlob": "feb295d75fda8922ed2834daf23eb83af96f102c",
+      "worktreeBytes": 5910,
+      "worktreeSha256": "634094749669d850e969b5595e4ade6e57e8ff58c3ed48751b3473d19b52045b"
+    },
+    "workers/conversational-bridge/src/errors.js": {
+      "bytes": 2282,
+      "sha256": "e4e52d761be6e68018e9b89f267177adf2a7833543b0c735b6daa600db2eae2d",
+      "gitBlob": "248c38147bec590e7c3f6c71f9dd64858544ee91",
+      "worktreeBytes": 2345,
+      "worktreeSha256": "51e41accb2dc0a25e691b75a44809b4a686fea15a36de366ed4890b15e169762"
+    },
+    "workers/conversational-bridge/src/firestore.js": {
+      "bytes": 19312,
+      "sha256": "801cc750a4dbaadc3f2fcbbb814aebcb6d48470719f5bf8b4f123eb46ecc009d",
+      "gitBlob": "37d9b1a6c66b4ee28357cbcd4440aff54f5acd64",
+      "worktreeBytes": 19718,
+      "worktreeSha256": "eb88e49e45f8222d52d6057981236e4d29e4b0eb3da41e8865b6584fb6652154"
+    },
+    "workers/conversational-bridge/src/householdDay.js": {
+      "bytes": 2649,
+      "sha256": "67747136aec631ecf3e8e64273895cb97166ecdc5f0ca2d099c0434a0fda3167",
+      "gitBlob": "524d132f5b0c64902337fb5a1c8f09c825649824",
+      "worktreeBytes": 2706,
+      "worktreeSha256": "b56037171fd44f3f1a4c11b9102c3ee169d8028a5edfd794b4dd0fa9af5ad1b2"
+    },
+    "workers/conversational-bridge/src/index.js": {
+      "bytes": 13196,
+      "sha256": "35d43798b8c4f5476d92ea033c6a316a95951c249f74aa2f7727b6691e0e1a84",
+      "gitBlob": "206c6d4576cf02a1f3af060af670cb669c1d1af6",
+      "worktreeBytes": 13477,
+      "worktreeSha256": "be6623d88851711a849cc1b7da0e295b08da88817d0ee9f7abde317cc17b6609"
+    },
+    "workers/conversational-bridge/src/knowledge.js": {
+      "bytes": 10555,
+      "sha256": "2afb444d93ed2a08a7f87bc98167d7fac63a627d76e3c3aba4b164c2dd5976a1",
+      "gitBlob": "864b161c7a3c526dbeaac6454e8ea35fe483260c",
+      "worktreeBytes": 10701,
+      "worktreeSha256": "818dc0e7ccba95d758471d4d337ec2698f330bae171997c2bda7a8eec3947d1f"
+    },
+    "workers/conversational-bridge/src/mcp.js": {
+      "bytes": 102532,
+      "sha256": "b6b9e81b448882da5a9ef3d8b36fac9c7d17498062a5ffaeee193dd56a173d6e",
+      "gitBlob": "9bfe28ffe62bc692fe1bbc4c44be13465919d410",
+      "worktreeBytes": 104409,
+      "worktreeSha256": "dcdc30718e6c8eae62c76615b02b5f956a899ef158c5ae777fbbc00c92bf4c75"
+    },
+    "workers/conversational-bridge/src/mcpAuth.js": {
+      "bytes": 5507,
+      "sha256": "2f3577d951774edb87152b48e09ec2a3027beed6dcb365cd75898647140219cd",
+      "gitBlob": "ce1767144faa49397a9d689a627e76528c7ed75c",
+      "worktreeBytes": 5650,
+      "worktreeSha256": "4e844215b6082b6442b9e6329ab2caf39c91464c90828c8c58ebbf192b838309"
+    },
+    "workers/conversational-bridge/src/oauth.js": {
+      "bytes": 11138,
+      "sha256": "f95b74d5668ea8d6bab29e70ee695354512ec7cdcd0fa32106c49c1371a6e486",
+      "gitBlob": "0a23b1666d9c37121b43258ecdd152aa5b4f6852",
+      "worktreeBytes": 11383,
+      "worktreeSha256": "678f7ff4e840b79c67a82bcd273bb4c081ef885eec9230bb8a38e52a5b16f683"
+    },
+    "workers/conversational-bridge/src/operations/applyChanges.js": {
+      "bytes": 3945,
+      "sha256": "fb7f8bf609530eca30f7234ac7ba08cff1d17c824f67c8761abdab478b40c67c",
+      "gitBlob": "cae273e4fb8f82cd69033bf15169e176d6e860f3",
+      "worktreeBytes": 4014,
+      "worktreeSha256": "9a94ec7cb4cae15470f8888ea38d2d7f614f8c845d85026139e7430a0089d9aa"
+    },
+    "workers/conversational-bridge/src/operations/convert.js": {
+      "bytes": 23410,
+      "sha256": "bc1de837b99326fac229bf580153a05e54a1ddc56ee50b71401d49f85da8ccb5",
+      "gitBlob": "58227263b19152de74ba7f22ec5ba035955ddabf",
+      "worktreeBytes": 23791,
+      "worktreeSha256": "aaf78c181d491968aea83b80c83c3343b6f079ff5a6a8dd674c50fa623fdb239"
+    },
+    "workers/conversational-bridge/src/operations/historyStamp.js": {
+      "bytes": 4881,
+      "sha256": "a949c4c851112b4b705ef8127a54279e67e3f130a82b8c93846bcdb00f02dff3",
+      "gitBlob": "c605b87ded276d65dd121710c4f5b37f60a33f0a",
+      "worktreeBytes": 4970,
+      "worktreeSha256": "3c4942bef1a908b278d3487aca8eaf9fad23fc0b203b7ced34bdd8dd5a968af6"
+    },
+    "workers/conversational-bridge/src/operations/inventory.js": {
+      "bytes": 51232,
+      "sha256": "868f153c3500bc8b24f9daa952a66af79a95d2b50adc7c2d13cc8686e976bdcd",
+      "gitBlob": "468f94ea4969adcbbae9a64547c99a5569336e8d",
+      "worktreeBytes": 52144,
+      "worktreeSha256": "4df3e1b51d3e0d5d34c5caf21c31d6b1c32f42718459075f7b3f0f6b4d9a3577"
+    },
+    "workers/conversational-bridge/src/operations/nameSafety.js": {
+      "bytes": 14777,
+      "sha256": "a5bf4b9c426eccb11929ab38e2d7cb19da008d95d49899399e92c0181c1092d1",
+      "gitBlob": "631e77552b9b66089ecddc80e95c6f166b902c38",
+      "worktreeBytes": 15018,
+      "worktreeSha256": "2633fbce475a8beac5caa01bf515e222eff3a74ec0dcb0f8a4cc90deebcd90f9"
+    },
+    "workers/conversational-bridge/src/operations/pantryItems.js": {
+      "bytes": 88622,
+      "sha256": "ba29188779764ebbf0b6599a0b4fdf90ef3a6c267538703010cb5e983a72dd55",
+      "gitBlob": "d0333fe88a68e185f2bc269a1bd959485d05c770",
+      "worktreeBytes": 89954,
+      "worktreeSha256": "9ac574aec5da5f0aa375f7b79c71d2b47ae27a9360a948266128ef6c3aa5a497"
+    },
+    "workers/conversational-bridge/src/operations/quantity.js": {
+      "bytes": 2596,
+      "sha256": "ad293614b35686a6c2d126695887c2400af3e0a994a9e0661253e83826ceded2",
+      "gitBlob": "c1b4028ebbde9cb52bed2eebfe382e026215ecb7",
+      "worktreeBytes": 2650,
+      "worktreeSha256": "256c46ab3ef45e6c8e28c60cff2771abad3d79777850f8eda7165c13a80572ef"
+    },
+    "workers/conversational-bridge/src/operations/readyFood.js": {
+      "bytes": 18321,
+      "sha256": "7b9f912de51e03886ed3d65a5d2c4f4589dede456f9dc17550ece1b3e6ca7103",
+      "gitBlob": "459a18786894402e3ab6f4b3d2b71ef62abe7770",
+      "worktreeBytes": 18686,
+      "worktreeSha256": "019e216885827184709624980a33144ffb00f261f1c6d7cfbf918dbdef966199"
+    },
+    "workers/conversational-bridge/src/operations/readyFoodStorage.js": {
+      "bytes": 3756,
+      "sha256": "f4980c1935d04010ddcec04b4ce27b87170dc99fdae82a31e00bcbb27f4d518a",
+      "gitBlob": "1d2740af2e326304c64ccc4d3e938c488782f809",
+      "worktreeBytes": 3756,
+      "worktreeSha256": "f4980c1935d04010ddcec04b4ce27b87170dc99fdae82a31e00bcbb27f4d518a"
+    },
+    "workers/conversational-bridge/src/operations/requests.js": {
+      "bytes": 19908,
+      "sha256": "24b34fa25f72f2b55c34d7fb38a76004f6109af4e298b414353663041893b10f",
+      "gitBlob": "719b35cf16e18f221dcf3604225106128237893a",
+      "worktreeBytes": 20301,
+      "worktreeSha256": "0d99b0ac7bd3c17d637a9603836aad9c1cdbda776ae9ed1fcf1b58e500a0c091"
+    },
+    "workers/conversational-bridge/src/operations/splitStock.js": {
+      "bytes": 7299,
+      "sha256": "a64396b791cfcd3d2437c2f783310c48ca50d1a9aad58c355a993e67999760df",
+      "gitBlob": "4430495c97d537efb91a9f8e9df720436deac7b8",
+      "worktreeBytes": 7299,
+      "worktreeSha256": "a64396b791cfcd3d2437c2f783310c48ca50d1a9aad58c355a993e67999760df"
+    },
+    "workers/conversational-bridge/src/requestIo.js": {
+      "bytes": 9943,
+      "sha256": "843a7c73f9f1098bab35246861fdf7d1d64141dd68df799d6563b0d9ac6bdd8e",
+      "gitBlob": "f81638902e1e1e128c3e17c9d09714aba5a28c28",
+      "worktreeBytes": 10131,
+      "worktreeSha256": "3f8ba323ea4b8436c5c1a00dafc6884ed6b6ddd414ac272b4f8673948dcff135"
+    },
+    "workers/conversational-bridge/package.json": {
+      "bytes": 350,
+      "sha256": "367cf04318da575088ed05b36c94ce38ef5d2e0de6eb7a69fb417f391a6d2f20",
+      "gitBlob": "6d9fa893244ed1e0eab4051c7ff341c6f0a1cd37",
+      "worktreeBytes": 365,
+      "worktreeSha256": "d081b8e3aa0e331fa84973c844d1ad3a7ded8a7bf15317579eb9641bc99b7da2"
+    },
+    "workers/conversational-bridge/package-lock.json": {
+      "bytes": 2329,
+      "sha256": "21efc8635f17483dc1ba57cc23e31d4fc38a128e5e44e35e18fa15091a0ab604",
+      "gitBlob": "5420784d896573f4536fd51aae965f979fc79a82",
+      "worktreeBytes": 2394,
+      "worktreeSha256": "2df33fd9b63235c89346c176b548991c4fc18e51d7d1c53d2ab1769cd3b8cfea"
+    },
+    "workers/conversational-bridge/wrangler.jsonc": {
+      "bytes": 1108,
+      "sha256": "ddc3c64782420c22b792bbc6852434665d4f610d38d7fe701effd6c854497bd6",
+      "gitBlob": "cda1fea0c077c5ffef71cd0c0c7faea10e0c72f6",
+      "worktreeBytes": 1140,
+      "worktreeSha256": "88ba19cea16012cfe6f5f5363c746134d48bc7b54c673d21a65ac823121d8cca"
+    },
+    "package.json": {
+      "bytes": 1282,
+      "sha256": "30e71c8196169b2278ccdd96afa96e8039cff0bd9700e4729f353302410674d1",
+      "gitBlob": "cd969452277fbe6c2309fab54f940c4c4a399227",
+      "worktreeBytes": 1315,
+      "worktreeSha256": "6fa4d73ea2163990e187a6ad992838b0c1de7ece0243375b9e0f7516db648f7e"
+    },
+    "package-lock.json": {
+      "bytes": 2259,
+      "sha256": "974e85ecbe5406d938e2692c02c9ea1e99187edeb0b4d345258526ff8121f357",
+      "gitBlob": "e63c51fa1411d8901d3991f9136ed86d2fe7fe88",
+      "worktreeBytes": 2338,
+      "worktreeSha256": "2ee622c2716658b1cc6a6ef41cd3ee0e36777b0134d8a31c674fe14ec52b3909"
+    }
+  },
+  "dryRunBundle": {
+    "bytes": 1959231,
+    "sha256": "aff37101ee1406d99cfbb9ab8b92c1be0464cdcd32282712f5a9b16cbecb748a",
+    "gzipKiBReported": 360.66
+  },
+  "tests": {
+    "app": 1013,
+    "bridge": 794,
+    "ledger": 13,
+    "recipeImport": 9,
+    "decisionPointers": 131,
+    "independentFocused": 37
+  },
+  "capacity": {
+    "status": "PASS measured workloads; diagnostic Workers deleted",
+    "evidence": "planning/MEAL-PREP-V21-CAPACITY.json",
+    "cases": 25,
+    "totalClientRequests": 39,
+    "bound": 40,
+    "qualifications": [
+      "Header wall time and end-to-end elapsed are not numeric CPU/memory telemetry",
+      "Memory KV replaces physical OAuthKV latency/quotas/persistence; actual production OAuth remains unchanged",
+      "Synthetic external backend is real HTTP, not Firebase quota/latency measurement",
+      "Existing V2 original maximum100-read batch is retained in unchanged regression suite and prior V2 cloud evidence; this run measured74-call mixed8KiB batch",
+      "Free plan previously owner-verified; no billing/plan/paid-service mutation performed"
+    ]
+  },
+  "qualifications": [
+    "npm audit reports two high findings on unchanged SDK; upstream documented fresh factory and bounded body workarounds remain verified",
+    "No production household data or cookbook content in source, fixtures or diagnostic Workers",
+    "No numeric Cloudflare CPU/memory or physical OAuthKV throughput claim"
+  ]
+}

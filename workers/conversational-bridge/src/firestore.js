@@ -379,3 +379,28 @@ export async function batchCreateRequestRecords(env, accessToken, entries, fetch
   }
   return body.status;
 }
+
+// Capability readers deliberately do not widen the V2 read/write snapshot.
+const KNOWLEDGE_MASKS = Object.freeze({
+  get_recipes: Object.freeze(['recipes', 'version']),
+  get_flavors: Object.freeze(['flavors', 'preparedFlavors', 'version']),
+  get_shopping_list: Object.freeze(['groceryList', 'pantry', 'version'])
+});
+export async function getKnowledgeDocument(env, accessToken, capability, fetchImpl = fetch) {
+  const mask = KNOWLEDGE_MASKS[capability];
+  if (!mask) throw new InfrastructureError('Unknown read capability.');
+  const url = new URL(FIRESTORE_HOST + '/v1/' + documentPath(env));
+  mask.forEach(field => url.searchParams.append('mask.fieldPaths', field));
+  const response = await fetchImpl(url.toString(), { headers: { Authorization: 'Bearer ' + accessToken } });
+  if (response.status === 404) return { revision: 0, updateTime: null };
+  if (!response.ok) throw new InfrastructureError('Knowledge read failed.');
+  const wire = await response.json();
+  const result = { revision: 0, updateTime: wire.updateTime || null };
+  // Decode only the requested fields even if a faulty transport returns extra fields.
+  for (const field of mask) {
+    const value = decodeValue(wire.fields?.[field]);
+    if (field === 'version') result.revision = typeof value === 'number' ? value : 0;
+    else result[field] = value == null ? [] : value;
+  }
+  return result;
+}

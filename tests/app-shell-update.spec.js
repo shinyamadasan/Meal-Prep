@@ -12,11 +12,12 @@ const root = path.resolve(__dirname, '..');
 const prior = '0aaa27064dfa05039a77adf0f2574b62dfaf5a89';
 const files = ['index.html', 'app.js', 'style.css', 'sw.js', 'chart.min.js',
   'shared/readyFoodContract.js', 'shared/foodSafety.js', 'icon.svg', 'manifest.json'];
+const currentFiles = [...files, 'shared/shoppingRead.js'];
 const contentType = file => file.endsWith('.js') ? 'application/javascript' :
   file.endsWith('.css') ? 'text/css' : file.endsWith('.svg') ? 'image/svg+xml' :
   file.endsWith('.json') ? 'application/json' : 'text/html';
 
-async function expectCachedShell(page, assets) {
+async function expectCachedShell(page, assets, shellFiles = files) {
   const cached = await page.evaluate(async names => {
     const result = {};
     for (const name of names) {
@@ -26,7 +27,7 @@ async function expectCachedShell(page, assets) {
       result[name] = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
     }
     return result;
-  }, files.filter(file => file !== 'sw.js'));
+  }, shellFiles.filter(file => file !== 'sw.js'));
   for (const [file, hash] of Object.entries(cached)) {
     expect(hash, 'coherent cached asset: ' + file).toBe(crypto.createHash('sha256')
       .update(assets(file)).digest('hex'));
@@ -45,7 +46,7 @@ test('installed old app updates to a complete repaired shell and reloads offline
   const rollbackAssets = getRepairedRollbackAssets(root, files);
   const server = http.createServer((req, res) => {
     const file = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
-    if (!files.includes(file)) { res.writeHead(404); res.end(); return; }
+    if (!currentFiles.includes(file)) { res.writeHead(404); res.end(); return; }
     const bytes = stage === 'candidate' ? fs.readFileSync(path.join(root, file)) :
       (stage === 'rollback' ? rollbackAssets.get(file) : priorAssets.get(file));
     if (!bytes) { res.writeHead(404); res.end(); return; }
@@ -71,7 +72,7 @@ test('installed old app updates to a complete repaired shell and reloads offline
     await expect.poll(() => page.evaluate(() => caches.keys())).not.toContain('meal-prep-v5');
     await page.reload();
     await page.waitForFunction(() => typeof AppState === 'object' && typeof saveData === 'function');
-    await expectCachedShell(page, file => fs.readFileSync(path.join(root, file)));
+    await expectCachedShell(page, file => fs.readFileSync(path.join(root, file)), currentFiles);
     await context.setOffline(true);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => typeof AppState === 'object' &&
@@ -123,11 +124,11 @@ test('installed old app updates to a complete repaired shell and reloads offline
 });
 
 test('V2 repaired shell can be reinstalled with a fresh cache without rewinding ready food', async ({ page, context }) => {
-  const candidate = new Map(files.map(file => [file, fs.readFileSync(path.join(root, file))]));
+  const candidate = new Map(currentFiles.map(file => [file, fs.readFileSync(path.join(root, file))]));
   const floor = new Map(candidate);
   const worker = candidate.get('sw.js').toString();
-  expect(worker).toContain("'meal-prep-v8-v2'");
-  floor.set('sw.js', Buffer.from(worker.replace("'meal-prep-v8-v2'", "'meal-prep-v9-v2-floor'")));
+  expect(worker).toContain("'meal-prep-v10-v21'");
+  floor.set('sw.js', Buffer.from(worker.replace("'meal-prep-v10-v21'", "'meal-prep-v9-v2-floor'")));
   let stage = candidate;
   const server = http.createServer((req, res) => {
     const file = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
@@ -157,7 +158,7 @@ test('V2 repaired shell can be reinstalled with a fresh cache without rewinding 
     await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(['meal-prep-v9-v2-floor']);
     await page.reload();
     await page.waitForFunction(() => typeof mergeReadyCopies === 'function');
-    await expectCachedShell(page, file => floor.get(file));
+    await expectCachedShell(page, file => floor.get(file), currentFiles);
     await context.setOffline(true);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => typeof mergeReadyCopies === 'function');

@@ -2,7 +2,7 @@
 // only canonical reads and transport work are shared, never across HTTP requests.
 import { getFirestoreAccessToken } from './auth.js';
 import { batchGetRequestDocuments, batchCreateRequestRecords, getUserDocument,
-  commitRequestWrite, InfrastructureError,
+  commitRequestWrite, getKnowledgeDocument, InfrastructureError,
   RequestAlreadyRecordedError, RevisionConflictError } from './firestore.js';
 
 // Each contested atomic commit costs at most commit + ledger read + user read. Ten
@@ -16,6 +16,7 @@ export function requestIo(env, deps) {
   let dispatched = 0, completed = 0, enrolled = 0, staged = 0;
   let enrollmentTimer, commitTimer, token, initial, invalidated;
   const candidates = new Set(), enrollmentWaiters = [], commits = [];
+  const knowledge = new Map();
   const documents = new Map(), committed = new Map(), projections = new Map();
   const fetchImpl = deps.fetchImpl || fetch;
   const getToken = (...args) => token ||= (deps.getFirestoreAccessToken || getFirestoreAccessToken)(...args);
@@ -162,6 +163,11 @@ export function requestIo(env, deps) {
           return result;
         },
         getFirestoreAccessToken: getToken, getUserDocument: readUser,
+        getKnowledgeDocument(_env, accessToken, capability) {
+          if (!knowledge.has(capability)) knowledge.set(capability,
+            (deps.getKnowledgeDocument || getKnowledgeDocument)(env, accessToken, capability, fetchImpl));
+          return knowledge.get(capability);
+        },
         getRequestDocument: readRequest,
         getRequestRecord: async (...args) => (await readRequest(...args))?.record || null,
         enroll(ids) {

@@ -2635,3 +2635,84 @@ Workflow47177545388 at6e59412 SUCCESS: fresh Linux local1013passed; current publ
 attached job; authoritative workflow/job metadata and completed logs read through GitHub API.
 Logs retained privately. D-102/checklist edits are documentation only; runtime/tests/configuration
 unchanged from independently accepted source. No production writes.
+
+## TASK-119 · 2026-12-03 · diagnostic preparation
+
+Private snapshot/source/exact-bundle SDK replay passes both read tools at reported revision;
+production remains two failed ready-food calls with successful inventory. Added4tests assert
+fixed-stage categories and sentinel non-disclosure. Focused4/4,fullbridge779/779,app1013/1013PASS.
+Fresh independent reviewPASS for diagnostic-only patch, not root-cause acceptance. No source
+data copied to public repository or test Worker, no production inventory writes.
+
+## TASK-119 final acceptance · 2026-12-03
+
+Owner-reported successful ready-food read before rollback; then owner-executed post-rollback
+inventory/ready-food reads once each and apply_changes dryRun preview PASS unchanged/removed0,
+same revision. No commit, consumption, food creation, other writes or OAuth reconnection.
+These are owner-executed authenticated checks, not operator-automated MCP calls. Temporary
+diagnostics removed via actual same-lifecycle version restore; current bridge source matches
+approved e6639f4,775/775PASS. Independent rollback/preview-contract auditPASS. Initial root cause
+unattributed, no permanent fix claimed. D102 external-usage query403 => REST token retained.
+Final Firebase backup refresh unavailable (prior CLI account absent); retained sealed snapshot
+checksum/compatibilityPASS but no fresh final full-field comparison claimed.
+
+## TASK-120 builder and integration baseline · 2026-12-03
+
+suite: isolated builder npm test, test:bridge, test:ledger-contract, test:worker; early actual SDK
+result: builder logs confirm1013app,786bridge,13ledger,9recipe-import testsPASS. Final small
+duplicate-guard cleanup received focused knowledge9PASS; root full integrated rerun still pending.
+Early8192B SDK batches fully consumed73repeated/73distinct/81mixed calls with2/2/5fetches;
+existing100read capacity retained. Builder dry runPASS. Synthetic fixtures only.
+Root actual SDK discovery verifies20tools and deep-equal original17complete metadata/schemas/
+annotations/securitySchemes against the frozen V2 capture, with zero network calls.
+Root read-only production smoke passes six existing asset hashes, four unauthenticated refusals
+and two OAuth metadata endpoints. Wrangler inspection confirms accepted V2 version/bindings.
+untested: V2.1 final integrated gates, adaptive-page/unknown-time/privacy review repairs and
+actual cloud capacity pending. Fresh independent reviews are in progress; no candidate GO claimed.
+Dependency audit: unchanged pinned SDK has2high advisories. Upstream documented existing
+fresh-server factory and8192B body workaround qualifications are recorded in the release checklist.
+
+## TASK-120 independent-review repairs · 2026-12-03
+
+suite: node --test --test-name-pattern='review:' knowledge.node.js, then knowledge plus frozen parity
+result: five new regressions fail before repair (0passed/5failed); after repair focused18/18PASS.
+Coverage: unknown/legacy/zero times; saved guidance/reason; adaptive Unicode whole-record traversal
+and oversized next-row refusal; four raw-amount/privacy shapes;1000matchinglots with bounded
+examples/exact counts; frozen original statedMinutes parity; all six owner cross-tool transcripts.
+No safety rule, existing V2 oracle or supported lot limit changed. Each read retains zero commits
+and request records. Full integrated gates/cloud proof/re-review are pending.
+
+Root integrated gates after these repairs: npm test1013/1013PASS (2.3m), test:bridge793/793PASS,
+sequential test:ledger-contract13/13PASS, test:worker9/9PASS. Syntax, git diff --check and all131
+decision pointersPASS. Test-generated tracked screenshots restored; no unrelated artifacts staged.
+SELF_REVIEW/AI QA: code-health and unchanged persistence/safety/schema/loader contracts pass;
+would ship these repaired code paths subject to fresh independent re-review and actual cloud
+capacity. Real-device feel and owner ChatGPT production acceptance are not claimed.
+
+Final Standards residual malformed-quantity case reproduced red (1failed); source quantity/unit,
+scalar flags and source-array shapes now validate before arithmetic/output. Complete final
+test:bridge794/794PASS; final production-config deployment dry runPASS (1913.31KiB/360.66KiBgzip).
+Only Worker read-projection/test code changed after app1013/ledger13/import9PASS; those accepted
+code paths and browser assets remain byte-identical. Cloud first bootstrap failed on a managed
+Cloudflare JWKS path in the synthetic harness; one counted probe confirmed mismatching platform
+keys. Dedicated test-path substitution preserves real OAuth verification. Not a production fault.
+
+## TASK-120 final capacity/artifact acceptance · 2026-12-03
+
+Actual isolated defaultWorker/BridgeCompute/OAuthPKCE/externalHTTP run25/25casesPASS on frozen
+f856999. Dataset77synthetic recipes/12flavors/1000lots; canonical952246B, estimated stored954952B.
+Max8192B batches:68repeated details1422823B/1fetch;67distinct details1402415B/1fetch;
+74mixed13424513B/4fetch;24distinct queries171087B/3fetch. Bodies fully consumed, IDs/facts/scopes/
+pagination/cursors/budgets asserted. Final27requests;39/40overall including failed attempts/cleanup.
+
+Preserved failures: managedJWKS intercepted synthetic route; immediate post-redeploy control403
+then verified bindings/next success without code change; invalid synthetic ready-food source
+correctly read unknown before fixture correction. Full25case local convergence preceded final
+cloud run; no actual source guards/assertions weakened. Zero production household reads/writes.
+
+Fresh source reviewer37PASS; separate artifact auditorGO verifies10assets/29inputs/dryrunhash,
+24stagedfiles/5endpoint substitutions, all final cloud evidence and qualified cleanup. CLI Worker
+deletes succeeded before optional unrelated KV403; both Worker APIs10007/endpoints404, owned
+namespace cascade documented. No KV/container created, no extra permissions, paid service or
+production changes. Public production baseline smokePASS after teardown. Physical OAuthKV and
+numeric CloudflareCPU/memory are not measured; measured workloads, not universal capacity claim.

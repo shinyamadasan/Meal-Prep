@@ -110,7 +110,7 @@ function text(message) {
   return message.result.content[0].text;
 }
 
-test('tools/list exposes exactly seventeen tools; set_inventory_quantity has a strict schema with an expectedUnit precondition and an optional presence-only unit', async () => {
+test('tools/list exposes exactly twenty tools; set_inventory_quantity has a strict schema with an expectedUnit precondition and an optional presence-only unit', async () => {
   const response = await routeRequest(
     mcpRequest(rpcRequest(1, 'tools/list')), testEnv(), { nowSeconds: NOW }, contextWithScope([MCP_SCOPE, MCP_WRITE_SCOPE])
   );
@@ -118,9 +118,9 @@ test('tools/list exposes exactly seventeen tools; set_inventory_quantity has a s
   const names = tools.map((tool) => tool.name);
   assert.deepEqual(names, [
     'get_inventory', 'get_ready_food', 'record_ready_food', 'consume_ready_food',
-    'mark_out_of_stock', 'mark_in_stock', 'set_stock_level', NAME, 'consume_stock', 'add_stock', 'add_pantry_item', 'update_pantry_item', 'split_stock', 'set_ready_food_storage', 'convert_stock', 'apply_changes', 'undo_request'
+    'mark_out_of_stock', 'mark_in_stock', 'set_stock_level', NAME, 'consume_stock', 'add_stock', 'add_pantry_item', 'update_pantry_item', 'split_stock', 'set_ready_food_storage', 'convert_stock', 'apply_changes', 'undo_request', 'get_recipes', 'get_flavors', 'get_shopping_list'
   ]);
-  assert.doesNotMatch(names.join(' '), /create_inventory|mutate_inventory|shopping|convert(?!_stock\b)|leftover/i);
+  assert.doesNotMatch(names.filter(name => name !== 'get_shopping_list').join(' '), /create_inventory|mutate_inventory|shopping|convert(?!_stock\b)|leftover/i);
 
   const tool = tools.find((t) => t.name === NAME);
   assert.deepEqual(tool.securitySchemes, [{ type: 'oauth2', scopes: ['mealprep:write'] }]);

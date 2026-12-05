@@ -3300,3 +3300,47 @@ candidate OAuth and compatible rollback verification; retain if uncertain, never
 question. Verify OAuth before removal and preserve the same-lifecycle pre-retirement version.
 Hosted workflow1013candidate/155published-app PASS,4existing skips. Documentation only; no main
 merge, deployment, token revocation or inventory write.
+
+## TASK-119 — bounded ready-food failure diagnostics
+changed: readTool records only fixed tool/stage/category on non-auth read failure; response,
+  authentication, safety and persistence unchanged. No error text, stack, credentials or food data.
+tests: focused4/4,bridge779/779,app1013/1013PASS; fresh independent diagnostics reviewPASS.
+blockers: original production failure not yet isolated; exact snapshot/source/bundle SDK replay
+  reads both collections successfully. No OAuth reconnection or data repair proposed.
+deviations: diagnostic support only, not claimed as a fix. REST token retained under D-102.
+
+## TASK-119 — accepted live reads and removed temporary instrumentation
+changed: restored the exact approved Worker runtime and removed its diagnostic-only tests;
+  actual same-lifecycle production version restore verified with bindings/namespace retained.
+tests: restored bridge775PASS; earlier app1013/ledger13PASS; independent rollback auditPASS;
+  owner live post-rollback reads and zero-write previewPASS without reconnection.
+blockers: none for current accepted workflows. Initial read failure cause remains unknown;
+  D102 token retirement deferred because historical-usage403 prevents dependency clearance.
+deviations: investigation did not identify a reproducible functional defect; no permanent fix
+  claimed, no household data repair or fabricated consumption, no unrelated development/V3.
+
+## TASK-120 — integrated read capabilities and review repairs (branch: v21/authoritative-data-access)
+changed:
+  - knowledge.js fixed masks/projections, stable-ID detail and bounded snapshot pages for recipes,
+    flavors/prepared stock and shopping; requestIo reuses fixed readers only within one exchange.
+  - shared/shoppingRead.js reuses existing matcher, grocery and statedMinutes behavior with app
+    wrappers; index.html/sw.js coordinate script loading and a fresh cache generation.
+  - Independent Spec/Standards findings repaired with unknown-time preservation, stored guidance,
+    amount-field whitelist, adaptive whole-record pages and bounded derived pantry examples with
+    exact counts/completeness. Existing17tools retained unchanged; ChatGPT owns reasoning.
+tests: root app1013, bridge793, ledger13, recipe-import9PASS; five regression-first failures now
+  pass; frozen app parity and six cross-tool question transcripts included. Syntax/diff/131decision
+  checksPASS. Synthetic-only, no household writes or private cookbook fixtures.
+blockers: fresh re-review and final isolated Free capacity/cleanup pending; no release GO yet.
+deviations: none; no UI/engine/database, main merge, production deployment or token retirement.
+
+## TASK-120 — approved development candidate (branch: v21/authoritative-data-access)
+changed: final typed grocery projection rejects malformed source fields before arithmetic/output;
+  release manifest/checklist and qualified capacity evidence freeze runtime f856999.
+tests: app1013/bridge794/ledger13/import9PASS; independent source37PASS and artifactGO;
+  actual isolated Free25casesPASS,39/40total diagnostic requests, complete responses consumed.
+blockers: none for technical candidate. Production held for final approval, fresh backup,
+  inspected compatible rollback and authenticated production acceptance.
+deviations: memoryOAuthKV/numericCPU-memory and namespace cascade qualifications documented;
+  all temporary Workers deleted, production unchanged, D102 REST retained. No further features.
+→ status set to `approved` in TASKS.md after fresh independent reviews; release remains held.

@@ -105,16 +105,16 @@ function snapshotUnrelated(store) {
   });
 }
 
-test('tools/list exposes exactly seventeen tools with strict stock schemas and annotations', async () => {
+test('tools/list exposes exactly twenty tools with strict stock schemas and annotations', async () => {
   const response = await routeRequest(
     mcpRequest(rpcRequest(1, 'tools/list')), testEnv(), { nowSeconds: NOW }, contextWithScope([MCP_SCOPE, MCP_WRITE_SCOPE])
   );
   const tools = (await responseMessage(response)).result.tools;
   assert.deepEqual(tools.map((tool) => tool.name), [
     'get_inventory', 'get_ready_food', 'record_ready_food', 'consume_ready_food',
-    'mark_out_of_stock', 'mark_in_stock', 'set_stock_level', 'set_inventory_quantity', 'consume_stock', 'add_stock', 'add_pantry_item', 'update_pantry_item', 'split_stock', 'set_ready_food_storage', 'convert_stock', 'apply_changes', 'undo_request'
+    'mark_out_of_stock', 'mark_in_stock', 'set_stock_level', 'set_inventory_quantity', 'consume_stock', 'add_stock', 'add_pantry_item', 'update_pantry_item', 'split_stock', 'set_ready_food_storage', 'convert_stock', 'apply_changes', 'undo_request', 'get_recipes', 'get_flavors', 'get_shopping_list'
   ]);
-  assert.doesNotMatch(tools.map((tool) => tool.name).join(' '), /create_inventory|mutate_inventory|shopping/i);
+  assert.doesNotMatch(tools.filter(tool => tool.name !== 'get_shopping_list').map((tool) => tool.name).join(' '), /create_inventory|mutate_inventory|shopping/i);
 
   const out = tools.find((tool) => tool.name === 'mark_out_of_stock');
   const inStock = tools.find((tool) => tool.name === 'mark_in_stock');

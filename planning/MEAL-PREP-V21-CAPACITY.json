@@ -1,0 +1,316 @@
+{
+  "sourceRef": "f856999ac982ee6f22217b819cbfd8aa31f7d0d7",
+  "status": "PASS for measured representative workloads",
+  "fixture": {
+    "recipes": 77,
+    "flavors": 12,
+    "pantry": 1000,
+    "groceryList": 35,
+    "preparedFlavors": 2,
+    "canonicalJsonBytes": 952246,
+    "estimatedDocumentBytes": 954952,
+    "typedRestBytes": 1159557
+  },
+  "requests": {
+    "finalRun": 27,
+    "finalCases": 25,
+    "totalIncludingFailuresAndCleanup": 39,
+    "bound": 40
+  },
+  "transport": {
+    "actualDefaultEntry": true,
+    "actualDurableObject": true,
+    "actualOAuthProviderPKCE": true,
+    "externalSyntheticHttp": true,
+    "endpointConstantSubstitutions": 5,
+    "physicalOAuthKv": false
+  },
+  "cases": [
+    {
+      "label": "existing inventory1000lot baseline",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 95,
+      "responseBytes": 859217,
+      "externalFetches": 2,
+      "headerWallMs": 35,
+      "passed": true
+    },
+    {
+      "label": "existing readyfood authoritative baseline",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 96,
+      "responseBytes": 851,
+      "externalFetches": 1,
+      "headerWallMs": 11,
+      "passed": true
+    },
+    {
+      "label": "recipes initialpage",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 93,
+      "responseBytes": 14445,
+      "externalFetches": 1,
+      "headerWallMs": 24,
+      "passed": true
+    },
+    {
+      "label": "flavors initialpage",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 93,
+      "responseBytes": 6599,
+      "externalFetches": 1,
+      "headerWallMs": 11,
+      "passed": true
+    },
+    {
+      "label": "shopping initialpage",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 99,
+      "responseBytes": 16295,
+      "externalFetches": 1,
+      "headerWallMs": 15,
+      "passed": true
+    },
+    {
+      "label": "recipe stableID fullmethod",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 118,
+      "responseBytes": 20923,
+      "externalFetches": 1,
+      "headerWallMs": 22,
+      "passed": true
+    },
+    {
+      "label": "recipe labeledadaptation and recordedactive",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 118,
+      "responseBytes": 21015,
+      "externalFetches": 1,
+      "headerWallMs": 18,
+      "passed": true
+    },
+    {
+      "label": "flavor stableID actualpreparedstock",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 118,
+      "responseBytes": 1255,
+      "externalFetches": 1,
+      "headerWallMs": 7,
+      "passed": true
+    },
+    {
+      "label": "orphan stock stableID",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 132,
+      "responseBytes": 757,
+      "externalFetches": 1,
+      "headerWallMs": 10,
+      "passed": true
+    },
+    {
+      "label": "recipe exactname query",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 111,
+      "responseBytes": 1707,
+      "externalFetches": 1,
+      "headerWallMs": 17,
+      "passed": true
+    },
+    {
+      "label": "recipe recorded equipment effort tagfilters",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 151,
+      "responseBytes": 14325,
+      "externalFetches": 1,
+      "headerWallMs": 15,
+      "passed": true
+    },
+    {
+      "label": "flavor compatibility query",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 107,
+      "responseBytes": 6599,
+      "externalFetches": 1,
+      "headerWallMs": 11,
+      "passed": true
+    },
+    {
+      "label": "preparedstock distinctview",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 109,
+      "responseBytes": 1159,
+      "externalFetches": 1,
+      "headerWallMs": 9,
+      "passed": true
+    },
+    {
+      "label": "recipe validnextcursor",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 332,
+      "responseBytes": 14351,
+      "externalFetches": 1,
+      "headerWallMs": 25,
+      "passed": true
+    },
+    {
+      "label": "flavor validlastcursor",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 332,
+      "responseBytes": 1453,
+      "externalFetches": 1,
+      "headerWallMs": 9,
+      "passed": true
+    },
+    {
+      "label": "shopping validnextcursor",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 338,
+      "responseBytes": 16241,
+      "externalFetches": 1,
+      "headerWallMs": 9,
+      "passed": true
+    },
+    {
+      "label": "shopping thirdpage",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 338,
+      "responseBytes": 15917,
+      "externalFetches": 1,
+      "headerWallMs": 13,
+      "passed": true
+    },
+    {
+      "label": "shopping completefinalpage",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 338,
+      "responseBytes": 7871,
+      "externalFetches": 1,
+      "headerWallMs": 11,
+      "passed": true
+    },
+    {
+      "label": "cursor rejects changedquery",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 347,
+      "responseBytes": 123,
+      "externalFetches": 1,
+      "headerWallMs": 19,
+      "passed": true
+    },
+    {
+      "label": "cursor rejects malformedvalue",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 116,
+      "responseBytes": 125,
+      "externalFetches": 1,
+      "headerWallMs": 23,
+      "passed": true
+    },
+    {
+      "label": "strict detail rejects filters",
+      "httpStatus": 200,
+      "calls": 1,
+      "requestBytes": 133,
+      "responseBytes": 235,
+      "externalFetches": 0,
+      "headerWallMs": 0,
+      "passed": true
+    },
+    {
+      "label": "8192B repeatedrecipe fullmethods",
+      "httpStatus": 200,
+      "calls": 68,
+      "requestBytes": 8192,
+      "responseBytes": 1422823,
+      "externalFetches": 1,
+      "headerWallMs": 22,
+      "passed": true
+    },
+    {
+      "label": "8192B distinctrecipe fullmethods",
+      "httpStatus": 200,
+      "calls": 67,
+      "requestBytes": 8192,
+      "responseBytes": 1402415,
+      "externalFetches": 1,
+      "headerWallMs": 44,
+      "passed": true
+    },
+    {
+      "label": "8192B repeated mixedV2+3 actualdetailqueries",
+      "httpStatus": 200,
+      "calls": 74,
+      "requestBytes": 8192,
+      "responseBytes": 13424513,
+      "externalFetches": 4,
+      "headerWallMs": 20,
+      "passed": true
+    },
+    {
+      "label": "8192B distinctqueries across3 capabilities",
+      "httpStatus": 200,
+      "calls": 24,
+      "requestBytes": 8192,
+      "responseBytes": 171087,
+      "externalFetches": 3,
+      "headerWallMs": 21,
+      "passed": true
+    }
+  ],
+  "priorDiagnosticFailures": [
+    "Synthetic /cdn-cgi/access/certs intercepted by managed Cloudflare endpoint; dedicated synthetic JWKS path retained signature/owner/PKCE verification",
+    "First immediate post-redeploy diagnostic control request403; inspected binding matched, next deliberate request succeeded without source change; transient cause not further isolated",
+    "Invalid synthetic ready-food source batch correctly returned unknown; fixture corrected to shared leftovers contract before final run"
+  ],
+  "cleanup": {
+    "workerMetadata": "Both exact temporary Worker names return API10007: does not exist",
+    "endpoints": [
+      {
+        "name": "mealprep-v21-capacity-front",
+        "status": 404,
+        "unavailable": true
+      },
+      {
+        "name": "mealprep-v21-capacity-data",
+        "status": 404,
+        "unavailable": true
+      }
+    ],
+    "durableNamespace": "693f62c5ea7e4e15b67039ab80ba1d82",
+    "namespaceRemoval": "Worker deletion cascades owned namespaces per installed official Wrangler implementation; no separate namespace-list API assertion",
+    "cliQualification": "Worker DELETE succeeded before unrelated optional KV cleanup403; no KV or container created. No extra permissions requested."
+  },
+  "production": {
+    "versionUnchanged": "162d32de-fc57-4916-8073-769b872ac0ac",
+    "publicSmoke": "PASS against main967242f: six asset hashes/four unauthenticated refusals/two metadata endpoints",
+    "householdReads": 0,
+    "householdWrites": 0
+  },
+  "qualifications": [
+    "Header wall time and end-to-end elapsed are not numeric CPU/memory telemetry",
+    "Memory KV replaces physical OAuthKV latency/quotas/persistence; actual production OAuth remains unchanged",
+    "Synthetic external backend is real HTTP, not Firebase quota/latency measurement",
+    "Existing V2 original maximum100-read batch is retained in unchanged regression suite and prior V2 cloud evidence; this run measured74-call mixed8KiB batch",
+    "Free plan previously owner-verified; no billing/plan/paid-service mutation performed"
+  ]
+}

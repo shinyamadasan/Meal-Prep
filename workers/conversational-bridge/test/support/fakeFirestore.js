@@ -91,7 +91,9 @@ export function createFakeFirestore(initial = {}) {
 
     if (method === 'GET') {
       if (!store.exists) return respond(404, { error: { code: 404, status: 'NOT_FOUND', message: 'Document not found.' } });
-      return respond(200, { fields: encodeFields(store.fields), updateTime: store.updateTime });
+      const mask = parsed.searchParams.getAll('mask.fieldPaths');
+      const fields = mask.length ? Object.fromEntries(mask.filter(key => key in store.fields).map(key => [key, store.fields[key]])) : store.fields;
+      return respond(200, { fields: encodeFields(fields), updateTime: store.updateTime });
     }
 
     if (method === 'PATCH') {

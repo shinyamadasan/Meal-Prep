@@ -4153,3 +4153,32 @@ back across initial DO provisioning, delete its namespace, rewind inventory or r
 writes under new IDs. If the safe checkpoint cannot be selected, retain the token and forward-repair.
 
 This decision is not approval to merge main, deploy, change production inventory or revoke now.
+
+## D-103 — ChatGPT reasons over authoritative Meal Prep data
+
+Date:2026-12-03 · Status: owner-approved V2.1 architecture; production release held.
+
+Cancel the standalone V3 intelligent cooking/grocery assistant. Meal Prep owns canonical records,
+food-safety verdicts and validated actions. ChatGPT supplies recommendations, planning and
+personalization using those records. Do not add a recommendation engine, database or interface.
+
+TASK120 adds exactly three read-only MCP tools for recipes, flavors/prepared stock and the stored
+shopping list. Keep the seventeen accepted V2 tools and existing OAuth scopes. Fetch fixed,
+capability-specific Firestore projections; never broaden the existing inventory read mask to
+include private cookbook text. Shopping reads share pure existing app calculations, never list
+generation or replenishment handlers that mutate household state.
+
+Use bounded list pages and individual stable-ID detail reads. Cursors must bind the query and
+canonical snapshot, including updateTime as well as revision; household day also matters when
+availability is projected. Never silently truncate instructions, invent missing metadata or infer
+declared active time from total time. Embedded Firestore arrays remain whole-field database
+reads: returned pagination is not database row pagination or a billing reduction claim.
+
+Existing storage styles are library facts, not physical stock or safety verdicts. Preserve original
+methods and adaptation labels as recorded. Missing quantities, dates and provenance remain
+unknown. Cookbook data stays in the private canonical store, outside public source and fixtures.
+
+Firebase remains canonical on Spark; Cloudflare stays Free with the accepted compute placement.
+Verify actual SDK response/fetch bounds early and representative isolated hosting capacity before
+release. No production data writes, main merge or deployment are authorized by this decision.
+After the verified V2.1 candidate, stop feature development pending actual household usage.

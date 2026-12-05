@@ -5,6 +5,78 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-03 — V2.1 independently verified release candidate GO
+
+TASK120approved; runtimef856999 on v21/authoritative-data-access. Three new bounded read tools,
+original17contracts exact,20total; original app behavior/safety/OAuth/data integrity retained.
+Rootapp1013/bridge794/ledger13/import9PASS; final fresh source37PASS and separate artifactGO.
+Actual isolated Free25casesPASS including8192B/1000lot/near1MiB representative workloads.
+39/40requests including failure history/cleanup. Both temporary Workers DELETED, endpoints404;
+owned namespace cascade qualification recorded. Production remains accepted V2, no household
+access/writes or V2.1 merge/deploy. D102 REST retained; standalone V3 cancelled; feature work stops.
+
+Next: final owner release approval/apps closed, then controlled fresh backup/compatible checkpoint,
+coordinated publication and existing-connection authenticated acceptance. No OAuth reconnection
+preemptively requested. Source/artifact/capacity/checklist: planning/MEAL-PREP-V21-RELEASE.md,
+MEAL-PREP-V21-MANIFEST.json and MEAL-PREP-V21-CAPACITY.json. No technical candidate blocker.
+
+---
+
+## 2026-12-03 — V2.1 review repairs and isolated capacity execution
+
+Integrated candidate0218045 passes root app1013/bridge793/ledger13/import9 and decision131 checks.
+Fresh SpecPASS; fresh Standards found one residual malformed quantity projection, repair pending.
+Original17complete tool contracts remain identical;20tools total. No production release approval.
+
+Temporary synthetic Workers mealprep-v21-capacity-data and mealprep-v21-capacity-front are ACTIVE
+for the authorized Free diagnostic. Harness/evidence/counter/resources are outside the repository
+at AppData/Local/Temp/mealprep-v21-capacity-20261203. Hard40client-request bound persists. First
+bootstrap failed because managed /cdn-cgi/access/certs returned unrelated Cloudflare keys; a
+counted probe confirmed this. Harness-only test JWKS path repair is pending; do not weaken OAuth.
+After the final bounded test DELETE BOTH temporary Workers and verify namespace/production state.
+Production remains accepted V2; no household reads/writes, credentials or cookbook data used.
+
+---
+
+## 2026-12-03 — V2.1 authoritative data access in development
+
+Owner assigns TASK120: exactly three bounded read-only MCP capabilities for recipes, flavors/
+prepared stock and the stored shopping list. ChatGPT reasons; the standalone V3 assistant plan
+is cancelled under D103. Isolated Codex builder starts from committed7d8b11a; root branch
+v21/authoritative-data-access owns integration/evidence and separate fresh independent reviews.
+
+Production remains accepted V2: read-only Wrangler inspection confirms162d32de at100%, existing
+OAuthKV, BridgeCompute, timezone and seven secret names unchanged. Existing administrative OAuth
+works without a new token or sign-in. No production household access/write or V2.1 deployment.
+Early synthetic actual-SDK and isolated Free capacity checks are pending, not claimed passed.
+See TASKS.md and planning/MEAL-PREP-V21-RELEASE.md for scope, gates and the controlled checklist.
+
+---
+
+## 2026-12-03 — V2 authenticated production acceptance PASS
+
+Existing connection exposes17tools. Owner post-rollback reads and zero-write apply_changes
+previewPASS without OAuth reconnection. Approved version162d32de restored at100%, temporary
+diagnostics removed,775bridgePASS; independent rollback auditPASS. Original read failure
+unattributed and not claimed permanently fixed. Reopen only for demonstrated recurrence.
+REST retained underD102: external-usage query403, absence of dependencies unverified. Final
+Firebase backup refresh unavailable; prior sealed snapshots retained/verified, no final fresh
+full-field comparison claimed. Zero operator stock writes, no V3. Full production report:
+planning/MEAL-PREP-V2-PRODUCTION.md.
+
+---
+
+## 2026-12-03 — V2 deployed; owner OAuth verification pending
+
+Explicit approval/apps closed received. PR9 merged967242f, Pages deployed, all9served assets
+verified. Bridge162d32de deployed inspected/enabled with SQLite namespace, same OAuthKV and7secrets;
+live discovery200/unauthenticatedMCP401 checks pass. Sealed backup/current business data preserved,
+77recipes/12flavors. REST token retained under D-102 pending owner OAuth/dependency verification.
+Operator ChatGPT browser is signed out: genuine owner reconnect/consent needed. No bypass/newtoken,
+inventory write or V3 work. See planning/MEAL-PREP-V2-PRODUCTION.md; final production GO not claimed.
+
+---
+
 ## 2026-12-03 — Final hosted PASS; permanent conditional REST retirement
 
 Run47177545388 at6e59412 passed1013candidate/155published-app checks,4existingnotification skips.
