@@ -1,12 +1,31 @@
 (function () {
-function normalizeIngredientName(name) {
+const NAME_CACHE_LIMIT = 2048;
+const PAIR_CACHE_ROWS = 512;
+const PAIR_CACHE_COLUMNS = 256;
+
+function remember(cache, key, value, limit) {
+  if (cache.size >= limit) cache.delete(cache.keys().next().value);
+  cache.set(key, value);
+  return value;
+}
+
+function memoizeName(compute) {
+  const cache = new Map();
+  return function(name) {
+    if (typeof name !== 'string') return compute(name);
+    if (cache.has(name)) return cache.get(name);
+    return remember(cache, name, Object.freeze(compute(name)), NAME_CACHE_LIMIT);
+  };
+}
+
+const normalizeIngredientName = memoizeName(function(name) {
   return name.toLowerCase()
     .replace(/\([^)]*\)/g, '')        // strip "(bone-in pieces)", "(optional)", etc.
     .replace(/\s+or\s+.*/i, '')       // strip "or sayote", "or chicken broth"
     .replace(/\b(bone-in|boneless|fresh|dried|sliced|diced|chopped|minced|small|medium|large|thumb-sized|instant|whole|raw|cooked)\b/gi, '')
     .replace(/\s+/g, ' ')
     .trim();
-}
+});
 
 const SERVING_INGREDIENT_NOTE = /\b(?:for (?:serving|garnish|drizzling|squeezing|coating|dipping)|to serve)\b/i;
 const WATER_INGREDIENT_LINE = /^\s*(?:(?:hot|cold|ice)\s+)?water(?:\s*,\s*plus more\b.*)?\s*$/i;
@@ -20,7 +39,7 @@ function ingredientLineRole(ing) {
   return 'required';
 }
 
-function ingredientNameSegments(name) {
+const ingredientNameSegments = memoizeName(function(name) {
   // Prep notes follow the first comma, except a leading run of descriptors
   // ("Boneless, skinless chicken thighs") which belongs to the name itself.
   var segments = (name || '').replace(/\([^)]*\)/g, ' ').replace(/\s+packed\s+in\s.*$/i, '')
@@ -29,7 +48,7 @@ function ingredientNameSegments(name) {
   var descriptor = /^(?:(?:boneless|skinless|fresh|dried|canned|frozen|raw|cooked|large|medium|small|whole|low-sodium|reduced-sodium)(?:\s+|$))+$/i;
   while (segments.length > 1 && descriptor.test(segments[0])) segments.shift();
   return segments;
-}
+});
 
 const INGREDIENT_IDENTITY_MODIFIERS = new Set([
   'evaporated', 'condensed', 'coconut', 'almond', 'oat', 'soy', 'powdered',
@@ -45,7 +64,7 @@ function hasIngredientIdentityModifier(words, sharedWords = []) {
   });
 }
 
-function ingredientMatchWords(name) {
+const ingredientMatchWords = memoizeName(function(name) {
   var baseName = ingredientNameSegments(name)[0];
   if (/\brice$/i.test(baseName)) {
     baseName = baseName.replace(/\b(?:white|steamed|cooked|plain|leftover|day-old|(?:short|medium|long)-grain)\b/gi, '');
@@ -63,9 +82,19 @@ function ingredientMatchWords(name) {
   var unit = /^(?:clove|head|bunch|sprig|stalk|piece|slice|fillet|leaf|can|package|pack|bag|jar|bottle|floret)$/;
   while (words.length > 1 && unit.test(words[words.length - 1])) words.pop();
   return words;
+});
+
+const ingredientPairCache = new Map();
+function ingredientNamesMatch(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return matchIngredientNames(a, b);
+  let row = ingredientPairCache.get(a);
+  if (!row) row = remember(ingredientPairCache, a, new Map(), PAIR_CACHE_ROWS);
+  const cached = row.get(b);
+  if (cached !== undefined) return cached;
+  return remember(row, b, matchIngredientNames(a, b), PAIR_CACHE_COLUMNS);
 }
 
-function ingredientNamesMatch(a, b) {
+function matchIngredientNames(a, b) {
   var aWords = ingredientMatchWords(a);
   var bWords = ingredientMatchWords(b);
   if (!aWords.length || !bWords.length) return false;

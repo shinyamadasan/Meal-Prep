@@ -346,13 +346,17 @@ function copyStockHealthReport() {
 
 // "Aug 10" within the current year, "Aug 10, 2026" outside it. Parsed at LOCAL
 // midnight (same as daysLeftFrom) so the rendered day is never off by one.
+const shortDateFormatter = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const fullDateFormatter = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+const longExportDateFormatter = new Intl.DateTimeFormat('en-PH', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+const shortExportDateFormatter = new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
+const inventoryDateFormatter = new Intl.DateTimeFormat();
+
 function formatShortDate(isoStr) {
   if (!isoStr) return '';
   var d = new Date(isoStr + 'T00:00:00');
   if (isNaN(d.getTime())) return '';
-  var opts = { month: 'short', day: 'numeric' };
-  if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
-  return d.toLocaleDateString(undefined, opts);
+  return (d.getFullYear() === new Date().getFullYear() ? shortDateFormatter : fullDateFormatter).format(d);
 }
 
 // True only for a date the calendar actually has. `new Date()` silently ROLLS OVER —
@@ -6896,7 +6900,7 @@ function renderDashboard() {
     var recentEntries = history.slice(0, 10);
     var rows = recentEntries.map(function(entry) {
       var d = new Date(entry.date);
-      var dateStr = isNaN(d) ? '—' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+      var dateStr = isNaN(d) ? '—' : fullDateFormatter.format(d);
       return '<div class="dash-history-row">' +
         '<span class="dash-history-name">' + escapeHtml(entry.recipeName) + '</span>' +
         '<span class="dash-history-meta">' + escapeHtml(dateStr) + ' &bull; ' + (entry.servings || '?') + ' servings</span>' +
@@ -11013,7 +11017,7 @@ function printGroceryList() {
   }
 
   const categories = getGroceryByCategory();
-  const date = new Date().toLocaleDateString('en-PH', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const date = longExportDateFormatter.format(new Date());
 
   const rows = Object.keys(categories).map(cat =>
     '<h3>' + escapeHtml(cat) + '</h3>' +
@@ -11052,7 +11056,7 @@ function copyGroceryList() {
   }
 
   const categories = getGroceryByCategory();
-  const date = new Date().toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
+  const date = shortExportDateFormatter.format(new Date());
 
   const lines = [`🛒 Grocery List — ${date}`, ''];
   Object.keys(categories).forEach(cat => {
@@ -15007,7 +15011,9 @@ function renderInventoryVerifiedStatus() {
   var at = AppState.inventoryVerifiedAt;
   if (!at) { el.textContent = 'Inventory not yet verified'; return; }
   var rel = formatDaysAgo(at);
-  el.textContent = 'Inventory checked ' + (rel || 'on ' + new Date(at).toLocaleDateString());
+  const date = new Date(at);
+  el.textContent = 'Inventory checked ' + (rel || 'on ' +
+    (isNaN(date) ? date.toLocaleDateString() : inventoryDateFormatter.format(date)));
   el.title = 'Last verified ' + new Date(at).toLocaleString();
 }
 
