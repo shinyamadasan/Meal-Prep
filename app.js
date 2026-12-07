@@ -5417,11 +5417,10 @@ function describeEffort(recipe) {
 // freshness, cook history, and the recipe's own metadata. No model calls, no new
 // state, no server. A category is OMITTED rather than filled with a weak guess
 // when there isn't enough information to support it.
-function getCookSuggestions() {
+function getCookSuggestions(cookable = getCookableRecipes(), expiry = getExpirySuggestions()) {
   var recipes = AppState.recipes || [];
   if (!recipes.length) return [];
 
-  var cookable = getCookableRecipes(); // pantry-aware; empty when the pantry has nothing to say
   var missingById = {};
   var checkById = cookCheckNotesByRecipe(cookable);
   cookable.forEach(function(c) { missingById[String(c.recipe.id)] = c.missing; });
@@ -5444,7 +5443,7 @@ function getCookSuggestions() {
   // saying "3 min hands-on", and Easiest simply moves to the next-easiest recipe.
 
   // 🥬 Use soon — something expiring; easiest and least-repetitive one first.
-  var expiring = getExpirySuggestions();
+  var expiring = expiry.slice();
   expiring.sort(function(a, b) {
     return (recipeEffortScore(a.recipe) + varietyPenalty(a.recipe.id)) -
       (recipeEffortScore(b.recipe) + varietyPenalty(b.recipe.id));
@@ -5594,18 +5593,17 @@ function cleanupFriction(recipe) {
 
 // Every cook candidate, scored. Exposed separately from the picker so tests can
 // assert the ranking directly instead of inferring it from rendered HTML.
-function eatCookCandidates() {
+function eatCookCandidates(cookable = getCookableRecipes(), expiry = getExpirySuggestions()) {
   var recipes = AppState.recipes || [];
   if (!recipes.length) return [];
 
-  var cookable = getCookableRecipes();
   var availabilityById = new Map(cookable.map(function(c) { return [String(c.recipe.id), c]; }));
   var checkById = cookCheckNotesByRecipe(cookable);
 
   // Which recipes use something that needs using up. Same scan the dashboard's
   // "Use before they expire" block runs — one expiry rule, not two.
   var expiringBy = {};
-  getExpirySuggestions().forEach(function(e) {
+  expiry.forEach(function(e) {
     var k = String(e.recipe.id);
     if (!expiringBy[k]) expiringBy[k] = e.ingredient;
   });
@@ -5764,7 +5762,7 @@ function buildRecipeEatPick(key, cand) {
 // The answer to "what should we eat?". Up to three picks, in the order they
 // should be acted on. Returns FEWER when the data doesn't support more — a
 // missing category is omitted, never filled with a weak guess.
-function getWhatShouldWeEatSuggestions() {
+function getWhatShouldWeEatSuggestions(cookable, expiry) {
   var picks = [];
 
   // A. Eat this first. Reuses getReadyFoodSuggestions() verbatim, which already
@@ -5773,7 +5771,7 @@ function getWhatShouldWeEatSuggestions() {
   var ready = getReadyFoodSuggestions(1)[0];
   if (ready) picks.push(buildReadyEatPick(ready));
 
-  var candidates = eatCookCandidates();
+  var candidates = eatCookCandidates(cookable, expiry);
   var used = {};
 
   // B. Easiest. Best-scoring candidate, but only if it is GENUINELY easy — if
@@ -5799,8 +5797,8 @@ function getWhatShouldWeEatSuggestions() {
 
 // Home card. Rendering only — every ranking decision was already made above, so
 // the ranking can be tested without touching the DOM.
-function renderWhatShouldWeEatCard() {
-  var picks = getWhatShouldWeEatSuggestions();
+function renderWhatShouldWeEatCard(cookable, expiry) {
+  var picks = getWhatShouldWeEatSuggestions(cookable, expiry);
   if (!picks.length) return '';
 
   var rows = picks.map(function(p) {
@@ -5863,8 +5861,8 @@ function renderReadyFoodCard() {
     '</div>';
 }
 
-function renderCookSuggestionCard() {
-  var suggestions = getCookSuggestions();
+function renderCookSuggestionCard(cookable, expiry) {
+  var suggestions = getCookSuggestions(cookable, expiry);
   if (!suggestions.length) return '';
 
   var rows = suggestions.map(function(s) {
@@ -5891,12 +5889,14 @@ function isSampleRecipe(r) {
   return !!r && sampleRecipes.some(function(s) { return String(s.id) === String(r.id); });
 }
 
-function renderRecipes() {
-  renderHomeFavorites();
-  renderGettingStarted();
-  renderCookSuggestions();
-  renderStarterPackPrompt();
-  renderRecipeQuickFilters();
+function renderRecipes(filterOnly = false) {
+  if (filterOnly !== true) {
+    renderHomeFavorites();
+    renderGettingStarted();
+    renderCookSuggestions();
+    renderStarterPackPrompt();
+    renderRecipeQuickFilters();
+  }
   const recipesGrid = document.getElementById('recipes-grid');
   const searchTerm = document.getElementById('recipe-search').value.toLowerCase();
   const categoryFilter = document.getElementById('category-filter').value;
@@ -6086,7 +6086,7 @@ function renderRecipes() {
 }
 
 function filterRecipes() {
-  renderRecipes();
+  renderRecipes(true);
 }
 
 function nutritionDisplayValue(totalValue, servings) {
@@ -6582,6 +6582,11 @@ function cookCheckNotesByRecipe(cookable) {
 function getCookableRecipes() {
   if (!AppState.pantry.length || !AppState.recipes.length) return [];
   var availablePantry = AppState.pantry.filter(pantryLotAvailable);
+  const checkLots = new Set(availablePantry.filter(lotNeedsCheck));
+  // Share repeated ingredient queries within this pass. The next render reads
+  // current stock, keep confirmations and the household's current day again.
+  const matchesByName = new Map();
+  const swapsByName = new Map();
 
   var results = [];
   AppState.recipes.forEach(function(recipe) {
@@ -6597,31 +6602,29 @@ function getCookableRecipes() {
       var role = ingredientLineRole(ing);
       if (role === 'water') return;
 
-      var alternatives = ingredientAlternatives(ing.name);
-      var haveLot = availablePantry.find(function(p) {
-        return alternatives.some(function(name) { return ingredientNamesMatch(name, p.name); });
-      });
-      var have = haveLot || alternatives.some(function(name) { return WATER_INGREDIENT_LINE.test(name); });
+      let match = matchesByName.get(ing.name);
+      if (!match) {
+        const alternatives = ingredientAlternatives(ing.name);
+        const lots = availablePantry.filter(p => alternatives.some(name => ingredientNamesMatch(name, p.name)));
+        match = { alternatives, have: lots.length > 0 || alternatives.some(name => WATER_INGREDIENT_LINE.test(name)),
+          check: lots.every(p => checkLots.has(p)) ? lots : [] };
+        matchesByName.set(ing.name, match);
+      }
       if (role !== 'required') {
-        if (!have) optionalMissing.push(ing.name);
+        if (!match.have) optionalMissing.push(ing.name);
         return;
       }
 
       requiredTotal++;
-      if (have) {
+      if (match.have) {
         matched++;
-        if (haveLot) {
-          var lots = availablePantry.filter(function(p) {
-            return alternatives.some(function(name) { return ingredientNamesMatch(name, p.name); });
-          });
-          if (lots.every(lotNeedsCheck)) lots.forEach(function(p) { needsCheck.add(p.name); });
-        }
+        match.check.forEach(p => needsCheck.add(p.name));
         return;
       }
 
-      var swapLot = availablePantry.find(function(p) {
-        return alternatives.some(function(name) { return ingredientSwapMatch(name, p.name); });
-      });
+      if (!swapsByName.has(ing.name)) swapsByName.set(ing.name,
+        availablePantry.find(p => match.alternatives.some(name => ingredientSwapMatch(name, p.name))));
+      var swapLot = swapsByName.get(ing.name);
       if (swapLot) swaps.push({ need: ing.name, use: swapLot.name });
       else missingIngredients.push(ing.name);
     });
@@ -6691,7 +6694,8 @@ function renderDashboard() {
 
   // ── Expiry-based recipe suggestions (≤3 days) ─────────────────
   // Same scan as before, now shared with getCookSuggestions() (see getExpirySuggestions).
-  var expirySuggestions = getExpirySuggestions(3);
+  var allExpirySuggestions = getExpirySuggestions();
+  var expirySuggestions = allExpirySuggestions.slice(0, 3);
   var cookable = getCookableRecipes();
   var checkById = cookCheckNotesByRecipe(cookable);
 
@@ -6950,8 +6954,8 @@ function renderDashboard() {
   var ideasOpen = !!(prevIdeas && prevIdeas.open);
   var ideasCard = '<details class="dash-card dash-ideas" id="dash-ideas"' + (ideasOpen ? ' open' : '') + '>' +
     '<summary class="dash-level-header">' + icon('lightbulb') + ' Need ideas? What to cook or eat</summary>' +
-    renderWhatShouldWeEatCard() +
-    renderCookSuggestionCard() +
+    renderWhatShouldWeEatCard(cookable, allExpirySuggestions) +
+    renderCookSuggestionCard(cookable, allExpirySuggestions) +
     level2Card +
     '</details>';
 
