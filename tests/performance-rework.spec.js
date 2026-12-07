@@ -327,3 +327,20 @@ test('account deletion keeps the 0679ca8 clear-data prompt when sign-out is repo
   }, A);
   expect(outcome).toEqual({ deleted: true, user: null, prompt: 'Clear all data?' });
 });
+
+test('R6/F8 refreshing Cook preserves the mounted search input, focus and filter', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 844 });
+  await page.evaluate(async () => { await household.auth(null); });
+  await page.locator('.tab-nav [data-tab="cook"]').click();
+  const search = page.getByRole('searchbox', { name: 'Search recipes' });
+  await search.fill('carrot');
+  await search.focus();
+  const sameNode = await search.evaluate(input => {
+    renderHouseholdViews();
+    return input === document.getElementById('cook-search');
+  });
+  expect(sameNode).toBe(true);
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('carrot');
+  expect(await search.evaluate(input => input.getBoundingClientRect().right <= innerWidth)).toBe(true);
+});

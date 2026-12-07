@@ -92,3 +92,19 @@ test('recipe filtering reuses unchanged templates and refreshes cards after an e
   });
   expect(result).toEqual({ filtered: ['Tomato soup'], reused: 2, built: 3, titles: ['Updated soup', 'Cheese toast'] });
 });
+
+test('a background household refresh preserves the active Cook search and renders Cook once', async ({ page }) => {
+  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  await page.goto('/index.html');
+  await page.waitForFunction(() => householdBooted);
+  const result = await page.evaluate(() => {
+    showTab('cook');
+    document.getElementById('cook-search').value = 'test cook query';
+    const original = renderCookHub;
+    let renders = 0;
+    renderCookHub = (...args) => { renders++; return original(...args); };
+    renderHouseholdViews();
+    return { query: document.getElementById('cook-search').value, renders };
+  });
+  expect(result).toEqual({ query: 'test cook query', renders: 1 });
+});

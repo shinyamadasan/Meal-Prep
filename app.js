@@ -4408,7 +4408,8 @@ function renderHouseholdViews() {
   withHouseholdRender(() => {
     renderDashboard();
     const active = document.querySelector('.tab-content.active');
-    if (active?.id !== 'dashboard') renderHouseholdTab(active, false);
+    // renderDashboard() already refreshes an active Cook tab in place.
+    if (active?.id !== 'dashboard' && active?.id !== 'cook') renderHouseholdTab(active, false);
     refreshFreshnessAlerts();
   });
 }
@@ -4416,7 +4417,8 @@ function renderHouseholdViews() {
 function renderHouseholdTab(tab, entering) {
   const tabId = tab?.id;
   if (tabId === 'cook') {
-    renderCookHub(entering ? undefined : tab.dataset.cookMode);
+    if (entering) renderCookHub();
+    else refreshActiveCookHub();
   } else if (tabId === 'dashboard') {
     renderDashboard();
   } else if (tabId === 'planner') {
@@ -4467,14 +4469,24 @@ function openCookMode(mode) {
   renderCookHub(mode);
 }
 
-function renderCookHub(mode) {
-  return withHouseholdRender(() => renderCookHubContent(mode));
+function renderCookHub(mode, refresh) {
+  return withHouseholdRender(() => renderCookHubContent(mode, refresh));
 }
 
-function renderCookHubContent(mode) {
+function renderCookHubContent(mode, refresh) {
   mode = mode === 'instant' ? 'instant' : 'quick';
   var el = document.getElementById('cook');
-  el.dataset.cookMode = mode;
+  // A background refresh keeps the mounted search input, so its focus, caret and
+  // query survive; only the result list and ready-food card are re-rendered.
+  const search = el.querySelector('#cook-search');
+  if (!refresh || !search || el.dataset.cookMode !== mode) {
+    el.dataset.cookMode = mode;
+    const title = mode === 'instant' ? 'Instant Food' : 'Quick Cook';
+    el.innerHTML = '<div class="section-header"><h2>' + title + '</h2></div>' + renderCookChoices(mode) +
+      (mode === 'instant' ? '<div class="cook-ready-food"></div><p>No-cook recipes may use already cooked components. Check ingredients before assembling.</p>' : '') +
+      '<label class="cook-search-label" for="cook-search">Search recipes</label><input id="cook-search" class="form-control" type="search" placeholder="Search these recipes…" oninput="filterCookResults(this.value)"><div class="cook-recipe-list"></div>';
+  }
+  if (mode === 'instant') el.querySelector('.cook-ready-food').innerHTML = renderReadyFoodCard();
   var filtered = (AppState.recipes || []).filter(function(recipe) {
     if (mode === 'instant') return normalizeEffort(recipe.effort) === 'assembly' || recipeHasEquipment(recipe, ['no-cook']);
     if (mode === 'quick') return recipeTotalMinutes(recipe) > 0 && recipeTotalMinutes(recipe) < 30;
@@ -4499,19 +4511,13 @@ function renderCookHubContent(mode) {
     return '<div class="cook-recipe-row"><button class="cook-recipe-details" onclick="openRecipeDetailsModal(\'' + id + '\')"><strong>' + escapeHtml(recipe.name) + '</strong><span>' + recipeTotalMinutes(recipe) + ' min total · ' + escapeHtml(note) + '</span></button>' +
       '<button class="btn btn--secondary btn--sm" onclick="markRecipeCooked(\'' + id + '\', this)">Cooked → Kitchen</button></div>';
   }).join('');
-  var title = mode === 'instant' ? 'Instant Food' : mode === 'quick' ? 'Quick Cook' : 'Cook';
-  el.innerHTML = '<div class="section-header"><h2>' + title + '</h2></div>' + renderCookChoices(mode) +
-    (mode === 'instant' ? renderReadyFoodCard() + '<p>No-cook recipes may use already cooked components. Check ingredients before assembling.</p>' : '') +
-    '<label class="cook-search-label" for="cook-search">Search recipes</label><input id="cook-search" class="form-control" type="search" placeholder="Search these recipes…" oninput="filterCookResults(this.value)"><div class="cook-recipe-list">' + (rows || '<p>No matching recipes yet. Add one in Recipes.</p>') + '</div>';
+  el.querySelector('.cook-recipe-list').innerHTML = rows || '<p>No matching recipes yet. Add one in Recipes.</p>';
+  filterCookResults(el.querySelector('#cook-search').value);
 }
 
 function refreshActiveCookHub() {
   var el = document.getElementById('cook');
-  if (!el.classList.contains('active')) return;
-  var query = document.getElementById('cook-search').value;
-  renderCookHub(el.dataset.cookMode);
-  document.getElementById('cook-search').value = query;
-  filterCookResults(query);
+  if (el.classList.contains('active')) renderCookHub(el.dataset.cookMode, true);
 }
 
 function filterCookResults(value) {
