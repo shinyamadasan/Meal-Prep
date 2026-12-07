@@ -4147,6 +4147,7 @@ function initApp() {
   
   // Setup auto-save (save every 30 seconds if there are changes)
   setInterval(autosaveChangedHousehold, 30000);
+  startFreshnessClock();
 }
 
 // Event listeners
@@ -8167,8 +8168,13 @@ document.addEventListener('DOMContentLoaded', initApp);
 // repeats. See DECISIONS D-058.
 document.addEventListener('visibilitychange', function() {
   if (document.visibilityState !== 'visible') return;
-  refreshFreshnessAlerts();
+  refreshFreshnessFromClock();
+  scheduleFreshnessMidnight();
   maybeNotifyAttention();
+});
+window.addEventListener('focus', function() {
+  refreshFreshnessFromClock();
+  scheduleFreshnessMidnight();
 });
 
 // Clicking a notification raised by the service worker posts back here; land the
@@ -15352,6 +15358,42 @@ function refreshFreshnessAlerts() {
   renderFreshnessBanner();
   updateFreshnessBadges();
   updateAppAttentionBadge();
+}
+
+var lastFreshnessDay;
+var freshnessMidnightTimer;
+
+function startFreshnessClock() {
+  lastFreshnessDay = todayISO();
+  setInterval(refreshFreshnessFromClock, 30000);
+  scheduleFreshnessMidnight();
+}
+
+function scheduleFreshnessMidnight() {
+  clearTimeout(freshnessMidnightTimer);
+  const now = new Date();
+  const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  freshnessMidnightTimer = setTimeout(function() {
+    refreshFreshnessFromClock();
+    scheduleFreshnessMidnight();
+  }, nextDay - now);
+}
+
+function refreshFreshnessFromClock() {
+  refreshFreshnessAlerts();
+  const day = todayISO();
+  if (day === lastFreshnessDay) return;
+  lastFreshnessDay = day;
+  const active = document.querySelector('.tab-content.active');
+  if (active?.id === 'dashboard') renderDashboard();
+  if (active?.id === 'fridge') {
+    renderCookedMeals();
+    renderPreparedFlavors();
+    renderPantry();
+  }
+  if (active?.id === 'cook') renderCookHub(active.dataset.cookMode);
+  if (active?.id === 'recipes') renderRecipes();
+  if (active?.id === 'grocery') renderGroceryList();
 }
 
 // ── Food attention notifications ─────────────────────────────────────────────
