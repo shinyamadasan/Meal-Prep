@@ -1,5 +1,23 @@
 # Review
 
+## TASK-121 round 4 — REWORK (2026-12-07)
+
+Candidate: `ac3fa03` on `perf/task-121` (`559bf02..ac3fa03` docs-only). Fresh independent Codex
+session; it ended early (provider content flag) after reporting its findings, so repro scripts were
+not returned. Gates green; R/F/G scenarios, CRLF shell install and mixed-asset rejection verified.
+
+**Must fix (builder reconstructs each as a failing test, and states whether `0679ca8` behaves the same)**
+- **H1.** An untagged legacy cache from `0679ca8` is treated as guest data and can reach a different
+  account at sign-in.
+- **H2.** Two offline tabs on the same household: an acknowledged edit from one tab is lost.
+- **H3.** Retained per-account copies can exceed the localStorage quota and fail the save.
+- **H4.** Signing back into the same account after another tab signed it out stays in guest mode.
+- **H5.** An unrelated guest edit can restore a planner slot the account already cleared.
+- **H6.** A pantry save conflict can leave an unrelated expired lot shown as "expiring soon".
+
+**Gate: held.** Next review is a new fresh session.
+
+---
 ## TASK-121 round 3 — REWORK (2026-12-07)
 
 Candidate: `5138090` on `perf/task-121`. Fresh independent Codex re-review. Gates green (1,032 local,
