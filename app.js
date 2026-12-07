@@ -10881,18 +10881,20 @@ function setupOnlineOfflineListeners() {
 
 // Mobile Enhancement Functions
 function setupMobileEnhancements() {
-  // Add touch feedback to meal slots
-  const mealSlots = document.querySelectorAll('.meal-slot');
-  mealSlots.forEach(slot => {
-    slot.addEventListener('touchstart', function() {
-      this.classList.add('touch-active');
-    });
-    
-    slot.addEventListener('touchend', function() {
-      setTimeout(() => {
-        this.classList.remove('touch-active');
-      }, 150);
-    });
+  // The planner creates or replaces its slots on render, including first entry.
+  const planner = document.getElementById('meal-planner');
+  planner.addEventListener('touchstart', event => {
+    event.target.closest('.meal-slot')?.classList.add('touch-active');
+  }, { passive: true });
+  planner.addEventListener('touchend', event => {
+    const slot = event.target.closest('.meal-slot');
+    if (slot) setTimeout(() => slot.classList.remove('touch-active'), 150);
+  }, { passive: true });
+  planner.addEventListener('touchcancel', event => {
+    event.target.closest('.meal-slot')?.classList.remove('touch-active');
+  }, { passive: true });
+  planner.addEventListener('click', event => {
+    if (event.target.closest('.meal-slot')) addHapticFeedback();
   });
   
   // Add haptic feedback for supported devices
@@ -10903,7 +10905,7 @@ function setupMobileEnhancements() {
   }
   
   // Add haptic feedback to important actions
-  const importantButtons = document.querySelectorAll('.btn--primary, .meal-slot, .grocery-checkbox');
+  const importantButtons = document.querySelectorAll('.btn--primary, .grocery-checkbox');
   importantButtons.forEach(button => {
     button.addEventListener('click', addHapticFeedback);
   });
