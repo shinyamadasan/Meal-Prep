@@ -9885,7 +9885,14 @@ function rememberPantryCloud(rows, deletions, version, readyData) {
   readyCloudBaseline = { uid: AppState.currentUser.uid, data: readySyncData(readyData || {}) };
   pantryCloudBaseline = { uid: AppState.currentUser.uid, rows: pantrySyncCopy(rows || []),
     deletions: pantrySyncCopy(normalizeDeletions(deletions).pantry), version: version || 0 };
-  if (readyData) lastCloudHousehold = { uid: AppState.currentUser.uid, signature: householdSignature(readyData) };
+  if (readyData) {
+    // Compare the same accepted ledger representation that the payload builder
+    // uses. Reading a legacy invalid fact alone is never a reason to write.
+    const accepted = { ...readyData,
+      mealConsumptions: serializableMealConsumptions(readyData.mealConsumptions),
+      mealConsumptionConflicts: serializableMealConsumptionConflicts(readyData.mealConsumptionConflicts) };
+    lastCloudHousehold = { uid: AppState.currentUser.uid, signature: householdSignature(accepted) };
+  }
 }
 function pantryReadVersion() {
   return pantryCloudBaseline && AppState.currentUser && pantryCloudBaseline.uid === AppState.currentUser.uid
