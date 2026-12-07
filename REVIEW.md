@@ -1,5 +1,48 @@
 # Review
 
+## TASK-121 round 1 — REWORK (2026-12-07)
+
+Candidate: `c518a6d` on `perf/task-121`. Reviewed by Claude (coordinator) and a fresh independent
+Codex reviewer. Gates were green (1,017 local, 796 bridge, 13 ledger, 9 Worker, 111 targeted), and
+the performance gains are large. Rework is still required, because this is red-zone work (D-032)
+and the reviewer reproduced several data-safety defects.
+
+**Must fix**
+- **R1 (blocker, reproduced).** A transaction-merged remote recipe is not applied to live state.
+  The next idle save at an equal version then writes the stale list and erases the recipe.
+  Treat this as a data-loss bug, even though it is likely pre-existing: the old unconditional
+  autosave had the same exposure.
+- **R2 (blocker, reproduced).** An edit made on the UID-cached saved copy before the cloud read is
+  acknowledged and then undone by the cloud load. The reproduced case is clearing a planner slot.
+- **R3 (major, reproduced).** A mixed old/new shell can be pinned into a new cache generation.
+  - Claude C1 is related: nothing forces a generation bump when shell files change.
+  - Combined fix: a per-asset hash manifest in `sw.js`, verified at install, plus a manifest-drift
+    test.
+- **R4 (major, reproduced; Claude C2).** Offline with the Firebase SDK unavailable shows a
+  guest/empty household instead of the user's saved copy. Before this change, the local cache was
+  shown.
+- **R5 (major, reproduced).** The "Saved copy" label is hidden at 360 px after a failed cloud read.
+- **R6 (minor).** A background refresh clears the Cook search query.
+- **C3 (Claude).** The archived `mealPrepAppData:<uid>` copy is never removed, so a full duplicate
+  of the cache can push local storage toward its quota.
+
+**Accepted as pre-existing, out of scope.** A legacy untagged cache is still unioned into whichever
+account signs in. The TASK-121 contract kept the sign-in union unchanged. It is recorded as a known
+issue, and the new code never renders such a cache before confirmation.
+
+**Verified sound.**
+- The shared memoization is bounded, its cached values are frozen and every caller only reads them.
+  Bridge parity passes.
+- The idle-save skip keeps retries for pending or failed saves, and edits made during a save still
+  differ from the committed copy and are saved.
+- The write-free freshness clock covers a timer, focus/visibility and local midnight.
+- Lazy rendering did not remove any startup side effect: replenishment runs only on explicit actions.
+
+**Also requested.** P7 should cut the remaining render cost behind the missed mobile targets: warm
+usable 1.65 s, Recipes 670 ms, Kitchen 371 ms, Shop 282 ms, stock tap 416 ms.
+
+**Gate: held (`approved` only after a clean re-review).** No merge or deploy without owner approval.
+
 ## TASK-110 and integrated R1/R2 — fresh independent Codex PASS, held (2026-12-02)
 
 Immutable runtime `895022ff5bcb77999f6258e7eadea0937399b667`, integrated base `d500510`.
