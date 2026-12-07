@@ -1,5 +1,34 @@
 # Review
 
+## TASK-121 round 2 — REWORK (2026-12-07)
+
+Candidate: `bf8d61a` on `perf/task-121` (round 1 rework). Fresh independent Codex re-review. Gates
+green (1,023 local incl. stale-save and ledger, 796 bridge, 9 Worker, syntax, diff-check). Round 1
+R1 base case, R2 matching-cache case, R3, R4 (except below), R5 and C3 verified fixed.
+
+**Must fix**
+- **F1 (blocker, reproduced).** R1 still loses a remote recipe after a post-commit conflict: the live
+  version advances to the committed version before reconciliation succeeds; a retry at equal versions
+  writes without the merged recipe. Advance the version only after reconciliation succeeds.
+- **F2 (blocker, reproduced).** Offline fallback reopens a signed-out account's tagged cache. Require a
+  persisted last-confirmed auth identity, cleared on sign-out.
+- **F3 (blocker, reproduced; likely pre-existing).** A Cook confirmation opened in account A and
+  confirmed after switching to B writes A's recipe into B's ready food and cook history. Dismiss
+  confirmations on auth change and bind mutation callbacks to the opening auth session.
+- **F4 (major, reproduced).** Sign-in without a matching cache: an edit during the initial read is
+  erased by the cloud reply. Apply the initial-read mutation guard to every signed-in loading state.
+- **F5 (major, reproduced).** An early echo suppressed after a transaction merge can leave a stale
+  food-safety banner/badge (expired lot shown as expiring soon). Refresh affected views whenever
+  committed food state changes.
+- **F6 (major, reproduced).** A stalled photo read keeps the household read-only and the listener
+  unattached. Decouple reconciliation and listener from photos; bound the root read.
+- **F7 (major, from code).** After an initial read failure the listener lacks
+  `includeMetadataChanges`, so a metadata-only confirmation may never re-enable writes.
+- **F8 (minor, reproduced).** Background refresh drops focus from the Cook search input.
+
+**Gate: held.** `approved` only after a clean fresh re-review. No merge or deploy without owner approval.
+
+---
 ## TASK-121 round 1 — REWORK (2026-12-07)
 
 Candidate: `c518a6d` on `perf/task-121`. Reviewed by Claude (coordinator) and a fresh independent
