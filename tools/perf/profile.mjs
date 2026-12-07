@@ -143,7 +143,7 @@ async function newContext(browser, prof, storageState) {
 
 async function openPage(ctx, prof, origin, cloud) {
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => { (page.__errors ||= []).push(String(e && e.message || e)); });
+  page.on('pageerror', (e) => { (page.__errors ||= []).push(String(e?.stack || e)); });
   page.on('console', (msg) => { if (msg.type() === 'error' || /Firestore|saved to Firestore|Concurrent/.test(msg.text())) (page.__console ||= []).push(msg.type() + ': ' + msg.text().slice(0, 160)); });
   await page.addInitScript(instrument, { cloud, uid: UID, authMs: AUTH_MS, rtt: prof.rtt, bytesPerMs: prof.bytesPerMs, expectRecipes, expectPantry });
   const cdp = await ctx.newCDPSession(page);

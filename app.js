@@ -171,12 +171,21 @@ function pantryFridgeSafety(p) {
 }
 
 function pantryDateSignal(p) {
-  return MealPrepFoodSafety.pantryDateSignal(p, todayISO(), inferStorage);
+  return MealPrepFoodSafety.pantryDateSignal(p, householdRender?.today || todayISO(), inferStorage, householdRender?.pantry);
 }
 
 function pantryLotAvailable(p) {
-  return MealPrepFoodSafety.pantryLotAvailable(p, todayISO(), inferStorage);
+  return MealPrepFoodSafety.pantryLotAvailable(p, householdRender?.today || todayISO(), inferStorage, householdRender?.pantry);
 }
+
+let householdRender = null;
+function withHouseholdRender(render) {
+  if (householdRender) return render();
+  householdRender = { today: todayISO(), pantry: new Map(), prices: new Map() };
+  try { return MealPrepFoodSafety.withPantryEvaluation(render); }
+  finally { householdRender = null; }
+}
+
 
 // The calendar date pantryDaysLeft() is actually counting down to, and whether
 // that date is the user's own (a printed expiry off the pack) or an estimate the
@@ -4362,10 +4371,12 @@ function showTab(tabId) {
 }
 
 function renderHouseholdViews() {
-  renderDashboard();
-  const active = document.querySelector('.tab-content.active');
-  if (active?.id !== 'dashboard') renderHouseholdTab(active, false);
-  refreshFreshnessAlerts();
+  withHouseholdRender(() => {
+    renderDashboard();
+    const active = document.querySelector('.tab-content.active');
+    if (active?.id !== 'dashboard') renderHouseholdTab(active, false);
+    refreshFreshnessAlerts();
+  });
 }
 
 function renderHouseholdTab(tab, entering) {
@@ -4423,6 +4434,10 @@ function openCookMode(mode) {
 }
 
 function renderCookHub(mode) {
+  return withHouseholdRender(() => renderCookHubContent(mode));
+}
+
+function renderCookHubContent(mode) {
   mode = mode === 'instant' ? 'instant' : 'quick';
   var el = document.getElementById('cook');
   el.dataset.cookMode = mode;
@@ -5890,6 +5905,11 @@ function isSampleRecipe(r) {
 }
 
 function renderRecipes(filterOnly = false) {
+  return withHouseholdRender(() => renderRecipeList(filterOnly));
+}
+
+const recipeCardTemplates = new WeakMap();
+function renderRecipeList(filterOnly) {
   if (filterOnly !== true) {
     renderHomeFavorites();
     renderGettingStarted();
@@ -5938,7 +5958,30 @@ function renderRecipes(filterOnly = false) {
     return;
   }
 
-  recipesGrid.innerHTML = filteredRecipes.map(recipe => {
+  const cards = document.createDocumentFragment();
+  for (const recipe of filteredRecipes) {
+    let template;
+    if (recipe.nutritionPerServing?.calories > 0) {
+      const { photo, ...fields } = recipe;
+      const key = JSON.stringify(fields);
+      const cached = recipeCardTemplates.get(recipe);
+      if (cached?.key === key && cached.photo === photo) template = cached.template;
+      else {
+        template = document.createElement('template');
+        template.innerHTML = recipeCardMarkup(recipe);
+        recipeCardTemplates.set(recipe, { key, photo, template });
+      }
+    } else {
+      // Fallback nutrition can depend on today's user ingredient catalog.
+      template = document.createElement('template');
+      template.innerHTML = recipeCardMarkup(recipe);
+    }
+    cards.appendChild(template.content.cloneNode(true));
+  }
+  recipesGrid.replaceChildren(cards);
+}
+
+function recipeCardMarkup(recipe) {
     const totalPrepTime = recipePrepMinutes(recipe) * recipe.currentServings / recipe.baseServings;
     const totalCookTime = recipeCookMinutes(recipe) * recipe.currentServings / recipe.baseServings;
     const isScaled = recipe.currentServings !== recipe.baseServings;
@@ -6082,7 +6125,6 @@ function renderRecipes(filterOnly = false) {
       </div>
     </div>
   `;
-  }).join('');
 }
 
 function filterRecipes() {
@@ -6667,6 +6709,10 @@ function renderHomeFavorites() {
 }
 
 function renderDashboard() {
+  return withHouseholdRender(renderDashboardContent);
+}
+
+function renderDashboardContent() {
   var el = document.getElementById('dashboard');
   if (!el) return;
 
@@ -7407,6 +7453,10 @@ function summarizeSources(sources) {
 }
 
 function renderGroceryList() {
+  return withHouseholdRender(renderGroceryListContent);
+}
+
+function renderGroceryListContent() {
   renderNoPlanGrocery();
   const groceryListEl = document.getElementById('grocery-list');
 
@@ -7431,14 +7481,15 @@ function renderGroceryList() {
 
   // Within each category, sink checked / already-in-stock items to the bottom so
   // what you still need to buy stays on top.
-  const groceryDone = item => groceryItemChecked(item);
+  const stock = new Map(AppState.groceryList.map(item => [item, groceryItemInPantry(item)]));
+  const groceryDone = item => !!item.checked || stock.get(item);
   Object.keys(categories).forEach(cat => {
     categories[cat].sort((a, b) => (groceryDone(a) ? 1 : 0) - (groceryDone(b) ? 1 : 0));
   });
 
   // ── Stock summary bar: show what's already at home ─────────────
   const totalItems = AppState.groceryList.length;
-  const inStockItems = AppState.groceryList.filter(groceryItemInPantry).length;
+  const inStockItems = [...stock.values()].filter(Boolean).length;
   const needToBuyCount = totalItems - inStockItems;
   const stockBar = inStockItems > 0
     ? `<div class="grocery-stock-bar">
@@ -7473,8 +7524,8 @@ function renderGroceryList() {
         // in-stock check hide them; the whole point is that you need to rebuy.
         // Once the user has tapped the row it is theirs; only an untouched row still
         // claims "In stock" from the kitchen.
-        const inPantry = groceryItemInPantry(item);
-        const isChecked = groceryItemChecked(item);
+        const inPantry = stock.get(item);
+        const isChecked = groceryDone(item);
         const itemId = escapeHtml(JSON.stringify(item.id));
         const amount = groceryRowAmount(item);
         const quantity = groceryQuantityText(item);
@@ -8003,6 +8054,13 @@ function calculateGroceryTotal() {
 }
 
 function findIngredientPrice(name) {
+  const prices = householdRender?.prices;
+  if (!prices) return lookupIngredientPrice(name);
+  if (!prices.has(name)) prices.set(name, lookupIngredientPrice(name));
+  return prices.get(name);
+}
+
+function lookupIngredientPrice(name) {
   // 0. Your own store prices (Ingredients tab) win over every estimate.
   const userPrice = findUserStorePrice(name);
   if (userPrice) return userPrice;
@@ -13196,6 +13254,10 @@ function clearExpiredPantryItems() {
 
 
 function renderPantry() {
+  return withHouseholdRender(renderPantryContent);
+}
+
+function renderPantryContent() {
   const list = document.getElementById('pantry-list');
   const count = document.getElementById('pantry-count');
   if (!list) return;
@@ -13676,8 +13738,10 @@ function cycleStapleLevel(id) {
   syncStapleToGrocery(p);
   stampUpdated(p);
   saveData();
-  renderPantryKeepOpen();
-  renderGroceryList();
+  withHouseholdRender(() => {
+    renderPantryKeepOpen();
+    if (document.getElementById('grocery').classList.contains('active')) renderGroceryList();
+  });
 }
 
 
@@ -15384,9 +15448,11 @@ function updateFreshnessBadges() {
 }
 
 function refreshFreshnessAlerts() {
-  renderFreshnessBanner();
-  updateFreshnessBadges();
-  updateAppAttentionBadge();
+  withHouseholdRender(() => {
+    renderFreshnessBanner();
+    updateFreshnessBadges();
+    updateAppAttentionBadge();
+  });
 }
 
 var lastFreshnessDay;

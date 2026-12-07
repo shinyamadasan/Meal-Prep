@@ -4,15 +4,15 @@ const CACHE_PREFIX = 'meal-prep-shell-';
 const SHELL_MANIFEST = {
   "./index.html": "77448e57d2dd405a0fa67093d1bfdc5ba370531496d093c0a0ab71a580fed93f",
   "./shared/readyFoodContract.js": "832706a6e70da71e43e137eb43ab0f93a307384abd5d620caed9a9c0a1461226",
-  "./shared/foodSafety.js": "5710b55eeb434d93086a7048fc33e6d0e184976177c8cd93dce95b7ad51e51bc",
+  "./shared/foodSafety.js": "2b91264901262564788605fceb44d9083b936ed40dac478d21a047ebb17aa75b",
   "./shared/shoppingRead.js": "3f48f60c03d68aa1ad068a95e59dddbc838c03da890e84b657eb5cd3adb67f1f",
-  "./app.js": "e4e03d14b290ac726014c40d1516e1a9269c0a74497474e7d8758fb3a1d58858",
+  "./app.js": "67fd88ea443992b016489e5df1bccae0b76fd45b0b5be19f433a631922326df6",
   "./style.css": "836a3e3928af4f214167078da8b5d5e087277fe55f6dcd78735fc67802b04f7a",
   "./chart.min.js": "9653a0813db743bbe78332a3896e28c7bc7546e4fff51e7e979e908d1f0471d1",
   "./icon.svg": "e4f62edd71b3db60ee0d4293ecb10256533191576c83648019b11cda924f56aa",
   "./manifest.json": "d863a5c268b4f1c7fd4bce9d885167fd75a6b316aec252b9f0ccdfbc6035e904"
 };
-const CACHE = CACHE_PREFIX + "dfca9548cbadec85429e9ac29d7424d3d53d450262d98195c627de204da0af9c";
+const CACHE = CACHE_PREFIX + "0a869667a6b678cc67227f0fbe6942720b9350eb44d021b0c53bcbfd0a55b9a7";
 // END SHELL MANIFEST
 const STATIC = Object.keys(SHELL_MANIFEST);
 const shellURLs = new Set(STATIC.map(path => new URL(path, self.registration.scope).href));

@@ -60,3 +60,35 @@ test('autosave stays quiet for 65 seconds and retries a failed meaningful edit',
   await expect.poll(() => page.evaluate(() => [window.autosaveStats.attempts, window.autosaveStats.writes,
     window.autosaveStats.data.nutritionGoals.calories])).toEqual([2, 1, 2111]);
 });
+
+test('recipe filtering reuses unchanged templates and refreshes cards after an edit', async ({ page }) => {
+  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  await page.addInitScript(() => {
+    localStorage.setItem('mealPrepStartDone', '1');
+    localStorage.setItem('pantryOnboardingDone', '1');
+    localStorage.setItem('mealPrepHelpSeen', '1');
+  });
+  await page.goto('/index.html');
+  await page.waitForFunction(() => householdBooted);
+  const result = await page.evaluate(() => {
+    AppState.recipes = normalizeRecipes([
+      { id: 'soup', name: 'Tomato soup', nutritionPerServing: { calories: 100 } },
+      { id: 'toast', name: 'Cheese toast', nutritionPerServing: { calories: 200 } }
+    ]);
+    const original = recipeCardMarkup;
+    let built = 0;
+    recipeCardMarkup = recipe => { built++; return original(recipe); };
+    showTab('recipes');
+    const search = document.getElementById('recipe-search');
+    search.value = 'soup';
+    filterRecipes();
+    const filtered = [...document.querySelectorAll('.recipe-card .recipe-title')].map(el => el.textContent);
+    search.value = '';
+    filterRecipes();
+    const reused = built;
+    AppState.recipes[0].name = 'Updated soup';
+    filterRecipes();
+    return { filtered, reused, built, titles: [...document.querySelectorAll('.recipe-card .recipe-title')].map(el => el.textContent) };
+  });
+  expect(result).toEqual({ filtered: ['Tomato soup'], reused: 2, built: 3, titles: ['Updated soup', 'Cheese toast'] });
+});

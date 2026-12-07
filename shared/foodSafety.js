@@ -394,12 +394,19 @@ function pantryLotAvailableFromSignal(p, signal) {
 }
 
 // Public edible/read paths always use the common governing clock.
-function pantryDateSignal(p, today, inferStorage) {
+function pantryDateSignal(p, today, inferStorage, evaluation) {
+  if (evaluation) return memoizedPantryLot(p, today, inferStorage, evaluation).signal;
   return pantryDateSignalWithRule(p, today, inferStorage, pantryFridgeSafety);
 }
 
-function pantryLotAvailable(p, today, inferStorage) {
+function pantryLotAvailable(p, today, inferStorage, evaluation) {
+  if (evaluation) return memoizedPantryLot(p, today, inferStorage, evaluation).available;
   return pantryLotAvailableWithRule(p, today, inferStorage, pantryFridgeSafety);
+}
+
+function memoizedPantryLot(p, today, inferStorage, evaluation) {
+  if (!evaluation.has(p)) evaluation.set(p, evaluatePantryLot(p, today, inferStorage));
+  return evaluation.get(p);
 }
 
 // A read needs these three answers for the same immutable lot snapshot. Reuse the
