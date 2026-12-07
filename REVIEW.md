@@ -1,5 +1,38 @@
 # Review
 
+## TASK-121 round 3 — REWORK (2026-12-07)
+
+Candidate: `5138090` on `perf/task-121`. Fresh independent Codex re-review. Gates green (1,032 local,
+796 bridge, 13 ledger, 9 Worker, 106 stale-save). R1-R6, C3 and F1-F8 confirmed in their reported
+scenarios. Benchmark vs `0679ca8` (mobile median): cold usable 5,544 -> 1,502 ms, warm 5,521 -> 1,269
+ms, recipe search 1,022 -> 66 ms, idle writes 2 -> 0. Mobile warm, Kitchen and Recipes still miss.
+
+**Must fix**
+- **G1.** Offline edit of A's saved copy promotes A's archive over the guest primary slot; the guest
+  recipe is lost from both caches.
+- **G2.** Recovery after a cached initial read uses the fill-only sign-in merge and restores an
+  acknowledged planner clear.
+- **G3.** Sign-out in one tab leaves A visible and writable in an already-open offline tab.
+- **G4.** SDK that loads then throws (App Check) strands startup; SDK blocked while `navigator.onLine`
+  is true hides a valid saved copy behind guest data.
+- **G5.** Same-version confirmed snapshot updates ready food but not the pantry baseline: stale
+  "expiring soon" for an expired lot.
+- **G6.** Cached `Intl` date formatters keep the launch time zone; a live zone change shows the wrong
+  expiry date.
+- **G7.** A retained legacy inline photo overwrites a confirmed replacement in memory and local storage.
+**Should fix.** Shell manifest hashes CRLF working-tree files on Windows (Git blobs are LF); the
+service worker rejects all assets from such a checkout. Pre-existing: account deletion race (A's
+deletion continues against B after a switch) — fix in this task since the auth-session binding
+from F3 applies.
+
+**Tech-lead direction.** Three rounds have each found new sync edge cases in the local-first
+machinery. Prefer simplification over more special cases: one cache slot per uid (no
+primary/archive promotion), every recovery through the same transactional merge as normal saves,
+cross-tab auth via the `storage` event, and formatters keyed by resolved time zone.
+
+**Gate: held.**
+
+---
 ## TASK-121 round 2 — REWORK (2026-12-07)
 
 Candidate: `bf8d61a` on `perf/task-121` (round 1 rework). Fresh independent Codex re-review. Gates
