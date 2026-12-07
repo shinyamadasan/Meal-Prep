@@ -225,3 +225,105 @@ test('H6b a lot another device adds is shown while this device has a pantry conf
   expect(result).toEqual({ saved: false, lots: ['conflicting', 'newcomer'], pending: 3, expired: 1 });
   await expect(page.locator('#freshness-alert-banner')).toContainText('1 expired', { timeout: 1000 });
 });
+
+test('F3 an auth switch dismisses Cook confirmations and invalidates their detached callbacks', async ({ page }) => {
+  const outcome = await page.evaluate(async ([a, b]) => {
+    const h = window.household;
+    h.cloud[a] = { ...buildFirestorePayload(), version: 1,
+      recipes: normalizeRecipes([{ id: 'a-soup', name: 'Account A soup', ingredients: [] }]) };
+    h.cloud[b] = { ...buildFirestorePayload(), version: 1 };
+    await h.auth(a);
+    const writesBefore = h.writes.length;
+    markRecipeCooked('a-soup', document.createElement('button'));
+    const overlay = document.querySelector('.confirm-overlay');
+    const title = overlay.querySelector('.confirm-title').textContent;
+    const button = overlay.querySelector('.confirm-ok-btn');
+    await h.auth(b);
+    const dismissed = !overlay.isConnected;
+    button.click();
+    const bMeals = AppState.cookedMeals.length;
+    const bHistory = AppState.cookHistory.length;
+    await h.auth(a);
+    button.click(); // the same UID in a new session must also reject the old callback
+    return { title, dismissed, bMeals, bHistory, aMeals: AppState.cookedMeals.length,
+      cookWrites: h.writes.slice(writesBefore).filter(write => (write.data.cookedMeals || []).length).length };
+  }, [A, B]);
+  expect(outcome).toEqual({ title: 'How many portions cooked?', dismissed: true,
+    bMeals: 0, bHistory: 0, aMeals: 0, cookWrites: 0 });
+});
+
+test('F3 a restore confirmed under one account does not report into the next', async ({ page }) => {
+  const outcome = await page.evaluate(async ([a, b]) => {
+    const h = window.household;
+    h.cloud[a] = { ...buildFirestorePayload(), version: 1 };
+    h.cloud[b] = { ...buildFirestorePayload(), version: 1 };
+    await h.auth(a);
+    if (!createBackup('Test')) return 'no backup';
+    const messages = [];
+    showSuccessMessage = message => messages.push(message);
+    showErrorMessage = message => messages.push(message);
+    let release;
+    h.afterWrite = () => new Promise(resolve => { release = resolve; });
+    restoreBackup();
+    document.querySelector('.confirm-overlay .confirm-ok-btn').click();
+    for (let i = 0; i < 100 && !release; i++) await new Promise(resolve => setTimeout(resolve, 5));
+    delete h.afterWrite;
+    h.authCallback({ uid: b, email: b + '@example.invalid' });
+    release();
+    for (let i = 0; i < 100 && AppState.syncStatus === 'saving'; i++) await new Promise(resolve => setTimeout(resolve, 5));
+    await new Promise(resolve => setTimeout(resolve, 50));
+    return { user: AppState.currentUser.uid, messages };
+  }, [A, B]);
+  expect(outcome).toEqual({ user: B, messages: [] });
+});
+
+test('an account deletion interrupted by a switch never touches the next account', async ({ page }) => {
+  const calls = await page.evaluate(async ([a, b]) => {
+    const h = household;
+    h.cloud[a] = { ...buildFirestorePayload(), version: 1 };
+    h.cloud[b] = { ...buildFirestorePayload(), version: 1 };
+    await h.auth(a);
+    const calls = [];
+    let release;
+    firebase.deleteDoc = ref => {
+      calls.push(ref);
+      return new Promise(resolve => { release = resolve; });
+    };
+    firebase.collection = (_db, path) => path;
+    firebase.query = (...args) => args;
+    firebase.where = (_key, _op, value) => value;
+    firebase.getDocs = async ref => {
+      if (Array.isArray(ref)) calls.push(ref.join('/'));
+      return { docs: [], forEach() {} };
+    };
+    document.getElementById('delete-confirmation').value = 'DELETE';
+    const deleting = deleteAccount();
+    await h.auth(b);
+    AppState.currentUser.delete = async () => { calls.push('delete auth ' + AppState.currentUser.uid); };
+    release();
+    await deleting;
+    return calls;
+  }, [A, B]);
+  expect(calls).toEqual(['users/' + A]);
+});
+
+test('account deletion keeps the 0679ca8 clear-data prompt when sign-out is reported late', async ({ page }) => {
+  const outcome = await page.evaluate(async uid => {
+    const h = household;
+    h.cloud[uid] = { ...buildFirestorePayload(), version: 1 };
+    await h.auth(uid);
+    firebase.deleteDoc = async () => {};
+    firebase.collection = () => ({});
+    firebase.query = () => ({});
+    firebase.where = () => ({});
+    firebase.getDocs = async () => ({ docs: [] });
+    let deleted = false;
+    AppState.currentUser.delete = async () => { deleted = true; };
+    document.getElementById('delete-confirmation').value = 'DELETE';
+    await deleteAccount();
+    await h.auth(null); // Firebase reports the sign-out after delete() resolved
+    const overlay = document.querySelector('.confirm-overlay');
+    return { deleted, user: AppState.currentUser, prompt: overlay?.querySelector('.confirm-title').textContent };
+  }, A);
+  expect(outcome).toEqual({ deleted: true, user: null, prompt: 'Clear all data?' });
+});

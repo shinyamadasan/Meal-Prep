@@ -2225,6 +2225,7 @@ function restoreBackup() {
   try { backup = JSON.parse(raw); validateSnapshotData(backup.data); } catch (e) { showErrorMessage('Backup is corrupted and cannot be restored.'); return; }
   if (!canRestoreBackup()) return;
   var restoreUserId = AppState.currentUser.uid;
+  const isCurrentSession = bindHouseholdSession();
   var when = backup.at ? new Date(backup.at).toLocaleString() : 'an earlier time';
   showConfirmDialog(
     'Restore backup?',
@@ -2241,6 +2242,7 @@ function restoreBackup() {
       var saving = commitSnapshotChange(next);
       if (!saving) return;
       var cloudSaved = await saving;
+      if (!isCurrentSession()) return;
 
       renderRecipes();
       renderWeeklyPlanner();
@@ -2263,6 +2265,7 @@ function restoreBackup() {
 }
 
 async function clearLocalStorage() {
+  const isCurrentSession = bindHouseholdSession();
   showConfirmDialog(
     'Clear all data?',
     '<p>Clear ALL your saved data (recipes, pantry, plan, lists)?</p>' +
@@ -2310,7 +2313,7 @@ async function clearLocalStorage() {
         }
       }
 
-      location.reload();
+      if (isCurrentSession()) location.reload();
     }
   );
 }
@@ -4121,11 +4124,29 @@ function initApp() {
 // because AppState still holds empty defaults until then (see saveToLocalStorage).
 let householdBooted = false;
 
+// F3: every account change starts a new auth session. Confirmations opened under the
+// previous account are dismissed, and async mutation callbacks bound with
+// bindHouseholdSession() stop once the session has changed.
+let authSession = 0;
+let authSessionUid;
+function beginAuthSession(uid) {
+  if (authSessionUid === uid) return;
+  authSessionUid = uid;
+  authSession++;
+  document.querySelectorAll('.confirm-overlay').forEach(overlay => overlay.remove());
+}
+
+function bindHouseholdSession() {
+  const session = authSession;
+  return () => session === authSession;
+}
+
 function startFirebaseHousehold() {
   if (householdBooted) return;
   try {
     window.firebase.onAuthStateChanged(window.firebase.auth, (user) => {
       householdBooted = true;
+      beginAuthSession(user?.uid || null);
       AppState.currentUser = user;
       updateAuthUI();
 
@@ -9233,14 +9254,17 @@ function mergePlannedBatches(incoming, state = AppState) {
 }
 
 function importData() {
+  const isCurrentSession = bindHouseholdSession();
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '.json';
   input.onchange = function(event) {
+    if (!isCurrentSession()) return;
     const file = event.target.files[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = function(e) {
+      if (!isCurrentSession()) return;
       try {
         const importedData = JSON.parse(e.target.result);
         validateSnapshotData(importedData);
@@ -9439,6 +9463,7 @@ async function sendPasswordReset() {
 async function signOut() {
   try {
     await window.firebase.signOut(window.firebase.auth);
+    beginAuthSession(null);
     AppState.currentUser = null;
     showSuccessMessage('Signed out successfully!');
     // Clear UI and load local data
@@ -10800,9 +10825,11 @@ async function loadUserData() {
 // can see a display name instead of an email.
 async function loadProfile() {
   if (!AppState.currentUser || !AppState.isOnline || !window.firebase) return;
+  const isCurrentSession = bindHouseholdSession();
   try {
     var ref = window.firebase.doc(window.firebase.db, 'profiles', AppState.currentUser.uid);
     var snap = await window.firebase.getDoc(ref);
+    if (!isCurrentSession()) return;
     if (snap.exists() && snap.data().displayName) {
       AppState.profile = { displayName: snap.data().displayName };
     } else {
@@ -11049,35 +11076,48 @@ async function deleteAccount() {
     return;
   }
   
+  // Bind every step to the account that opened the deletion. If the account changes
+  // while a step is pending, stop before touching the next account's data.
+  const user = AppState.currentUser;
+  if (!user) return;
+  const isCurrentSession = bindHouseholdSession();
   try {
     // Delete user data from Firestore
-    const userDocRef = window.firebase.doc(window.firebase.db, 'users', AppState.currentUser.uid);
+    const userDocRef = window.firebase.doc(window.firebase.db, 'users', user.uid);
     await window.firebase.deleteDoc(userDocRef);
+    if (!isCurrentSession()) return;
     
     // Delete family invitations
     const invitationsRef = window.firebase.collection(window.firebase.db, 'familyInvitations');
     const q = window.firebase.query(invitationsRef, 
-      window.firebase.where('familyGroupId', '==', AppState.currentUser.uid));
+      window.firebase.where('familyGroupId', '==', user.uid));
     const querySnapshot = await window.firebase.getDocs(q);
+    if (!isCurrentSession()) return;
     
     const deletePromises = querySnapshot.docs.map(doc => 
       window.firebase.deleteDoc(doc.ref)
     );
     await Promise.all(deletePromises);
+    if (!isCurrentSession()) return;
     
     // Delete user's shared recipes
     const sharedRecipesRef = window.firebase.collection(window.firebase.db, 'sharedRecipes');
     const sharedQ = window.firebase.query(sharedRecipesRef, 
-      window.firebase.where('sharedBy', '==', AppState.currentUser.email));
+      window.firebase.where('sharedBy', '==', user.email));
     const sharedQuerySnapshot = await window.firebase.getDocs(sharedQ);
+    if (!isCurrentSession()) return;
     
     const deleteSharedPromises = sharedQuerySnapshot.docs.map(doc => 
       window.firebase.deleteDoc(doc.ref)
     );
     await Promise.all(deleteSharedPromises);
+    if (!isCurrentSession()) return;
     
     // Delete the user account
-    await AppState.currentUser.delete();
+    await user.delete();
+    // Firebase may report the sign-out before or after delete() resolves. Start the
+    // signed-out session here so the clear-data prompt below survives that callback.
+    beginAuthSession(null);
     
     showSuccessMessage('Account deleted successfully');
     closeDeleteAccountModal();
@@ -14417,7 +14457,12 @@ function showConfirmDialog(title, bodyHtml, confirmLabel, cancelLabel, onConfirm
   document.body.appendChild(overlay);
   function close() { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }
   overlay.querySelector('.confirm-cancel-btn').addEventListener('click', close);
-  overlay.querySelector('.confirm-ok-btn').addEventListener('click', function() { close(); onConfirm(); });
+  const isCurrentSession = bindHouseholdSession();
+  overlay.querySelector('.confirm-ok-btn').addEventListener('click', function() {
+    if (!overlay.isConnected) return;
+    close();
+    if (isCurrentSession()) onConfirm();
+  });
   overlay.addEventListener('click', function(e) { if (e.target === overlay) close(); });
 }
 
@@ -16602,8 +16647,9 @@ function filterIngredientCatalog(query) {
 }
 
 function addMyStore() {
+  const isCurrentSession = bindHouseholdSession();
   var name = prompt('Store name:');
-  if (!name || !name.trim()) return;
+  if (!isCurrentSession() || !name || !name.trim()) return;
   name = name.trim();
   var stores = getMyStores();
   if (!stores.includes(name)) {
