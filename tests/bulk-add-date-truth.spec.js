@@ -589,6 +589,17 @@ test('10c. adversarial two-digit names are not read as dates', async ({ page }) 
   expect(r.warnings).toBe('');
 });
 
+test('bulk lots added in one clock tick retain distinct ids through the save', async ({ page }) => {
+  await loadLocalApp(page, { fixedTime: FIXED_2026 });
+  await page.evaluate(() => { Math.random = () => 0.5; });
+  const result = await bulkAdd(page, 'Formula 26\nProtein 8 26');
+  expect(result.items.map(item => item.name)).toEqual(['Formula 26', 'Protein 8 26']);
+  expect(await page.evaluate(() => {
+    const lots = JSON.parse(localStorage.getItem(STORAGE_KEY)).pantry;
+    return new Set(lots.map(lot => lot.id)).size;
+  })).toBe(2);
+});
+
 // ── 11. Mixed sources across lines ─────────────────────────────────────────
 
 test('11. one submission can mix natural, exp:, shared and no date', async ({ page }) => {

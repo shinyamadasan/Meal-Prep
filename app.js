@@ -15754,6 +15754,7 @@ function confirmBulkAdd() {
   const defaultStorage = defaultStorageInput ? defaultStorageInput.value.trim() : '';
 
   const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+  const lotIds = new Set([...AppState.pantry.map(lot => String(lot.id)), ...Object.keys(ensureDeletions().pantry)]);
   // One result per submitted line, in submission order. Four states, because the user
   // can only act on one of them:
   //   'added'     — a pantry record was created. Finished; drops out of the textarea.
@@ -15904,8 +15905,13 @@ function confirmBulkAdd() {
       // beat one averaged one, and beat losing the purchase.
     }
 
+    // Several rows can be processed in one tick. Keep their numeric ids distinct
+    // even when adding a random fraction rounds to an id already in use.
+    let lotId = Date.now() + Math.random();
+    while (lotIds.has(String(lotId))) lotId++;
+    lotIds.add(String(lotId));
     AppState.pantry.push({
-      id: Date.now() + Math.random(),
+      id: lotId,
       name,
       category,
       purchaseDate: todayISO(),
