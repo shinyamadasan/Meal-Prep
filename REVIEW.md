@@ -1,5 +1,38 @@
 # Review
 
+## TASK-121 round 5 — REWORK; P4 withdrawn (2026-12-07)
+
+Candidate: `011657b` on `perf/task-121`. Fresh independent Claude session (owner's account; Codex at
+its usage limit until 2026-12-13). Gates green (1,052 local, 796 bridge, 13 ledger, 9 Worker, 106
+stale-save). H1-H6 and earlier items confirmed in their scenarios. Each must-fix below was checked
+against `0679ca8` as a control on the same origin.
+
+**Must fix**
+- **U6 (introduced).** Every guest household appears empty after upgrading from `0679ca8`; the first
+  guest edit moves the old data aside for good.
+- **U1 (introduced).** An offline edit saved on `0679ca8` is lost at the first launch of the new code.
+- **U2 (introduced).** First new-code launch with a failed household read, or with the SDK blocked,
+  shows an empty household or the samples instead of the saved copy.
+- **U3 (introduced).** Sample recipes reach the account past its deletions after U2.
+- **H5r (introduced).** A recipe the account deleted returns after a later guest edit.
+- **H6b (pre-existing).** A newly added expired lot stays hidden during a pantry conflict.
+Should-fix: U5 legacy duplicate and warning on every launch; T1 a refusal-message assertion removed
+without a TEST_REPORT note; rollback to `0679ca8` deletes the pending-edit Cache Storage.
+
+**Tech-lead decision (TASK-121, recorded as D-entry with the rework).** Five rounds have each found
+new data-loss or cross-account cases in the same area: the per-account device cache, the saved-copy
+preview before the cloud answers, and the machinery added to defend them (last-confirmed uid, legacy
+migration, Cache Storage pending store). That area also produced this round's upgrade data loss.
+P4 is withdrawn. The release candidate keeps the `0679ca8` device-storage layout and sign-in/offline
+behaviour exactly, and keeps the independently verified performance work: P1 memoization and
+time-zone-keyed formatters, P2 idle-write skip with the transaction reconciliation fixes, P3 freshness
+clock, P5 lazy screens, P6 shell loading with the verified manifest (incl. CRLF), P7 render-cost
+work, and the small pre-existing safety fixes that do not depend on the new layout (confirmation and
+account-deletion session binding, Cook search focus). Warm-start target is reported as missed.
+
+**Gate: held.**
+
+---
 ## TASK-121 round 4 — REWORK (2026-12-07)
 
 Candidate: `ac3fa03` on `perf/task-121` (`559bf02..ac3fa03` docs-only). Fresh independent Codex
