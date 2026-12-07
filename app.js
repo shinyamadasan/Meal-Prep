@@ -636,6 +636,7 @@ function saveToLocalStorage() {
       lastSaved: new Date().toISOString()
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToSave));
+    lastLocalHousehold = householdSignature(buildFirestorePayload());
     rememberPantryCache(dataToSave);
     AppState.localSavedAt = dataToSave.lastSaved;
     markInitialized(); // a save means we're past first run — never auto-seed samples again
@@ -705,6 +706,7 @@ function loadFromLocalStorage() {
       AppState.dataVersion = data.version || 0;
       cacheInlinePhotos(); // localStorage keeps photos inline; cache them
       markInitialized();   // a saved record exists → not first run
+      lastLocalHousehold = householdSignature(buildFirestorePayload());
 
       console.log('Data loaded from local storage');
       return true;
@@ -4144,9 +4146,7 @@ function initApp() {
   showTab('dashboard');
   
   // Setup auto-save (save every 30 seconds if there are changes)
-  setInterval(() => {
-    saveData();
-  }, 30000);
+  setInterval(autosaveChangedHousehold, 30000);
 }
 
 // Event listeners
@@ -9794,7 +9794,7 @@ function reconcilePantryCache() {
   ensureDeletions().pantry = deletions;
   rememberPantryCache(cached);
 }
-function pantrySyncEqual(a, b) {
+function canonicalSyncJSON(value) {
   function ordered(value) {
     if (Array.isArray(value)) return value.map(ordered);
     if (!value || typeof value !== 'object') return value;
@@ -9802,7 +9802,29 @@ function pantrySyncEqual(a, b) {
     Object.keys(value).sort().forEach(function(key) { out[key] = ordered(value[key]); });
     return out;
   }
-  return JSON.stringify(ordered(a)) === JSON.stringify(ordered(b));
+  return JSON.stringify(ordered(value));
+}
+function pantrySyncEqual(a, b) {
+  return canonicalSyncJSON(a) === canonicalSyncJSON(b);
+}
+
+var lastLocalHousehold = null;
+var lastCloudHousehold = null;
+function householdSignature(data) {
+  const { lastSaved, lastUpdated, version, ...content } = data;
+  return canonicalSyncJSON(content);
+}
+function autosaveChangedHousehold() {
+  if (AppState.syncStatus === 'saving') return; // an explicit transaction is already in flight
+  recordLocalDeletions();
+  const current = householdSignature(buildFirestorePayload());
+  const uid = AppState.currentUser?.uid;
+  if (uid && AppState.cloudReady && AppState.isOnline) {
+    if (AppState.syncStatus === 'local' || lastCloudHousehold?.uid !== uid ||
+        current !== lastCloudHousehold.signature) saveData();
+  } else if (AppState.lastLocalSaveSucceeded === false || current !== lastLocalHousehold) {
+    saveData();
+  }
 }
 function pantryReadBaseline() {
   return pantryCloudBaseline && AppState.currentUser && pantryCloudBaseline.uid === AppState.currentUser.uid
@@ -9812,6 +9834,7 @@ function rememberPantryCloud(rows, deletions, version, readyData) {
   readyCloudBaseline = { uid: AppState.currentUser.uid, data: readySyncData(readyData || {}) };
   pantryCloudBaseline = { uid: AppState.currentUser.uid, rows: pantrySyncCopy(rows || []),
     deletions: pantrySyncCopy(normalizeDeletions(deletions).pantry), version: version || 0 };
+  if (readyData) lastCloudHousehold = { uid: AppState.currentUser.uid, signature: householdSignature(readyData) };
 }
 function pantryReadVersion() {
   return pantryCloudBaseline && AppState.currentUser && pantryCloudBaseline.uid === AppState.currentUser.uid
@@ -10600,10 +10623,13 @@ function setupRealtimeListeners() {
         try {
           recordLocalDeletions();
           var equalReady = mergeReadyCopies(data, AppState, readyBaseline());
+          var readyChanged = !pantrySyncEqual(AppState.cookedMeals, equalReady.rows) ||
+            !pantrySyncEqual(ensureDeletions().cookedMeals, equalReady.deletions);
           acceptReady(equalReady);
-          reconcileMealConsumptions(data.mealConsumptions || [], true);
-          reconcileMealConsumptionConflicts(data.mealConsumptionConflicts || []);
+          var ledgerChanged = reconcileMealConsumptions(data.mealConsumptions || [], true);
+          var conflictsChanged = reconcileMealConsumptionConflicts(data.mealConsumptionConflicts || []);
           readyCloudBaseline = { uid: listeningUserId, data: readySyncData(data) };
+          if (!readyChanged && !ledgerChanged && !conflictsChanged) return;
           saveToLocalStorage();
           renderCookedMeals();
           renderDashboard();
