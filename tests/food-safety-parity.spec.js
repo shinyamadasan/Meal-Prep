@@ -107,9 +107,9 @@ test('index.html loads the shared rules before app.js and the offline cache incl
   expect(shared).toBeLessThan(app);
 
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  const staticList = sw.match(/const STATIC = (\[[^\]]*\]);/);
+  const staticList = sw.match(/const SHELL_MANIFEST = (\{[^}]*\});/);
   expect(staticList).not.toBeNull();
-  const files = JSON.parse(staticList[1].replace(/'/g, '"'));
+  const files = Object.keys(JSON.parse(staticList[1]));
   expect(files).toEqual(expect.arrayContaining(['./shared/readyFoodContract.js', './shared/foodSafety.js', './app.js']));
 });
 
