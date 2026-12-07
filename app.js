@@ -4057,21 +4057,8 @@ function initApp() {
         ensureStarterRecipes(); // R2: first-run starter content (respects an existing empty local record)
         seedPantryIfEmpty();
         seedNewDefaultHacks();
-        renderRecipes();
-        renderWeeklyPlanner();
-        renderStorageGuide();
-        renderCookingHacks();
-        renderFlavors();
-        renderPreparedFlavors();
-        renderCookedMeals();
-        renderPantry();
-        renderDashboard();
-        updateNutritionGoalsDisplay();
-        updateFreshnessBadges();
-        renderFreshnessBanner();
-        renderInventoryVerifiedStatus();
+        renderHouseholdViews();
         restorePrepModeSession();
-        updateAppAttentionBadge();
         maybeNotifyAttention(); // app-open attention alert (opt-in; silent otherwise)
         initWeekTemplateButton();
       }
@@ -4092,24 +4079,8 @@ function initApp() {
     seedPantryIfEmpty();
     seedNewDefaultHacks();
 
-    // Initialize nutrition goals display
-    updateNutritionGoalsDisplay();
-
-    // Render initial views
-    renderRecipes();
-    renderWeeklyPlanner();
-    renderStorageGuide();
-    renderCookingHacks();
-    renderFlavors();
-    renderPreparedFlavors();
-    renderPantry();
-    renderCookedMeals();
-    renderDashboard();
-    updateFreshnessBadges();
-    renderFreshnessBanner();
-    renderInventoryVerifiedStatus();
+    renderHouseholdViews();
     restorePrepModeSession();
-    updateAppAttentionBadge();
     maybeNotifyAttention(); // app-open attention alert (opt-in; silent otherwise)
   }
 
@@ -4141,9 +4112,6 @@ function initApp() {
   
   // Setup modal event listeners
   setupModalEventListeners();
-  
-  // Show initial tab
-  showTab('dashboard');
   
   // Setup auto-save (save every 30 seconds if there are changes)
   setInterval(autosaveChangedHousehold, 30000);
@@ -4351,32 +4319,48 @@ function showTab(tabId) {
     content.classList.toggle('active', content.id === tabId);
   });
   
-  // Special handling for different tabs
+  renderHouseholdTab(document.getElementById(tabId), true);
+}
+
+function renderHouseholdViews() {
+  renderDashboard();
+  const active = document.querySelector('.tab-content.active');
+  if (active?.id !== 'dashboard') renderHouseholdTab(active, false);
+  refreshFreshnessAlerts();
+}
+
+function renderHouseholdTab(tab, entering) {
+  const tabId = tab?.id;
   if (tabId === 'cook') {
-    renderCookHub();
+    renderCookHub(entering ? undefined : tab.dataset.cookMode);
   } else if (tabId === 'dashboard') {
     renderDashboard();
   } else if (tabId === 'planner') {
+    renderWeeklyPlanner();
     updateWeeklyStats();
-    renderPlannedBatches();
   } else if (tabId === 'prep') {
     renderPrepTab();
   } else if (tabId === 'grocery') {
-    if (checkAndReplenishLowStock()) saveData();
+    if (entering && checkAndReplenishLowStock()) saveData();
     updateGrocerySummary();
     updateBudgetDisplay();
-    switchShopTab('list');
+    if (entering) switchShopTab('list');
+    else if (document.getElementById('shop-subtab-prices')?.classList.contains('active')) renderGroceryPricePanel();
     renderGroceryList();
   } else if (tabId === 'fridge') {
     renderCookedMeals();
     renderPreparedFlavors(); // keeps the Prepared Flavors mirror fresh on tab entry, same as 'flavors' below
     renderPantry();
+    renderInventoryVerifiedStatus();
+  } else if (tabId === 'storage') {
+    renderStorageGuide();
   } else if (tabId === 'hacks') {
     renderCookingHacks();
   } else if (tabId === 'flavors') {
     renderFlavors();
     renderPreparedFlavors();
   } else if (tabId === 'nutrition') {
+    updateNutritionGoalsDisplay();
     renderNutritionTab();
   } else if (tabId === 'ingredients') {
     renderIngredientsTab();
@@ -10517,21 +10501,8 @@ async function loadUserData() {
   snapshotIdBaseline(); // baseline AFTER seeding — so any future delete (incl. of a staple) is detected
 
   // Update UI
-  renderRecipes();
-  renderWeeklyPlanner();
-  renderStorageGuide();
-  renderCookingHacks();
-  renderFlavors();
-  renderPreparedFlavors();
-  renderCookedMeals();
-  renderPantry();
-  renderDashboard();
-  updateNutritionGoalsDisplay();
-  updateFreshnessBadges();
-  renderFreshnessBanner();
-  renderInventoryVerifiedStatus();
+  renderHouseholdViews();
   restorePrepModeSession();
-  updateAppAttentionBadge();
   maybeNotifyAttention(); // app-open attention alert (opt-in; silent otherwise)
   loadProfile(); // load (or prompt for) the community display name
 }
@@ -10637,9 +10608,7 @@ function setupRealtimeListeners() {
           readyCloudBaseline = { uid: listeningUserId, data: readySyncData(data) };
           if (!readyChanged && !ledgerChanged && !conflictsChanged) return;
           saveToLocalStorage();
-          renderCookedMeals();
-          renderDashboard();
-          refreshFreshnessAlerts();
+          renderHouseholdViews();
         } catch (error) {
           reportError(error, 'realtime ready-food sync');
           showErrorMessage(error.message);
@@ -10666,7 +10635,11 @@ function setupRealtimeListeners() {
         patchMissingNutrition(AppState.recipes);
         attachPhotosFromCache();
         // Pull any photos added on another device, then re-render.
-        loadPhotoDocsIntoCache().then(function() { attachPhotosFromCache(); renderRecipes(); });
+        loadPhotoDocsIntoCache().then(function() {
+          if (AppState.currentUser?.uid !== listeningUserId) return;
+          attachPhotosFromCache();
+          if (document.getElementById('recipes').classList.contains('active')) renderRecipes();
+        });
         AppState.weeklyPlan = data.weeklyPlan || AppState.weeklyPlan;
         AppState.groceryList = data.groceryList || [];
         AppState.nutritionGoals = data.nutritionGoals || AppState.nutritionGoals;
@@ -10703,21 +10676,7 @@ function setupRealtimeListeners() {
         saveToLocalStorage(); // retain the reconciled pantry and pending edits across reload
 
         // Update UI
-        renderRecipes();
-        renderWeeklyPlanner();
-        renderGroceryList();
-        renderStorageGuide();
-        renderCookingHacks();
-        renderFlavors();
-        renderPreparedFlavors();
-        renderCookedMeals();
-        renderPantry();
-        renderIngredientsTab();
-        updateNutritionGoalsDisplay();
-        updateFreshnessBadges();
-        renderFreshnessBanner();
-        renderInventoryVerifiedStatus();
-        renderDashboard();
+        renderHouseholdViews();
         // Silent — the ✓ Synced badge already conveys sync status.
       }
     }
@@ -15384,16 +15343,7 @@ function refreshFreshnessFromClock() {
   const day = todayISO();
   if (day === lastFreshnessDay) return;
   lastFreshnessDay = day;
-  const active = document.querySelector('.tab-content.active');
-  if (active?.id === 'dashboard') renderDashboard();
-  if (active?.id === 'fridge') {
-    renderCookedMeals();
-    renderPreparedFlavors();
-    renderPantry();
-  }
-  if (active?.id === 'cook') renderCookHub(active.dataset.cookMode);
-  if (active?.id === 'recipes') renderRecipes();
-  if (active?.id === 'grocery') renderGroceryList();
+  renderHouseholdTab(document.querySelector('.tab-content.active'), false);
 }
 
 // ── Food attention notifications ─────────────────────────────────────────────
