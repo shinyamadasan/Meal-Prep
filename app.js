@@ -54,6 +54,9 @@ const AppState = {
   lastLocalSaveSucceeded: null // outcome of the most recent saveToLocalStorage() call — see
                               // saveData()/useCookedPortion(); null until a save has run
 };
+// The service worker pins shell assets to one generation with ?shell=<id>; reuse it for
+// assets this script loads later (chart.min.js).
+const shellAssetQuery = document.currentScript?.src ? new URL(document.currentScript.src).search : '';
 
 // Header badge showing whether data made it to the cloud. Hidden when logged out
 // (data is local-only by design then).
@@ -607,6 +610,13 @@ function ensureStarterRecipes() {
 }
 
 function saveToLocalStorage() {
+  // The shell can paint and take input before the async SDK reports who is signed in.
+  // Until a household has loaded, AppState holds empty defaults: writing them would
+  // replace the saved copy on this device.
+  if (!householdBooted) {
+    showErrorMessage('Still loading your data. Try again in a moment.');
+    return false;
+  }
   try {
     reconcilePantryCache(); // another tab may have saved since this tab last read the cache
     const dataToSave = {
@@ -4038,50 +4048,14 @@ function initApp() {
     }
   } catch (e) { /* ignore storage errors */ }
 
-  // Set up Firebase auth state listener
-  if (window.firebase) {
-    window.firebase.onAuthStateChanged(window.firebase.auth, (user) => {
-      AppState.currentUser = user;
-      updateAuthUI();
-      
-      if (user) {
-        // User is signed in. Reset the write guard until THIS account's cloud doc is
-        // loaded, so we never write before we've read (and never write this account's
-        // data into a different account's doc).
-        AppState.cloudReady = false;
-        loadUserData();
-        setupRealtimeListeners();
-      } else {
-        // User is signed out
-        loadFromLocalStorage();
-        ensureStarterRecipes(); // R2: first-run starter content (respects an existing empty local record)
-        seedPantryIfEmpty();
-        seedNewDefaultHacks();
-        renderHouseholdViews();
-        restorePrepModeSession();
-        maybeNotifyAttention(); // app-open attention alert (opt-in; silent otherwise)
-        initWeekTemplateButton();
-      }
-    });
-  } else {
-    // Firebase not available, use local storage only
-    const hasLoadedData = loadFromLocalStorage();
-    
-    // If no saved data, use defaults
-    if (!hasLoadedData) {
-      AppState.recipes = cloneSeedRecipes(); // own objects, not the seed's (D-064)
-      AppState.customIngredients = [...defaultStorageData];
-      AppState.customHacks = [...defaultCookingHacks];
-      // Save the default data
-      saveToLocalStorage();
-    }
-    
-    seedPantryIfEmpty();
-    seedNewDefaultHacks();
-
-    renderHouseholdViews();
-    restorePrepModeSession();
-    maybeNotifyAttention(); // app-open attention alert (opt-in; silent otherwise)
+  // The Firebase SDK loads asynchronously, so the shell paints without waiting for
+  // it. Whichever outcome arrives (SDK ready or SDK unavailable) runs the same
+  // household boot that the synchronous SDK used to run at this point.
+  if (window.firebase?.onAuthStateChanged) startFirebaseHousehold();
+  else if (window.mealPrepFirebaseUnavailable) startLocalHousehold();
+  else {
+    window.addEventListener('mealprep-firebase-ready', startFirebaseHousehold, { once: true });
+    window.addEventListener('mealprep-firebase-unavailable', startLocalHousehold, { once: true });
   }
 
   initWeekTemplateButton();
@@ -4116,6 +4090,71 @@ function initApp() {
   // Setup auto-save (save every 30 seconds if there are changes)
   setInterval(autosaveChangedHousehold, 30000);
   startFreshnessClock();
+}
+
+// Household boot. Exactly one of the two paths below runs per page load. Their
+// bodies are the auth callback and no-SDK branch that initApp() ran before
+// TASK-121: device storage, the sign-in union and the offline fallback are
+// unchanged. Nothing may write the device copy before one of them has run,
+// because AppState still holds empty defaults until then (see saveToLocalStorage).
+let householdBooted = false;
+
+function startFirebaseHousehold() {
+  if (householdBooted) return;
+  try {
+    window.firebase.onAuthStateChanged(window.firebase.auth, (user) => {
+      householdBooted = true;
+      AppState.currentUser = user;
+      updateAuthUI();
+
+      if (user) {
+        // User is signed in. Reset the write guard until THIS account's cloud doc is
+        // loaded, so we never write before we've read (and never write this account's
+        // data into a different account's doc).
+        AppState.cloudReady = false;
+        loadUserData();
+        setupRealtimeListeners();
+      } else {
+        // User is signed out
+        loadFromLocalStorage();
+        ensureStarterRecipes(); // R2: first-run starter content (respects an existing empty local record)
+        seedPantryIfEmpty();
+        seedNewDefaultHacks();
+        renderHouseholdViews();
+        restorePrepModeSession();
+        maybeNotifyAttention(); // app-open attention alert (opt-in; silent otherwise)
+        initWeekTemplateButton();
+      }
+    });
+  } catch (error) {
+    // Before TASK-121 a throwing SDK left window.firebase unusable and the app ran
+    // on local storage only. Keep that outcome.
+    reportError(error, 'Firebase auth initialization');
+    startLocalHousehold();
+  }
+}
+
+function startLocalHousehold() {
+  if (householdBooted) return;
+  householdBooted = true;
+  // Firebase not available, use local storage only
+  const hasLoadedData = loadFromLocalStorage();
+
+  // If no saved data, use defaults
+  if (!hasLoadedData) {
+    AppState.recipes = cloneSeedRecipes(); // own objects, not the seed's (D-064)
+    AppState.customIngredients = [...defaultStorageData];
+    AppState.customHacks = [...defaultCookingHacks];
+    // Save the default data
+    saveToLocalStorage();
+  }
+
+  seedPantryIfEmpty();
+  seedNewDefaultHacks();
+
+  renderHouseholdViews();
+  restorePrepModeSession();
+  maybeNotifyAttention(); // app-open attention alert (opt-in; silent otherwise)
 }
 
 // Event listeners
@@ -8385,10 +8424,27 @@ function updateNutritionGoalsDisplay() {
 }
 
 function renderNutritionTab() {
-  renderWeeklyNutritionChart();
+  // chart.min.js is no longer parsed at startup; load it the first time Nutrition opens.
+  if (window.Chart) renderWeeklyNutritionChart();
+  else if (!nutritionChartScript) {
+    const script = document.createElement('script');
+    nutritionChartScript = script;
+    script.src = 'chart.min.js' + shellAssetQuery;
+    script.onload = function() {
+      if (document.getElementById('nutrition').classList.contains('active')) renderWeeklyNutritionChart();
+    };
+    script.onerror = function() {
+      script.remove();
+      nutritionChartScript = null;
+      if (document.getElementById('nutrition').classList.contains('active')) showErrorMessage('Could not load the nutrition chart.');
+    };
+    document.head.appendChild(script);
+  }
   renderDailyNutritionBreakdown();
   filterRecipesByNutrition();
 }
+
+let nutritionChartScript = null;
 
 function openMissingNutritionHelp() {
   alert('To add nutrition to a recipe:\n1. Click "📊 Set Nutrition" on any recipe card, OR go to My Recipes and click Edit.\n2. In the recipe form, use the "🔍 Look up nutrition data" search box (USDA Food Database).\n3. Search for your main ingredient, click a result to fill in the values, then save the recipe.');
@@ -9805,7 +9861,8 @@ function householdSignature(data) {
   return canonicalSyncJSON(content);
 }
 function autosaveChangedHousehold() {
-  if (AppState.syncStatus === 'saving') return; // an explicit transaction is already in flight
+  // Nothing to save before the household has loaded, or while a transaction is in flight.
+  if (!householdBooted || AppState.syncStatus === 'saving') return;
   recordLocalDeletions();
   const current = householdSignature(buildFirestorePayload());
   const uid = AppState.currentUser?.uid;
