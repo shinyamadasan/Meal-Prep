@@ -344,3 +344,20 @@ test('R6/F8 refreshing Cook preserves the mounted search input, focus and filter
   await expect(search).toHaveValue('carrot');
   expect(await search.evaluate(input => input.getBoundingClientRect().right <= innerWidth)).toBe(true);
 });
+
+test('R1 stock saves keep legacy cloud flavor metadata normalized for rendering', async ({ page }) => {
+  await page.evaluate(async uid => {
+    const cloud = normalizeFlavors([{ id: 'old', name: 'Legacy sauce', tags: [] }])[0];
+    household.cloud[uid] = {
+      ...buildFirestorePayload(), version: 1, flavors: [{ ...cloud, id: 'old', tags: ['sauce'] }]
+    };
+    await household.auth(uid);
+    // An old client can still write the legacy representation at the same version.
+    household.cloud[uid].flavors[0].tags = ['sauce'];
+    AppState.nutritionGoals.protein++;
+    await saveData();
+  }, A);
+  await page.evaluate(() => showTab('flavors'));
+  await expect(page.locator('#flavors')).toContainText('Legacy sauce');
+  expect(await page.evaluate(() => AppState.flavors[0].tags)).toEqual([]);
+});
