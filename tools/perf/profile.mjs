@@ -24,7 +24,7 @@
 //   reads/writes fake Firestore operations during the launch
 // Interactions (each warm launch, after settle): tab switch, recipe search keystroke, staple stock tap —
 //   time from the synchronous event to the frame after it (rAF → task).
-// Idle (first warm launch of each profile): household writes and long tasks over --idle-ms with no input.
+// Idle (first warm launch of each profile): household writes and long tasks over --idle-ms before any input.
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -90,7 +90,7 @@ function serve() {
       if (file.includes('..')) { res.writeHead(404).end(); return; }
       body = runtime(file);
       if (!body) { res.writeHead(404).end(); return; }
-      if (file === 'index.html') body = Buffer.from(body.toString('utf8').split(SDK).join('/__fb/'));
+      if (/\.(js|html|css|svg|json)$/.test(file)) body = Buffer.from(body.toString('utf8').replaceAll('\r\n', '\n'));
       type = TYPES[path.extname(file)] || 'application/octet-stream';
     }
     const etag = '"' + createHash('sha1').update(body).digest('hex').slice(0, 16) + '"';
@@ -137,7 +137,15 @@ function instrument(cfg) {
 async function newContext(browser, prof, storageState) {
   const ctx = await browser.newContext({ viewport: prof.viewport, isMobile: prof.isMobile, hasTouch: prof.hasTouch,
     serviceWorkers: 'allow', timezoneId: 'Asia/Manila', ...(storageState ? { storageState } : {}) });
-  await ctx.route('**/*', (route) => (['127.0.0.1', 'localhost'].includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort()));
+  await ctx.route('**/*', async route => {
+    const url = route.request().url();
+    if (url.startsWith(SDK)) {
+      const origin = new URL(route.request().frame().url()).origin;
+      const response = await route.fetch({ url: origin + '/__fb/' + url.slice(SDK.length) });
+      return route.fulfill({ response });
+    }
+    return ['127.0.0.1', 'localhost'].includes(new URL(url).hostname) ? route.continue() : route.abort();
+  });
   return ctx;
 }
 
@@ -251,10 +259,10 @@ async function run() {
         await new Promise((res) => setTimeout(res, 500));
         o = await openPage(ctx, prof, origin, cloud);
         r.warm.push(o.m);
+        if (i === 0 && IDLE_MS > 0) { r.idle = await idle(o.page); r.idle.console = (o.page.__console || []).slice(-12); }
         if (HOTSPOTS) { await o.cdp.send('Profiler.start'); }
         r.interactions.push(await interactions(o.page));
         if (HOTSPOTS) r.interactionHotspots = top((await o.cdp.send('Profiler.stop')).profile);
-        if (i === 0 && IDLE_MS > 0) { r.idle = await idle(o.page); r.idle.console = (o.page.__console || []).slice(-12); }
         cloud = await cloudOf(o.page); r.errors.push(...(o.page.__errors || []));
         await ctx.close();
         process.stderr.write(`${name} run ${i + 1}/${RUNS}\n`);

@@ -80,7 +80,8 @@ export async function runTransaction(db, fn) {
   if (pending) { await wait(write(pending.ref, pending.data, 'tx-set')); notify(pending.ref.path); }
   return result;
 }
-export function onSnapshot(ref, cb) {
+export function onSnapshot(ref, options, cb) {
+  if (typeof options === "function") cb = options; // older runtime refs use two arguments
   const l = { ref, cb }; listeners.push(l);
   wait(size(docData(ref))).then(() => { if (listeners.includes(l)) cb(snap(ref)); });
   return () => { const i = listeners.indexOf(l); if (i >= 0) listeners.splice(i, 1); };
