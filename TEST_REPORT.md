@@ -2862,3 +2862,11 @@ usable about 1 s earlier on mobile; with P4 withdrawn, the warm-start target is 
 Note on the old harness: the harness at da4410d measured warm requests as 20 because its index.html
 rewrite failed the manifest check. It also counted conflict retries of its own stock tap as idle
 writes, in every build. Those numbers are superseded and are kept only in the session scratchpad.
+
+## TASK-121 — service worker navigation scope fix (Claude coordinator, 2026-12-07)
+
+- New test `the installed shell serves only the app page, not other pages in scope`: fails with the
+  previous `sw.js` (other page replaced by the app), passes with the fix.
+- `npx playwright test tests/app-shell-update.spec.js --project=local`: 5 passed.
+- `npm test`: 1042 passed (1041 + the new test). `node --check sw.js`, `git diff --check`: clean.
+  Generated feature-evidence screenshots restored.

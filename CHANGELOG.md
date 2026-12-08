@@ -3395,3 +3395,12 @@ deviations: whole-commit cherry-picks of the clean early commits keep their Code
   No Worker/MCP/rules/schema/bridge-contract or food-safety rule change.
   No push, merge, deploy or production access.
 → status set to `review` in TASKS.md.
+
+## TASK-121 — service worker serves only the app page (Claude coordinator, 2026-12-07)
+
+- `sw.js`: the navigation handler served the cached app for every page in scope (`tests.html`,
+  prototypes, evidence images opened directly). It now answers only the scope root and `index.html`
+  from the shell cache; other pages load from the network, as in `0679ca8`. Found by the safe
+  candidate's independent review (should-fix 1). The shell manifest is unchanged (`sw.js` is not in it).
+- `tests/app-shell-update.spec.js`: new test — after install, `/other.html` loads its own page and `/`
+  still loads the app.

@@ -245,3 +245,32 @@ test('the shell installs and caches intact assets from a CRLF checkout', async (
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test('the installed shell serves only the app page, not other pages in scope', async ({ page, context }) => {
+  const other = Buffer.from('<!doctype html><title>Other page</title><p id="other">not the app</p>');
+  const server = http.createServer((req, res) => {
+    const file = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
+    if (file === 'other.html') { res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' }); res.end(other); return; }
+    if (!currentFiles.includes(file)) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': contentType(file), 'Cache-Control': 'no-store' });
+    res.end(localAsset(file));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  try {
+    await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    await page.goto(origin + '/index.html', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => page.evaluate(async () =>
+      Boolean((await navigator.serviceWorker.getRegistration())?.active)), { timeout: 10000 }).toBe(true);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { timeout: 10000 }).toBe(true);
+    await page.goto(origin + '/other.html', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#other')).toHaveText('not the app');
+    await page.goto(origin + '/', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/Meal Prep/i);
+  } finally {
+    await page.close();
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+});

@@ -68,7 +68,10 @@ self.addEventListener('fetch', e => {
   // Firebase, CDN, and cross-origin requests: let them go through normally
   if (url.origin !== location.origin) return;
 
-  if (e.request.mode === 'navigate') {
+  // Only the app itself is served from the shell cache. Other pages in scope (tests.html,
+  // prototypes, evidence images) load from the network as they did before TASK-121.
+  const appPage = url.pathname === new URL(self.registration.scope).pathname || url.pathname === index.pathname;
+  if (e.request.mode === 'navigate' && appPage) {
     // Revalidate the release marker in the background. The next worker installs
     // its complete asset set before handling a navigation.
     e.waitUntil(self.registration.update().catch(() => {}));
