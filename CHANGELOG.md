@@ -3344,3 +3344,54 @@ blockers: none for technical candidate. Production held for final approval, fres
 deviations: memoryOAuthKV/numericCPU-memory and namespace cascade qualifications documented;
   all temporary Workers deleted, production unchanged, D102 REST retained. No further features.
 → status set to `approved` in TASKS.md after fresh independent reviews; release remains held.
+
+## TASK-121 — safe release candidate without P4 (branch: perf/task-121-safe, from perf/task-121-baseline)
+changed:
+  - Ported from perf/task-121 (c518a6d..011657b) onto the 0679ca8 device layout:
+    - **P1:** bounded, frozen shoppingRead memoization; Intl formatters keyed by options and the
+      resolved time zone (G6).
+    - **P2:** idle-write skip on a canonical household signature (recipe photos excluded); every
+      retry, online and explicit saveData path is kept.
+    - **P3:** write-free freshness clock (timer, visibility/focus, local midnight).
+    - **P5:** lazily rendered secondary screens.
+    - **P7:** cook-matching, pantry-evaluation and recipe-template reuse.
+    - **P6:** async Firebase module with ready/unavailable events, on-demand chart.min.js,
+      cache-first service worker with background revalidation, per-asset SHA-256 manifest verified
+      at install (CRLF-normalised, tools/update-shell-manifest.mjs), font-display: swap.
+  - **P6 boot:** startFirebaseHousehold wraps the unchanged 0679ca8 auth callback, and
+    startLocalHousehold is the unchanged 0679ca8 no-SDK branch. Device writes before the first
+    auth callback are refused ("Still loading your data"), because the async SDK widens that window.
+  - **Sync fixes (no per-uid slots):**
+    - **R1/F1:** dataVersion advances only after every post-commit merge succeeds, and
+      transaction-merged remote fields reach live state.
+    - **F5:** snapshots that arrive during a save are parked and delivered after it.
+    - **G5:** a same-version confirmed pantry change is applied and retained.
+    - **H6:** a conflicting pantry save refreshes unrelated committed lots.
+    - **H6b:** a lot added by another device is shown during a pantry conflict.
+  - **F3:** auth session counter. Confirmations are dismissed on account change, and the
+    restore/clear/import/add-store/profile continuations are bound to the opening session.
+  - **Account deletion:** session checked between each await before user.delete(). After delete
+    the 0679ca8 tail is kept, and the signed-out session starts first.
+  - **R6/F8:** the Cook search input stays mounted during a background refresh, and Cook renders
+    once per refresh.
+  - **tools/perf:** ported 011657b's harness fixes (SDK routed instead of an index.html rewrite,
+    LF text, idle measured before input).
+  - **Not ported (D-104):**
+    - per-uid cache slots;
+    - the uid-tagged saved-copy preview and its edit guard;
+    - mealPrepLastAuthUid;
+    - legacy migration and mealPrepUnverifiedLegacyData;
+    - the Cache Storage pending store;
+    - quota eviction;
+    - H5/H5r guest-import changes;
+    - the household read timeout;
+    - storage-event cross-tab revocation;
+    - listener metadata filtering;
+    - the P4 #sync-status role/mobile rule.
+tests: see TEST_REPORT "TASK-121 safe release candidate". New tests: tests/task-121-upgrade.spec.js
+  and tests/performance-rework.spec.js; tests/performance-startup.spec.js was extended.
+blockers: none for review. Warm-start target missed by design (P4 withdrawn).
+deviations: whole-commit cherry-picks of the clean early commits keep their Codex author.
+  No Worker/MCP/rules/schema/bridge-contract or food-safety rule change.
+  No push, merge, deploy or production access.
+→ status set to `review` in TASKS.md.

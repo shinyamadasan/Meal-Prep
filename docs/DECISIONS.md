@@ -4182,3 +4182,61 @@ Firebase remains canonical on Spark; Cloudflare stays Free with the accepted com
 Verify actual SDK response/fetch bounds early and representative isolated hosting capacity before
 release. No production data writes, main merge or deployment are authorized by this decision.
 After the verified V2.1 candidate, stop feature development pending actual household usage.
+
+## D-104 — TASK-121 P4 withdrawn: keep the 0679ca8 device storage and sign-in behaviour
+
+Date: 2026-12-07 · Status: tech-lead decision (REVIEW round 5); release held pending review. Task: TASK-121.
+
+TASK-121 P4 (local-first startup) is withdrawn. The release candidate keeps the `0679ca8`
+device-storage layout and the `0679ca8` sign-in, offline-fallback and guest behaviour exactly.
+That means one untagged `mealPrepAppData` key, the sign-in union merge, and the existing
+`cloudReady` write guard.
+
+Why: five review rounds each found new data-loss or cross-account cases in one area:
+- the per-account device cache;
+- the saved-copy preview shown before the cloud answers;
+- the machinery added to defend them: last-confirmed uid (the mealPrepLastAuthUid key), legacy migration
+  (the mealPrepUnverifiedLegacyData key), and the Cache Storage pending store.
+
+Round 5 found that this area also caused upgrade data loss from `0679ca8`:
+- **U6:** guest households appeared empty.
+- **U1:** an offline edit was lost at first launch.
+- **U2:** a failed read or blocked SDK showed an empty household or the samples.
+- **U3:** samples returned past deletions.
+- **H5r:** an account-deleted recipe came back after a guest edit.
+
+Further special cases were judged riskier than the warm-start gain they protect. North-star goal
+#2 (no data loss) outranks startup time.
+
+Not ported from `perf/task-121`:
+- per-uid cache slots;
+- the uid-tagged saved-copy preview and its read-only edit guard;
+- the mealPrepLastAuthUid key;
+- legacy migration and the mealPrepUnverifiedLegacyData key;
+- the Cache Storage pending store;
+- quota eviction of account copies;
+- the guest-import changes (H5/H5r);
+- the household read timeout;
+- cross-tab revocation through the `storage` event;
+- listener filtering on snapshot cache and pending-write metadata.
+
+Kept, each independently verified:
+- **P1:** bounded, frozen memoization and formatters keyed by resolved time zone.
+- **P2:** idle-write skip, with the R1/F1/F5/G5/H6/H6b reconciliation fixes on the `0679ca8`
+  layout.
+- **P3:** freshness clock.
+- **P5:** lazy secondary screens.
+- **P6:** shell ahead of Firebase and Chart.js, with the manifest-verified service worker
+  (including CRLF).
+- **P7:** render-cost work.
+- **Safety fixes:** F3 auth-session binding (confirmations and account deletion) and R6/F8 Cook
+  search preservation.
+
+Because the async SDK widens the window before the first auth callback, device writes before that
+callback are refused with a "still loading" message. The household data and boot path are
+unchanged. `tests/task-121-upgrade.spec.js` boots recorded `0679ca8` devices under both builds and
+requires identical storage, live data and cloud writes.
+
+Consequence: a signed-in launch still waits for the cloud read, as on `0679ca8`. The warm-start
+target from P4 is reported as missed. Any future local-first startup needs its own task and
+decision, with an upgrade-from-previous-release test as an entry criterion.

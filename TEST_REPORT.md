@@ -2716,3 +2716,149 @@ deletes succeeded before optional unrelated KV403; both Worker APIs10007/endpoin
 namespace cascade documented. No KV/container created, no extra permissions, paid service or
 production changes. Public production baseline smokePASS after teardown. Physical OAuthKV and
 numeric CloudflareCPU/memory are not measured; measured workloads, not universal capacity claim.
+
+## TASK-121 safe release candidate (P4 withdrawn) · 2026-12-07
+
+Branch perf/task-121-safe from perf/task-121-baseline (80998c2; app files identical to 0679ca8).
+Not pushed.
+
+**Gates on the final head**
+
+- npm test (local): 1041/1041
+- test:bridge: 796/796
+- test:ledger-contract: 13/13
+- test:worker: 9/9
+- Stale-save suites: 106/106. These are release-readiness, concurrent-pantry-save,
+  concurrent-ready-food-save, meal-consumption-durability and cook-depletion-tombstones.
+- node --check: clean on app.js, sw.js, shared/*.js, tools/update-shell-manifest.mjs and the
+  new specs.
+- git diff --check: clean.
+- tools/Verify-Decisions.ps1: all 131 pointers hold.
+- Docs consistency: no new findings; the 117 remaining are pre-existing.
+
+**Regression-first evidence.** Each new test was run against the head before its fix. Results:
+
+| Test group | Fails without fix | Passes either way |
+|---|---|---|
+| Sync | R1/F1 retry, R1/F5 idle-tick echo, G5, H6, H6b (5 of 6) | F5 freshness after a deferred echo: P2's echo skip already re-rendered on this layout; kept as a guard |
+| F3 and deletion | Cook confirmation, restore continuation, interrupted deletion | Late sign-out after delete keeps the 0679ca8 clear-data prompt: it guards the 0679ca8 behaviour |
+| Cook (R6/F8) | Mounted search input; renders Cook once (both) | — |
+| Flavor normalization guard | — | 0679ca8 never applied transaction-merged flavors to live state; kept as a guard |
+
+**Upgrade.** tests/task-121-upgrade.spec.js records a device on 0679ca8, then boots a copy of it
+under 0679ca8 and under the candidate. Storage keys and contents, live data, cloud documents and
+cloud writes must be identical. All 8 cases pass:
+- guest;
+- signed in;
+- signed in with an offline recipe/goal edit (the edit reaches the cloud);
+- offline pantry edit (the same 0679ca8 conflict outcome, with no writes);
+- offline first launch with a blocked SDK, a throwing SDK (stub gstatic modules with a throwing
+  initializeApp) and offline auth;
+- guest with a throwing SDK.
+
+The first 6 cases all fail on 011657b, which writes the mealPrepAppData:<uid> key.
+
+**Reviewer repro specs.** The round-5 specs were run unchanged from review-tests against the
+candidate, then against a control that serves 0679ca8 wherever a spec loads the candidate. The
+candidate's logged outcomes equal the control's for:
+- U1 (pending offline edit reaches the account);
+- U1b;
+- U2 blocked-sdk and auth-offline (the saved copy is shown; keys are only mealPrepAppData plus the
+  0679ca8 flags);
+- U2c;
+- U3 (cloud keeps 1 recipe, no samples imported);
+- U4, U5 and U6 (guest household shown; the same keys);
+- H5r ui-add and starter-sample;
+- H5r2 (no-guest-edit and pantry-lot).
+
+Differences:
+- **H6b:** intended. The candidate shows the other device's new expired lot during the conflict;
+  0679ca8 hides it.
+- **H5r2 guest-autosave-tick:** passes on the candidate. It is not applicable to 0679ca8, which has
+  no autosaveChangedHousehold.
+- **U3 control:** the spec waits for householdBooted, which 0679ca8 does not have. With a fixed
+  wait, 0679ca8 gives the same result.
+
+**Pre-existing tests changed (none weakened).**
+- **food-safety-parity:** reads the shared files from the sw.js SHELL_MANIFEST instead of STATIC
+  (the P6 worker).
+- **recipe-import-production-polish:** opens Recipes before reading cards (P5 lazy screens).
+- **app-shell-update:** the fixed cache-name assertion is replaced by manifest-verified checks:
+  - a mixed shell is rejected;
+  - a complete release activates without rewinding ready food;
+  - the working-tree manifest is current;
+  - Chart.js loads on demand;
+  - the offline guest path keeps the single untagged key.
+- **bulk-add-date-truth:** adds a same-tick id test.
+- **release-hardening:** unchanged from baseline, so the T1 "Restore requires" assertions are
+  intact.
+
+**Candidate tests not ported (withdrawn P4 internals, D-104)**
+
+From performance-rework:
+- offline startup only opens the last authenticated cache and sign-out revokes it (last-auth uid,
+  per-uid slots);
+- an initial cloud read guards edits even when no saved copy matches (canEditHousehold edit lock);
+- a stalled photo request leaves household edits and realtime listening available
+  (refreshRecipePhotos decoupling built on the pending-load state);
+- a stalled root read times out to the matching saved copy (read timeout, saved-copy preview);
+- a metadata-only authoritative listener snapshot reconciles data before enabling writes
+  (includeMetadataChanges, loadPendingHousehold);
+- an offline account save leaves the independent guest recipe intact (per-uid slots);
+- a planner clear acknowledged locally after a cached read survives server confirmation, and a
+  locally confirmed planner clear survives a restart before any server confirmation (the cached-read
+  recovery path);
+- sign-out in another tab immediately revokes an open offline copy (storage-event revocation);
+- startup opens the authorized saved copy when the SDK fails (saved-copy preview; the 0679ca8
+  equivalent is covered by the upgrade spec);
+- a root snapshot carrying a legacy photo never replaces a confirmed subcollection image (G7 photo
+  layer, not ported);
+- seeded account, connectivity, snapshot and retry interleavings retain committed state (seeds the
+  legacy key and per-account copies);
+- H1 untagged legacy cache, H2 two offline tabs, H3 quota eviction, H4 cross-tab reauthorization,
+  and a queued offline pantry edit surviving an earlier quota fallback (per-uid slots, legacy
+  migration, the pending store and quota eviction);
+- H5 unrelated guest save (H5/H5r guest import, not ported).
+
+From performance-startup:
+- auth shows only the matching saved copy while its cloud read is pending (saved-copy preview);
+- cached household allows browsing and blocks changes until the read settles (edit lock).
+
+Ported under new names:
+- "retry before a listener echo…" → R1/F1;
+- "a transaction food merge…" → F5;
+- "the first idle tick…" → R1/F5;
+- "an auth switch dismisses Cook confirmations…" → F3;
+- "a same-version confirmed pantry change…" → G5;
+- "H6 conflicting pantry save…" → H6.
+
+The candidate's edits to concurrent-pantry-save, reliability-recovery-v1, tombstone-namespace and
+other existing specs only adapted them to the per-uid key, so those specs stay at baseline.
+
+**Perf.** node tools/perf/profile.mjs, synthetic household, 5 runs, medians.
+Harness at 55685a0, which is 011657b's harness: it routes the SDK instead of rewriting index.html,
+serves LF text, and measures idle before input. Usable means the first frame with Home rendered from
+the household. Cand is the candidate, perf/task-121-safe at 55685a0.
+
+| metric (median) | 0679ca8 | 011657b (P4) | cand |
+|---|---:|---:|---:|
+| mobile cold usable ms | 5595 | 1571 | 2546 |
+| mobile warm usable ms | 5613 | 1352 | 2315 |
+| mobile warm cloud-accepted ms | 5613 | 2158 | 2315 |
+| mobile warm long tasks ms | 3713 | 540 | 414 |
+| mobile warm requests / kB | 12 / 517 | 6 / 160 | 6 / 160 |
+| mobile tab Cook / Recipes / Home ms | 994 / 1387 / 3124 | 31 / 364 / 44 | 30 / 357 / 45 |
+| mobile recipe search keystroke ms | 1062 | 60 | 61 |
+| mobile staple stock tap ms | 551 | 205 | 189 |
+| mobile idle 65 s writes | 2 (370 kB) | 0 | 0 |
+| desktop cold / warm usable ms | 1635 / 1630 | 803 / 694 | 1016 / 907 |
+| desktop recipe search keystroke ms | 224 | 24 | 23 |
+| desktop idle 65 s writes | 2 | 0 | 0 |
+
+The candidate keeps the 0679ca8 rule that a signed-in launch shows the household only after the
+cloud read. Its usable time therefore equals its cloud-accepted time. The P4 preview made 011657b
+usable about 1 s earlier on mobile; with P4 withdrawn, the warm-start target is missed.
+
+Note on the old harness: the harness at da4410d measured warm requests as 20 because its index.html
+rewrite failed the manifest check. It also counted conflict retries of its own stock tap as idle
+writes, in every build. Those numbers are superseded and are kept only in the session scratchpad.

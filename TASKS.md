@@ -6,7 +6,7 @@
      ═══════════════════════════════════════════════════════ -->
 
 ### TASK-121 · Meal Prep performance: fast startup, responsive interactions, no idle writes
-status: codex
+status: review
 owner: Codex builder on branch perf/task-121 (from perf/task-121-baseline); separate fresh independent reviewers
 source: owner-direct GOAL "Meal Prep Performance Optimization" 2026-12-07. Strictly performance: no
   feature, UX or data-model change beyond the minimal freshness/sync indicator the goal requires.
