@@ -1,5 +1,41 @@
 # Review
 
+## TASK-121 safe candidate — APPROVED (held) (2026-12-07)
+
+Candidate `perf/task-121-safe` (`c5573a1` reviewed; head adds the service-worker scope fix below).
+Fresh independent Claude reviewer (owner's account; Codex at its usage limit until 2026-12-13).
+P4 withdrawn per D-104; device storage, sign-in merge, offline and guest behaviour match `0679ca8`.
+
+**Verdict: APPROVE, no must-fix.**
+- Gates: `npm test` 1041/1041, bridge 796/796, Worker 9/9, ledger 13/13, stale-save 106/106,
+  `node --check`, `git diff --check`, manifest regeneration without drift. Only removed baseline test was
+  replaced by a stronger one; no test weakened.
+- Behaviour vs `0679ca8`: upgrade spec and round 5 repros identical except the intended fixes (R1/F1,
+  G6, H6/H6b, F3). Reviewer's own variants: saves before the first auth callback or during a stalled
+  SDK no longer wipe the saved household (both lost data in `0679ca8`); midnight and time-zone
+  changes now refresh food-safety status with no write; idle writes 2 -> 0; two tabs keep data.
+- `cloudReady` guard intact; no new cloud write path; food-safety rules unchanged; no Worker/MCP/
+  rules/schema/bridge change. Service worker: mixed assets rejected, new deploy within one launch,
+  offline launch, CRLF checkout, and rollback to `0679ca8` all verified (no data in Cache Storage).
+- Builder judgement calls (a)-(f) accepted.
+- Performance (mobile medians, `0679ca8` -> candidate): warm usable 5,562 -> 2,327 ms; cold 5,577 ->
+  2,546 ms; recipe keystroke 1,083 -> 60 ms; Home tab 3,119 -> 46 ms; Recipes tab 1,369 -> 357 ms.
+  Desktop warm 1,626 -> 911 ms. Missed targets: warm < 500 ms, mobile cold < 2 s, mobile Recipes and
+  Kitchen tabs < 100 ms. Synthetic data, desktop Chromium; real-device checks pending.
+
+**Should-fix handled.** (1) The service worker served the app for every page in scope; fixed by the
+coordinator (navigation handled only for the scope root and `index.html`) with a failing-first test;
+`npm test` 1042/1042 after the fix. Trivial and test-backed, so no further review round.
+**Should-fix logged, not blocking.** (2) A save transaction that never settles holds realtime
+snapshots for that account for the session (low risk). (3) The bridge Worker imports
+`shared/shoppingRead.js`, so its bounded pure name caches live across requests in one instance; no
+data crosses requests, noted against TASK-120's cache rule. Known Issue (pre-existing, kept by D-104):
+the single device copy is unioned into whichever account signs in next (reviewer V3).
+
+**Gate: `approved` (held).** Red zone (sync, boot order, service worker). Owner merges and deploys.
+`perf/task-121` (P4 line) is superseded and kept only for reference.
+
+---
 ## TASK-121 round 5 — REWORK; P4 withdrawn (2026-12-07)
 
 Candidate: `011657b` on `perf/task-121`. Fresh independent Claude session (owner's account; Codex at

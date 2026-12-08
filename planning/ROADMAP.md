@@ -106,6 +106,11 @@ needed to unblock. Resolve, then re-add to the top of the Task Queue.
 Bugs, gaps, and dead code. Fixing one = delete it here (note it in the git commit).
 
 ### Bugs / broken
+- **Device copy is merged into whichever account signs in next (pre-existing; seen again in the
+  TASK-121 reviews, 2026-12-07)** — the app keeps one household copy on the device and the sign-in
+  merge unions it into the account that signs in. After signing out of A (or with A's save in flight
+  during an account switch), A's recipes can reach B's cloud household. TASK-121 kept this behaviour
+  on purpose (D-104); a fix needs its own task with an upgrade path for existing device copies.
 - **App gives free-typed raw meat with no category no fridge limit (found in prototype re-review 6,
   2026-11-29)** — `pantryFridgeSafety()` applies the poultry, seafood and whole-cut rules only when the lot's
   category is `protein`. A name the ingredient list does not know (e.g. "Chicken wings") added in the app with
