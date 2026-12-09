@@ -5,6 +5,18 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-07 — TASK-121 performance candidate approved (held); owner release approval pending
+
+Safe candidate `perf/task-121-safe` (local) approved by a fresh independent reviewer after P4 (local-first
+device cache) was withdrawn (D-104). Device storage and sign-in/offline behaviour identical to `0679ca8`.
+Mobile warm usable 5.6 s -> 2.3 s, recipe keystroke 1,083 -> 60 ms, idle writes 2 -> 0. Gates: 1042 local,
+796 bridge, 13 ledger, 9 Worker, 106 stale-save. Missed: warm < 500 ms, mobile cold < 2 s, mobile Recipes
+and Kitchen tabs. Real-device checks pending. Codex at usage limit until 2026-12-13; reviews ran on the
+owner's Claude account.
+
+Next: owner reads planning/MEAL-PREP-PERF-RELEASE.md and approves (or not) the merge and deploy.
+---
+
 ## 2026-12-05 — V2.1 deployed to production; owner acceptance pending
 
 Owner approved V2.1 and closed the apps. Saves stopped at version 37460. The earlier open-client

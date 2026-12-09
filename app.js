@@ -54,6 +54,9 @@ const AppState = {
   lastLocalSaveSucceeded: null // outcome of the most recent saveToLocalStorage() call — see
                               // saveData()/useCookedPortion(); null until a save has run
 };
+// The service worker pins shell assets to one generation with ?shell=<id>; reuse it for
+// assets this script loads later (chart.min.js).
+const shellAssetQuery = document.currentScript?.src ? new URL(document.currentScript.src).search : '';
 
 // Header badge showing whether data made it to the cloud. Hidden when logged out
 // (data is local-only by design then).
@@ -168,12 +171,21 @@ function pantryFridgeSafety(p) {
 }
 
 function pantryDateSignal(p) {
-  return MealPrepFoodSafety.pantryDateSignal(p, todayISO(), inferStorage);
+  return MealPrepFoodSafety.pantryDateSignal(p, householdRender?.today || todayISO(), inferStorage, householdRender?.pantry);
 }
 
 function pantryLotAvailable(p) {
-  return MealPrepFoodSafety.pantryLotAvailable(p, todayISO(), inferStorage);
+  return MealPrepFoodSafety.pantryLotAvailable(p, householdRender?.today || todayISO(), inferStorage, householdRender?.pantry);
 }
+
+let householdRender = null;
+function withHouseholdRender(render) {
+  if (householdRender) return render();
+  householdRender = { today: todayISO(), pantry: new Map(), prices: new Map() };
+  try { return MealPrepFoodSafety.withPantryEvaluation(render); }
+  finally { householdRender = null; }
+}
+
 
 // The calendar date pantryDaysLeft() is actually counting down to, and whether
 // that date is the user's own (a printed expiry off the pack) or an estimate the
@@ -346,13 +358,30 @@ function copyStockHealthReport() {
 
 // "Aug 10" within the current year, "Aug 10, 2026" outside it. Parsed at LOCAL
 // midnight (same as daysLeftFrom) so the rendered day is never off by one.
+const dateFormatters = new Map();
+let resolvedTimeZone;
+function formatLocalDate(date, locale, options) {
+  if (resolvedTimeZone === undefined) {
+    resolvedTimeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+    // Reuse the resolved zone within one synchronous render.
+    queueMicrotask(() => { resolvedTimeZone = undefined; });
+  }
+  const key = JSON.stringify([locale, options, resolvedTimeZone]);
+  if (!dateFormatters.has(key)) {
+    if (dateFormatters.size >= 20) dateFormatters.clear();
+    dateFormatters.set(key, new Intl.DateTimeFormat(locale, { ...options, timeZone: resolvedTimeZone }));
+  }
+  return dateFormatters.get(key).format(date);
+}
+const shortDateOptions = { month: 'short', day: 'numeric' };
+const fullDateOptions = { ...shortDateOptions, year: 'numeric' };
+const longExportDateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+
 function formatShortDate(isoStr) {
   if (!isoStr) return '';
   var d = new Date(isoStr + 'T00:00:00');
   if (isNaN(d.getTime())) return '';
-  var opts = { month: 'short', day: 'numeric' };
-  if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
-  return d.toLocaleDateString(undefined, opts);
+  return formatLocalDate(d, undefined, d.getFullYear() === new Date().getFullYear() ? shortDateOptions : fullDateOptions);
 }
 
 // True only for a date the calendar actually has. `new Date()` silently ROLLS OVER —
@@ -603,6 +632,13 @@ function ensureStarterRecipes() {
 }
 
 function saveToLocalStorage() {
+  // The shell can paint and take input before the async SDK reports who is signed in.
+  // Until a household has loaded, AppState holds empty defaults: writing them would
+  // replace the saved copy on this device.
+  if (!householdBooted) {
+    showErrorMessage('Still loading your data. Try again in a moment.');
+    return false;
+  }
   try {
     reconcilePantryCache(); // another tab may have saved since this tab last read the cache
     const dataToSave = {
@@ -632,6 +668,7 @@ function saveToLocalStorage() {
       lastSaved: new Date().toISOString()
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToSave));
+    lastLocalHousehold = householdSignature(buildFirestorePayload());
     rememberPantryCache(dataToSave);
     AppState.localSavedAt = dataToSave.lastSaved;
     markInitialized(); // a save means we're past first run — never auto-seed samples again
@@ -701,6 +738,7 @@ function loadFromLocalStorage() {
       AppState.dataVersion = data.version || 0;
       cacheInlinePhotos(); // localStorage keeps photos inline; cache them
       markInitialized();   // a saved record exists → not first run
+      lastLocalHousehold = householdSignature(buildFirestorePayload());
 
       console.log('Data loaded from local storage');
       return true;
@@ -2187,6 +2225,7 @@ function restoreBackup() {
   try { backup = JSON.parse(raw); validateSnapshotData(backup.data); } catch (e) { showErrorMessage('Backup is corrupted and cannot be restored.'); return; }
   if (!canRestoreBackup()) return;
   var restoreUserId = AppState.currentUser.uid;
+  const isCurrentSession = bindHouseholdSession();
   var when = backup.at ? new Date(backup.at).toLocaleString() : 'an earlier time';
   showConfirmDialog(
     'Restore backup?',
@@ -2203,6 +2242,7 @@ function restoreBackup() {
       var saving = commitSnapshotChange(next);
       if (!saving) return;
       var cloudSaved = await saving;
+      if (!isCurrentSession()) return;
 
       renderRecipes();
       renderWeeklyPlanner();
@@ -2225,6 +2265,7 @@ function restoreBackup() {
 }
 
 async function clearLocalStorage() {
+  const isCurrentSession = bindHouseholdSession();
   showConfirmDialog(
     'Clear all data?',
     '<p>Clear ALL your saved data (recipes, pantry, plan, lists)?</p>' +
@@ -2272,7 +2313,7 @@ async function clearLocalStorage() {
         }
       }
 
-      location.reload();
+      if (isCurrentSession()) location.reload();
     }
   );
 }
@@ -4032,79 +4073,14 @@ function initApp() {
     }
   } catch (e) { /* ignore storage errors */ }
 
-  // Set up Firebase auth state listener
-  if (window.firebase) {
-    window.firebase.onAuthStateChanged(window.firebase.auth, (user) => {
-      AppState.currentUser = user;
-      updateAuthUI();
-      
-      if (user) {
-        // User is signed in. Reset the write guard until THIS account's cloud doc is
-        // loaded, so we never write before we've read (and never write this account's
-        // data into a different account's doc).
-        AppState.cloudReady = false;
-        loadUserData();
-        setupRealtimeListeners();
-      } else {
-        // User is signed out
-        loadFromLocalStorage();
-        ensureStarterRecipes(); // R2: first-run starter content (respects an existing empty local record)
-        seedPantryIfEmpty();
-        seedNewDefaultHacks();
-        renderRecipes();
-        renderWeeklyPlanner();
-        renderStorageGuide();
-        renderCookingHacks();
-        renderFlavors();
-        renderPreparedFlavors();
-        renderCookedMeals();
-        renderPantry();
-        renderDashboard();
-        updateNutritionGoalsDisplay();
-        updateFreshnessBadges();
-        renderFreshnessBanner();
-        renderInventoryVerifiedStatus();
-        restorePrepModeSession();
-        updateAppAttentionBadge();
-        maybeNotifyAttention(); // app-open attention alert (opt-in; silent otherwise)
-        initWeekTemplateButton();
-      }
-    });
-  } else {
-    // Firebase not available, use local storage only
-    const hasLoadedData = loadFromLocalStorage();
-    
-    // If no saved data, use defaults
-    if (!hasLoadedData) {
-      AppState.recipes = cloneSeedRecipes(); // own objects, not the seed's (D-064)
-      AppState.customIngredients = [...defaultStorageData];
-      AppState.customHacks = [...defaultCookingHacks];
-      // Save the default data
-      saveToLocalStorage();
-    }
-    
-    seedPantryIfEmpty();
-    seedNewDefaultHacks();
-
-    // Initialize nutrition goals display
-    updateNutritionGoalsDisplay();
-
-    // Render initial views
-    renderRecipes();
-    renderWeeklyPlanner();
-    renderStorageGuide();
-    renderCookingHacks();
-    renderFlavors();
-    renderPreparedFlavors();
-    renderPantry();
-    renderCookedMeals();
-    renderDashboard();
-    updateFreshnessBadges();
-    renderFreshnessBanner();
-    renderInventoryVerifiedStatus();
-    restorePrepModeSession();
-    updateAppAttentionBadge();
-    maybeNotifyAttention(); // app-open attention alert (opt-in; silent otherwise)
+  // The Firebase SDK loads asynchronously, so the shell paints without waiting for
+  // it. Whichever outcome arrives (SDK ready or SDK unavailable) runs the same
+  // household boot that the synchronous SDK used to run at this point.
+  if (window.firebase?.onAuthStateChanged) startFirebaseHousehold();
+  else if (window.mealPrepFirebaseUnavailable) startLocalHousehold();
+  else {
+    window.addEventListener('mealprep-firebase-ready', startFirebaseHousehold, { once: true });
+    window.addEventListener('mealprep-firebase-unavailable', startLocalHousehold, { once: true });
   }
 
   initWeekTemplateButton();
@@ -4136,13 +4112,92 @@ function initApp() {
   // Setup modal event listeners
   setupModalEventListeners();
   
-  // Show initial tab
-  showTab('dashboard');
-  
   // Setup auto-save (save every 30 seconds if there are changes)
-  setInterval(() => {
-    saveData();
-  }, 30000);
+  setInterval(autosaveChangedHousehold, 30000);
+  startFreshnessClock();
+}
+
+// Household boot. Exactly one of the two paths below runs per page load. Their
+// bodies are the auth callback and no-SDK branch that initApp() ran before
+// TASK-121: device storage, the sign-in union and the offline fallback are
+// unchanged. Nothing may write the device copy before one of them has run,
+// because AppState still holds empty defaults until then (see saveToLocalStorage).
+let householdBooted = false;
+
+// F3: every account change starts a new auth session. Confirmations opened under the
+// previous account are dismissed, and async mutation callbacks bound with
+// bindHouseholdSession() stop once the session has changed.
+let authSession = 0;
+let authSessionUid;
+function beginAuthSession(uid) {
+  if (authSessionUid === uid) return;
+  authSessionUid = uid;
+  authSession++;
+  document.querySelectorAll('.confirm-overlay').forEach(overlay => overlay.remove());
+}
+
+function bindHouseholdSession() {
+  const session = authSession;
+  return () => session === authSession;
+}
+
+function startFirebaseHousehold() {
+  if (householdBooted) return;
+  try {
+    window.firebase.onAuthStateChanged(window.firebase.auth, (user) => {
+      householdBooted = true;
+      beginAuthSession(user?.uid || null);
+      AppState.currentUser = user;
+      updateAuthUI();
+
+      if (user) {
+        // User is signed in. Reset the write guard until THIS account's cloud doc is
+        // loaded, so we never write before we've read (and never write this account's
+        // data into a different account's doc).
+        AppState.cloudReady = false;
+        loadUserData();
+        setupRealtimeListeners();
+      } else {
+        // User is signed out
+        loadFromLocalStorage();
+        ensureStarterRecipes(); // R2: first-run starter content (respects an existing empty local record)
+        seedPantryIfEmpty();
+        seedNewDefaultHacks();
+        renderHouseholdViews();
+        restorePrepModeSession();
+        maybeNotifyAttention(); // app-open attention alert (opt-in; silent otherwise)
+        initWeekTemplateButton();
+      }
+    });
+  } catch (error) {
+    // Before TASK-121 a throwing SDK left window.firebase unusable and the app ran
+    // on local storage only. Keep that outcome.
+    reportError(error, 'Firebase auth initialization');
+    startLocalHousehold();
+  }
+}
+
+function startLocalHousehold() {
+  if (householdBooted) return;
+  householdBooted = true;
+  // Firebase not available, use local storage only
+  const hasLoadedData = loadFromLocalStorage();
+
+  // If no saved data, use defaults
+  if (!hasLoadedData) {
+    AppState.recipes = cloneSeedRecipes(); // own objects, not the seed's (D-064)
+    AppState.customIngredients = [...defaultStorageData];
+    AppState.customHacks = [...defaultCookingHacks];
+    // Save the default data
+    saveToLocalStorage();
+  }
+
+  seedPantryIfEmpty();
+  seedNewDefaultHacks();
+
+  renderHouseholdViews();
+  restorePrepModeSession();
+  maybeNotifyAttention(); // app-open attention alert (opt-in; silent otherwise)
 }
 
 // Event listeners
@@ -4346,32 +4401,52 @@ function showTab(tabId) {
     content.classList.toggle('active', content.id === tabId);
   });
   
-  // Special handling for different tabs
+  renderHouseholdTab(document.getElementById(tabId), true);
+}
+
+function renderHouseholdViews() {
+  withHouseholdRender(() => {
+    renderDashboard();
+    const active = document.querySelector('.tab-content.active');
+    // renderDashboard() already refreshes an active Cook tab in place.
+    if (active?.id !== 'dashboard' && active?.id !== 'cook') renderHouseholdTab(active, false);
+    refreshFreshnessAlerts();
+  });
+}
+
+function renderHouseholdTab(tab, entering) {
+  const tabId = tab?.id;
   if (tabId === 'cook') {
-    renderCookHub();
+    if (entering) renderCookHub();
+    else refreshActiveCookHub();
   } else if (tabId === 'dashboard') {
     renderDashboard();
   } else if (tabId === 'planner') {
+    renderWeeklyPlanner();
     updateWeeklyStats();
-    renderPlannedBatches();
   } else if (tabId === 'prep') {
     renderPrepTab();
   } else if (tabId === 'grocery') {
-    if (checkAndReplenishLowStock()) saveData();
+    if (entering && checkAndReplenishLowStock()) saveData();
     updateGrocerySummary();
     updateBudgetDisplay();
-    switchShopTab('list');
+    if (entering) switchShopTab('list');
+    else if (document.getElementById('shop-subtab-prices')?.classList.contains('active')) renderGroceryPricePanel();
     renderGroceryList();
   } else if (tabId === 'fridge') {
     renderCookedMeals();
     renderPreparedFlavors(); // keeps the Prepared Flavors mirror fresh on tab entry, same as 'flavors' below
     renderPantry();
+    renderInventoryVerifiedStatus();
+  } else if (tabId === 'storage') {
+    renderStorageGuide();
   } else if (tabId === 'hacks') {
     renderCookingHacks();
   } else if (tabId === 'flavors') {
     renderFlavors();
     renderPreparedFlavors();
   } else if (tabId === 'nutrition') {
+    updateNutritionGoalsDisplay();
     renderNutritionTab();
   } else if (tabId === 'ingredients') {
     renderIngredientsTab();
@@ -4394,10 +4469,24 @@ function openCookMode(mode) {
   renderCookHub(mode);
 }
 
-function renderCookHub(mode) {
+function renderCookHub(mode, refresh) {
+  return withHouseholdRender(() => renderCookHubContent(mode, refresh));
+}
+
+function renderCookHubContent(mode, refresh) {
   mode = mode === 'instant' ? 'instant' : 'quick';
   var el = document.getElementById('cook');
-  el.dataset.cookMode = mode;
+  // A background refresh keeps the mounted search input, so its focus, caret and
+  // query survive; only the result list and ready-food card are re-rendered.
+  const search = el.querySelector('#cook-search');
+  if (!refresh || !search || el.dataset.cookMode !== mode) {
+    el.dataset.cookMode = mode;
+    const title = mode === 'instant' ? 'Instant Food' : 'Quick Cook';
+    el.innerHTML = '<div class="section-header"><h2>' + title + '</h2></div>' + renderCookChoices(mode) +
+      (mode === 'instant' ? '<div class="cook-ready-food"></div><p>No-cook recipes may use already cooked components. Check ingredients before assembling.</p>' : '') +
+      '<label class="cook-search-label" for="cook-search">Search recipes</label><input id="cook-search" class="form-control" type="search" placeholder="Search these recipes…" oninput="filterCookResults(this.value)"><div class="cook-recipe-list"></div>';
+  }
+  if (mode === 'instant') el.querySelector('.cook-ready-food').innerHTML = renderReadyFoodCard();
   var filtered = (AppState.recipes || []).filter(function(recipe) {
     if (mode === 'instant') return normalizeEffort(recipe.effort) === 'assembly' || recipeHasEquipment(recipe, ['no-cook']);
     if (mode === 'quick') return recipeTotalMinutes(recipe) > 0 && recipeTotalMinutes(recipe) < 30;
@@ -4422,19 +4511,13 @@ function renderCookHub(mode) {
     return '<div class="cook-recipe-row"><button class="cook-recipe-details" onclick="openRecipeDetailsModal(\'' + id + '\')"><strong>' + escapeHtml(recipe.name) + '</strong><span>' + recipeTotalMinutes(recipe) + ' min total · ' + escapeHtml(note) + '</span></button>' +
       '<button class="btn btn--secondary btn--sm" onclick="markRecipeCooked(\'' + id + '\', this)">Cooked → Kitchen</button></div>';
   }).join('');
-  var title = mode === 'instant' ? 'Instant Food' : mode === 'quick' ? 'Quick Cook' : 'Cook';
-  el.innerHTML = '<div class="section-header"><h2>' + title + '</h2></div>' + renderCookChoices(mode) +
-    (mode === 'instant' ? renderReadyFoodCard() + '<p>No-cook recipes may use already cooked components. Check ingredients before assembling.</p>' : '') +
-    '<label class="cook-search-label" for="cook-search">Search recipes</label><input id="cook-search" class="form-control" type="search" placeholder="Search these recipes…" oninput="filterCookResults(this.value)"><div class="cook-recipe-list">' + (rows || '<p>No matching recipes yet. Add one in Recipes.</p>') + '</div>';
+  el.querySelector('.cook-recipe-list').innerHTML = rows || '<p>No matching recipes yet. Add one in Recipes.</p>';
+  filterCookResults(el.querySelector('#cook-search').value);
 }
 
 function refreshActiveCookHub() {
   var el = document.getElementById('cook');
-  if (!el.classList.contains('active')) return;
-  var query = document.getElementById('cook-search').value;
-  renderCookHub(el.dataset.cookMode);
-  document.getElementById('cook-search').value = query;
-  filterCookResults(query);
+  if (el.classList.contains('active')) renderCookHub(el.dataset.cookMode, true);
 }
 
 function filterCookResults(value) {
@@ -5389,11 +5472,10 @@ function describeEffort(recipe) {
 // freshness, cook history, and the recipe's own metadata. No model calls, no new
 // state, no server. A category is OMITTED rather than filled with a weak guess
 // when there isn't enough information to support it.
-function getCookSuggestions() {
+function getCookSuggestions(cookable = getCookableRecipes(), expiry = getExpirySuggestions()) {
   var recipes = AppState.recipes || [];
   if (!recipes.length) return [];
 
-  var cookable = getCookableRecipes(); // pantry-aware; empty when the pantry has nothing to say
   var missingById = {};
   var checkById = cookCheckNotesByRecipe(cookable);
   cookable.forEach(function(c) { missingById[String(c.recipe.id)] = c.missing; });
@@ -5416,7 +5498,7 @@ function getCookSuggestions() {
   // saying "3 min hands-on", and Easiest simply moves to the next-easiest recipe.
 
   // 🥬 Use soon — something expiring; easiest and least-repetitive one first.
-  var expiring = getExpirySuggestions();
+  var expiring = expiry.slice();
   expiring.sort(function(a, b) {
     return (recipeEffortScore(a.recipe) + varietyPenalty(a.recipe.id)) -
       (recipeEffortScore(b.recipe) + varietyPenalty(b.recipe.id));
@@ -5566,18 +5648,17 @@ function cleanupFriction(recipe) {
 
 // Every cook candidate, scored. Exposed separately from the picker so tests can
 // assert the ranking directly instead of inferring it from rendered HTML.
-function eatCookCandidates() {
+function eatCookCandidates(cookable = getCookableRecipes(), expiry = getExpirySuggestions()) {
   var recipes = AppState.recipes || [];
   if (!recipes.length) return [];
 
-  var cookable = getCookableRecipes();
   var availabilityById = new Map(cookable.map(function(c) { return [String(c.recipe.id), c]; }));
   var checkById = cookCheckNotesByRecipe(cookable);
 
   // Which recipes use something that needs using up. Same scan the dashboard's
   // "Use before they expire" block runs — one expiry rule, not two.
   var expiringBy = {};
-  getExpirySuggestions().forEach(function(e) {
+  expiry.forEach(function(e) {
     var k = String(e.recipe.id);
     if (!expiringBy[k]) expiringBy[k] = e.ingredient;
   });
@@ -5736,7 +5817,7 @@ function buildRecipeEatPick(key, cand) {
 // The answer to "what should we eat?". Up to three picks, in the order they
 // should be acted on. Returns FEWER when the data doesn't support more — a
 // missing category is omitted, never filled with a weak guess.
-function getWhatShouldWeEatSuggestions() {
+function getWhatShouldWeEatSuggestions(cookable, expiry) {
   var picks = [];
 
   // A. Eat this first. Reuses getReadyFoodSuggestions() verbatim, which already
@@ -5745,7 +5826,7 @@ function getWhatShouldWeEatSuggestions() {
   var ready = getReadyFoodSuggestions(1)[0];
   if (ready) picks.push(buildReadyEatPick(ready));
 
-  var candidates = eatCookCandidates();
+  var candidates = eatCookCandidates(cookable, expiry);
   var used = {};
 
   // B. Easiest. Best-scoring candidate, but only if it is GENUINELY easy — if
@@ -5771,8 +5852,8 @@ function getWhatShouldWeEatSuggestions() {
 
 // Home card. Rendering only — every ranking decision was already made above, so
 // the ranking can be tested without touching the DOM.
-function renderWhatShouldWeEatCard() {
-  var picks = getWhatShouldWeEatSuggestions();
+function renderWhatShouldWeEatCard(cookable, expiry) {
+  var picks = getWhatShouldWeEatSuggestions(cookable, expiry);
   if (!picks.length) return '';
 
   var rows = picks.map(function(p) {
@@ -5835,8 +5916,8 @@ function renderReadyFoodCard() {
     '</div>';
 }
 
-function renderCookSuggestionCard() {
-  var suggestions = getCookSuggestions();
+function renderCookSuggestionCard(cookable, expiry) {
+  var suggestions = getCookSuggestions(cookable, expiry);
   if (!suggestions.length) return '';
 
   var rows = suggestions.map(function(s) {
@@ -5863,12 +5944,19 @@ function isSampleRecipe(r) {
   return !!r && sampleRecipes.some(function(s) { return String(s.id) === String(r.id); });
 }
 
-function renderRecipes() {
-  renderHomeFavorites();
-  renderGettingStarted();
-  renderCookSuggestions();
-  renderStarterPackPrompt();
-  renderRecipeQuickFilters();
+function renderRecipes(filterOnly = false) {
+  return withHouseholdRender(() => renderRecipeList(filterOnly));
+}
+
+const recipeCardTemplates = new WeakMap();
+function renderRecipeList(filterOnly) {
+  if (filterOnly !== true) {
+    renderHomeFavorites();
+    renderGettingStarted();
+    renderCookSuggestions();
+    renderStarterPackPrompt();
+    renderRecipeQuickFilters();
+  }
   const recipesGrid = document.getElementById('recipes-grid');
   const searchTerm = document.getElementById('recipe-search').value.toLowerCase();
   const categoryFilter = document.getElementById('category-filter').value;
@@ -5910,7 +5998,30 @@ function renderRecipes() {
     return;
   }
 
-  recipesGrid.innerHTML = filteredRecipes.map(recipe => {
+  const cards = document.createDocumentFragment();
+  for (const recipe of filteredRecipes) {
+    let template;
+    if (recipe.nutritionPerServing?.calories > 0) {
+      const { photo, ...fields } = recipe;
+      const key = JSON.stringify(fields);
+      const cached = recipeCardTemplates.get(recipe);
+      if (cached?.key === key && cached.photo === photo) template = cached.template;
+      else {
+        template = document.createElement('template');
+        template.innerHTML = recipeCardMarkup(recipe);
+        recipeCardTemplates.set(recipe, { key, photo, template });
+      }
+    } else {
+      // Fallback nutrition can depend on today's user ingredient catalog.
+      template = document.createElement('template');
+      template.innerHTML = recipeCardMarkup(recipe);
+    }
+    cards.appendChild(template.content.cloneNode(true));
+  }
+  recipesGrid.replaceChildren(cards);
+}
+
+function recipeCardMarkup(recipe) {
     const totalPrepTime = recipePrepMinutes(recipe) * recipe.currentServings / recipe.baseServings;
     const totalCookTime = recipeCookMinutes(recipe) * recipe.currentServings / recipe.baseServings;
     const isScaled = recipe.currentServings !== recipe.baseServings;
@@ -6054,11 +6165,10 @@ function renderRecipes() {
       </div>
     </div>
   `;
-  }).join('');
 }
 
 function filterRecipes() {
-  renderRecipes();
+  renderRecipes(true);
 }
 
 function nutritionDisplayValue(totalValue, servings) {
@@ -6554,6 +6664,11 @@ function cookCheckNotesByRecipe(cookable) {
 function getCookableRecipes() {
   if (!AppState.pantry.length || !AppState.recipes.length) return [];
   var availablePantry = AppState.pantry.filter(pantryLotAvailable);
+  const checkLots = new Set(availablePantry.filter(lotNeedsCheck));
+  // Share repeated ingredient queries within this pass. The next render reads
+  // current stock, keep confirmations and the household's current day again.
+  const matchesByName = new Map();
+  const swapsByName = new Map();
 
   var results = [];
   AppState.recipes.forEach(function(recipe) {
@@ -6569,31 +6684,29 @@ function getCookableRecipes() {
       var role = ingredientLineRole(ing);
       if (role === 'water') return;
 
-      var alternatives = ingredientAlternatives(ing.name);
-      var haveLot = availablePantry.find(function(p) {
-        return alternatives.some(function(name) { return ingredientNamesMatch(name, p.name); });
-      });
-      var have = haveLot || alternatives.some(function(name) { return WATER_INGREDIENT_LINE.test(name); });
+      let match = matchesByName.get(ing.name);
+      if (!match) {
+        const alternatives = ingredientAlternatives(ing.name);
+        const lots = availablePantry.filter(p => alternatives.some(name => ingredientNamesMatch(name, p.name)));
+        match = { alternatives, have: lots.length > 0 || alternatives.some(name => WATER_INGREDIENT_LINE.test(name)),
+          check: lots.every(p => checkLots.has(p)) ? lots : [] };
+        matchesByName.set(ing.name, match);
+      }
       if (role !== 'required') {
-        if (!have) optionalMissing.push(ing.name);
+        if (!match.have) optionalMissing.push(ing.name);
         return;
       }
 
       requiredTotal++;
-      if (have) {
+      if (match.have) {
         matched++;
-        if (haveLot) {
-          var lots = availablePantry.filter(function(p) {
-            return alternatives.some(function(name) { return ingredientNamesMatch(name, p.name); });
-          });
-          if (lots.every(lotNeedsCheck)) lots.forEach(function(p) { needsCheck.add(p.name); });
-        }
+        match.check.forEach(p => needsCheck.add(p.name));
         return;
       }
 
-      var swapLot = availablePantry.find(function(p) {
-        return alternatives.some(function(name) { return ingredientSwapMatch(name, p.name); });
-      });
+      if (!swapsByName.has(ing.name)) swapsByName.set(ing.name,
+        availablePantry.find(p => match.alternatives.some(name => ingredientSwapMatch(name, p.name))));
+      var swapLot = swapsByName.get(ing.name);
       if (swapLot) swaps.push({ need: ing.name, use: swapLot.name });
       else missingIngredients.push(ing.name);
     });
@@ -6636,6 +6749,10 @@ function renderHomeFavorites() {
 }
 
 function renderDashboard() {
+  return withHouseholdRender(renderDashboardContent);
+}
+
+function renderDashboardContent() {
   var el = document.getElementById('dashboard');
   if (!el) return;
 
@@ -6663,7 +6780,8 @@ function renderDashboard() {
 
   // ── Expiry-based recipe suggestions (≤3 days) ─────────────────
   // Same scan as before, now shared with getCookSuggestions() (see getExpirySuggestions).
-  var expirySuggestions = getExpirySuggestions(3);
+  var allExpirySuggestions = getExpirySuggestions();
+  var expirySuggestions = allExpirySuggestions.slice(0, 3);
   var cookable = getCookableRecipes();
   var checkById = cookCheckNotesByRecipe(cookable);
 
@@ -6896,7 +7014,7 @@ function renderDashboard() {
     var recentEntries = history.slice(0, 10);
     var rows = recentEntries.map(function(entry) {
       var d = new Date(entry.date);
-      var dateStr = isNaN(d) ? '—' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+      var dateStr = isNaN(d) ? '—' : formatLocalDate(d, undefined, fullDateOptions);
       return '<div class="dash-history-row">' +
         '<span class="dash-history-name">' + escapeHtml(entry.recipeName) + '</span>' +
         '<span class="dash-history-meta">' + escapeHtml(dateStr) + ' &bull; ' + (entry.servings || '?') + ' servings</span>' +
@@ -6922,8 +7040,8 @@ function renderDashboard() {
   var ideasOpen = !!(prevIdeas && prevIdeas.open);
   var ideasCard = '<details class="dash-card dash-ideas" id="dash-ideas"' + (ideasOpen ? ' open' : '') + '>' +
     '<summary class="dash-level-header">' + icon('lightbulb') + ' Need ideas? What to cook or eat</summary>' +
-    renderWhatShouldWeEatCard() +
-    renderCookSuggestionCard() +
+    renderWhatShouldWeEatCard(cookable, allExpirySuggestions) +
+    renderCookSuggestionCard(cookable, allExpirySuggestions) +
     level2Card +
     '</details>';
 
@@ -7375,6 +7493,10 @@ function summarizeSources(sources) {
 }
 
 function renderGroceryList() {
+  return withHouseholdRender(renderGroceryListContent);
+}
+
+function renderGroceryListContent() {
   renderNoPlanGrocery();
   const groceryListEl = document.getElementById('grocery-list');
 
@@ -7399,14 +7521,15 @@ function renderGroceryList() {
 
   // Within each category, sink checked / already-in-stock items to the bottom so
   // what you still need to buy stays on top.
-  const groceryDone = item => groceryItemChecked(item);
+  const stock = new Map(AppState.groceryList.map(item => [item, groceryItemInPantry(item)]));
+  const groceryDone = item => !!item.checked || stock.get(item);
   Object.keys(categories).forEach(cat => {
     categories[cat].sort((a, b) => (groceryDone(a) ? 1 : 0) - (groceryDone(b) ? 1 : 0));
   });
 
   // ── Stock summary bar: show what's already at home ─────────────
   const totalItems = AppState.groceryList.length;
-  const inStockItems = AppState.groceryList.filter(groceryItemInPantry).length;
+  const inStockItems = [...stock.values()].filter(Boolean).length;
   const needToBuyCount = totalItems - inStockItems;
   const stockBar = inStockItems > 0
     ? `<div class="grocery-stock-bar">
@@ -7441,8 +7564,8 @@ function renderGroceryList() {
         // in-stock check hide them; the whole point is that you need to rebuy.
         // Once the user has tapped the row it is theirs; only an untouched row still
         // claims "In stock" from the kitchen.
-        const inPantry = groceryItemInPantry(item);
-        const isChecked = groceryItemChecked(item);
+        const inPantry = stock.get(item);
+        const isChecked = groceryDone(item);
         const itemId = escapeHtml(JSON.stringify(item.id));
         const amount = groceryRowAmount(item);
         const quantity = groceryQuantityText(item);
@@ -7971,6 +8094,13 @@ function calculateGroceryTotal() {
 }
 
 function findIngredientPrice(name) {
+  const prices = householdRender?.prices;
+  if (!prices) return lookupIngredientPrice(name);
+  if (!prices.has(name)) prices.set(name, lookupIngredientPrice(name));
+  return prices.get(name);
+}
+
+function lookupIngredientPrice(name) {
   // 0. Your own store prices (Ingredients tab) win over every estimate.
   const userPrice = findUserStorePrice(name);
   if (userPrice) return userPrice;
@@ -8163,8 +8293,13 @@ document.addEventListener('DOMContentLoaded', initApp);
 // repeats. See DECISIONS D-058.
 document.addEventListener('visibilitychange', function() {
   if (document.visibilityState !== 'visible') return;
-  refreshFreshnessAlerts();
+  refreshFreshnessFromClock();
+  scheduleFreshnessMidnight();
   maybeNotifyAttention();
+});
+window.addEventListener('focus', function() {
+  refreshFreshnessFromClock();
+  scheduleFreshnessMidnight();
 });
 
 // Clicking a notification raised by the service worker posts back here; land the
@@ -8391,10 +8526,27 @@ function updateNutritionGoalsDisplay() {
 }
 
 function renderNutritionTab() {
-  renderWeeklyNutritionChart();
+  // chart.min.js is no longer parsed at startup; load it the first time Nutrition opens.
+  if (window.Chart) renderWeeklyNutritionChart();
+  else if (!nutritionChartScript) {
+    const script = document.createElement('script');
+    nutritionChartScript = script;
+    script.src = 'chart.min.js' + shellAssetQuery;
+    script.onload = function() {
+      if (document.getElementById('nutrition').classList.contains('active')) renderWeeklyNutritionChart();
+    };
+    script.onerror = function() {
+      script.remove();
+      nutritionChartScript = null;
+      if (document.getElementById('nutrition').classList.contains('active')) showErrorMessage('Could not load the nutrition chart.');
+    };
+    document.head.appendChild(script);
+  }
   renderDailyNutritionBreakdown();
   filterRecipesByNutrition();
 }
+
+let nutritionChartScript = null;
 
 function openMissingNutritionHelp() {
   alert('To add nutrition to a recipe:\n1. Click "📊 Set Nutrition" on any recipe card, OR go to My Recipes and click Edit.\n2. In the recipe form, use the "🔍 Look up nutrition data" search box (USDA Food Database).\n3. Search for your main ingredient, click a result to fill in the values, then save the recipe.');
@@ -9108,14 +9260,17 @@ function mergePlannedBatches(incoming, state = AppState) {
 }
 
 function importData() {
+  const isCurrentSession = bindHouseholdSession();
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '.json';
   input.onchange = function(event) {
+    if (!isCurrentSession()) return;
     const file = event.target.files[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = function(e) {
+      if (!isCurrentSession()) return;
       try {
         const importedData = JSON.parse(e.target.result);
         validateSnapshotData(importedData);
@@ -9314,6 +9469,7 @@ async function sendPasswordReset() {
 async function signOut() {
   try {
     await window.firebase.signOut(window.firebase.auth);
+    beginAuthSession(null);
     AppState.currentUser = null;
     showSuccessMessage('Signed out successfully!');
     // Clear UI and load local data
@@ -9578,14 +9734,16 @@ function purgeOldTombstones() {
   });
 }
 
+function withoutRecipePhoto(recipe) {
+  if (!recipe?.photo) return recipe;
+  const copy = { ...recipe };
+  delete copy.photo;
+  return copy;
+}
+
 function buildFirestorePayload() {
   return {
-    recipes: AppState.recipes.map(function(r) {
-      if (!r.photo) return r;
-      var copy = Object.assign({}, r);
-      delete copy.photo;
-      return copy;
-    }),
+    recipes: AppState.recipes.map(withoutRecipePhoto),
     weeklyPlan: AppState.weeklyPlan,
     groceryList: AppState.groceryList,
     nutritionGoals: AppState.nutritionGoals,
@@ -9790,7 +9948,7 @@ function reconcilePantryCache() {
   ensureDeletions().pantry = deletions;
   rememberPantryCache(cached);
 }
-function pantrySyncEqual(a, b) {
+function canonicalSyncJSON(value) {
   function ordered(value) {
     if (Array.isArray(value)) return value.map(ordered);
     if (!value || typeof value !== 'object') return value;
@@ -9798,7 +9956,33 @@ function pantrySyncEqual(a, b) {
     Object.keys(value).sort().forEach(function(key) { out[key] = ordered(value[key]); });
     return out;
   }
-  return JSON.stringify(ordered(a)) === JSON.stringify(ordered(b));
+  return JSON.stringify(ordered(value));
+}
+function pantrySyncEqual(a, b) {
+  return canonicalSyncJSON(a) === canonicalSyncJSON(b);
+}
+
+var lastLocalHousehold = null;
+var lastCloudHousehold = null;
+function householdSignature(data) {
+  const { lastSaved, lastUpdated, version, ...content } = data;
+  if (Array.isArray(content.recipes) && content.recipes.some(recipe => recipe?.photo)) {
+    content.recipes = content.recipes.map(withoutRecipePhoto);
+  }
+  return canonicalSyncJSON(content);
+}
+function autosaveChangedHousehold() {
+  // Nothing to save before the household has loaded, or while a transaction is in flight.
+  if (!householdBooted || AppState.syncStatus === 'saving') return;
+  recordLocalDeletions();
+  const current = householdSignature(buildFirestorePayload());
+  const uid = AppState.currentUser?.uid;
+  if (uid && AppState.cloudReady && AppState.isOnline) {
+    if (AppState.syncStatus === 'local' || lastCloudHousehold?.uid !== uid ||
+        current !== lastCloudHousehold.signature) return saveData();
+  } else if (AppState.lastLocalSaveSucceeded === false || current !== lastLocalHousehold) {
+    return saveData();
+  }
 }
 function pantryReadBaseline() {
   return pantryCloudBaseline && AppState.currentUser && pantryCloudBaseline.uid === AppState.currentUser.uid
@@ -9808,6 +9992,15 @@ function rememberPantryCloud(rows, deletions, version, readyData) {
   readyCloudBaseline = { uid: AppState.currentUser.uid, data: readySyncData(readyData || {}) };
   pantryCloudBaseline = { uid: AppState.currentUser.uid, rows: pantrySyncCopy(rows || []),
     deletions: pantrySyncCopy(normalizeDeletions(deletions).pantry), version: version || 0 };
+  if (readyData) {
+    // Compare the same accepted ledger representation that the payload builder
+    // uses. Reading a legacy invalid fact alone is never a reason to write.
+    const accepted = { ...readyData,
+      mealConsumptions: serializableMealConsumptions(readyData.mealConsumptions),
+      mealConsumptionConflicts: serializableMealConsumptionConflicts(readyData.mealConsumptionConflicts) };
+    const signature = householdSignature(accepted);
+    lastCloudHousehold = { uid: AppState.currentUser.uid, signature, data: JSON.parse(signature) };
+  }
 }
 function pantryReadVersion() {
   return pantryCloudBaseline && AppState.currentUser && pantryCloudBaseline.uid === AppState.currentUser.uid
@@ -10081,6 +10274,119 @@ function mergeCloudConflict(remote, local) {
   return out;
 }
 
+// ── Committed-household reconciliation (TASK-121 R1/F1/F5/G5/H6) ───────────────
+// Fields other than stock, ready food and the meal ledger have no field-level merge of
+// their own. When a transaction or a same-version snapshot carries a remote change, it
+// is replayed against the copy this device last saw, so a late local edit survives and
+// a remote change reaches live state instead of being overwritten by the next save.
+const SPECIAL_SYNC_FIELDS = new Set(['pantry', 'cookedMeals', 'mealConsumptions', 'mealConsumptionConflicts',
+  'deletions', 'lastSaved', 'lastUpdated', 'version']);
+const ID_SYNC_FIELDS = new Set(['recipes', 'groceryList', 'customIngredients', 'customHacks', 'flavors',
+  'preparedFlavors', 'userIngredients', 'plannedBatches']);
+
+function replayHouseholdEdit(remote, local, baseline) {
+  if (pantrySyncEqual(local, baseline)) return remote;
+  if (pantrySyncEqual(remote, baseline)) return local;
+  const isMap = value => value && typeof value === 'object' && !Array.isArray(value);
+  if (isMap(remote) && isMap(local) && isMap(baseline)) {
+    return Object.fromEntries([...new Set([...Object.keys(remote), ...Object.keys(local), ...Object.keys(baseline)])]
+      .map(key => [key, replayHouseholdEdit(remote[key], local[key], baseline[key])])
+      .filter(([, value]) => value !== undefined));
+  }
+  return local;
+}
+
+function reconcileCommittedFields(remote, baseline) {
+  const current = buildFirestorePayload();
+  let changed = false;
+  for (const key of Object.keys(current)) {
+    if (SPECIAL_SYNC_FIELDS.has(key) || !Object.hasOwn(remote, key) || pantrySyncEqual(remote[key], baseline[key])) continue;
+    let next;
+    const byId = rows => {
+      if (rows == null) return new Map();
+      if (!Array.isArray(rows) || rows.some(row => row?.id == null)) return null;
+      const index = new Map(rows.map(row => [String(row.id), row]));
+      return index.size === rows.length ? index : null;
+    };
+    const committed = ID_SYNC_FIELDS.has(key) && byId(remote[key]);
+    const local = committed && byId(current[key]);
+    const before = local && byId(baseline[key]);
+    if (before) {
+      next = [...new Set([...committed.keys(), ...local.keys()])]
+        .map(id => replayHouseholdEdit(committed.get(id), local.get(id), before.get(id))).filter(Boolean);
+    } else {
+      next = replayHouseholdEdit(remote[key], current[key], baseline[key]);
+    }
+    if (!pantrySyncEqual(next, current[key])) {
+      if (key === 'recipes') cacheInlinePhotos();
+      AppState[key] = next;
+      if (key === 'recipes') {
+        patchMissingNutrition(AppState.recipes);
+        attachPhotosFromCache();
+      }
+      if (key === 'flavors') AppState.flavors = normalizeFlavors(AppState.flavors);
+      if (key === 'preparedFlavors') AppState.preparedFlavors = normalizePreparedFlavors(AppState.preparedFlavors);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+// A pantry conflict refuses the whole merge, which used to leave every other lot at its
+// old state too: an unrelated lot that expired on the other device kept showing as
+// "expiring soon" (H6), and a lot the other device added was not shown at all (H6b).
+// Apply committed values only to lots this device has not edited since its baseline,
+// and add committed lots this device has never seen or deleted. Conflicting lots stay
+// local; the baselines do not advance, so the next retry merges again.
+function refreshUneditedPantry({ data, version, baseline }) {
+  if (version < pantryReadVersion() || !Array.isArray(data?.pantry)) return;
+  const before = new Map((baseline || []).map(row => [String(row.id), row]));
+  const incoming = new Map(data.pantry.map(row => [String(row.id), row]));
+  const tombstones = normalizeDeletions(data.deletions).pantry;
+  const localTombstones = normalizeDeletions(AppState.deletions).pantry;
+  const local = new Set(AppState.pantry.map(row => String(row.id)));
+  let changed = false;
+  AppState.pantry = AppState.pantry.flatMap(row => {
+    const id = String(row.id);
+    const base = before.get(id);
+    const committed = incoming.get(id);
+    if (!base) return [row];
+    const deletedAt = ownTombstone(tombstones, id);
+    if (deletedAt && !committed && pantrySyncEqual(row, base)) {
+      changed = true;
+      writeTombstone('pantry', row.id, deletedAt);
+      return [];
+    }
+    if (committed) {
+      try {
+        const [merged] = mergePantryCopies([committed], [row], [base], tombstones);
+        if (deletedAt && !(merged.updatedAt > deletedAt)) {
+          if (!pantrySyncEqual(row, base)) return [row];
+          changed = true;
+          writeTombstone('pantry', row.id, deletedAt);
+          return [];
+        }
+        if (!pantrySyncEqual(merged, row)) {
+          changed = true;
+          return [merged];
+        }
+      } catch (error) {
+        if (!error.pantrySyncConflict) throw error;
+      }
+    }
+    return [row];
+  });
+  for (const [id, row] of incoming) {
+    if (local.has(id) || before.has(id) || ownTombstone(localTombstones, id)) continue;
+    AppState.pantry.push(pantrySyncCopy(row));
+    changed = true;
+  }
+  if (changed) {
+    snapshotIdBaseline();
+    renderHouseholdViews();
+  }
+}
+
 // Report a handled error to Sentry (SDK bundle loaded and initialized with the DSN in index.html).
 // No-op if Sentry hasn't initialized yet. Call at data-integrity failure points so a
 // swallowed sync failure still produces a signal instead of only a console line.
@@ -10091,6 +10397,10 @@ function reportError(err, context) {
     }
   } catch (_) { /* never let error reporting throw */ }
 }
+
+// A confirmed echo of this device's own transaction can arrive before runTransaction()
+// resolves. The listener parks it here until the commit has been reconciled (F5).
+const inFlightHouseholdSaves = new Map();
 
 async function saveToFirestore() {
   if (!AppState.currentUser || !window.firebase) return false;
@@ -10110,6 +10420,10 @@ async function saveToFirestore() {
   const pantryDeletionBaseline = pantrySyncCopy(pantryReadDeletions());
   const readyRead = pantrySyncCopy(readyBaseline());
   const pendingPayload = pantrySyncCopy(buildFirestorePayload());
+  const inFlight = inFlightHouseholdSaves.get(savingUserId) || { count: 0, snapshot: null };
+  inFlight.count++;
+  inFlightHouseholdSaves.set(savingUserId, inFlight);
+  let observedPantry = null;
 
   try {
     // A plain root setDoc can overwrite a fact that this client never read. Immutable
@@ -10132,6 +10446,7 @@ async function saveToFirestore() {
       if (!AppState.currentUser || AppState.currentUser.uid !== savingUserId) throw new Error('Account changed during pantry sync.');
       let payload = pantrySyncCopy(pendingPayload);
       var remote = snap.exists() ? snap.data() : {};
+      observedPantry = { data: remote, version: remote.version || 0, baseline: pantryBaseline };
       var pantryDeletions = mergePantryDeletions(normalizeDeletions(remote.deletions).pantry,
         pendingPayload.deletions.pantry, pantryDeletionBaseline);
       var mergedPantry = mergePantryCopies(remote.pantry || [], payload.pantry || [], pantryBaseline, pantryDeletions);
@@ -10176,28 +10491,43 @@ async function saveToFirestore() {
     });
     if (!AppState.currentUser || AppState.currentUser.uid !== savingUserId) return false;
     if (committed.version < AppState.dataVersion) return true; // a newer save/snapshot already reconciled this account
-    // Only a successful transaction advances the client version. Reconcile rather
-    // than assign so an action that occurred while the transaction awaited remains local.
-    AppState.dataVersion = committed.version;
-    // Replay only edits made while the transaction was pending onto its result.
-    // If those edits conflict too, keep local state and the old read baseline so
-    // the next retry cannot quietly promote the unresolved local copy.
+    // Replay only edits made while the transaction was pending onto its result. Every
+    // merge that can refuse runs before any state changes, and the version and read
+    // baselines advance only after reconciliation succeeds (F1): on a conflict they stay
+    // behind the cloud, so the next retry merges the committed remote fields again
+    // instead of writing the stale local list at an equal version (R1).
     recordLocalDeletions();
-    var readyAfterCommit = mergeReadyCopies(committed, AppState, pendingPayload);
-    var pendingPantryDeletions = normalizeDeletions(AppState.deletions).pantry;
-    mergeDeletions(committed.deletions);
-    AppState.deletions.pantry = mergePantryDeletions(committed.deletions.pantry,
-      pendingPantryDeletions, pendingPayload.deletions.pantry);
-    AppState.pantry = mergePantryCopies(committed.pantry || [], AppState.pantry || [], pendingPayload.pantry || [], AppState.deletions.pantry);
+    observedPantry = { data: committed, version: committed.version, baseline: pendingPayload.pantry };
+    const shownBefore = householdSignature(buildFirestorePayload());
+    const readyAfterCommit = mergeReadyCopies(committed, AppState, pendingPayload);
+    const localDeletions = normalizeDeletions(AppState.deletions);
+    const committedDeletions = normalizeDeletions(committed.deletions);
+    const pantryDeletions = mergePantryDeletions(committedDeletions.pantry, localDeletions.pantry,
+      pendingPayload.deletions.pantry);
+    const pantryAfterCommit = mergePantryCopies(committed.pantry || [], AppState.pantry || [],
+      pendingPayload.pantry || [], pantryDeletions);
+    TOMBSTONE_KEYS.forEach(key => {
+      if (key === 'pantry' || key === 'cookedMeals') return;
+      ensureDeletions()[key] = mergePantryDeletions(committedDeletions[key], localDeletions[key],
+        normalizeDeletions(pendingPayload.deletions)[key]);
+    });
+    AppState.deletions.pantry = pantryDeletions;
+    AppState.pantry = pantryAfterCommit;
     acceptReady(readyAfterCommit);
+    reconcileCommittedFields(committed, pendingPayload); // a transaction-merged remote change reaches live state
     applyTombstones();
-    rememberPantryCloud(committed.pantry || [], committed.deletions, committed.version, committed);
     snapshotIdBaseline();
     reconcileMealConsumptions(committed.mealConsumptions || [], true);
     reconcileMealConsumptionConflicts(committed.mealConsumptionConflicts || []);
+    rememberPantryCloud(committed.pantry || [], committed.deletions, committed.version, committed);
+    AppState.dataVersion = committed.version;
     // A transaction can discover collision evidence that was not present in the
     // pre-transaction local snapshot. Persist that neutral ledger immediately.
-    if (!saveToLocalStorage()) {
+    const savedLocally = saveToLocalStorage();
+    // Refresh every view (food-safety banner and badges included) when the commit
+    // brought in anything this device was not already showing (F5).
+    if (householdSignature(buildFirestorePayload()) !== shownBefore) renderHouseholdViews();
+    if (!savedLocally) {
       AppState.syncStatus = 'local'; updateSyncIndicator();
       return false;
     }
@@ -10211,9 +10541,15 @@ async function saveToFirestore() {
     if (!AppState.currentUser || AppState.currentUser.uid !== savingUserId) return false;
     console.error('Error saving to Firestore:', error);
     reportError(error, 'saveToFirestore');
+    if (error.pantrySyncConflict && observedPantry) refreshUneditedPantry(observedPantry);
     showErrorMessage(error.pantrySyncConflict ? error.message : 'Failed to sync data to cloud. Changes saved locally.');
     AppState.syncStatus = 'local'; updateSyncIndicator();
     return false;
+  } finally {
+    if (--inFlight.count === 0) {
+      inFlightHouseholdSaves.delete(savingUserId);
+      inFlight.snapshot?.deliver();
+    }
   }
 }
 
@@ -10484,21 +10820,8 @@ async function loadUserData() {
   snapshotIdBaseline(); // baseline AFTER seeding — so any future delete (incl. of a staple) is detected
 
   // Update UI
-  renderRecipes();
-  renderWeeklyPlanner();
-  renderStorageGuide();
-  renderCookingHacks();
-  renderFlavors();
-  renderPreparedFlavors();
-  renderCookedMeals();
-  renderPantry();
-  renderDashboard();
-  updateNutritionGoalsDisplay();
-  updateFreshnessBadges();
-  renderFreshnessBanner();
-  renderInventoryVerifiedStatus();
+  renderHouseholdViews();
   restorePrepModeSession();
-  updateAppAttentionBadge();
   maybeNotifyAttention(); // app-open attention alert (opt-in; silent otherwise)
   loadProfile(); // load (or prompt for) the community display name
 }
@@ -10508,9 +10831,11 @@ async function loadUserData() {
 // can see a display name instead of an email.
 async function loadProfile() {
   if (!AppState.currentUser || !AppState.isOnline || !window.firebase) return;
+  const isCurrentSession = bindHouseholdSession();
   try {
     var ref = window.firebase.doc(window.firebase.db, 'profiles', AppState.currentUser.uid);
     var snap = await window.firebase.getDoc(ref);
+    if (!isCurrentSession()) return;
     if (snap.exists() && snap.data().displayName) {
       AppState.profile = { displayName: snap.data().displayName };
     } else {
@@ -10582,30 +10907,72 @@ function setupRealtimeListeners() {
   
   const userDocRef = window.firebase.doc(window.firebase.db, 'users', AppState.currentUser.uid);
   
-  window.firebase.onSnapshot(userDocRef, (doc) => {
+  function receiveHouseholdSnapshot(doc) {
     if (doc.exists() && AppState.currentUser && AppState.currentUser.uid === listeningUserId) {
-      AppState.cloudReady = true; // we've observed this account's cloud doc → writes are safe
       const data = doc.data();
+      var remoteVersion = data.version || 0;
+      const pending = inFlightHouseholdSaves.get(listeningUserId);
+      if (pending) {
+        // A confirmed echo can arrive before runTransaction() resolves. Let the commit
+        // replay late local edits first, then process the newest parked snapshot.
+        if (!pending.snapshot || remoteVersion >= pending.snapshot.version) {
+          pending.snapshot = { version: remoteVersion, deliver: () => receiveHouseholdSnapshot(doc) };
+        }
+        return;
+      }
+      AppState.cloudReady = true; // we've observed this account's cloud doc → writes are safe
       // Apply only when the cloud VERSION advanced — i.e. a real change from
       // another device/tab. Our own writes bump dataVersion before the echo
       // arrives, so they're skipped. (Comparing recipe contents was unreliable
       // because local recipes are normalized/photo-attached and would look
       // "different" forever, causing constant re-syncs.)
-      var remoteVersion = data.version || 0;
       if (remoteVersion === AppState.dataVersion) {
         try {
           recordLocalDeletions();
+          // Same version: the own-write echo, or a writer that does not bump the version.
+          // Unchanged content is skipped without a device write or a re-render (P2).
+          const baseline = lastCloudHousehold?.uid === listeningUserId ? lastCloudHousehold.data : null;
+          if (baseline && householdSignature(data) === lastCloudHousehold.signature &&
+              pantrySyncEqual(readySyncData(AppState), readyBaseline())) return;
+          // Every merge that can refuse runs before any state changes.
           var equalReady = mergeReadyCopies(data, AppState, readyBaseline());
+          var equalPantryDeletions = mergePantryDeletions(normalizeDeletions(data.deletions).pantry,
+            normalizeDeletions(AppState.deletions).pantry, pantryReadDeletions());
+          var equalPantry = mergePantryCopies(data.pantry || [], AppState.pantry || [], pantryReadBaseline(),
+            equalPantryDeletions);
+          const shownBefore = householdSignature(buildFirestorePayload());
+          if (baseline) {
+            reconcileCommittedFields(data, baseline);
+            const incoming = normalizeDeletions(data.deletions);
+            const before = normalizeDeletions(baseline.deletions);
+            TOMBSTONE_KEYS.filter(key => key !== 'pantry' && key !== 'cookedMeals').forEach(key => {
+              ensureDeletions()[key] = mergePantryDeletions(incoming[key], ensureDeletions()[key], before[key]);
+            });
+          }
+          // Same-version stock changes (G5): previously only ready food was applied,
+          // leaving a lot that expired elsewhere shown as "expiring soon".
+          ensureDeletions().pantry = equalPantryDeletions;
+          AppState.pantry = equalPantry;
           acceptReady(equalReady);
           reconcileMealConsumptions(data.mealConsumptions || [], true);
           reconcileMealConsumptionConflicts(data.mealConsumptionConflicts || []);
-          readyCloudBaseline = { uid: listeningUserId, data: readySyncData(data) };
+          applyTombstones();
+          if (baseline) {
+            rememberPantryCloud(data.pantry || [], data.deletions, remoteVersion, data);
+          } else {
+            pantryCloudBaseline = { uid: listeningUserId, rows: pantrySyncCopy(data.pantry || []),
+              deletions: pantrySyncCopy(normalizeDeletions(data.deletions).pantry), version: remoteVersion };
+            readyCloudBaseline = { uid: listeningUserId, data: readySyncData(data) };
+          }
+          if (householdSignature(buildFirestorePayload()) === shownBefore) return;
+          snapshotIdBaseline();
           saveToLocalStorage();
-          renderCookedMeals();
-          renderDashboard();
-          refreshFreshnessAlerts();
+          renderHouseholdViews();
         } catch (error) {
-          reportError(error, 'realtime ready-food sync');
+          reportError(error, 'realtime same-version sync');
+          if (error.pantrySyncConflict) {
+            refreshUneditedPantry({ data, version: remoteVersion, baseline: pantryReadBaseline() });
+          }
           showErrorMessage(error.message);
           AppState.syncStatus = 'local'; updateSyncIndicator();
         }
@@ -10621,6 +10988,9 @@ function setupRealtimeListeners() {
           mergedPantry = mergePantryCopies(data.pantry || [], AppState.pantry || [], pantryReadBaseline(), pantryDeletions);
         } catch (error) {
           reportError(error, 'realtime pantry sync');
+          if (error.pantrySyncConflict) {
+            refreshUneditedPantry({ data, version: remoteVersion, baseline: pantryReadBaseline() });
+          }
           showErrorMessage(error.message);
           AppState.syncStatus = 'local'; updateSyncIndicator();
           return; // no part of a conflicting snapshot replaces pending local state
@@ -10630,7 +11000,11 @@ function setupRealtimeListeners() {
         patchMissingNutrition(AppState.recipes);
         attachPhotosFromCache();
         // Pull any photos added on another device, then re-render.
-        loadPhotoDocsIntoCache().then(function() { attachPhotosFromCache(); renderRecipes(); });
+        loadPhotoDocsIntoCache().then(function() {
+          if (AppState.currentUser?.uid !== listeningUserId) return;
+          attachPhotosFromCache();
+          if (document.getElementById('recipes').classList.contains('active')) renderRecipes();
+        });
         AppState.weeklyPlan = data.weeklyPlan || AppState.weeklyPlan;
         AppState.groceryList = data.groceryList || [];
         AppState.nutritionGoals = data.nutritionGoals || AppState.nutritionGoals;
@@ -10667,25 +11041,12 @@ function setupRealtimeListeners() {
         saveToLocalStorage(); // retain the reconciled pantry and pending edits across reload
 
         // Update UI
-        renderRecipes();
-        renderWeeklyPlanner();
-        renderGroceryList();
-        renderStorageGuide();
-        renderCookingHacks();
-        renderFlavors();
-        renderPreparedFlavors();
-        renderCookedMeals();
-        renderPantry();
-        renderIngredientsTab();
-        updateNutritionGoalsDisplay();
-        updateFreshnessBadges();
-        renderFreshnessBanner();
-        renderInventoryVerifiedStatus();
-        renderDashboard();
+        renderHouseholdViews();
         // Silent — the ✓ Synced badge already conveys sync status.
       }
     }
-  });
+  }
+  window.firebase.onSnapshot(userDocRef, receiveHouseholdSnapshot);
 }
 
 // Global functions for authentication
@@ -10721,35 +11082,48 @@ async function deleteAccount() {
     return;
   }
   
+  // Bind every step to the account that opened the deletion. If the account changes
+  // while a step is pending, stop before touching the next account's data.
+  const user = AppState.currentUser;
+  if (!user) return;
+  const isCurrentSession = bindHouseholdSession();
   try {
     // Delete user data from Firestore
-    const userDocRef = window.firebase.doc(window.firebase.db, 'users', AppState.currentUser.uid);
+    const userDocRef = window.firebase.doc(window.firebase.db, 'users', user.uid);
     await window.firebase.deleteDoc(userDocRef);
+    if (!isCurrentSession()) return;
     
     // Delete family invitations
     const invitationsRef = window.firebase.collection(window.firebase.db, 'familyInvitations');
     const q = window.firebase.query(invitationsRef, 
-      window.firebase.where('familyGroupId', '==', AppState.currentUser.uid));
+      window.firebase.where('familyGroupId', '==', user.uid));
     const querySnapshot = await window.firebase.getDocs(q);
+    if (!isCurrentSession()) return;
     
     const deletePromises = querySnapshot.docs.map(doc => 
       window.firebase.deleteDoc(doc.ref)
     );
     await Promise.all(deletePromises);
+    if (!isCurrentSession()) return;
     
     // Delete user's shared recipes
     const sharedRecipesRef = window.firebase.collection(window.firebase.db, 'sharedRecipes');
     const sharedQ = window.firebase.query(sharedRecipesRef, 
-      window.firebase.where('sharedBy', '==', AppState.currentUser.email));
+      window.firebase.where('sharedBy', '==', user.email));
     const sharedQuerySnapshot = await window.firebase.getDocs(sharedQ);
+    if (!isCurrentSession()) return;
     
     const deleteSharedPromises = sharedQuerySnapshot.docs.map(doc => 
       window.firebase.deleteDoc(doc.ref)
     );
     await Promise.all(deleteSharedPromises);
+    if (!isCurrentSession()) return;
     
     // Delete the user account
-    await AppState.currentUser.delete();
+    await user.delete();
+    // Firebase may report the sign-out before or after delete() resolves. Start the
+    // signed-out session here so the clear-data prompt below survives that callback.
+    beginAuthSession(null);
     
     showSuccessMessage('Account deleted successfully');
     closeDeleteAccountModal();
@@ -10818,18 +11192,20 @@ function setupOnlineOfflineListeners() {
 
 // Mobile Enhancement Functions
 function setupMobileEnhancements() {
-  // Add touch feedback to meal slots
-  const mealSlots = document.querySelectorAll('.meal-slot');
-  mealSlots.forEach(slot => {
-    slot.addEventListener('touchstart', function() {
-      this.classList.add('touch-active');
-    });
-    
-    slot.addEventListener('touchend', function() {
-      setTimeout(() => {
-        this.classList.remove('touch-active');
-      }, 150);
-    });
+  // The planner creates or replaces its slots on render, including first entry.
+  const planner = document.getElementById('meal-planner');
+  planner.addEventListener('touchstart', event => {
+    event.target.closest('.meal-slot')?.classList.add('touch-active');
+  }, { passive: true });
+  planner.addEventListener('touchend', event => {
+    const slot = event.target.closest('.meal-slot');
+    if (slot) setTimeout(() => slot.classList.remove('touch-active'), 150);
+  }, { passive: true });
+  planner.addEventListener('touchcancel', event => {
+    event.target.closest('.meal-slot')?.classList.remove('touch-active');
+  }, { passive: true });
+  planner.addEventListener('click', event => {
+    if (event.target.closest('.meal-slot')) addHapticFeedback();
   });
   
   // Add haptic feedback for supported devices
@@ -10840,7 +11216,7 @@ function setupMobileEnhancements() {
   }
   
   // Add haptic feedback to important actions
-  const importantButtons = document.querySelectorAll('.btn--primary, .meal-slot, .grocery-checkbox');
+  const importantButtons = document.querySelectorAll('.btn--primary, .grocery-checkbox');
   importantButtons.forEach(button => {
     button.addEventListener('click', addHapticFeedback);
   });
@@ -11013,7 +11389,7 @@ function printGroceryList() {
   }
 
   const categories = getGroceryByCategory();
-  const date = new Date().toLocaleDateString('en-PH', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const date = formatLocalDate(new Date(), 'en-PH', longExportDateOptions);
 
   const rows = Object.keys(categories).map(cat =>
     '<h3>' + escapeHtml(cat) + '</h3>' +
@@ -11052,7 +11428,7 @@ function copyGroceryList() {
   }
 
   const categories = getGroceryByCategory();
-  const date = new Date().toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
+  const date = formatLocalDate(new Date(), 'en-PH', fullDateOptions);
 
   const lines = [`🛒 Grocery List — ${date}`, ''];
   Object.keys(categories).forEach(cat => {
@@ -13131,6 +13507,10 @@ function clearExpiredPantryItems() {
 
 
 function renderPantry() {
+  return withHouseholdRender(renderPantryContent);
+}
+
+function renderPantryContent() {
   const list = document.getElementById('pantry-list');
   const count = document.getElementById('pantry-count');
   if (!list) return;
@@ -13611,8 +13991,10 @@ function cycleStapleLevel(id) {
   syncStapleToGrocery(p);
   stampUpdated(p);
   saveData();
-  renderPantryKeepOpen();
-  renderGroceryList();
+  withHouseholdRender(() => {
+    renderPantryKeepOpen();
+    if (document.getElementById('grocery').classList.contains('active')) renderGroceryList();
+  });
 }
 
 
@@ -14081,7 +14463,12 @@ function showConfirmDialog(title, bodyHtml, confirmLabel, cancelLabel, onConfirm
   document.body.appendChild(overlay);
   function close() { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }
   overlay.querySelector('.confirm-cancel-btn').addEventListener('click', close);
-  overlay.querySelector('.confirm-ok-btn').addEventListener('click', function() { close(); onConfirm(); });
+  const isCurrentSession = bindHouseholdSession();
+  overlay.querySelector('.confirm-ok-btn').addEventListener('click', function() {
+    if (!overlay.isConnected) return;
+    close();
+    if (isCurrentSession()) onConfirm();
+  });
   overlay.addEventListener('click', function(e) { if (e.target === overlay) close(); });
 }
 
@@ -15007,7 +15394,9 @@ function renderInventoryVerifiedStatus() {
   var at = AppState.inventoryVerifiedAt;
   if (!at) { el.textContent = 'Inventory not yet verified'; return; }
   var rel = formatDaysAgo(at);
-  el.textContent = 'Inventory checked ' + (rel || 'on ' + new Date(at).toLocaleDateString());
+  const date = new Date(at);
+  el.textContent = 'Inventory checked ' + (rel || 'on ' +
+    (isNaN(date) ? date.toLocaleDateString() : formatLocalDate(date)));
   el.title = 'Last verified ' + new Date(at).toLocaleString();
 }
 
@@ -15317,9 +15706,38 @@ function updateFreshnessBadges() {
 }
 
 function refreshFreshnessAlerts() {
-  renderFreshnessBanner();
-  updateFreshnessBadges();
-  updateAppAttentionBadge();
+  withHouseholdRender(() => {
+    renderFreshnessBanner();
+    updateFreshnessBadges();
+    updateAppAttentionBadge();
+  });
+}
+
+var lastFreshnessDay;
+var freshnessMidnightTimer;
+
+function startFreshnessClock() {
+  lastFreshnessDay = todayISO();
+  setInterval(refreshFreshnessFromClock, 30000);
+  scheduleFreshnessMidnight();
+}
+
+function scheduleFreshnessMidnight() {
+  clearTimeout(freshnessMidnightTimer);
+  const now = new Date();
+  const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  freshnessMidnightTimer = setTimeout(function() {
+    refreshFreshnessFromClock();
+    scheduleFreshnessMidnight();
+  }, nextDay - now);
+}
+
+function refreshFreshnessFromClock() {
+  refreshFreshnessAlerts();
+  const day = todayISO();
+  if (day === lastFreshnessDay) return;
+  lastFreshnessDay = day;
+  renderHouseholdTab(document.querySelector('.tab-content.active'), false);
 }
 
 // ── Food attention notifications ─────────────────────────────────────────────
@@ -15660,6 +16078,7 @@ function confirmBulkAdd() {
   const defaultStorage = defaultStorageInput ? defaultStorageInput.value.trim() : '';
 
   const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+  const lotIds = new Set([...AppState.pantry.map(lot => String(lot.id)), ...Object.keys(ensureDeletions().pantry)]);
   // One result per submitted line, in submission order. Four states, because the user
   // can only act on one of them:
   //   'added'     — a pantry record was created. Finished; drops out of the textarea.
@@ -15810,8 +16229,13 @@ function confirmBulkAdd() {
       // beat one averaged one, and beat losing the purchase.
     }
 
+    // Several rows can be processed in one tick. Keep their numeric ids distinct
+    // even when adding a random fraction rounds to an id already in use.
+    let lotId = Date.now() + Math.random();
+    while (lotIds.has(String(lotId))) lotId++;
+    lotIds.add(String(lotId));
     AppState.pantry.push({
-      id: Date.now() + Math.random(),
+      id: lotId,
       name,
       category,
       purchaseDate: todayISO(),
@@ -16229,8 +16653,9 @@ function filterIngredientCatalog(query) {
 }
 
 function addMyStore() {
+  const isCurrentSession = bindHouseholdSession();
   var name = prompt('Store name:');
-  if (!name || !name.trim()) return;
+  if (!isCurrentSession() || !name || !name.trim()) return;
   name = name.trim();
   var stores = getMyStores();
   if (!stores.includes(name)) {

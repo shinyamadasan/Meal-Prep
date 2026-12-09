@@ -555,11 +555,8 @@
         </div>
     </div>
     
-    <!-- Add Chart.js for nutrition charts -->
-    <script src="chart.min.js"></script>
-    
     <!-- Firebase SDK -->
-    <script type="module">
+    <script type="module" async onerror="window.mealPrepFirebaseUnavailable = true; window.dispatchEvent(new Event('mealprep-firebase-unavailable'))">
       // Import the functions you need from the SDKs you need
       import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
       import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app-check.js";
@@ -576,25 +573,32 @@
   appId: "1:976337827559:web:170e295cfde0e5d3fe1442"
 };
 
-      // Initialize Firebase
-      const app = initializeApp(firebaseConfig);
+      try {
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
 
-      // App Check — protects Firestore/Auth from abuse and quota-drain by unauthorized clients.
-      // SETUP: Firebase Console > App Check > register this web app with reCAPTCHA v3,
-      // then paste the reCAPTCHA v3 site key below. Stays inert (no behavior change) until set.
-      const RECAPTCHA_V3_SITE_KEY = "6LcvDCUtAAAAAA6rnxwQixdC1V9JMpGb-BVRqFI3"; // reCAPTCHA v3 site key (public)
-      if (RECAPTCHA_V3_SITE_KEY) {
-        initializeAppCheck(app, {
-          provider: new ReCaptchaV3Provider(RECAPTCHA_V3_SITE_KEY),
-          isTokenAutoRefreshEnabled: true
-        });
+        // App Check — protects Firestore/Auth from abuse and quota-drain by unauthorized clients.
+        // SETUP: Firebase Console > App Check > register this web app with reCAPTCHA v3,
+        // then paste the reCAPTCHA v3 site key below. Stays inert (no behavior change) until set.
+        const RECAPTCHA_V3_SITE_KEY = "6LcvDCUtAAAAAA6rnxwQixdC1V9JMpGb-BVRqFI3"; // reCAPTCHA v3 site key (public)
+        if (RECAPTCHA_V3_SITE_KEY) {
+          initializeAppCheck(app, {
+            provider: new ReCaptchaV3Provider(RECAPTCHA_V3_SITE_KEY),
+            isTokenAutoRefreshEnabled: true
+          });
+        }
+
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // Make Firebase available globally
+        window.firebase = { auth, db, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail, doc, setDoc, getDoc, collection, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, orderBy, getDocs, runTransaction };
+        window.dispatchEvent(new Event('mealprep-firebase-ready'));
+      } catch (error) {
+        console.warn('Firebase unavailable:', error);
+        window.mealPrepFirebaseUnavailable = true;
+        window.dispatchEvent(new Event('mealprep-firebase-unavailable'));
       }
-
-      const auth = getAuth(app);
-      const db = getFirestore(app);
-      
-      // Make Firebase available globally
-      window.firebase = { auth, db, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail, doc, setDoc, getDoc, collection, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, orderBy, getDocs, runTransaction };
     </script>
     
     <script>
@@ -1556,7 +1560,7 @@
 
     <script>
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
       }
     </script>
 </body>

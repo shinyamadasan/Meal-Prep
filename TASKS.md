@@ -1,5 +1,70 @@
 # Tasks
 
+<!-- ═══════════════════════════════════════════════════════
+     TASK-121 · Performance optimization (owner GOAL 2026-12-07)
+     Risk: High (touches saveData autosave, realtime listener, startup load order, sw.js) · Execution: solo
+     ═══════════════════════════════════════════════════════ -->
+
+### TASK-121 · Meal Prep performance: fast startup, responsive interactions, no idle writes
+status: approved
+owner: Codex builder on branch perf/task-121 (from perf/task-121-baseline); separate fresh independent reviewers
+source: owner-direct GOAL "Meal Prep Performance Optimization" 2026-12-07. Strictly performance: no
+  feature, UX or data-model change beyond the minimal freshness/sync indicator the goal requires.
+objective: Make startup local-first and non-blocking, remove redundant CPU work on render and input
+  paths, and stop household writes when nothing changed, without any behavior or safety regression.
+evidence: planning/MEAL-PREP-PERF-BASELINE.md (measured baseline, hotspots, method). Harness:
+  `node tools/perf/profile.mjs --ref <sha|working> [--runs 5] [--hotspots]` (mobile 390x844, 4x CPU,
+  9 Mbps/70 ms; desktop) and `node tools/perf/live-thirdparty.mjs` (signed-out public site only).
+files: shared/shoppingRead.js, shared/foodSafety.js (pure memoization only), app.js, index.html, sw.js,
+  style.css (font-display only), tools/perf/*, new/updated tests under tests/ and bridge tests if the
+  shared module changes; root owns STATUS/TASKS/docs/planning.
+acceptance:
+  - [ ] P1 CPU: memoize pure ingredient-name work in shared/shoppingRead.js (normalizeIngredientName,
+        ingredientNameSegments, ingredientMatchWords, ingredientNamesMatch) keyed by exact raw string,
+        bounded size, returning values callers cannot mutate into the cache. Cache Intl date
+        formatters (formatShortDate and similar) per options. Results byte-identical: equivalence
+        tests over the full INGREDIENT_DB names/aliases and synthetic recipe/pantry names, and bridge
+        shopping-read parity tests unchanged and passing.
+  - [ ] P2 Idle writes: the 30 s interval must not write when nothing meaningful changed. Compare a
+        canonical payload (excluding lastSaved/lastUpdated/version) with the last committed one.
+        Keep retry of pending/failed saves, the 'online' retry, every explicit saveData() call site
+        and the transactional stale-save merge exactly as now. Realtime echo of this device's own
+        write must not trigger saveToLocalStorage + re-render when nothing changed.
+  - [ ] P3 Freshness truth: removing the periodic saveData() must not stop periodic re-evaluation of
+        time-sensitive food-safety verdicts. Re-evaluate badges/banners/attention on a timer, on
+        visibilitychange/focus and at local-day rollover, with no household write.
+  - [ ] P4 Local-first startup: once auth reports a user whose uid matches a uid-tagged local cache,
+        render Home from that cache immediately with a truthful "saved copy · syncing" indicator,
+        then reconcile with the cloud as today. The cloudReady write guard, read-before-write,
+        account isolation (never show another account's cache) and the sign-in union merge remain
+        unchanged. Food-safety verdicts are computed against the current clock on every render.
+        No cache-before-auth rendering for a different or unknown account.
+  - [ ] P5 Lazy secondary screens: startup and cloud load render Home and badges only; other tabs
+        render on entry (or when marked dirty), with identical content to today on entry.
+  - [ ] P6 Shell loading: Firebase SDK and chart.min.js must not block first render (chart loaded
+        on demand by Nutrition). Service worker serves the app shell from cache immediately with
+        background revalidation, and activates a new deploy without leaving a user on old code for
+        more than one launch; coordinated asset set and cache generation are bumped together.
+        Offline launch keeps working. font-display: swap on the existing font.
+  - [ ] Targets (engineering targets, report actuals): warm usable < 500 ms, cold < 2 s
+        (representative mobile profile), tab switch < 100 ms, recipe search keystroke < 200 ms,
+        zero household writes in a 65 s unchanged idle window. Report before/after with the harness
+        on synthetic data, mobile and desktop, >= 5 runs, median and range.
+  - [ ] Optional lightweight startup diagnostics (ChronaSense TASK-063 pattern): device-local marks
+        for the last launches, never synced, read-only display in an existing settings/sync area.
+  - [ ] All existing gates pass: npm test (local suite), test:bridge, test:ledger-contract,
+        test:worker, stale-save suites (release-readiness, concurrent-pantry-save,
+        concurrent-ready-food-save, meal-consumption-durability, cook-depletion-tombstones);
+        node --check; git diff --check. No test weakened or deleted.
+constraints:
+  No Worker/MCP, Firestore rules, data schema or bridge contract change (20 V2.1 tools untouched).
+  No production access, household reads/writes, merge, push to main or deploy. No paid service or
+  new infrastructure. Do not change food-safety rules or thresholds. Commit in small steps per
+  P-item with measured results in CHANGELOG.md/TEST_REPORT.md.
+verification:
+  Harness before (ref 0679ca8) vs after (branch head), mobile+desktop, 5 runs; hotspots after.
+  Offline launch, account switch, stale-save, midnight-rollover freshness tests.
+
 ### TASK-120 · V2.1 authoritative recipe, flavor and shopping reads
 status: approved
 release: DEPLOYED 2026-12-05 under owner approval. main 47e97f1 (PR #10), Worker 249d1cc6 at

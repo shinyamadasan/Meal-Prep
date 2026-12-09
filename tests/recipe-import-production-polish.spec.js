@@ -77,6 +77,8 @@ test('imported recipe cards render missing nutrition as unavailable, not NaN or 
   }, savedRaw);
   await reloadPage.goto(APP_FILE, { waitUntil: 'domcontentloaded' });
   await reloadPage.waitForFunction(() => AppState.recipes.some(r => r.name === 'Partial Nutrition Recipe'));
+  await reloadPage.locator('.tab-nav .tab-btn[data-tab="cook"]').click();
+  await reloadPage.locator('.tab-btn[data-tab="recipes"]').click();
   const reloadedValues = await reloadPage.locator('.recipe-card', { hasText: 'Partial Nutrition Recipe' })
     .locator('.nutrition-value-number')
     .allTextContents();

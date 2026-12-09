@@ -1,5 +1,226 @@
 # Review
 
+## TASK-121 final candidate — APPROVED (held), owner release approved (2026-12-09)
+
+Final candidate `91d3e5e` (`perf/task-121-safe`). Fresh independent Claude reviewer (owner's account),
+reviewing the service-worker scope fix `a8865f4` added after the previous approval, plus the whole
+candidate against `0679ca8`.
+
+**Verdict: APPROVE, no must-fix.**
+- `a8865f4`: the new test fails with the previous `sw.js` and passes with the fix. Under a project
+  subpath scope (`/Meal-Prep/`) the root, `index.html`, query strings and hashes load the app from the
+  shell cache online and offline; other pages in scope load from the network; install, activate and
+  update code untouched.
+- Whole candidate: no new Firestore write path or storage key; `cloudReady` guard intact; idle saves
+  skipped by exact payload comparison; food-safety status computed per render, rules unchanged; no
+  Worker, MCP tool, Firestore rules or ledger contract change.
+- Gates: `npm test` 1042/1042, bridge 796/796, Worker 9/9, ledger 13/13, stale-save 106/106,
+  `node --check` (17 files), `git diff --check` clean, shell manifest regenerates without drift.
+- Rollback to `0679ca8` probed directly: second launch runs `0679ca8` with only its own cache;
+  storage keys and data intact; offline launch works.
+
+**Should-fix.** (1) The release doc assumed a merge commit; handled: release merges through a PR with
+a merge commit, and the doc now records when data repair could be needed. (2) Extend the new
+service-worker test to subpath, query and offline cases. (3) Add an automated rollback test to
+`0679ca8`. (4) Still open: a never-settling save holds realtime updates; bridge name caches live per
+Worker instance. (2)-(4) go to the follow-up task.
+
+**Gate: `approved` (held)** — red zone. Owner approved release on 2026-12-09 subject to release gates.
+
+---
+
+## TASK-121 safe candidate — APPROVED (held) (2026-12-07)
+
+Candidate `perf/task-121-safe` (`c5573a1` reviewed; head adds the service-worker scope fix below).
+Fresh independent Claude reviewer (owner's account; Codex at its usage limit until 2026-12-13).
+P4 withdrawn per D-104; device storage, sign-in merge, offline and guest behaviour match `0679ca8`.
+
+**Verdict: APPROVE, no must-fix.**
+- Gates: `npm test` 1041/1041, bridge 796/796, Worker 9/9, ledger 13/13, stale-save 106/106,
+  `node --check`, `git diff --check`, manifest regeneration without drift. Only removed baseline test was
+  replaced by a stronger one; no test weakened.
+- Behaviour vs `0679ca8`: upgrade spec and round 5 repros identical except the intended fixes (R1/F1,
+  G6, H6/H6b, F3). Reviewer's own variants: saves before the first auth callback or during a stalled
+  SDK no longer wipe the saved household (both lost data in `0679ca8`); midnight and time-zone
+  changes now refresh food-safety status with no write; idle writes 2 -> 0; two tabs keep data.
+- `cloudReady` guard intact; no new cloud write path; food-safety rules unchanged; no Worker/MCP/
+  rules/schema/bridge change. Service worker: mixed assets rejected, new deploy within one launch,
+  offline launch, CRLF checkout, and rollback to `0679ca8` all verified (no data in Cache Storage).
+- Builder judgement calls (a)-(f) accepted.
+- Performance (mobile medians, `0679ca8` -> candidate): warm usable 5,562 -> 2,327 ms; cold 5,577 ->
+  2,546 ms; recipe keystroke 1,083 -> 60 ms; Home tab 3,119 -> 46 ms; Recipes tab 1,369 -> 357 ms.
+  Desktop warm 1,626 -> 911 ms. Missed targets: warm < 500 ms, mobile cold < 2 s, mobile Recipes and
+  Kitchen tabs < 100 ms. Synthetic data, desktop Chromium; real-device checks pending.
+
+**Should-fix handled.** (1) The service worker served the app for every page in scope; fixed by the
+coordinator (navigation handled only for the scope root and `index.html`) with a failing-first test;
+`npm test` 1042/1042 after the fix. Trivial and test-backed, so no further review round.
+**Should-fix logged, not blocking.** (2) A save transaction that never settles holds realtime
+snapshots for that account for the session (low risk). (3) The bridge Worker imports
+`shared/shoppingRead.js`, so its bounded pure name caches live across requests in one instance; no
+data crosses requests, noted against TASK-120's cache rule. Known Issue (pre-existing, kept by D-104):
+the single device copy is unioned into whichever account signs in next (reviewer V3).
+
+**Gate: `approved` (held).** Red zone (sync, boot order, service worker). Owner merges and deploys.
+`perf/task-121` (P4 line) is superseded and kept only for reference.
+
+---
+## TASK-121 round 5 — REWORK; P4 withdrawn (2026-12-07)
+
+Candidate: `011657b` on `perf/task-121`. Fresh independent Claude session (owner's account; Codex at
+its usage limit until 2026-12-13). Gates green (1,052 local, 796 bridge, 13 ledger, 9 Worker, 106
+stale-save). H1-H6 and earlier items confirmed in their scenarios. Each must-fix below was checked
+against `0679ca8` as a control on the same origin.
+
+**Must fix**
+- **U6 (introduced).** Every guest household appears empty after upgrading from `0679ca8`; the first
+  guest edit moves the old data aside for good.
+- **U1 (introduced).** An offline edit saved on `0679ca8` is lost at the first launch of the new code.
+- **U2 (introduced).** First new-code launch with a failed household read, or with the SDK blocked,
+  shows an empty household or the samples instead of the saved copy.
+- **U3 (introduced).** Sample recipes reach the account past its deletions after U2.
+- **H5r (introduced).** A recipe the account deleted returns after a later guest edit.
+- **H6b (pre-existing).** A newly added expired lot stays hidden during a pantry conflict.
+Should-fix: U5 legacy duplicate and warning on every launch; T1 a refusal-message assertion removed
+without a TEST_REPORT note; rollback to `0679ca8` deletes the pending-edit Cache Storage.
+
+**Tech-lead decision (TASK-121, recorded as D-entry with the rework).** Five rounds have each found
+new data-loss or cross-account cases in the same area: the per-account device cache, the saved-copy
+preview before the cloud answers, and the machinery added to defend them (last-confirmed uid, legacy
+migration, Cache Storage pending store). That area also produced this round's upgrade data loss.
+P4 is withdrawn. The release candidate keeps the `0679ca8` device-storage layout and sign-in/offline
+behaviour exactly, and keeps the independently verified performance work: P1 memoization and
+time-zone-keyed formatters, P2 idle-write skip with the transaction reconciliation fixes, P3 freshness
+clock, P5 lazy screens, P6 shell loading with the verified manifest (incl. CRLF), P7 render-cost
+work, and the small pre-existing safety fixes that do not depend on the new layout (confirmation and
+account-deletion session binding, Cook search focus). Warm-start target is reported as missed.
+
+**Gate: held.**
+
+---
+## TASK-121 round 4 — REWORK (2026-12-07)
+
+Candidate: `ac3fa03` on `perf/task-121` (`559bf02..ac3fa03` docs-only). Fresh independent Codex
+session; it ended early (provider content flag) after reporting its findings, so repro scripts were
+not returned. Gates green; R/F/G scenarios, CRLF shell install and mixed-asset rejection verified.
+
+**Must fix (builder reconstructs each as a failing test, and states whether `0679ca8` behaves the same)**
+- **H1.** An untagged legacy cache from `0679ca8` is treated as guest data and can reach a different
+  account at sign-in.
+- **H2.** Two offline tabs on the same household: an acknowledged edit from one tab is lost.
+- **H3.** Retained per-account copies can exceed the localStorage quota and fail the save.
+- **H4.** Signing back into the same account after another tab signed it out stays in guest mode.
+- **H5.** An unrelated guest edit can restore a planner slot the account already cleared.
+- **H6.** A pantry save conflict can leave an unrelated expired lot shown as "expiring soon".
+
+**Gate: held.** Next review is a new fresh session.
+
+---
+## TASK-121 round 3 — REWORK (2026-12-07)
+
+Candidate: `5138090` on `perf/task-121`. Fresh independent Codex re-review. Gates green (1,032 local,
+796 bridge, 13 ledger, 9 Worker, 106 stale-save). R1-R6, C3 and F1-F8 confirmed in their reported
+scenarios. Benchmark vs `0679ca8` (mobile median): cold usable 5,544 -> 1,502 ms, warm 5,521 -> 1,269
+ms, recipe search 1,022 -> 66 ms, idle writes 2 -> 0. Mobile warm, Kitchen and Recipes still miss.
+
+**Must fix**
+- **G1.** Offline edit of A's saved copy promotes A's archive over the guest primary slot; the guest
+  recipe is lost from both caches.
+- **G2.** Recovery after a cached initial read uses the fill-only sign-in merge and restores an
+  acknowledged planner clear.
+- **G3.** Sign-out in one tab leaves A visible and writable in an already-open offline tab.
+- **G4.** SDK that loads then throws (App Check) strands startup; SDK blocked while `navigator.onLine`
+  is true hides a valid saved copy behind guest data.
+- **G5.** Same-version confirmed snapshot updates ready food but not the pantry baseline: stale
+  "expiring soon" for an expired lot.
+- **G6.** Cached `Intl` date formatters keep the launch time zone; a live zone change shows the wrong
+  expiry date.
+- **G7.** A retained legacy inline photo overwrites a confirmed replacement in memory and local storage.
+**Should fix.** Shell manifest hashes CRLF working-tree files on Windows (Git blobs are LF); the
+service worker rejects all assets from such a checkout. Pre-existing: account deletion race (A's
+deletion continues against B after a switch) — fix in this task since the auth-session binding
+from F3 applies.
+
+**Tech-lead direction.** Three rounds have each found new sync edge cases in the local-first
+machinery. Prefer simplification over more special cases: one cache slot per uid (no
+primary/archive promotion), every recovery through the same transactional merge as normal saves,
+cross-tab auth via the `storage` event, and formatters keyed by resolved time zone.
+
+**Gate: held.**
+
+---
+## TASK-121 round 2 — REWORK (2026-12-07)
+
+Candidate: `bf8d61a` on `perf/task-121` (round 1 rework). Fresh independent Codex re-review. Gates
+green (1,023 local incl. stale-save and ledger, 796 bridge, 9 Worker, syntax, diff-check). Round 1
+R1 base case, R2 matching-cache case, R3, R4 (except below), R5 and C3 verified fixed.
+
+**Must fix**
+- **F1 (blocker, reproduced).** R1 still loses a remote recipe after a post-commit conflict: the live
+  version advances to the committed version before reconciliation succeeds; a retry at equal versions
+  writes without the merged recipe. Advance the version only after reconciliation succeeds.
+- **F2 (blocker, reproduced).** Offline fallback reopens a signed-out account's tagged cache. Require a
+  persisted last-confirmed auth identity, cleared on sign-out.
+- **F3 (blocker, reproduced; likely pre-existing).** A Cook confirmation opened in account A and
+  confirmed after switching to B writes A's recipe into B's ready food and cook history. Dismiss
+  confirmations on auth change and bind mutation callbacks to the opening auth session.
+- **F4 (major, reproduced).** Sign-in without a matching cache: an edit during the initial read is
+  erased by the cloud reply. Apply the initial-read mutation guard to every signed-in loading state.
+- **F5 (major, reproduced).** An early echo suppressed after a transaction merge can leave a stale
+  food-safety banner/badge (expired lot shown as expiring soon). Refresh affected views whenever
+  committed food state changes.
+- **F6 (major, reproduced).** A stalled photo read keeps the household read-only and the listener
+  unattached. Decouple reconciliation and listener from photos; bound the root read.
+- **F7 (major, from code).** After an initial read failure the listener lacks
+  `includeMetadataChanges`, so a metadata-only confirmation may never re-enable writes.
+- **F8 (minor, reproduced).** Background refresh drops focus from the Cook search input.
+
+**Gate: held.** `approved` only after a clean fresh re-review. No merge or deploy without owner approval.
+
+---
+## TASK-121 round 1 — REWORK (2026-12-07)
+
+Candidate: `c518a6d` on `perf/task-121`. Reviewed by Claude (coordinator) and a fresh independent
+Codex reviewer. Gates were green (1,017 local, 796 bridge, 13 ledger, 9 Worker, 111 targeted), and
+the performance gains are large. Rework is still required, because this is red-zone work (D-032)
+and the reviewer reproduced several data-safety defects.
+
+**Must fix**
+- **R1 (blocker, reproduced).** A transaction-merged remote recipe is not applied to live state.
+  The next idle save at an equal version then writes the stale list and erases the recipe.
+  Treat this as a data-loss bug, even though it is likely pre-existing: the old unconditional
+  autosave had the same exposure.
+- **R2 (blocker, reproduced).** An edit made on the UID-cached saved copy before the cloud read is
+  acknowledged and then undone by the cloud load. The reproduced case is clearing a planner slot.
+- **R3 (major, reproduced).** A mixed old/new shell can be pinned into a new cache generation.
+  - Claude C1 is related: nothing forces a generation bump when shell files change.
+  - Combined fix: a per-asset hash manifest in `sw.js`, verified at install, plus a manifest-drift
+    test.
+- **R4 (major, reproduced; Claude C2).** Offline with the Firebase SDK unavailable shows a
+  guest/empty household instead of the user's saved copy. Before this change, the local cache was
+  shown.
+- **R5 (major, reproduced).** The "Saved copy" label is hidden at 360 px after a failed cloud read.
+- **R6 (minor).** A background refresh clears the Cook search query.
+- **C3 (Claude).** The archived `mealPrepAppData:<uid>` copy is never removed, so a full duplicate
+  of the cache can push local storage toward its quota.
+
+**Accepted as pre-existing, out of scope.** A legacy untagged cache is still unioned into whichever
+account signs in. The TASK-121 contract kept the sign-in union unchanged. It is recorded as a known
+issue, and the new code never renders such a cache before confirmation.
+
+**Verified sound.**
+- The shared memoization is bounded, its cached values are frozen and every caller only reads them.
+  Bridge parity passes.
+- The idle-save skip keeps retries for pending or failed saves, and edits made during a save still
+  differ from the committed copy and are saved.
+- The write-free freshness clock covers a timer, focus/visibility and local midnight.
+- Lazy rendering did not remove any startup side effect: replenishment runs only on explicit actions.
+
+**Also requested.** P7 should cut the remaining render cost behind the missed mobile targets: warm
+usable 1.65 s, Recipes 670 ms, Kitchen 371 ms, Shop 282 ms, stock tap 416 ms.
+
+**Gate: held (`approved` only after a clean re-review).** No merge or deploy without owner approval.
+
 ## TASK-110 and integrated R1/R2 — fresh independent Codex PASS, held (2026-12-02)
 
 Immutable runtime `895022ff5bcb77999f6258e7eadea0937399b667`, integrated base `d500510`.
