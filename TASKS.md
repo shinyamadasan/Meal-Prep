@@ -5,8 +5,52 @@
      Risk: High (touches saveData autosave, realtime listener, startup load order, sw.js) · Execution: solo
      ═══════════════════════════════════════════════════════ -->
 
+### TASK-122 · Performance and data integrity follow-up: account-scoped local-first startup
+status: todo
+owner: Claude (architecture and review); builder assigned only after the architecture review passes
+source: owner direction 2026-12-09, after the TASK-121 release. The performance initiative stays open.
+risk: High (device storage, sign-in merge, sync, boot order, service worker). D-032 gate `approved`
+  (held). Solo; never chained.
+objective: Fix cross-account local data contamination, then design and (after architecture review)
+  build a safe account-scoped local-first startup that can meet the original targets without
+  sacrificing data integrity.
+priorities:
+  - P0: Eliminate cross-account local data contamination. Today the single device copy is unioned
+    into whichever account signs in next (ROADMAP Known Issue; TASK-121 reviews V3). Needs an
+    upgrade path for existing device copies that never loses unsynced edits or guest data.
+  - P1: Safe, account-scoped local-first startup architecture (replaces withdrawn TASK-121 P4, see
+    D-104 and the five rounds of TASK-121 findings in REVIEW.md: R1-R6, F1-F8, G1-G7, H1-H6, U1-U6).
+  - P1: A cloud save that never settles must not block live updates indefinitely (TASK-121 should-fix).
+  - P2: Recipes and Kitchen tab rendering (mobile 357 ms / 175 ms after TASK-121).
+  - Also: extend the service-worker scope test to project subpath, query-string and offline cases;
+    add an automated rollback test to the released shell (TASK-121 final review should-fixes 2-3);
+    bridge `shared/shoppingRead.js` caches vs TASK-120's per-request cache rule.
+targets (unchanged from TASK-121): warm startup < 500 ms; cold startup < 2 s; navigation and recipe
+  search < 100 ms; zero unnecessary idle saves.
+required before any implementation:
+  - [ ] Feasibility: state the device, authentication and network conditions under which each target is
+        achievable (for example: returning signed-in user, warm service-worker cache, mid-range phone,
+        offline / slow 4G / fast network), measured with tools/perf on synthetic data and, where the
+        owner verifies, on real devices. Say plainly where a target is not achievable without
+        unacceptable risk.
+  - [ ] Study the ChronaSense performance architecture for reusable patterns (startup, cache ownership,
+        sync, diagnostics). Record what fits this app and what does not; do not copy it wholesale.
+  - [ ] Architecture design covering: cache ownership (per account, guest, signed-out), migration of
+        existing device copies, offline writes and their replay, account switching (including saves
+        in flight), cloud reconciliation (stale saves vs newer MCP changes, tombstones), food-safety
+        freshness while showing cached data, service-worker interaction and rollback.
+  - [ ] Independent architecture review (fresh reviewer, provider-independent) approves the design
+        before any builder starts. Owner approves the design.
+constraints: no new backend or paid service (Firebase stays on Spark); no rewrite; no framework or build
+  step (D-001); Hard Rules 5 and 6 (saveData, cloudReady read-before-write) unchanged in spirit;
+  the 20 V2.1 MCP tools, household data, recipes and flavors preserved; offline operation and recovery
+  preserved; never show stale food-safety information as current; data integrity over speed.
+verification: per phase, mobile and desktop measurements (>= 5 runs, median and range), npm test,
+  test:bridge, test:worker, test:ledger-contract, stale-save suites, upgrade and rollback specs, an
+  independent review, and owner real-device checks before release.
+
 ### TASK-121 · Meal Prep performance: fast startup, responsive interactions, no idle writes
-status: approved
+status: done
 owner: Codex builder on branch perf/task-121 (from perf/task-121-baseline); separate fresh independent reviewers
 source: owner-direct GOAL "Meal Prep Performance Optimization" 2026-12-07. Strictly performance: no
   feature, UX or data-model change beyond the minimal freshness/sync indicator the goal requires.

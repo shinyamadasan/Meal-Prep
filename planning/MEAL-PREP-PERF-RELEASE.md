@@ -1,6 +1,7 @@
 # Meal Prep performance release (TASK-121) — candidate and rollback
 
-Status: **owner-approved for release (2026-12-09)**, subject to the release gates below. Final candidate
+Status: **released to production 2026-12-09** (PR #11, merge `fb126bf`). Real-device acceptance
+pending. Owner-approved for release subject to the release gates below. Final candidate
 `91d3e5e` independently re-reviewed (APPROVE, no must-fix), including the service-worker scope fix.
 
 ## Candidate
@@ -73,3 +74,41 @@ If one happens: pause all app instances, compare the live document against the p
 (`Meal-Prep-private/release/t121-prerelease-backup-20261209T112226Z/`), and repair only the affected
 records with owner approval. Never overwrite the whole household with the snapshot: changes made
 after the backup (including MCP changes) would be lost.
+
+## Production release record (2026-12-09, claude2 coordinator under the owner's approval)
+
+- Gate 1: fresh independent review of final candidate `91d3e5e` (owner's Claude account) — APPROVE,
+  no must-fix; gates re-run (1042 / 796 / 9 / 13 / 106).
+- Gate 2: no app instance saving — household `version` 38986 unchanged since 2026-12-08T14:58Z across
+  eight samples 30 s apart (an open `0679ca8` client saves every 30 s). Canonical backup
+  `Meal-Prep-private/release/t121-prerelease-backup-20261209T112226Z/`: checksums verified on write;
+  25 root fields, same as the V2.1 backup; 78 recipes (+1 since V2.1, none removed), 12 flavors,
+  1 prepared flavor, 97 pantry, 2 cooked meals, 54 grocery items.
+- Gate 3: PR #11 merged with a merge commit, `fb126bf` (tree identical to reviewed head `e4d6875`).
+- Gate 4 (automated, public site, signed-out browser, mobile and desktop):
+  - all ten shell files served by GitHub Pages match `fb126bf` and the service-worker manifest;
+  - service worker controls the second launch with only the new shell cache;
+  - Firebase Auth initialises; all eight tabs switch in 7-86 ms; recipe search keystroke 16-22 ms;
+  - zero Firestore write requests, including a 65 s idle window;
+  - offline: two offline reloads launch the app and navigate tabs, recipe search works;
+  - household documents re-read after deploy: content identical to the backup (sorted-key
+    comparison; Firestore varies map key order), update times unchanged.
+  - Not verified by the coordinator: signed-in use of the owner's account (no owner credentials are
+    used by agents) — covered by the owner's real-device checklist.
+- Gate 6: rollback re-checked — `git revert -m 1 fb126bf` applies cleanly and restores every app file
+  to `0679ca8`. Data repair follows the "Data rollback" section above.
+
+## Real-device acceptance checklist (owner) — NOT YET VERIFIED
+
+On each device (iPhone Safari, Android Chrome, desktop), signed in:
+1. Open the app, close it, open it again (the second launch runs the new version).
+2. Home shows your household; counts look right (78 recipes, your pantry and ready food).
+3. Switch Home, Cook, Kitchen, Shop and Recipes: each responds at once.
+4. Recipes: type a search; results update while typing.
+5. Kitchen: change one pantry item, then change it back. Open the app on a second device and
+   confirm it shows the change.
+6. Leave the app open and untouched for 2 minutes; tell the coordinator, who confirms the household
+   version did not move.
+7. Turn on airplane mode, reopen the app: it opens with your data. Turn airplane mode off.
+8. Expiry badges look current (nothing past its date shown as fine).
+Report pass/fail per device. Only then is real-device acceptance recorded as passed.

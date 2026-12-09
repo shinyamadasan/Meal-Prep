@@ -5,6 +5,19 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-09 — TASK-121 performance release deployed; real-device acceptance pending
+
+Owner approved release subject to gates. Final candidate independently re-reviewed (APPROVE, no
+must-fix). No app saving (version 38986 stable); fresh verified canonical backup in the private release
+folder. PR #11 merged as `fb126bf`; GitHub Pages serves the exact shell. Live signed-out smoke on mobile
+and desktop: auth initialises, tabs 7-86 ms, recipe keystroke 16-22 ms, zero cloud writes (65 s idle),
+offline launch and navigation pass. Household content identical to the backup after deploy. Rollback
+`git revert -m 1 fb126bf` verified clean. Owner real-device checklist pending
+(planning/MEAL-PREP-PERF-RELEASE.md). Performance initiative continues as TASK-122 (todo;
+architecture review before any implementation).
+
+---
+
 ## 2026-12-07 — TASK-121 performance candidate approved (held); owner release approval pending
 
 Safe candidate `perf/task-121-safe` (local) approved by a fresh independent reviewer after P4 (local-first
