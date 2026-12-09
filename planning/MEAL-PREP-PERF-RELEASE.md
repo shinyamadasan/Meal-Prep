@@ -1,6 +1,7 @@
 # Meal Prep performance release (TASK-121) — candidate and rollback
 
-Status: **approved (held)**, awaiting owner release approval. Not merged, not deployed.
+Status: **owner-approved for release (2026-12-09)**, subject to the release gates below. Final candidate
+`91d3e5e` independently re-reviewed (APPROVE, no must-fix), including the service-worker scope fix.
 
 ## Candidate
 
@@ -39,20 +40,36 @@ upgrade spec (a `0679ca8` device upgrades with identical storage, live data and 
 - Real devices: iPhone Safari and Android Chrome (all runs were desktop Chromium with throttling).
 - Production household data (only synthetic data was used).
 
-## Release steps (owner)
+## Release steps
 
-1. Close the app on all devices (avoids an open old tab saving during the switch).
-2. Take the usual canonical household backup (no data change is expected; this is the safety net).
-3. Merge `perf/task-121-safe` to `main` and push. GitHub Pages deploys in about a minute.
-4. Open the app twice on each device: the first launch installs the new verified shell, the second
-   runs it. Check Home, a recipe search, a pantry edit, and an offline launch.
-5. Leave it idle for a minute and confirm no new household version is written.
+1. Confirm no app instance is saving: sample the household `version` several times 30 s apart (an
+   open `0679ca8` client saves every 30 s). Close the app on all devices if it moves.
+2. Take a canonical household backup to the private release folder and verify checksums, root fields
+   and record counts against the previous backup.
+3. Merge `perf/task-121-safe` to `main` through a pull request **with a merge commit** (not
+   fast-forward), so the rollback below has one commit to revert. GitHub Pages deploys in about a minute.
+4. Verify the deployed shell (asset hashes match the manifest) and that the household `version` does
+   not move while no app is open.
+5. Owner: open the app twice on each device (the first launch installs the new verified shell, the
+   second runs it), then follow the real-device checklist. Leave it idle for a minute and confirm no
+   new household version is written.
 
 ## Rollback
 
-- Revert the merge commit on `main` and push. No data rollback is ever needed: no storage key or
-  shape changed.
+Code rollback:
+- `git revert -m 1 <merge commit>` on `main`, then push. No storage key or shape changed, so the
+  reverted app reads the same device and cloud data.
 - Devices: the first launch after the revert may still run the cached candidate while the old service
-  worker installs and removes the new shell cache; the second launch runs `0679ca8`. Verified by the
-  independent reviewer, including offline launch and intact data. No user data lives in Cache Storage.
+  worker installs and removes the new shell cache; the second launch runs `0679ca8`. Verified by both
+  independent reviews, including offline launch and intact data. No user data lives in Cache Storage.
 - The bridge Worker is not part of this release and needs no action.
+
+Data rollback (not expected, but possible): reverting code does not undo a wrong save that already
+reached the cloud and synced to other devices. Cases where data repair could be needed:
+- a merge or tombstone defect in the new reconciliation code that saved a wrong household;
+- an old `0679ca8` tab left open and saving during the switch;
+- the pre-existing device-copy sign-in merge (Known Issue).
+If one happens: pause all app instances, compare the live document against the pre-release backup
+(`Meal-Prep-private/release/t121-prerelease-backup-20261209T112226Z/`), and repair only the affected
+records with owner approval. Never overwrite the whole household with the snapshot: changes made
+after the backup (including MCP changes) would be lost.

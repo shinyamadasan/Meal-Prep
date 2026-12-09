@@ -1,5 +1,34 @@
 # Review
 
+## TASK-121 final candidate — APPROVED (held), owner release approved (2026-12-09)
+
+Final candidate `91d3e5e` (`perf/task-121-safe`). Fresh independent Claude reviewer (owner's account),
+reviewing the service-worker scope fix `a8865f4` added after the previous approval, plus the whole
+candidate against `0679ca8`.
+
+**Verdict: APPROVE, no must-fix.**
+- `a8865f4`: the new test fails with the previous `sw.js` and passes with the fix. Under a project
+  subpath scope (`/Meal-Prep/`) the root, `index.html`, query strings and hashes load the app from the
+  shell cache online and offline; other pages in scope load from the network; install, activate and
+  update code untouched.
+- Whole candidate: no new Firestore write path or storage key; `cloudReady` guard intact; idle saves
+  skipped by exact payload comparison; food-safety status computed per render, rules unchanged; no
+  Worker, MCP tool, Firestore rules or ledger contract change.
+- Gates: `npm test` 1042/1042, bridge 796/796, Worker 9/9, ledger 13/13, stale-save 106/106,
+  `node --check` (17 files), `git diff --check` clean, shell manifest regenerates without drift.
+- Rollback to `0679ca8` probed directly: second launch runs `0679ca8` with only its own cache;
+  storage keys and data intact; offline launch works.
+
+**Should-fix.** (1) The release doc assumed a merge commit; handled: release merges through a PR with
+a merge commit, and the doc now records when data repair could be needed. (2) Extend the new
+service-worker test to subpath, query and offline cases. (3) Add an automated rollback test to
+`0679ca8`. (4) Still open: a never-settling save holds realtime updates; bridge name caches live per
+Worker instance. (2)-(4) go to the follow-up task.
+
+**Gate: `approved` (held)** — red zone. Owner approved release on 2026-12-09 subject to release gates.
+
+---
+
 ## TASK-121 safe candidate — APPROVED (held) (2026-12-07)
 
 Candidate `perf/task-121-safe` (`c5573a1` reviewed; head adds the service-worker scope fix below).
