@@ -2886,3 +2886,10 @@ writes, in every build. Those numbers are superseded and are kept only in the se
   installed headless shell, `webServer.cwd`). The repo's playwright config was not modified. The
   documented command needs a normal `npm ci` checkout.
 - First draft failures were test fixture mistakes (byte vs character length, array `instructions`), fixed in the spec.
+## TASK-122-CHRONA — research study (no code change)
+
+- No automated tests apply (docs only). Verification: grep of the ChronaSense snapshot confirmed every
+  cited function exists in `storage.js` (accountLocalKey, setAccountLocal, removeAccountLocal,
+  bindAccountLocalState, rebindAccountLocalState, resolveEntrySync, isStaleRemoteTimerState,
+  recordSyncEvent, renderSyncEventLog, runTemplateSyncDoctor, notifySyncWriteFailed, initAutoSync) and in
+  the cited modules; `git status` shows only Meal Prep worktree files changed.

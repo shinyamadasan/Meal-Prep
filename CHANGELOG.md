@@ -3423,3 +3423,13 @@ deviations: whole-commit cherry-picks of the clean early commits keep their Code
   key written by the released shell survives, the recipe and pantry data read back unchanged in memory and
   in `mealPrepAppData`, and an offline reload on the rolled-back shell shows the same data. No bug found.
 - No app code, sw.js, config or package changes.
+## TASK-122-CHRONA — ChronaSense performance architecture study (autopilot, research only)
+
+- Added `planning/TASK-122-CHRONASENSE-STUDY.md`: per area (account-scoped cache, startup from cache,
+  write queue/offline replay, conflict handling, service worker, diagnostics) the ChronaSense mechanism
+  (snapshot file and function names), a fit verdict for Meal Prep and the reason.
+- Key findings: per-account key scheme with owner-checked writes and a bind generation fits; ChronaSense
+  quarantines unscoped keys forever (loses unsynced legacy data in Meal Prep) and has no signed-in
+  cache-first startup, so it does not validate TASK-121 P4; its journals, endpoint and RTDB
+  transactions do not fit D-001/Spark.
+- No app code, docs outside this task, or ChronaSense files changed.
