@@ -1,5 +1,18 @@
 # Review
 
+## TASK-121-SW-SCOPE-TESTS — APPROVED, owner merge approved (2026-12-10)
+
+Autopilot branch `auto/TASK-121-SW-SCOPE-TESTS` (`df80720`), independently reviewed by a separate
+claude1 session (run `R20261210T014341Z-2aef1b`): approve, no must-fix. Owner approved the merge on
+2026-12-10, provided the final diff contains only the intended tests and checks pass.
+
+- Merged content: 5 new tests in `tests/app-shell-update.spec.js` (root and `/Meal-Prep/` subpath x
+  plain and query-string URLs, online and offline launch after an update, and a subpath sibling page),
+  plus the `TASKS.md`, `CHANGELOG.md` and `TEST_REPORT.md` entries. No app code, `sw.js`, config or
+  package change.
+- Left out of `main`: the branch's `.autopilot/` bookkeeping files (task brief, handoff, run records).
+- Should-fix carried forward, optional: an offline deep-link outside the shell; a shared setup helper.
+- Gate: `done`. Test-only, fully reversible.
 ## TASK-121 final candidate — APPROVED (held), owner release approved (2026-12-09)
 
 Final candidate `91d3e5e` (`perf/task-121-safe`). Fresh independent Claude reviewer (owner's account),

@@ -3404,3 +3404,12 @@ deviations: whole-commit cherry-picks of the clean early commits keep their Code
   candidate's independent review (should-fix 1). The shell manifest is unchanged (`sw.js` is not in it).
 - `tests/app-shell-update.spec.js`: new test — after install, `/other.html` loads its own page and `/`
   still loads the app.
+
+## TASK-121-SW-SCOPE-TESTS — service worker scope tests (autopilot, 2026-12-09)
+
+- `tests/app-shell-update.spec.js`: 5 new tests. Four cover {root, `/Meal-Prep/` subpath} x {plain URL, query string}:
+  install v1, update to a synthetic v2, check the registration scope, that the new cache exists and nothing
+  is left installing/waiting, that online and offline launches of the scope root and `index.html` (with
+  and without a query, including a bogus `shell=` param) load `app.js?shell=<v2>`, that cached assets match
+  v2, and that only the v1/v2 caches remain. One more checks a sibling page in the subpath scope is not
+  replaced by the app shell. No bug found. No app code, sw.js, config or package changes.

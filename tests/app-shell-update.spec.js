@@ -274,3 +274,111 @@ test('the installed shell serves only the app page, not other pages in scope', a
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+// TASK-121-SW-SCOPE-TESTS: subpath (GitHub Pages /Meal-Prep/), query-string and offline-after-update.
+// Two synthetic releases of the current shell: v1 is the working tree, v2 adds a marker to app.js.
+async function twoReleases() {
+  const { shellAssetBytes, updateShellManifest } = await import('../tools/update-shell-manifest.mjs');
+  const v1 = new Map(currentFiles.map(file => [file, shellAssetBytes(localAsset(file))]));
+  const v2 = new Map(v1);
+  v2.set('app.js', Buffer.concat([v1.get('app.js'), Buffer.from('\n// Synthetic scope-test release marker.\n')]));
+  const worker = updateShellManifest(v1.get('sw.js').toString(), file => v2.get(file));
+  v2.set('sw.js', Buffer.from(worker));
+  const versionOf = map => map.get('sw.js').toString().match(/const CACHE = CACHE_PREFIX \+ "([a-f0-9]+)"/)[1];
+  return { v1, v2, ver1: versionOf(v1), ver2: versionOf(v2) };
+}
+
+function startPrefixedServer(prefix, getAssets) {
+  const server = http.createServer((req, res) => {
+    const { pathname } = new URL(req.url, 'http://localhost');
+    if (!pathname.startsWith(prefix)) { res.writeHead(404); res.end(); return; }
+    const file = pathname.slice(prefix.length) || 'index.html';
+    const assets = getAssets();
+    if (!assets.has(file)) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': contentType(file), 'Cache-Control': 'no-store' });
+    res.end(assets.get(file));
+  });
+  return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+async function appScriptSrc(page) {
+  return page.locator('script[src^="app.js"]').getAttribute('src');
+}
+
+for (const [label, prefix] of [['root', '/'], ['project subpath', '/Meal-Prep/']]) {
+  for (const [qLabel, query] of [['plain URL', ''], ['query string', '?utm_source=test&shell=bogus']]) {
+    test(`update then offline launch serves the new shell: ${label}, ${qLabel}`, async ({ page, context }) => {
+      test.setTimeout(60000);
+      const { v1, v2, ver1, ver2 } = await twoReleases();
+      let current = v1;
+      const server = await startPrefixedServer(prefix, () => current);
+      const origin = 'http://127.0.0.1:' + server.address().port;
+      const base = origin + prefix;
+      try {
+        await context.route('**/*', route => new URL(route.request().url()).origin === origin
+          ? route.continue() : route.abort());
+        await page.goto(base + 'index.html' + query, { waitUntil: 'domcontentloaded' });
+        await expect.poll(() => page.evaluate(async () =>
+          Boolean((await navigator.serviceWorker.getRegistration())?.active)), { timeout: 10000 }).toBe(true);
+        // The worker's scope is the project directory, not the origin.
+        expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).scope))
+          .toBe(base);
+        await expect.poll(() => page.evaluate(() => caches.keys())).toContain('meal-prep-shell-' + ver1);
+
+        current = v2;
+        await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
+        await expect.poll(() => page.evaluate(() => caches.keys())).toContain('meal-prep-shell-' + ver2);
+        await expect.poll(() => page.evaluate(async () => {
+          const reg = await navigator.serviceWorker.ready;
+          return !reg.installing && !reg.waiting;
+        })).toBe(true);
+
+        // Online launch through the scope root (with or without query) pins the new version.
+        await page.goto(base + query, { waitUntil: 'domcontentloaded' });
+        await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+        await page.goto(base + query, { waitUntil: 'domcontentloaded' });
+        expect(await appScriptSrc(page)).toBe('app.js?shell=' + ver2);
+
+        await context.setOffline(true);
+        for (const url of [base + query, base + 'index.html' + query]) {
+          await page.goto(url, { waitUntil: 'domcontentloaded' });
+          await page.waitForFunction(() => typeof AppState === 'object' && typeof saveData === 'function');
+          expect(await appScriptSrc(page), 'offline launch of ' + url).toBe('app.js?shell=' + ver2);
+          expect(await page.evaluate(() => document.title)).toMatch(/Meal Prep/i);
+        }
+        await expectCachedShell(page, file => v2.get(file), currentFiles, 'meal-prep-shell-' + ver2);
+        // The superseded shell is retained only as the single previous cache, never served to the page.
+        const keys = await page.evaluate(() => caches.keys());
+        expect(keys.filter(key => key.startsWith('meal-prep-shell-')).sort())
+          .toEqual(['meal-prep-shell-' + ver1, 'meal-prep-shell-' + ver2].sort());
+      } finally {
+        await context.setOffline(false);
+        await page.close();
+        server.closeAllConnections();
+        await new Promise(resolve => server.close(resolve));
+      }
+    });
+  }
+}
+
+test('subpath shell serves only the app page and not a sibling page in scope', async ({ page, context }) => {
+  const { v1 } = await twoReleases();
+  const other = Buffer.from('<!doctype html><title>Other page</title><p id="other">not the app</p>');
+  const assets = new Map(v1); assets.set('other.html', other);
+  const server = await startPrefixedServer('/Meal-Prep/', () => assets);
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  try {
+    await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    await page.goto(origin + '/Meal-Prep/index.html', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => page.evaluate(async () =>
+      Boolean((await navigator.serviceWorker.getRegistration())?.active)), { timeout: 10000 }).toBe(true);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+    await page.goto(origin + '/Meal-Prep/other.html?x=1', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#other')).toHaveText('not the app');
+  } finally {
+    await page.close();
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
