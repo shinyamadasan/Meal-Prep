@@ -4240,3 +4240,28 @@ requires identical storage, live data and cloud writes.
 Consequence: a signed-in launch still waits for the cloud read, as on `0679ca8`. The warm-start
 target from P4 is reported as missed. Any future local-first startup needs its own task and
 decision, with an upgrade-from-previous-release test as an entry criterion.
+
+## D-100 — `main` accepts changes only through pull requests
+
+Date: 2026-12-10. Owner instruction ("Require pull requests where supported and verify unauthorized
+production access is actually blocked"), part of the autopilot isolation work.
+
+GitHub ruleset 29189428 "Protect main (autopilot isolation)" on the default branch now has three rules:
+no deletion, no force push (`non_fast_forward`), and `pull_request` with 0 required approvals (the owner
+cannot approve their own PRs on a personal repo). There are no bypass actors. Verified on 2026-12-10 by
+pushing an empty commit straight to `main` with the owner's credentials: GitHub rejected it with
+"Changes must be made through a pull request"; `main` stayed at `fe82818`.
+
+Consequences:
+- Every change to production goes through a PR, which leaves a reviewable record and a merge commit
+  that `git revert -m 1` can undo.
+- The D-027 auto-merge path (`tools/Run-Merge.ps1`, `tools/Run-Claude-Review.ps1`,
+  `tools/Dispatch-Commands.ps1`, `run-claude.ps1`), which fast-forwards and pushes `main`, no longer
+  lands. Those scheduled tasks are not registered on the current PC, so nothing running breaks. If they
+  come back, they must merge through `gh pr create` / `gh pr merge`.
+- This rule stops accidental and scripted pushes. It does not stop someone holding the owner's GitHub
+  credentials from opening and merging a PR. Autopilot agents are kept away from production by having
+  no GitHub credentials at all (separate restricted Windows user, see the autopilot's DECISIONS), not
+  by this rule.
+- Rollback: remove the `pull_request` rule from the ruleset (the previous definition is saved in the
+  autopilot's `state/ruleset-29189428-before-pr-rule.json`).

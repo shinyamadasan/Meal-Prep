@@ -93,7 +93,8 @@ approved`.
       reminder; nothing in this system can do it for you.
 - [ ] **Merge the held red-zone branches.** Check `TASKS.md` for `status: approved`. From the phone:
       `/merge TASK-014` (read what it touches) then `/merge TASK-014 yes`. At the PC:
-      `git checkout main && git merge --ff-only task-<id> && git push origin main`
+      `gh pr create --base main --head task-<id> --fill` then `gh pr merge --merge` (D-100: `main`
+      only accepts pull requests)
 - [ ] Clean `planning/ROADMAP.md` — reorder the queue, prune what you will never build.
 - [ ] Skim `docs/DECISIONS.md` — still agree? Supersede anything that changed.
 
@@ -132,10 +133,10 @@ cd "C:/Users/Admin/Desktop/Vibe code/Meal prep app"
 **Merge a held red-zone branch** — a task the reviewer left at `status: approved` (D-032). Replace `<id>`:
 ```powershell
 cd "C:/Users/Admin/Desktop/Vibe code/Meal prep app"
-git checkout main
-git merge --ff-only task-<id>
-git push origin main
+gh pr create --base main --head task-<id> --fill
+gh pr merge --merge
 ```
+(D-100: direct pushes to `main` are rejected; merge through a pull request.)
 
 **Process queued Telegram command files** (rarely needed by hand)
 ```powershell

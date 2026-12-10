@@ -36,7 +36,8 @@ cannot be reverted at all** — proven by D-030's `merge:true` regression, which
 imported data vanish. When torn, the reviewer chooses `approved`. v1.8 introduced the auto-merge
 itself: after Claude sets a task to `done`, `tools/Run-Claude-Review.ps1` runs `npm test` on the
 reviewed task branch, verifies `main` can fast-forward to it, fast-forwards `main`, and pushes
-`origin/main` (D-027). v1.7 made
+`origin/main` (D-027). Since D-100 (2026-12-10) GitHub rejects direct pushes to `main`, so that
+fast-forward push no longer lands; approved work merges through a pull request instead. v1.7 made
 `/go` a **mission autopilot** (D-026): one Telegram command drives plan→build→review→merge to a
 verdict and returns an aggregate summary, keeping the Claude/Codex split fully intact internally but
 invisible from Telegram. One `/go` = one mission — plan if needed, build the single highest-priority

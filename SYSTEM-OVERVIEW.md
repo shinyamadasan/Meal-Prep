@@ -72,7 +72,8 @@ every ~30 minutes (D-033 — relaxed from an original ~2 minutes once the PC nee
 checks; it now also wakes a sleeping PC) rather than an instant push — that trade-off was deliberate:
 true instant push would mean opening an inbound path to your PC for the first time in this whole
 system. `/build` and `/review` still do their work on the `task-<id>` branch,
-but an approved `/review` now runs `npm test`, fast-forwards `main`, and pushes `origin/main`.
+but an approved `/review` now runs `npm test`, fast-forwards `main`, and pushes `origin/main`
+(superseded by D-100: `main` now only accepts pull requests, so approved work merges through a PR).
 `/build` runs Codex CLI for real, unattended (`codex exec ... "Continue"`, verified working) — and if
 it reaches `status: review`, it automatically triggers `/review` too, so a clean build doesn't need a
 second Telegram message. See DECISIONS D-024/D-025/D-026/D-027 and `docs/09-automation.md`'s
