@@ -8310,3 +8310,16 @@ constraints: <any hard limits — deps to use/avoid, perf, backward compat>
 notes: see ADR or PRD reference if applicable
 
 -->
+
+### TASK-121-SW-SCOPE-TESTS · Service worker scope tests: subpath, query string, offline after update
+owner: autopilot
+status: done
+source: TASK-121 final review should-fix 2
+depends-on: none
+files: tests/app-shell-update.spec.js
+acceptance:
+  - [x] New cases for subpath (/Meal-Prep/), query-string and offline-after-update launches
+  - [x] `npx playwright test tests/app-shell-update.spec.js --project=local` passes
+  - [x] No change to app code, sw.js, playwright config or package files
+constraints: test-only; a revealed bug is marked fixme and reported, not fixed.
+verification: npx playwright test tests/app-shell-update.spec.js --project=local

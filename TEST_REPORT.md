@@ -2870,3 +2870,8 @@ writes, in every build. Those numbers are superseded and are kept only in the se
 - `npx playwright test tests/app-shell-update.spec.js --project=local`: 5 passed.
 - `npm test`: 1042 passed (1041 + the new test). `node --check sw.js`, `git diff --check`: clean.
   Generated feature-evidence screenshots restored.
+
+## TASK-121-SW-SCOPE-TESTS (autopilot, 2026-12-09)
+
+- `npx playwright test tests/app-shell-update.spec.js --project=local`: 10 passed (5 existing + 5 new).
+- Same command with `--repeat-each=2`: 20 passed, no flakes.
