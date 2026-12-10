@@ -8323,3 +8323,17 @@ acceptance:
   - [x] No change to app code, sw.js, playwright config or package files
 constraints: test-only; a revealed bug is marked fixme and reported, not fixed.
 verification: npx playwright test tests/app-shell-update.spec.js --project=local
+
+### TASK-121-ROLLBACK-TEST · Automated rollback test from the released shell to 0679ca8
+owner: autopilot
+status: review
+source: TASK-121 final review should-fix 3
+depends-on: none
+files: tests/task-121-rollback.spec.js
+acceptance:
+  - [x] Spec under tests/ serves both shells from local fixtures (released shell from the working tree, 0679ca8 from git objects) and drives the rollback in Playwright
+  - [x] Passes locally; command and result in TEST_REPORT.md
+  - [x] No change to app code, sw.js, playwright config or package files
+  - [x] TASKS.md entry and CHANGELOG.md on the branch
+constraints: test-only; if rollback is unsafe, record the finding and do not fix app code.
+verification: npx playwright test tests/task-121-rollback.spec.js --project=local
