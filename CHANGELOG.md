@@ -3433,3 +3433,13 @@ deviations: whole-commit cherry-picks of the clean early commits keep their Code
   cache-first startup, so it does not validate TASK-121 P4; its journals, endpoint and RTDB
   transactions do not fit D-001/Spark.
 - No app code, docs outside this task, or ChronaSense files changed.
+## TASK-122-FEAS — feasibility study of the TASK-122 performance targets (branch: auto/TASK-122-FEAS, autopilot)
+
+- Added `planning/TASK-122-FEASIBILITY.md`: target x condition matrix (auth state, first visit/cold/warm/offline,
+  desktop vs 4x CPU phone, fast / 9 Mbps / slow 4G), dominant cost per failing cell, and the data-integrity limits.
+- Added `planning/perf-feasibility/`: `feas.mjs` (condition-matrix harness over `tools/perf` fake Firebase and
+  household fixture), `run-matrix.sh`, raw JSON/logs for every cell, profile and hotspot outputs, two reproduction runs.
+- No change to `app.js`, `sw.js`, `index.html`, `style.css` or `tools/perf`. Synthetic data and loopback only.
+- Headline: signed-in startup is gated on auth restore plus the cloud read (usable == cloud-ready in every signed-in
+  cell), so warm < 500 ms and phone cold < 2 s need a local-first architecture change; zero idle saves and desktop
+  cold < 2 s are already met.

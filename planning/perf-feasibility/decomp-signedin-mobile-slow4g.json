@@ -1,0 +1,369 @@
+{
+ "summary": {
+  "auth": "signedin",
+  "storage": "primed",
+  "net": "slow4g",
+  "rttMs": 150,
+  "kbps": 1600,
+  "cpu": 4,
+  "viewport": "mobile",
+  "authMs": 500,
+  "runs": 3,
+  "median": {
+   "warm": {
+    "fcpMs": 204,
+    "usableMs": 7277,
+    "cloudMs": 7277,
+    "settledMs": 7284,
+    "longTaskMs": 874,
+    "maxLongTaskMs": 336,
+    "requests": 6,
+    "transferKB": 160,
+    "reads": 3,
+    "writes": 0
+   }
+  },
+  "range": {
+   "warm": {
+    "usableMs": [
+     7272,
+     7295
+    ]
+   }
+  },
+  "hotspots": {
+   "warm": [
+    "264ms shown :10",
+    "45ms formatLocalDate app.js:363",
+    "23ms variantWordRule foodSafety.js:1020",
+    "12ms canonicalSyncJSON app.js:9951",
+    "10ms (garbage collector) :0",
+    "8ms matchIngredientNames shoppingRead.js:97",
+    "7ms (anon) app.js:9956",
+    "6ms (anon) app.js:588",
+    "6ms renderDashboardContent app.js:6755",
+    "6ms clone firebase-firestore.js:3",
+    "6ms stockFoodClass foodSafety.js:459",
+    "6ms ordered app.js:9952"
+   ]
+  }
+ },
+ "raw": {
+  "cold": [],
+  "warm": [
+   {
+    "fcpMs": 224,
+    "usableMs": 7277,
+    "cloudMs": 7277,
+    "authMs": 1772,
+    "settledMs": 7284,
+    "longTaskMs": 791,
+    "maxLongTaskMs": 272,
+    "reads": 3,
+    "writes": 0,
+    "timeline": {
+     "authAt": 1772,
+     "reads": [
+      [
+       "get",
+       1774
+      ],
+      [
+       "list",
+       6697
+      ],
+      [
+       "get",
+       7012
+      ]
+     ],
+     "firstUserRead": 6658,
+     "usableAt": 7277,
+     "cloudAt": 7277,
+     "resources": [
+      [
+       "style.css",
+       45,
+       47
+      ],
+      [
+       "readyFoodContract.js",
+       46,
+       48
+      ],
+      [
+       "foodSafety.js",
+       47,
+       48
+      ],
+      [
+       "shoppingRead.js",
+       47,
+       49
+      ],
+      [
+       "app.js",
+       48,
+       50
+      ],
+      [
+       "bundle.min.js",
+       73,
+       76
+      ],
+      [
+       "firebase-app.js",
+       281,
+       490
+      ],
+      [
+       "firebase-app-check.js",
+       282,
+       536
+      ],
+      [
+       "firebase-auth.js",
+       282,
+       768
+      ],
+      [
+       "firebase-firestore.js",
+       283,
+       1266
+      ],
+      [
+       "FKGroteskNeue.woff2",
+       7018,
+       7286
+      ]
+     ]
+    },
+    "hotspots": [
+     "264ms shown :10",
+     "45ms formatLocalDate app.js:363",
+     "23ms variantWordRule foodSafety.js:1020",
+     "12ms canonicalSyncJSON app.js:9951",
+     "10ms (garbage collector) :0",
+     "8ms matchIngredientNames shoppingRead.js:97",
+     "7ms (anon) app.js:9956",
+     "6ms (anon) app.js:588",
+     "6ms renderDashboardContent app.js:6755",
+     "6ms clone firebase-firestore.js:3",
+     "6ms stockFoodClass foodSafety.js:459",
+     "6ms ordered app.js:9952"
+    ],
+    "requests": 6,
+    "transferKB": 160
+   },
+   {
+    "fcpMs": 188,
+    "usableMs": 7295,
+    "cloudMs": 7295,
+    "authMs": 1674,
+    "settledMs": 7304,
+    "longTaskMs": 874,
+    "maxLongTaskMs": 338,
+    "reads": 3,
+    "writes": 0,
+    "timeline": {
+     "authAt": 1674,
+     "reads": [
+      [
+       "get",
+       1677
+      ],
+      [
+       "list",
+       6608
+      ],
+      [
+       "get",
+       6966
+      ]
+     ],
+     "firstUserRead": 6561,
+     "usableAt": 7295,
+     "cloudAt": 7295,
+     "resources": [
+      [
+       "style.css",
+       38,
+       41
+      ],
+      [
+       "readyFoodContract.js",
+       40,
+       41
+      ],
+      [
+       "foodSafety.js",
+       40,
+       41
+      ],
+      [
+       "shoppingRead.js",
+       41,
+       42
+      ],
+      [
+       "app.js",
+       41,
+       44
+      ],
+      [
+       "bundle.min.js",
+       60,
+       62
+      ],
+      [
+       "firebase-app.js",
+       186,
+       400
+      ],
+      [
+       "firebase-app-check.js",
+       187,
+       1171
+      ],
+      [
+       "firebase-auth.js",
+       188,
+       630
+      ],
+      [
+       "firebase-firestore.js",
+       188,
+       1127
+      ],
+      [
+       "FKGroteskNeue.woff2",
+       6976,
+       7306
+      ]
+     ]
+    },
+    "hotspots": [
+     "328ms shown :10",
+     "63ms formatLocalDate app.js:363",
+     "25ms variantWordRule foodSafety.js:1020",
+     "14ms canonicalSyncJSON app.js:9951",
+     "14ms ordered app.js:9952",
+     "10ms (garbage collector) :0",
+     "9ms matchIngredientNames shoppingRead.js:97",
+     "8ms renderDashboardContent app.js:6755",
+     "7ms stockFoodClass foodSafety.js:459",
+     "7ms (anon) :1",
+     "7ms clone firebase-firestore.js:3",
+     "7ms (anon) shoppingRead.js:67"
+    ],
+    "requests": 6,
+    "transferKB": 160
+   },
+   {
+    "fcpMs": 204,
+    "usableMs": 7272,
+    "cloudMs": 7272,
+    "authMs": 1700,
+    "settledMs": 7283,
+    "longTaskMs": 888,
+    "maxLongTaskMs": 336,
+    "reads": 3,
+    "writes": 0,
+    "timeline": {
+     "authAt": 1700,
+     "reads": [
+      [
+       "get",
+       1704
+      ],
+      [
+       "list",
+       6630
+      ],
+      [
+       "get",
+       6947
+      ]
+     ],
+     "firstUserRead": 6589,
+     "usableAt": 7272,
+     "cloudAt": 7272,
+     "resources": [
+      [
+       "style.css",
+       39,
+       41
+      ],
+      [
+       "readyFoodContract.js",
+       41,
+       42
+      ],
+      [
+       "foodSafety.js",
+       41,
+       42
+      ],
+      [
+       "shoppingRead.js",
+       42,
+       43
+      ],
+      [
+       "app.js",
+       42,
+       44
+      ],
+      [
+       "bundle.min.js",
+       62,
+       65
+      ],
+      [
+       "firebase-app.js",
+       201,
+       418
+      ],
+      [
+       "firebase-app-check.js",
+       202,
+       465
+      ],
+      [
+       "firebase-auth.js",
+       203,
+       699
+      ],
+      [
+       "firebase-firestore.js",
+       203,
+       1193
+      ],
+      [
+       "FKGroteskNeue.woff2",
+       6954,
+       7286
+      ]
+     ]
+    },
+    "hotspots": [
+     "324ms shown :10",
+     "47ms formatLocalDate app.js:363",
+     "23ms variantWordRule foodSafety.js:1020",
+     "12ms ordered app.js:9952",
+     "11ms canonicalSyncJSON app.js:9951",
+     "10ms stockFoodClass foodSafety.js:459",
+     "10ms (garbage collector) :0",
+     "7ms (anon) app.js:588",
+     "7ms matchIngredientNames shoppingRead.js:97",
+     "7ms (anon) shoppingRead.js:14",
+     "6ms (anon) app.js:9956",
+     "6ms clone firebase-firestore.js:3"
+    ],
+    "requests": 6,
+    "transferKB": 160
+   }
+  ],
+  "offline": []
+ }
+}

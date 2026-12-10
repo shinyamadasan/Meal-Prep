@@ -1,0 +1,45 @@
+ref working · data synthetic · runs 5 · auth 500 ms
+
+## mobile
+| launch | fcp | usable | cloud | settled | long tasks (ms, max) | requests | transfer kB | reads | writes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| cold | 348 | 2621 [2580–2762] | 2621 | 2633 | 532 (286) | 20 | 822 | 3 | 0 |
+| warm | 220 | 2400 [2312–2746] | 2400 | 2411 | 480 (272) | 6 | 160 | 3 | 0 |
+
+| interaction | median ms | max ms | n |
+|---|---:|---:|---:|
+| tab cook | 39 | 127 | 15 |
+| tab fridge | 240 | 510 | 15 |
+| tab grocery | 101 | 254 | 15 |
+| tab recipes | 517 | 884 | 15 |
+| tab flavors | 52 | 100 | 15 |
+| tab planner | 36 | 205 | 15 |
+| tab prep | 30 | 59 | 15 |
+| tab dashboard | 51 | 82 | 15 |
+| recipe search keystroke | 64 | 525 | 55 |
+| pantry search keystroke | 71 | 198 | 35 |
+| staple stock tap | 210 | 590 | 30 |
+
+idle 65 s: 0 household writes (0 kB), 0 reads, 0 long tasks (0 ms)
+
+## desktop
+| launch | fcp | usable | cloud | settled | long tasks (ms, max) | requests | transfer kB | reads | writes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| cold | 152 | 1027 [997–1030] | 1027 | 1028 | 0 (0) | 20 | 822 | 3 | 0 |
+| warm | 60 | 907 [900–935] | 907 | 907 | 0 (0) | 6 | 160 | 3 | 0 |
+
+| interaction | median ms | max ms | n |
+|---|---:|---:|---:|
+| tab cook | 19 | 23 | 15 |
+| tab fridge | 39 | 97 | 15 |
+| tab grocery | 27 | 67 | 15 |
+| tab recipes | 79 | 165 | 15 |
+| tab flavors | 19 | 28 | 15 |
+| tab planner | 21 | 33 | 15 |
+| tab prep | 20 | 23 | 15 |
+| tab dashboard | 20 | 21 | 15 |
+| recipe search keystroke | 24 | 89 | 55 |
+| pantry search keystroke | 21 | 32 | 35 |
+| staple stock tap | 43 | 93 | 30 |
+
+idle 65 s: 0 household writes (0 kB), 0 reads, 0 long tasks (0 ms)

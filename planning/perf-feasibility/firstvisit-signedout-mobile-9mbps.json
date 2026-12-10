@@ -1,0 +1,80 @@
+{
+ "summary": {
+  "auth": "signedout",
+  "storage": "empty",
+  "net": "mobile",
+  "rttMs": 70,
+  "kbps": 9000,
+  "cpu": 4,
+  "viewport": "mobile",
+  "authMs": 500,
+  "runs": 3,
+  "median": {
+   "cold": {
+    "fcpMs": 408,
+    "usableMs": 1548,
+    "cloudMs": null,
+    "settledMs": 1560,
+    "longTaskMs": 494,
+    "maxLongTaskMs": 287,
+    "requests": 20,
+    "transferKB": 822,
+    "reads": 0,
+    "writes": 0
+   }
+  },
+  "range": {
+   "cold": {
+    "usableMs": [
+     1544,
+     1764
+    ]
+   }
+  }
+ },
+ "raw": {
+  "cold": [
+   {
+    "fcpMs": 408,
+    "usableMs": 1548,
+    "cloudMs": null,
+    "authMs": 1207,
+    "settledMs": 1560,
+    "longTaskMs": 435,
+    "maxLongTaskMs": 287,
+    "reads": 0,
+    "writes": 0,
+    "requests": 20,
+    "transferKB": 822
+   },
+   {
+    "fcpMs": 408,
+    "usableMs": 1544,
+    "cloudMs": null,
+    "authMs": 1208,
+    "settledMs": 1548,
+    "longTaskMs": 494,
+    "maxLongTaskMs": 272,
+    "reads": 0,
+    "writes": 0,
+    "requests": 20,
+    "transferKB": 822
+   },
+   {
+    "fcpMs": 456,
+    "usableMs": 1764,
+    "cloudMs": null,
+    "authMs": 1262,
+    "settledMs": 1768,
+    "longTaskMs": 655,
+    "maxLongTaskMs": 428,
+    "reads": 0,
+    "writes": 0,
+    "requests": 20,
+    "transferKB": 822
+   }
+  ],
+  "warm": [],
+  "offline": []
+ }
+}

@@ -2893,3 +2893,11 @@ writes, in every build. Those numbers are superseded and are kept only in the se
   bindAccountLocalState, rebindAccountLocalState, resolveEntrySync, isStaleRemoteTimerState,
   recordSyncEvent, renderSyncEventLog, runTemplateSyncDoctor, notifySyncWriteFailed, initAutoSync) and in
   the cited modules; `git status` shows only Meal Prep worktree files changed.
+## TASK-122-FEAS — measurement evidence (research task; no app code changed)
+
+- Matrix: `bash planning/perf-feasibility/run-matrix.sh` (3 runs per cell, medians; 22 cells) and
+  `node tools/perf/profile.mjs --runs 5 --idle-ms 65000` (interaction and idle). Outputs in `planning/perf-feasibility/`.
+- Idle 65 s: 0 household writes, 0 reads on desktop and phone profiles.
+- Reproduction: `repro-signedin-desktop-fast-warm.json` 933 ms (922-972) vs matrix 969 ms (932-991), 4 percent;
+  `repro-signedin-mobile-9mbps-warm.json` 2635 ms (2600-2705) vs 2493 ms (2371-2528), 6 percent. Within noise.
+- `git diff main -- app.js sw.js index.html style.css`: empty. Playwright test suite not run (no code change).

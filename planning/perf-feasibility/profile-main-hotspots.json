@@ -1,0 +1,398 @@
+{
+  "ref": "working",
+  "runs": 1,
+  "data": "synthetic",
+  "raw": {
+    "mobile": {
+      "cold": [
+        {
+          "fcpMs": 388,
+          "usableMs": 2850,
+          "cloudMs": 2850,
+          "authMs": 1179,
+          "settledMs": 2859,
+          "longTasks": 5,
+          "longTaskMs": 824,
+          "maxLongTaskMs": 298,
+          "reads": 3,
+          "writes": 0,
+          "writeKB": 0,
+          "requests": 20,
+          "transferKB": 822,
+          "hotspots": [
+            "292ms shown :14",
+            "72ms formatLocalDate app.js:363",
+            "66ms canonicalSyncJSON app.js:9951",
+            "48ms ordered app.js:9952",
+            "29ms variantWordRule foodSafety.js:1020",
+            "13ms (anon) app.js:9956",
+            "12ms (garbage collector) :0",
+            "11ms clone firebase-firestore.js:3",
+            "10ms rememberPantryCloud app.js:9991",
+            "9ms (anon) app.js:5512",
+            "8ms stockFoodClass foodSafety.js:459",
+            "8ms (anon) foodSafety.js:455",
+            "7ms (anon) app.js:588",
+            "7ms reconcileCommittedFields app.js:10299",
+            "6ms matchIngredientNames shoppingRead.js:97",
+            "6ms loadFromFirestore app.js:10559",
+            "6ms (anon) app.js:6930",
+            "6ms (anon) shoppingRead.js:67",
+            "6ms (anon) foodSafety.js:42",
+            "6ms (anon) foodSafety.js:276",
+            "5ms clearedOccurrence foodSafety.js:917",
+            "5ms ownTombstone app.js:9635",
+            "5ms (anon) app.js:10037",
+            "5ms pantryRegistrationFridgeSafety foodSafety.js:260",
+            "5ms (anon) shoppingRead.js:14"
+          ]
+        }
+      ],
+      "warm": [
+        {
+          "fcpMs": 300,
+          "usableMs": 2639,
+          "cloudMs": 2639,
+          "authMs": 1133,
+          "settledMs": 2647,
+          "longTasks": 6,
+          "longTaskMs": 953,
+          "maxLongTaskMs": 298,
+          "reads": 3,
+          "writes": 0,
+          "writeKB": 0,
+          "requests": 6,
+          "transferKB": 160,
+          "hotspots": [
+            "290ms shown :14",
+            "53ms formatLocalDate app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:363",
+            "45ms canonicalSyncJSON app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9951",
+            "27ms ordered app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9952",
+            "22ms variantWordRule foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:1020",
+            "14ms (garbage collector) :0",
+            "13ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9956",
+            "11ms stockFoodClass foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:459",
+            "8ms clone firebase-firestore.js:3",
+            "8ms matchIngredientNames shoppingRead.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:97",
+            "7ms (anon) shoppingRead.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:14",
+            "7ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:42",
+            "6ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:588",
+            "6ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:276",
+            "6ms exactIngredientEntry foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:39",
+            "6ms rememberPantryCloud app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9991",
+            "5ms renderDashboardContent app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:6755",
+            "5ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:1",
+            "5ms (anon) shoppingRead.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:67",
+            "5ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:17",
+            "4ms pantryRegistrationFridgeSafety foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:260",
+            "4ms (anon) :2",
+            "4ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:455",
+            "4ms (anon) :1",
+            "3ms ingredientNamesMatch shoppingRead.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:88"
+          ]
+        }
+      ],
+      "interactions": [
+        {
+          "tab": {
+            "cook": [
+              95.5,
+              42,
+              37
+            ],
+            "fridge": [
+              522.3000000007451,
+              206.10000000149012,
+              219.10000000149012
+            ],
+            "grocery": [
+              278.80000000074506,
+              88.69999999925494,
+              93.09999999776483
+            ],
+            "recipes": [
+              854.7999999970198,
+              474.1000000014901,
+              438.5
+            ],
+            "flavors": [
+              75.60000000149012,
+              56.5,
+              46
+            ],
+            "planner": [
+              111.69999999925494,
+              32.099999997764826,
+              31.5
+            ],
+            "prep": [
+              46.399999998509884,
+              30.699999999254942,
+              31
+            ],
+            "dashboard": [
+              58.69999999925494,
+              60.399999998509884,
+              56.5
+            ]
+          },
+          "search": [
+            386.5,
+            47.20000000298023,
+            23.899999998509884,
+            17.399999998509884,
+            21.800000000745058,
+            360.69999999925494,
+            437.1000000014901,
+            453.0999999977648,
+            77.89999999850988,
+            60,
+            405
+          ],
+          "stock": [
+            260.0999999977648,
+            247.90000000223517,
+            245.10000000149012,
+            230.89999999850988,
+            234.89999999850988,
+            243.5
+          ],
+          "pantrySearch": [
+            105.20000000298023,
+            54.100000001490116,
+            43.400000002235174,
+            220,
+            76.5,
+            36,
+            151.69999999925494
+          ]
+        }
+      ],
+      "idle": null,
+      "errors": [],
+      "interactionHotspots": [
+        "1022ms renderPantryContent app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:13513",
+        "230ms cloneNode :0",
+        "176ms replaceChildren :0",
+        "155ms renderRecipeList app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:5952",
+        "111ms (garbage collector) :0",
+        "102ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:455",
+        "85ms pantrySyncCopy app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9926",
+        "82ms canonicalSyncJSON app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9951",
+        "72ms exactIngredientEntry foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:39",
+        "58ms appendChild :0",
+        "57ms stockIngredientEntry foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:451",
+        "56ms ordered app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9952",
+        "54ms querySelectorAll :0",
+        "46ms saveToLocalStorage app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:634",
+        "45ms formatLocalDate app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:363",
+        "39ms renderGroceryListContent app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:7499",
+        "36ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:42",
+        "35ms variantWordRule foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:1020",
+        "33ms stockCalendarDay foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:486",
+        "32ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:13674",
+        "32ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9956",
+        "31ms escapeHtml app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:16473",
+        "30ms renderDashboardContent app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:6755",
+        "30ms clone firebase-firestore.js:3",
+        "25ms querySelector :0"
+      ]
+    },
+    "desktop": {
+      "cold": [
+        {
+          "fcpMs": 152,
+          "usableMs": 1045,
+          "cloudMs": 1045,
+          "authMs": 721,
+          "settledMs": 1046,
+          "longTasks": 1,
+          "longTaskMs": 54,
+          "maxLongTaskMs": 54,
+          "reads": 3,
+          "writes": 0,
+          "writeKB": 0,
+          "requests": 20,
+          "transferKB": 822,
+          "hotspots": [
+            "52ms shown :14",
+            "11ms formatLocalDate app.js:363",
+            "11ms canonicalSyncJSON app.js:9951",
+            "8ms ordered app.js:9952",
+            "5ms variantWordRule foodSafety.js:1020",
+            "3ms matchIngredientNames shoppingRead.js:97",
+            "3ms renderDashboardContent app.js:6755",
+            "3ms (anon) app.js:9956",
+            "3ms (garbage collector) :0",
+            "2ms exactIngredientEntry foodSafety.js:39",
+            "2ms (anon) :1",
+            "2ms (anon) foodSafety.js:455",
+            "2ms loadUserData app.js:10715",
+            "2ms stockFoodClass foodSafety.js:459",
+            "2ms reconcileCommittedFields app.js:10299",
+            "2ms (anon) shoppingRead.js:67",
+            "2ms stockCalendarDay foodSafety.js:486",
+            "2ms (anon) shoppingRead.js:14",
+            "1ms clone firebase-firestore.js:3",
+            "1ms ownTombstone app.js:9635",
+            "1ms pantryRegistrationFridgeSafety foodSafety.js:260",
+            "1ms loadFromFirestore app.js:10559",
+            "1ms evaluatePantryLot foodSafety.js:415",
+            "1ms (anon) app.js:1",
+            "1ms (anon) app.js:9243"
+          ]
+        }
+      ],
+      "warm": [
+        {
+          "fcpMs": 60,
+          "usableMs": 918,
+          "cloudMs": 918,
+          "authMs": 616,
+          "settledMs": 919,
+          "longTasks": 1,
+          "longTaskMs": 51,
+          "maxLongTaskMs": 51,
+          "reads": 3,
+          "writes": 0,
+          "writeKB": 0,
+          "requests": 6,
+          "transferKB": 160,
+          "hotspots": [
+            "49ms shown :14",
+            "10ms formatLocalDate app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:363",
+            "8ms canonicalSyncJSON app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9951",
+            "6ms ordered app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9952",
+            "5ms (garbage collector) :0",
+            "4ms variantWordRule foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:1020",
+            "4ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9956",
+            "2ms (anon) shoppingRead.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:67",
+            "2ms stockFoodClass foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:459",
+            "2ms stockCalendarDay foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:486",
+            "2ms matchIngredientNames shoppingRead.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:97",
+            "2ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:455",
+            "2ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:10047",
+            "2ms clone firebase-firestore.js:3",
+            "1ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:1",
+            "1ms renderDashboardContent app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:6755",
+            "1ms rememberPantryCloud app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9991",
+            "1ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9595",
+            "1ms clearedOccurrence foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:917",
+            "1ms addHitTargetInterceptorListeners :7743",
+            "1ms (anon) shoppingRead.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:76",
+            "1ms (anon) shoppingRead.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:1",
+            "1ms (anon) :2",
+            "1ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:42",
+            "1ms exactIngredientEntry foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:39"
+          ]
+        }
+      ],
+      "interactions": [
+        {
+          "tab": {
+            "cook": [
+              12,
+              18.399999998509884,
+              18.899999998509884
+            ],
+            "fridge": [
+              78.30000000074506,
+              60.19999999925494,
+              36.5
+            ],
+            "grocery": [
+              56.30000000074506,
+              29.300000000745058,
+              22.900000002235174
+            ],
+            "recipes": [
+              152.5,
+              84.40000000223517,
+              87.5
+            ],
+            "flavors": [
+              26.400000002235174,
+              15.800000000745058,
+              20.399999998509884
+            ],
+            "planner": [
+              32.19999999925494,
+              20.300000000745058,
+              20.099999997764826
+            ],
+            "prep": [
+              21.800000000745058,
+              20.399999998509884,
+              18.099999997764826
+            ],
+            "dashboard": [
+              19.200000002980232,
+              20.800000000745058,
+              19.199999999254942
+            ]
+          },
+          "search": [
+            104.39999999850988,
+            22.100000001490116,
+            17.100000001490116,
+            17.400000002235174,
+            17.699999999254942,
+            74.80000000074506,
+            70.69999999925494,
+            86.60000000149012,
+            31,
+            26.699999999254942,
+            106.60000000149012
+          ],
+          "stock": [
+            60.099999997764826,
+            53.19999999925494,
+            52.19999999925494,
+            77,
+            113.80000000074506,
+            80.09999999776483
+          ],
+          "pantrySearch": [
+            24.200000002980232,
+            20.399999998509884,
+            18.800000000745058,
+            38.19999999925494,
+            18,
+            20.900000002235174,
+            47.399999998509884
+          ]
+        }
+      ],
+      "idle": null,
+      "errors": [],
+      "interactionHotspots": [
+        "226ms renderPantryContent app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:13513",
+        "48ms cloneNode :0",
+        "44ms (garbage collector) :0",
+        "38ms replaceChildren :0",
+        "33ms canonicalSyncJSON app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9951",
+        "30ms renderRecipeList app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:5952",
+        "22ms pantrySyncCopy app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9926",
+        "21ms ordered app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9952",
+        "20ms stockIngredientEntry foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:451",
+        "18ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:455",
+        "16ms querySelectorAll :0",
+        "13ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9956",
+        "13ms saveToLocalStorage app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:634",
+        "12ms exactIngredientEntry foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:39",
+        "11ms clone firebase-firestore.js:3",
+        "10ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9864",
+        "9ms formatLocalDate app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:363",
+        "9ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:13674",
+        "9ms escapeHtml app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:16473",
+        "8ms appendChild :0",
+        "8ms daysLeftFrom foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:84",
+        "8ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:42",
+        "7ms renderDashboardContent app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:6755",
+        "6ms renderGroceryListContent app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:7499",
+        "6ms pantryRegistrationFridgeSafety foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:260"
+      ]
+    }
+  },
+  "summary": "ref working · data synthetic · runs 1 · auth 500 ms\n\n## mobile\n| launch | fcp | usable | cloud | settled | long tasks (ms, max) | requests | transfer kB | reads | writes |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n| cold | 388 | 2850 [2850–2850] | 2850 | 2859 | 824 (298) | 20 | 822 | 3 | 0 |\n| warm | 300 | 2639 [2639–2639] | 2639 | 2647 | 953 (298) | 6 | 160 | 3 | 0 |\n\n| interaction | median ms | max ms | n |\n|---|---:|---:|---:|\n| tab cook | 42 | 96 | 3 |\n| tab fridge | 219 | 522 | 3 |\n| tab grocery | 93 | 279 | 3 |\n| tab recipes | 474 | 855 | 3 |\n| tab flavors | 57 | 76 | 3 |\n| tab planner | 32 | 112 | 3 |\n| tab prep | 31 | 46 | 3 |\n| tab dashboard | 59 | 60 | 3 |\n| recipe search keystroke | 78 | 453 | 11 |\n| pantry search keystroke | 77 | 220 | 7 |\n| staple stock tap | 244 | 260 | 6 |\n\nwarm launch self time:\n  290ms shown :14\n  53ms formatLocalDate app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:363\n  45ms canonicalSyncJSON app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9951\n  27ms ordered app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9952\n  22ms variantWordRule foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:1020\n  14ms (garbage collector) :0\n  13ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9956\n  11ms stockFoodClass foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:459\n  8ms clone firebase-firestore.js:3\n  8ms matchIngredientNames shoppingRead.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:97\n  7ms (anon) shoppingRead.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:14\n  7ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:42\n  6ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:588\n  6ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:276\n  6ms exactIngredientEntry foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:39\n  6ms rememberPantryCloud app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9991\n  5ms renderDashboardContent app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:6755\n  5ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:1\n  5ms (anon) shoppingRead.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:67\n  5ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:17\n  4ms pantryRegistrationFridgeSafety foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:260\n  4ms (anon) :2\n  4ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:455\n  4ms (anon) :1\n  3ms ingredientNamesMatch shoppingRead.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:88\n\ninteraction self time:\n  1022ms renderPantryContent app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:13513\n  230ms cloneNode :0\n  176ms replaceChildren :0\n  155ms renderRecipeList app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:5952\n  111ms (garbage collector) :0\n  102ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:455\n  85ms pantrySyncCopy app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9926\n  82ms canonicalSyncJSON app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9951\n  72ms exactIngredientEntry foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:39\n  58ms appendChild :0\n  57ms stockIngredientEntry foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:451\n  56ms ordered app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9952\n  54ms querySelectorAll :0\n  46ms saveToLocalStorage app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:634\n  45ms formatLocalDate app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:363\n  39ms renderGroceryListContent app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:7499\n  36ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:42\n  35ms variantWordRule foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:1020\n  33ms stockCalendarDay foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:486\n  32ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:13674\n  32ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9956\n  31ms escapeHtml app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:16473\n  30ms renderDashboardContent app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:6755\n  30ms clone firebase-firestore.js:3\n  25ms querySelector :0\n\n## desktop\n| launch | fcp | usable | cloud | settled | long tasks (ms, max) | requests | transfer kB | reads | writes |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n| cold | 152 | 1045 [1045–1045] | 1045 | 1046 | 54 (54) | 20 | 822 | 3 | 0 |\n| warm | 60 | 918 [918–918] | 918 | 919 | 51 (51) | 6 | 160 | 3 | 0 |\n\n| interaction | median ms | max ms | n |\n|---|---:|---:|---:|\n| tab cook | 18 | 19 | 3 |\n| tab fridge | 60 | 78 | 3 |\n| tab grocery | 29 | 56 | 3 |\n| tab recipes | 88 | 153 | 3 |\n| tab flavors | 20 | 26 | 3 |\n| tab planner | 20 | 32 | 3 |\n| tab prep | 20 | 22 | 3 |\n| tab dashboard | 19 | 21 | 3 |\n| recipe search keystroke | 31 | 107 | 11 |\n| pantry search keystroke | 21 | 47 | 7 |\n| staple stock tap | 60 | 114 | 6 |\n\nwarm launch self time:\n  49ms shown :14\n  10ms formatLocalDate app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:363\n  8ms canonicalSyncJSON app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9951\n  6ms ordered app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9952\n  5ms (garbage collector) :0\n  4ms variantWordRule foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:1020\n  4ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9956\n  2ms (anon) shoppingRead.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:67\n  2ms stockFoodClass foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:459\n  2ms stockCalendarDay foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:486\n  2ms matchIngredientNames shoppingRead.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:97\n  2ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:455\n  2ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:10047\n  2ms clone firebase-firestore.js:3\n  1ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:1\n  1ms renderDashboardContent app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:6755\n  1ms rememberPantryCloud app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9991\n  1ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9595\n  1ms clearedOccurrence foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:917\n  1ms addHitTargetInterceptorListeners :7743\n  1ms (anon) shoppingRead.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:76\n  1ms (anon) shoppingRead.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:1\n  1ms (anon) :2\n  1ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:42\n  1ms exactIngredientEntry foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:39\n\ninteraction self time:\n  226ms renderPantryContent app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:13513\n  48ms cloneNode :0\n  44ms (garbage collector) :0\n  38ms replaceChildren :0\n  33ms canonicalSyncJSON app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9951\n  30ms renderRecipeList app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:5952\n  22ms pantrySyncCopy app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9926\n  21ms ordered app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9952\n  20ms stockIngredientEntry foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:451\n  18ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:455\n  16ms querySelectorAll :0\n  13ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9956\n  13ms saveToLocalStorage app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:634\n  12ms exactIngredientEntry foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:39\n  11ms clone firebase-firestore.js:3\n  10ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:9864\n  9ms formatLocalDate app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:363\n  9ms (anon) app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:13674\n  9ms escapeHtml app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:16473\n  8ms appendChild :0\n  8ms daysLeftFrom foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:84\n  8ms (anon) foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:42\n  7ms renderDashboardContent app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:6755\n  6ms renderGroceryListContent app.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:7499\n  6ms pantryRegistrationFridgeSafety foodSafety.js?shell=05a45d829ff9a32ac36be7499444cd65c409c738cf4b3613393a7b5940706aeb:260"
+}
