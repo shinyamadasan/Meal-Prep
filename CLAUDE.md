@@ -394,13 +394,19 @@ Do not violate a higher-priority rule to satisfy a lower-priority one.
 
 ## Deploy
 
+`main` only accepts changes through a pull request (GitHub ruleset "Protect main", D-100). Direct pushes,
+force pushes and deletion of `main` are rejected for everyone, including the owner's credentials.
+
 ```bash
+git switch -c <branch>
 git add app.js style.css index.html
 git commit -m "..."
-git push origin main
+git push -u origin <branch>
+gh pr create --base main --fill
+gh pr merge --merge            # after review and checks; owner approval for held work
 ```
 
-GitHub Pages auto-deploys from `main` in about one minute.
+GitHub Pages auto-deploys from `main` in about one minute after the merge.
 
 ## Common Commands
 
