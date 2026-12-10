@@ -32,6 +32,34 @@ acceptance:
   - [x] Synthetic data and local servers only; app.js, sw.js, index.html, style.css unchanged
 constraints: read-only with respect to app code; 3-5 runs per cell, median reported.
 verification: re-run one measurement and confirm it reproduces within noise.
+### TASK-122-ARCH · TASK-122 architecture design: account-scoped local-first startup and P0 contamination fix
+status: review
+owner: autopilot (owner-authorized 2026-12-09, branch auto/TASK-122-ARCH only)
+source: TASK-122 'required before any implementation' items 3-4; inputs: reviewed branches
+  auto/TASK-122-FEAS (planning/TASK-122-FEASIBILITY.md) and auto/TASK-122-CHRONA
+  (planning/TASK-122-CHRONASENSE-STUDY.md)
+risk: Low for this task (design document only; no app code). The design it proposes is High / red zone.
+objective: Write the TASK-122 architecture design: P0 cross-account local data contamination;
+  account-scoped local-first startup; cache ownership (account, guest, signed-out); migration of existing
+  device copies without losing unsynced edits or guest data; offline writes and replay; account switching
+  with saves in flight; cloud reconciliation (stale saves vs newer MCP changes, tombstones); hanging saves;
+  food-safety freshness while showing cached data; service-worker interaction and rollback; Recipes/Kitchen
+  rendering. Address TASK-121 findings R1-R6, F1-F8, G1-G7, H1-H6, U1-U6 and D-104.
+files: planning/TASK-122-ARCHITECTURE.md
+acceptance:
+  - [x] planning/TASK-122-ARCHITECTURE.md covers every area in the objective, each with failure modes and
+        how the design prevents data loss
+  - [x] States which targets the design can meet under which conditions, citing the feasibility study
+  - [x] Migration and rollback plan; implementation split into small, independently reviewable tasks
+        (proposed only; not queued)
+  - [x] Respects D-001, Firebase Spark, Hard Rules 5 and 6; no new backend or paid service
+  - [x] No code changes; TASKS.md entry and CHANGELOG.md evidence on the branch
+constraints: design only; implementation gated on independent architecture review and owner approval.
+verification: each TASK-121 finding ID is addressed or explicitly out of scope with a reason (finding map
+  in the design); `git diff --name-only main...HEAD` shows no app code.
+rework round 1 (review R20261210T165617Z-312f4d): (1) §14 item-by-item table for every D-104 'Not ported'
+  entry, with the owner-approval requirement for superseding D-104; (2) §8.3/§9 re-claim into a non-empty
+  slot is a merge, mirror write re-claims an unclaimed old-build write first; both in §8.4 and T2/T9 scope.
 
 ### TASK-122 · Performance and data integrity follow-up: account-scoped local-first startup
 status: todo

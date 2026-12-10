@@ -3469,3 +3469,32 @@ deviations: whole-commit cherry-picks of the clean early commits keep their Code
 - Headline: mobile Recipes about 85 ms script plus about 515 ms style/layout of 8,496 nodes; Fridge about 120 ms script
   plus about 95 ms layout.
 - No change to `app.js`, `sw.js`, `index.html`, `style.css` or `tools/perf`. Synthetic data, loopback only.
+## TASK-122-ARCH — TASK-122 architecture design (branch: auto/TASK-122-ARCH, autopilot)
+
+- Added `planning/TASK-122-ARCHITECTURE.md` (design only; built on the reviewed `auto/TASK-122-FEAS` feasibility
+  study and `auto/TASK-122-CHRONA` ChronaSense study). Covers: P0 cross-account contamination (one owner-tagged
+  slot per account and for guest, owner-checked writes, single `bindOwner()` step with a generation token);
+  household phases with read-only `account-reading`; one-time legacy claim with 0679ca8 semantics, transitional
+  legacy mirror and roll-forward re-claim; explicit guest-data offer; offline replay without a new queue; account
+  switching with saves in flight; MCP stale-save merge and tombstones; hanging-save deadline; food-safety labelling
+  of cached data; service-worker interaction and rollback; Recipes/Kitchen render track; redacted diagnostics.
+- Target verdicts per condition citing the feasibility study; finding map for R1-R6, C1-C3, F1-F8, G1-G7, H1-H6,
+  H5r, H6b, U1-U6, T1 and the TASK-121 final-review should-fixes; D-104 conditions; release A/B/C plan with
+  rollback; proposed task split T0-T15 (not queued); owner decisions O1-O5.
+- No change to `app.js`, `sw.js`, `index.html`, `style.css`, tests, Worker or docs/.
+
+## TASK-122-ARCH rework round 1 (branch: auto/TASK-122-ARCH, autopilot, review R20261210T165617Z-312f4d)
+
+- `planning/TASK-122-ARCHITECTURE.md` §14.1 (new): item-by-item table for every entry on D-104's "Not ported"
+  list, stating whether it returns (slots, read-only guard, device-owner hint, legacy claim, clean-only eviction,
+  guest offer and `storage`-event trigger do, in changed form), how it differs, and which round 1-5 / U-series
+  failure the difference prevents. §0 item 8 and new owner decision O6: superseding D-104 needs a new decision
+  entry approved by the owner before T1. Replaced the inaccurate "withdrawn machinery is not reintroduced" claim.
+- §8.3/§9: re-claim into a non-empty slot is a merge (`unionByIdLWW` with tombstones, pantry/ready three-way
+  against the slot baseline, weekly plan not overwritten), never a replace; every mirror write first re-claims an
+  unclaimed old-build write (`mealPrepAppData.lastSaved` > `mealPrepLegacyMirrorAt`). Both cases plus the
+  interactive-sign-in case added to §8.4 and to T2/T9 scope.
+- Should-fixes: claim/re-claim only to the page load's first auth callback (§8.2); P0 refusal during
+  `account-reading` stated as an intended change from main (§4.2); stalled-SDK fallback moved to Release A/T2
+  (§4.6, §15); §13 desktop estimate labelled as from FEAS §5 item 1; §6.3 `storage` event revokes, never grants.
+- No change to app code, tests, Worker or docs/.

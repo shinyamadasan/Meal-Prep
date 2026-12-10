@@ -2926,3 +2926,26 @@ writes, in every build. Those numbers are superseded and are kept only in the se
   The harness was run three times (the first two had a missing helper and an earlier version without the layout split).
 - Medians vary 20-30 percent between runs on this machine; estimates in the note are not measured gains.
 - Playwright test suite not run: no app code change. `git diff main -- app.js sw.js index.html style.css`: empty.
+## TASK-122-ARCH — architecture design (autopilot, 2026-12-10)
+
+Design-only task; no app code changed, so no test suite applies and none was run.
+- Finding coverage: a shell loop grepped `planning/TASK-122-ARCHITECTURE.md` for a finding-map table row for each
+  of R1-R6, F1-F8, G1-G7, H1-H6, U1-U6: all 33 present. D-104 is covered by its own paragraph under the map.
+  U4 is not listed in REVIEW.md round 5; it is the reviewer repro spec recorded in this file with U5/U6, and is
+  mapped with them.
+- Every app function and key named in the design was grepped in `app.js` (and `shared/foodSafety.js`,
+  `workers/conversational-bridge/src/mcp.js`): all present.
+- `git diff --name-only main...HEAD`: only `.autopilot/*`, `TASKS.md`, `CHANGELOG.md`, `TEST_REPORT.md`,
+  `planning/TASK-122-ARCHITECTURE.md`. `git diff --check`: clean.
+- Performance figures in the design are quoted from the reviewed feasibility study; none were re-measured here.
+
+## TASK-122-ARCH rework round 1 (autopilot, 2026-12-10)
+
+Design-only rework; no app code changed, so no test suite applies and none was run.
+- `grep -F` for a §14.1 table row for each of the 10 D-104 "Not ported" entries: all 10 present (1 each).
+- The phrases "withdrawn machinery is not reintroduced" and "new D-entry at implementation" no longer appear.
+- "never a replace" / "merge, not replace" present in §8.3, §8.4 and §9; §8.4 has new rows for the re-claim
+  merge, the mirror-after-old-tab-edit case and the interactive-sign-in re-claim; T2 and T9 list those tests.
+- `app.js` grepped for `hasPendingWrites|fromCache|includeMetadataChanges`: no matches, as §14.1 states.
+- `git diff --name-only main...HEAD`: only `.autopilot/*`, `TASKS.md`, `CHANGELOG.md`, `TEST_REPORT.md`,
+  `planning/TASK-122-ARCHITECTURE.md`. `git diff --check`: clean.
