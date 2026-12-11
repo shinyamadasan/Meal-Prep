@@ -8367,6 +8367,7 @@ constraints: test-only; if rollback is unsafe, record the finding and do not fix
 verification: npx playwright test tests/task-121-rollback.spec.js --project=local
 
 ### AP-MP-20261211-012 · Mobile Recipes header: make Add New Recipe visible at 390px
+### AP-MP-20261211-013 · Mobile: enlarge expiry banner View and dismiss controls to 44px
 owner: autopilot
 status: review
 source: autopilot discovery (usability)
@@ -8378,3 +8379,10 @@ acceptance:
   - [x] Existing mobile specs pass; desktop single row unchanged
 constraints: CSS only, no app code.
 verification: npx playwright test tests/recipes-header-mobile.spec.js tests/mobile-layout.spec.js tests/final-daily-mobile.spec.js tests/mobile-home-polish.spec.js --project=local
+files: style.css, tests/banner-tap-targets.spec.js
+acceptance:
+  - [x] At 390px the banner View and dismiss each have a >=44x44 bounding box, asserted in local Playwright
+  - [x] Banner height grows by no more than ~8px (negative margins keep it unchanged)
+  - [x] Dismiss and View behaviour unchanged
+constraints: CSS-only; no app.js change.
+verification: npx playwright test tests/banner-tap-targets.spec.js tests/food-attention-notifications.spec.js tests/mobile-layout.spec.js --project=local

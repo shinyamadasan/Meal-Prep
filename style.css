@@ -4970,6 +4970,10 @@ select.form-control {
   background: var(--color-surface);
   color: var(--color-text);
   cursor: pointer;
+  /* 44px tap target; negative margins keep the banner height unchanged */
+  min-height: 44px;
+  min-width: 44px;
+  margin: -7px 0;
 }
 .freshness-banner-close {
   font: inherit;
@@ -4980,6 +4984,10 @@ select.form-control {
   background: transparent;
   color: inherit;
   cursor: pointer;
+  /* 44px tap target; negative margins keep the banner size unchanged */
+  min-height: 44px;
+  min-width: 44px;
+  margin: -7px -8px;
 }
 
 /* Count badge on the My Fridge tab */

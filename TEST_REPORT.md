@@ -2909,3 +2909,7 @@ writes, in every build. Those numbers are superseded and are kept only in the se
 
 ### AP-MP-20261211-012 rework round 1
 - No code change; reverted unrelated task-114 screenshots. Verified with `git diff --stat origin/main..HEAD -- feature-evidence` (expected empty).
+## AP-MP-20261211-013 — test evidence
+
+- `npx playwright test tests/banner-tap-targets.spec.js tests/food-attention-notifications.spec.js tests/mobile-layout.spec.js --project=local`: all passed (banner spec 2/2; food-attention 30 incl.; run total reported 32 for the last two files shown).
+- Banner spec asserts 390px View/dismiss boxes >=44x44, banner height <=58px, no horizontal overflow, dismiss/View hide the banner.
