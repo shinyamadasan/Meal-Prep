@@ -5,6 +5,34 @@
      Risk: High (touches saveData autosave, realtime listener, startup load order, sw.js) · Execution: solo
      ═══════════════════════════════════════════════════════ -->
 
+### TASK-122-CHRONA · Study: ChronaSense performance architecture, what fits Meal Prep
+status: done
+owner: autopilot (research; no app code)
+source: TASK-122 "required before any implementation" item 2
+depends-on: none
+files: planning/TASK-122-CHRONASENSE-STUDY.md
+acceptance:
+  - [x] Study covers startup, cache ownership, account scoping, sync/reconciliation, diagnostics, with ChronaSense file and function names and a fit verdict plus reasons
+  - [x] Explicitly covers account-scoped local cache, startup from cache, write queue/offline replay, conflict handling, performance diagnostics
+  - [x] No personal data, credentials or Life Ledger content; code citations only
+  - [x] Nothing in the ChronaSense snapshot modified
+constraints: read-only reference; no app code, deploy or push. Does not change TASK-122's own status.
+verification: every cited ChronaSense file/function checked present in the snapshot (grep).
+### TASK-122-FEAS · TASK-122 feasibility study: when each performance target is achievable
+status: done
+owner: autopilot (owner-authorized 2026-12-09, branch auto/TASK-122-FEAS only)
+source: TASK-122 'required before any implementation' item 1
+risk: Low (research only; no app code, no production contact)
+objective: State, with measurements, the device / authentication / network conditions under which each TASK-122 target is achievable (warm < 500 ms, cold < 2 s, navigation and recipe search < 100 ms, zero unnecessary idle saves) and where it is not achievable without unacceptable data-integrity risk.
+files: planning/TASK-122-FEASIBILITY.md, planning/perf-feasibility/**
+acceptance:
+  - [x] Matrix target x condition with measured value and yes/no/only-with-architecture-change
+  - [x] Every number reproducible from a recorded command; raw outputs under planning/perf-feasibility/
+  - [x] Dominant cost identified, with evidence, for each failing cell
+  - [x] Synthetic data and local servers only; app.js, sw.js, index.html, style.css unchanged
+constraints: read-only with respect to app code; 3-5 runs per cell, median reported.
+verification: re-run one measurement and confirm it reproduces within noise.
+
 ### TASK-122 · Performance and data integrity follow-up: account-scoped local-first startup
 status: todo
 owner: Claude (architecture and review); builder assigned only after the architecture review passes

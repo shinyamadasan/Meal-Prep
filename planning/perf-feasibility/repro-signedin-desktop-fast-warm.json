@@ -1,0 +1,312 @@
+{
+ "summary": {
+  "auth": "signedin",
+  "storage": "primed",
+  "net": "fast",
+  "rttMs": 30,
+  "kbps": 50000,
+  "cpu": 1,
+  "viewport": "desktop",
+  "authMs": 500,
+  "runs": 3,
+  "median": {
+   "warm": {
+    "fcpMs": 76,
+    "usableMs": 933,
+    "cloudMs": 933,
+    "settledMs": 935,
+    "longTaskMs": 65,
+    "maxLongTaskMs": 65,
+    "requests": 6,
+    "transferKB": 160,
+    "reads": 3,
+    "writes": 0
+   }
+  },
+  "range": {
+   "warm": {
+    "usableMs": [
+     922,
+     972
+    ]
+   }
+  },
+  "hotspots": {}
+ },
+ "raw": {
+  "cold": [],
+  "warm": [
+   {
+    "fcpMs": 76,
+    "usableMs": 933,
+    "cloudMs": 933,
+    "authMs": 604,
+    "settledMs": 935,
+    "longTaskMs": 73,
+    "maxLongTaskMs": 73,
+    "reads": 3,
+    "writes": 0,
+    "timeline": {
+     "authAt": 604,
+     "reads": [
+      [
+       "get",
+       605
+      ],
+      [
+       "list",
+       796
+      ],
+      [
+       "get",
+       862
+      ]
+     ],
+     "firstUserRead": 787,
+     "usableAt": 933,
+     "cloudAt": 933,
+     "resources": [
+      [
+       "style.css",
+       6,
+       9
+      ],
+      [
+       "readyFoodContract.js",
+       7,
+       9
+      ],
+      [
+       "foodSafety.js",
+       7,
+       9
+      ],
+      [
+       "shoppingRead.js",
+       7,
+       9
+      ],
+      [
+       "app.js",
+       7,
+       10
+      ],
+      [
+       "bundle.min.js",
+       20,
+       29
+      ],
+      [
+       "firebase-app.js",
+       36,
+       85
+      ],
+      [
+       "firebase-app-check.js",
+       36,
+       85
+      ],
+      [
+       "firebase-auth.js",
+       36,
+       86
+      ],
+      [
+       "firebase-firestore.js",
+       36,
+       100
+      ],
+      [
+       "FKGroteskNeue.woff2",
+       50,
+       52
+      ]
+     ]
+    },
+    "requests": 6,
+    "transferKB": 160
+   },
+   {
+    "fcpMs": 84,
+    "usableMs": 922,
+    "cloudMs": 922,
+    "authMs": 616,
+    "settledMs": 922,
+    "longTaskMs": 50,
+    "maxLongTaskMs": 50,
+    "reads": 3,
+    "writes": 0,
+    "timeline": {
+     "authAt": 616,
+     "reads": [
+      [
+       "get",
+       617
+      ],
+      [
+       "list",
+       809
+      ],
+      [
+       "get",
+       872
+      ]
+     ],
+     "firstUserRead": 801,
+     "usableAt": 922,
+     "cloudAt": 922,
+     "resources": [
+      [
+       "style.css",
+       7,
+       9
+      ],
+      [
+       "readyFoodContract.js",
+       8,
+       9
+      ],
+      [
+       "foodSafety.js",
+       8,
+       10
+      ],
+      [
+       "shoppingRead.js",
+       8,
+       10
+      ],
+      [
+       "app.js",
+       8,
+       11
+      ],
+      [
+       "bundle.min.js",
+       22,
+       35
+      ],
+      [
+       "firebase-app.js",
+       42,
+       84
+      ],
+      [
+       "firebase-app-check.js",
+       43,
+       84
+      ],
+      [
+       "firebase-auth.js",
+       43,
+       87
+      ],
+      [
+       "firebase-firestore.js",
+       43,
+       105
+      ],
+      [
+       "FKGroteskNeue.woff2",
+       55,
+       84
+      ]
+     ]
+    },
+    "requests": 6,
+    "transferKB": 160
+   },
+   {
+    "fcpMs": 64,
+    "usableMs": 972,
+    "cloudMs": 972,
+    "authMs": 639,
+    "settledMs": 974,
+    "longTaskMs": 65,
+    "maxLongTaskMs": 65,
+    "reads": 3,
+    "writes": 0,
+    "timeline": {
+     "authAt": 639,
+     "reads": [
+      [
+       "get",
+       640
+      ],
+      [
+       "list",
+       834
+      ],
+      [
+       "get",
+       909
+      ]
+     ],
+     "firstUserRead": 822,
+     "usableAt": 972,
+     "cloudAt": 972,
+     "resources": [
+      [
+       "style.css",
+       6,
+       9
+      ],
+      [
+       "readyFoodContract.js",
+       6,
+       9
+      ],
+      [
+       "foodSafety.js",
+       6,
+       10
+      ],
+      [
+       "shoppingRead.js",
+       6,
+       10
+      ],
+      [
+       "app.js",
+       6,
+       11
+      ],
+      [
+       "bundle.min.js",
+       21,
+       31
+      ],
+      [
+       "FKGroteskNeue.woff2",
+       41,
+       62
+      ],
+      [
+       "firebase-app.js",
+       60,
+       100
+      ],
+      [
+       "firebase-app-check.js",
+       60,
+       100
+      ],
+      [
+       "firebase-auth.js",
+       60,
+       115
+      ],
+      [
+       "firebase-firestore.js",
+       61,
+       134
+      ]
+     ]
+    },
+    "requests": 6,
+    "transferKB": 160
+   }
+  ],
+  "offline": []
+ }
+}

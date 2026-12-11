@@ -1,5 +1,31 @@
 # Review
 
+## TASK-122-FEAS — APPROVED, owner merge approved (2026-12-10)
+
+Autopilot research task (merge branch `ready/TASK-122-FEAS`), independently reviewed by a separate claude1
+session: approve. Owner approved the merge (A-003) on 2026-12-10.
+
+- Merged content: `planning/TASK-122-FEASIBILITY.md`, the measurement harness and raw results under
+  `planning/perf-feasibility/`, and `TASKS.md`, `CHANGELOG.md`, `TEST_REPORT.md` entries. No app code, tests,
+  config or package change. Measurements use the synthetic household fixture and fake Firebase on a loopback
+  server; the only identity in the data is a placeholder (`perf@example.invalid`). No real data.
+- Key finding: signed-in launches wait for auth plus the cloud read on every launch (usable == cloud-ready),
+  so the warm < 500 ms target needs the TASK-122 architecture change; idle saves are already zero; phone
+  navigation on Recipes/Fridge needs render work.
+- Gate: `done`. Docs and research data only, fully reversible.
+
+## TASK-122-CHRONA — APPROVED, owner merge approved (2026-12-10)
+
+Autopilot research task (merge branch `ready/TASK-122-CHRONA`), independently reviewed by a separate claude1
+session: approve. Owner approved the merge (A-004) on 2026-12-10.
+
+- Merged content: `planning/TASK-122-CHRONASENSE-STUDY.md` plus `TASKS.md`, `CHANGELOG.md`, `TEST_REPORT.md`
+  entries. Documentation only; it cites ChronaSense code by file and function name and contains no personal
+  data or credentials.
+- Key finding: per-account cache keys with quarantine of old unscoped keys fit Meal Prep; ChronaSense has no
+  signed-in cache-first startup, so it gives no precedent for that part of TASK-122.
+- Gate: `done`. Docs only, fully reversible.
+
 ## TASK-121-ROLLBACK-TEST — APPROVED, owner merge approved (2026-12-10)
 
 Autopilot task (source `03f4597`, merge branch `ready/TASK-121-ROLLBACK-TEST`), independently reviewed by a

@@ -1,0 +1,80 @@
+{
+ "summary": {
+  "auth": "signedout",
+  "storage": "empty",
+  "net": "fast",
+  "rttMs": 30,
+  "kbps": 50000,
+  "cpu": 1,
+  "viewport": "desktop",
+  "authMs": 500,
+  "runs": 3,
+  "median": {
+   "cold": {
+    "fcpMs": 188,
+    "usableMs": 827,
+    "cloudMs": null,
+    "settledMs": 828,
+    "longTaskMs": 0,
+    "maxLongTaskMs": 0,
+    "requests": 20,
+    "transferKB": 822,
+    "reads": 0,
+    "writes": 0
+   }
+  },
+  "range": {
+   "cold": {
+    "usableMs": [
+     772,
+     835
+    ]
+   }
+  }
+ },
+ "raw": {
+  "cold": [
+   {
+    "fcpMs": 200,
+    "usableMs": 835,
+    "cloudMs": null,
+    "authMs": 786,
+    "settledMs": 835,
+    "longTaskMs": 0,
+    "maxLongTaskMs": 0,
+    "reads": 0,
+    "writes": 0,
+    "requests": 20,
+    "transferKB": 822
+   },
+   {
+    "fcpMs": 140,
+    "usableMs": 772,
+    "cloudMs": null,
+    "authMs": 714,
+    "settledMs": 772,
+    "longTaskMs": 0,
+    "maxLongTaskMs": 0,
+    "reads": 0,
+    "writes": 0,
+    "requests": 20,
+    "transferKB": 822
+   },
+   {
+    "fcpMs": 188,
+    "usableMs": 827,
+    "cloudMs": null,
+    "authMs": 760,
+    "settledMs": 828,
+    "longTaskMs": 54,
+    "maxLongTaskMs": 54,
+    "reads": 0,
+    "writes": 0,
+    "requests": 20,
+    "transferKB": 822
+   }
+  ],
+  "warm": [],
+  "offline": []
+ }
+}

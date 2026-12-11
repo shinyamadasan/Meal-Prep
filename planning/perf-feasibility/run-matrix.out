@@ -1,0 +1,15 @@
+== signedin-desktop-fast
+== signedin-mobile-9mbps
+== signedin-mobile-slow4g
+== signedout-desktop-fast
+== signedout-mobile-9mbps
+== signedout-mobile-slow4g
+== firstvisit-signedout-desktop-fast
+== firstvisit-signedout-mobile-9mbps
+== firstvisit-signedout-mobile-slow4g
+== firstvisit-signedin-mobile-9mbps
+== firstvisit-signedin-mobile-slow4g
+== sens-signedin-mobile-auth0
+== sens-signedin-mobile-auth1500
+== sens-signedin-mobile-cpu6
+DONE

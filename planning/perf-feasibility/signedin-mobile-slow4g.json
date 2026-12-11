@@ -1,0 +1,138 @@
+{
+ "summary": {
+  "auth": "signedin",
+  "storage": "primed",
+  "net": "slow4g",
+  "rttMs": 150,
+  "kbps": 1600,
+  "cpu": 4,
+  "viewport": "mobile",
+  "authMs": 500,
+  "runs": 3,
+  "median": {
+   "cold": {
+    "fcpMs": 780,
+    "usableMs": 9005,
+    "cloudMs": 9005,
+    "settledMs": 9014,
+    "longTaskMs": 815,
+    "maxLongTaskMs": 377,
+    "requests": 20,
+    "transferKB": 822,
+    "reads": 3,
+    "writes": 0
+   },
+   "warm": {
+    "fcpMs": 256,
+    "usableMs": 7436,
+    "cloudMs": 7436,
+    "settledMs": 7442,
+    "longTaskMs": 665,
+    "maxLongTaskMs": 347,
+    "requests": 6,
+    "transferKB": 160,
+    "reads": 3,
+    "writes": 0
+   }
+  },
+  "range": {
+   "cold": {
+    "usableMs": [
+     8835,
+     9071
+    ]
+   },
+   "warm": {
+    "usableMs": [
+     7308,
+     7602
+    ]
+   }
+  }
+ },
+ "raw": {
+  "cold": [
+   {
+    "fcpMs": 752,
+    "usableMs": 8835,
+    "cloudMs": 8835,
+    "authMs": 3211,
+    "settledMs": 8842,
+    "longTaskMs": 671,
+    "maxLongTaskMs": 294,
+    "reads": 3,
+    "writes": 0,
+    "requests": 20,
+    "transferKB": 822
+   },
+   {
+    "fcpMs": 796,
+    "usableMs": 9071,
+    "cloudMs": 9071,
+    "authMs": 3228,
+    "settledMs": 9076,
+    "longTaskMs": 960,
+    "maxLongTaskMs": 433,
+    "reads": 3,
+    "writes": 0,
+    "requests": 20,
+    "transferKB": 822
+   },
+   {
+    "fcpMs": 780,
+    "usableMs": 9005,
+    "cloudMs": 9005,
+    "authMs": 3229,
+    "settledMs": 9014,
+    "longTaskMs": 815,
+    "maxLongTaskMs": 377,
+    "reads": 3,
+    "writes": 0,
+    "requests": 20,
+    "transferKB": 822
+   }
+  ],
+  "warm": [
+   {
+    "fcpMs": 256,
+    "usableMs": 7602,
+    "cloudMs": 7602,
+    "authMs": 1797,
+    "settledMs": 7620,
+    "longTaskMs": 858,
+    "maxLongTaskMs": 402,
+    "reads": 3,
+    "writes": 0,
+    "requests": 6,
+    "transferKB": 160
+   },
+   {
+    "fcpMs": 288,
+    "usableMs": 7436,
+    "cloudMs": 7436,
+    "authMs": 1844,
+    "settledMs": 7442,
+    "longTaskMs": 665,
+    "maxLongTaskMs": 315,
+    "reads": 3,
+    "writes": 0,
+    "requests": 6,
+    "transferKB": 160
+   },
+   {
+    "fcpMs": 212,
+    "usableMs": 7308,
+    "cloudMs": 7308,
+    "authMs": 1695,
+    "settledMs": 7319,
+    "longTaskMs": 534,
+    "maxLongTaskMs": 347,
+    "reads": 3,
+    "writes": 0,
+    "requests": 6,
+    "transferKB": 160
+   }
+  ],
+  "offline": []
+ }
+}
