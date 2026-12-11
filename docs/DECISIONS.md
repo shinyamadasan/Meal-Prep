@@ -4265,3 +4265,34 @@ Consequences:
   by this rule.
 - Rollback: remove the `pull_request` rule from the ruleset (the previous definition is saved in the
   autopilot's `state/ruleset-29189428-before-pr-rule.json`).
+
+## D-105 — TASK-122 design approved; supersedes D-104 for the reintroduced items
+
+Date: 2026-12-11 · Status: owner decision (A-005). Task: TASK-122. Design: `planning/TASK-122-ARCHITECTURE.md`.
+
+The owner approved the TASK-122 architecture and its six decisions:
+- **O6:** this entry supersedes D-104 **only** for the items section 14.1 of the design marks as returning:
+  per-account device slots, the read-only `account-reading` guard, the device-owner hint
+  (`mealPrepDeviceOwner`), the one-time legacy claim and mirror, clean-only slot eviction, the explicit
+  guest-data offer, the `storage`-event revocation trigger and the single `fromCache` check. D-104 stays in
+  force for everything else, in particular: no account preview before auth, no Cache Storage pending store,
+  no household read timeout that makes cached data writable.
+- **O1:** guest data reaches an account only through a one-time confirm offer. Wording and placement are
+  delegated to the implementing task under the ui-design rendered QA. This lifts D-090 for that prompt only.
+- **O2:** no guest pre-paint (T8 is not built).
+- **O3:** the stale-save-versus-chat merge fix (T6a: `mergeCloudConflict()` three-way/LWW and Worker
+  `updatedAt` stamps) is part of Release A. This lifts D-090 for that change only.
+- **O4:** the target verdicts in section 13 are accepted: phone warm start < 500 ms and every slow-4G target are
+  not promised; desktop signed-in warm < 500 ms depends on the measured auth-restore time.
+- **O5:** the legacy mirror stays at least 4 weeks after Release A and at least 2 weeks after Release B.
+  Removing it (Release C, T14) needs a separate owner approval.
+
+Also approved: render track T11, T12 (absorbs AP-MP-20261211-019, the staple-tap row update) and T13. T12b
+(sync copies off the interaction path) is deferred until after Release A.
+
+Why: the P0 defect (one account's device copy unioned into another account at sign-in) is a privacy and
+data-integrity failure; the design fixes it without the machinery D-104 withdrew, and every reintroduced item
+names the failure its changed form prevents.
+
+Constraints that still apply: Hard Rules 5 and 6 unchanged; every implementation task High risk is reviewed
+solo (Hard Rule 10); Release A and Release B are owner-gated releases with upgrade and rollback specs.

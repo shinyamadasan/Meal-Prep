@@ -1,5 +1,55 @@
 # Review
 
+## TASK-122-ARCH — APPROVED, owner decisions O1-O6 recorded (2026-12-11)
+
+Autopilot design task, independently reviewed by a separate claude1 session after one rework round: approve,
+no must-fix. Owner approved the design and decided O1-O6 on 2026-12-11 (A-005); recorded as D-105.
+
+- Merged: `planning/TASK-122-ARCHITECTURE.md` and the task's log entries. No app code.
+- Implementation may now be queued: Release A (P0 contamination fix, includes T6a per O3), then Release B
+  after a soak of at least one week; render track T11, T12 (absorbs AP-MP-20261211-019) and T13. T12b deferred
+  until after Release A. Each implementation task is High or Medium risk, reviewed solo, and every app release
+  stays owner-gated.
+- Gate: `approved` for the decision; docs only in this merge.
+
+## AP-MP-20261211-020 — APPROVED, owner merge approved (2026-12-11)
+
+Autopilot research task, independently reviewed by a separate claude1 session: approve. Owner approved (A-013).
+`docs/PERF_TAB_SWITCH.md` with per-tab hotspots (mobile and desktop, 3 runs) and a ranked fix list, plus the
+raw profiles and the measuring script under `docs/perf-tab-switch/`. No app code. It is the evidence base for
+the TASK-122 render track (T11-T13). Gate: `done`. Docs and data only.
+
+## AP-MP-20261211-017 — APPROVED, owner merge approved (2026-12-11)
+
+Autopilot docs task, independently reviewed by a separate claude1 session: approve. Owner approved (A-011).
+Removes the stale Sunday-test Known Issue (fixed by TASK-105) and corrects the grocery tap-target entry with
+the measured 33 px row height. Gate: `done`. Docs only.
+
+## AP-MP-20261211-013 — APPROVED, owner merge approved (2026-12-11)
+
+Autopilot fix (merge branch `ready/AP-MP-20261211-013`), independently reviewed by a separate claude1 session:
+approve, no must-fix. Owner approved the merge (A-009) on 2026-12-11.
+
+- Change: `.freshness-banner-view` and `.freshness-banner-close` get a 44 x 44 px minimum with negative
+  margins, so the banner height is unchanged (49 px). New `tests/banner-tap-targets.spec.js`.
+- Coordinator rendered QA (360 and 390 px): View 54 x 44, dismiss 44 x 44, banner 49 px, no overflow.
+- Coordinator merge fix: neither CSS branch refreshed the service-worker shell manifest, so the full suite
+  failed (`app-shell-update`, `task-121-rollback`). Ran `node tools/update-shell-manifest.mjs` (sw.js: style.css
+  hash and cache name only). Full `npm test`: 1053 passed.
+- Gate: `done`. CSS only, reversible.
+
+## AP-MP-20261211-012 — APPROVED, owner merge approved (2026-12-11)
+
+Autopilot fix (merge branch `ready/AP-MP-20261211-012`), independently reviewed by a separate claude1 session
+after one rework round: approve, no must-fix. Owner approved the merge (A-008) on 2026-12-11.
+
+- Change: in the `max-width: 768px` block, `.header-actions` wraps instead of scrolling sideways, and
+  `#add-recipe-btn` goes first on its own full-width line. New `tests/recipes-header-mobile.spec.js`.
+- Coordinator rendered QA before merge (combined with A-009, local Playwright, 360 and 390 px): Add New Recipe
+  328/358 px wide at the top of the actions, Import/Export side by side at 44 px high, no horizontal overflow.
+  Dark mode not rendered (the app theme did not switch from the media emulation); pending human on a phone.
+- Gate: `done`. CSS only, reversible.
+
 ## TASK-122-FEAS — APPROVED, owner merge approved (2026-12-10)
 
 Autopilot research task (merge branch `ready/TASK-122-FEAS`), independently reviewed by a separate claude1

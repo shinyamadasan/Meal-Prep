@@ -33,7 +33,7 @@ acceptance:
 constraints: read-only with respect to app code; 3-5 runs per cell, median reported.
 verification: re-run one measurement and confirm it reproduces within noise.
 ### TASK-122-ARCH · TASK-122 architecture design: account-scoped local-first startup and P0 contamination fix
-status: review
+status: done
 owner: autopilot (owner-authorized 2026-12-09, branch auto/TASK-122-ARCH only)
 source: TASK-122 'required before any implementation' items 3-4; inputs: reviewed branches
   auto/TASK-122-FEAS (planning/TASK-122-FEASIBILITY.md) and auto/TASK-122-CHRONA
@@ -8395,9 +8395,8 @@ constraints: test-only; if rollback is unsafe, record the finding and do not fix
 verification: npx playwright test tests/task-121-rollback.spec.js --project=local
 
 ### AP-MP-20261211-012 · Mobile Recipes header: make Add New Recipe visible at 390px
-### AP-MP-20261211-013 · Mobile: enlarge expiry banner View and dismiss controls to 44px
 owner: autopilot
-status: review
+status: done
 source: autopilot discovery (usability)
 depends-on: none
 files: style.css, tests/recipes-header-mobile.spec.js
@@ -8407,6 +8406,12 @@ acceptance:
   - [x] Existing mobile specs pass; desktop single row unchanged
 constraints: CSS only, no app code.
 verification: npx playwright test tests/recipes-header-mobile.spec.js tests/mobile-layout.spec.js tests/final-daily-mobile.spec.js tests/mobile-home-polish.spec.js --project=local
+
+### AP-MP-20261211-013 · Mobile: enlarge expiry banner View and dismiss controls to 44px
+owner: autopilot
+status: done
+source: autopilot discovery (usability)
+depends-on: none
 files: style.css, tests/banner-tap-targets.spec.js
 acceptance:
   - [x] At 390px the banner View and dismiss each have a >=44x44 bounding box, asserted in local Playwright
@@ -8414,9 +8419,10 @@ acceptance:
   - [x] Dismiss and View behaviour unchanged
 constraints: CSS-only; no app.js change.
 verification: npx playwright test tests/banner-tap-targets.spec.js tests/food-attention-notifications.spec.js tests/mobile-layout.spec.js --project=local
+
 ### AP-MP-20261211-017 · Remove stale Known Issues entries from planning/ROADMAP.md
 owner: autopilot
-status: review
+status: done
 source: discovery (backlog) proposal
 depends-on: none
 files: planning/ROADMAP.md
@@ -8426,9 +8432,10 @@ acceptance:
   - [x] Docs only; no code or test files modified
 constraints: docs only.
 verification: local Playwright measurement of .grocery-item height (temporary spec, not committed)
+
 ### AP-MP-20261211-020 · Recipes and Kitchen tab switch on mobile: findings note and ranked fix list
 owner: autopilot
-status: review
+status: done
 source: discovery (performance) proposal; planning/MEAL-PREP-PERF-RELEASE.md "< 100 ms — Recipes, Kitchen missed"
 depends-on: none
 files: docs/PERF_TAB_SWITCH.md
