@@ -3460,3 +3460,12 @@ deviations: whole-commit cherry-picks of the clean early commits keep their Code
 - Removed the "release-hardening.spec.js ... fails on Sundays" Known Issue; fixed by TASK-105 (page clock pinned to a Wednesday in that test).
 - Kept and reworded "Grocery row is a 33px tap target on phones": measured 33px rows, so it is still open. The task's premise was wrong: the `var(--space-16)` and 12px 10px padding rules are overridden by the later `padding: 5px 6px` dense rule.
 - Docs only; no app or test code changed.
+## AP-MP-20261211-020 — tab-switch cost findings (research; no app code change)
+
+- Added `docs/PERF_TAB_SWITCH.md`: per-tab self-time hotspots (mobile and desktop, 3 runs), script vs style/layout split,
+  ranked fix list with estimated gain, risk and Hard Rule surface, and proposed follow-up tasks (not built).
+- Added `docs/perf-tab-switch/`: `tab-hotspots.mjs` (per-tab harness derived from `tools/perf/profile.mjs`; reuses its
+  server, fake Firebase and household fixture), raw `tab-hotspots.json` / `.log`, and the stock `profile.mjs --hotspots` log.
+- Headline: mobile Recipes about 85 ms script plus about 515 ms style/layout of 8,496 nodes; Fridge about 120 ms script
+  plus about 95 ms layout.
+- No change to `app.js`, `sw.js`, `index.html`, `style.css` or `tools/perf`. Synthetic data, loopback only.

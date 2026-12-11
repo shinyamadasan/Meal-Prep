@@ -8398,3 +8398,15 @@ acceptance:
   - [x] Docs only; no code or test files modified
 constraints: docs only.
 verification: local Playwright measurement of .grocery-item height (temporary spec, not committed)
+### AP-MP-20261211-020 · Recipes and Kitchen tab switch on mobile: findings note and ranked fix list
+owner: autopilot
+status: review
+source: discovery (performance) proposal; planning/MEAL-PREP-PERF-RELEASE.md "< 100 ms — Recipes, Kitchen missed"
+depends-on: none
+files: docs/PERF_TAB_SWITCH.md
+acceptance:
+  - [x] Findings note lists per-tab self-time hotspots from `node tools/perf/profile.mjs --hotspots`, mobile and desktop, 3 runs
+  - [x] Each recommended fix has an estimated gain, a risk rating and whether it touches a Hard Rule surface
+  - [x] Follow-up implementation tasks are proposed, not built
+constraints: research only; no app code changes; separate from TASK-122-ARCH startup work.
+verification: node tools/perf/profile.mjs --runs 3 --idle-ms 20000 --hotspots

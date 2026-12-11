@@ -2916,3 +2916,13 @@ writes, in every build. Those numbers are superseded and are kept only in the se
 ## AP-MP-20261211-017 — measurement evidence (docs-only task)
 
 - Temporary spec (deleted, not committed) run with `npx playwright test <tmp spec> --project=local`: 4 passed. Synthetic 2-row grocery list; `.grocery-item` height 33px, computed padding `5px 6px` at 375, 430, 600 and 768px viewport widths.
+## AP-MP-20261211-020 — measurement evidence (research task; no app code changed)
+
+- `node tools/perf/profile.mjs --runs 3 --idle-ms 20000 --hotspots` ran to completion (mobile and desktop, 3 runs each);
+  idle: 0 writes, 0 reads. Output: `docs/perf-tab-switch/profile-hotspots.log`. Tab medians in that run (mobile): recipes 649 ms,
+  fridge 330 ms, grocery 150 ms, cook 53 ms.
+- `node docs/perf-tab-switch/tab-hotspots.mjs --runs 3 --reps 5 --idle-ms 0 --out docs/perf-tab-switch/tab-hotspots.json`
+  (n=15 per tab and profile). Mobile medians: recipes 707, fridge 258, grocery 111, cook 46 ms; desktop: 107, 41, 20, 17 ms.
+  The harness was run three times (the first two had a missing helper and an earlier version without the layout split).
+- Medians vary 20-30 percent between runs on this machine; estimates in the note are not measured gains.
+- Playwright test suite not run: no app code change. `git diff main -- app.js sw.js index.html style.css`: empty.
