@@ -8326,7 +8326,7 @@ verification: npx playwright test tests/app-shell-update.spec.js --project=local
 
 ### TASK-121-ROLLBACK-TEST · Automated rollback test from the released shell to 0679ca8
 owner: autopilot
-status: review
+status: done
 source: TASK-121 final review should-fix 3
 depends-on: none
 files: tests/task-121-rollback.spec.js

@@ -1,5 +1,19 @@
 # Review
 
+## TASK-121-ROLLBACK-TEST — APPROVED, owner merge approved (2026-12-10)
+
+Autopilot task (source `03f4597`, merge branch `ready/TASK-121-ROLLBACK-TEST`), independently reviewed by a
+separate claude1 session: approve. Owner approved the merge on 2026-12-10, provided the scope is confirmed and
+checks pass.
+
+- Merged content: new `tests/task-121-rollback.spec.js`. It installs the released shell, saves synthetic
+  device data, then serves the pre-release commit `0679ca8` and checks the worker rolls back to the old
+  cache only, the page runs the old `app.js`, the data and storage keys survive, and offline launch works.
+  Plus the `TASKS.md`, `CHANGELOG.md` and `TEST_REPORT.md` entries. No app code, `sw.js`, config or package
+  change; no network or production data.
+- Closes TASK-121 final-review should-fix 3.
+- Gate: `done`. Test-only, fully reversible.
+
 ## TASK-121-SW-SCOPE-TESTS — APPROVED, owner merge approved (2026-12-10)
 
 Autopilot branch `auto/TASK-121-SW-SCOPE-TESTS` (`df80720`), independently reviewed by a separate
