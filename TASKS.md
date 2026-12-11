@@ -6,7 +6,7 @@
      ═══════════════════════════════════════════════════════ -->
 
 ### TASK-122-CHRONA · Study: ChronaSense performance architecture, what fits Meal Prep
-status: review
+status: done
 owner: autopilot (research; no app code)
 source: TASK-122 "required before any implementation" item 2
 depends-on: none
@@ -19,7 +19,7 @@ acceptance:
 constraints: read-only reference; no app code, deploy or push. Does not change TASK-122's own status.
 verification: every cited ChronaSense file/function checked present in the snapshot (grep).
 ### TASK-122-FEAS · TASK-122 feasibility study: when each performance target is achievable
-status: review
+status: done
 owner: autopilot (owner-authorized 2026-12-09, branch auto/TASK-122-FEAS only)
 source: TASK-122 'required before any implementation' item 1
 risk: Low (research only; no app code, no production contact)
