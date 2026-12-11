@@ -8386,3 +8386,15 @@ acceptance:
   - [x] Dismiss and View behaviour unchanged
 constraints: CSS-only; no app.js change.
 verification: npx playwright test tests/banner-tap-targets.spec.js tests/food-attention-notifications.spec.js tests/mobile-layout.spec.js --project=local
+### AP-MP-20261211-017 · Remove stale Known Issues entries from planning/ROADMAP.md
+owner: autopilot
+status: review
+source: discovery (backlog) proposal
+depends-on: none
+files: planning/ROADMAP.md
+acceptance:
+  - [x] Sunday-test entry removed (fixed by TASK-105, which pinned the page clock to a Wednesday)
+  - [x] Grocery tap-target entry updated with measured 33px row height and the current cause (not removed)
+  - [x] Docs only; no code or test files modified
+constraints: docs only.
+verification: local Playwright measurement of .grocery-item height (temporary spec, not committed)

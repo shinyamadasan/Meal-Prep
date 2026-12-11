@@ -3455,3 +3455,8 @@ deviations: whole-commit cherry-picks of the clean early commits keep their Code
 
 - `style.css`: `.freshness-banner-view` and `.freshness-banner-close` get `min-height/min-width: 44px` with negative
   margins so the banner's visual height stays the same. New `tests/banner-tap-targets.spec.js`. No app.js/index.html change.
+## AP-MP-20261211-017 — ROADMAP Known Issues cleanup (branch: auto/AP-MP-20261211-017, autopilot)
+
+- Removed the "release-hardening.spec.js ... fails on Sundays" Known Issue; fixed by TASK-105 (page clock pinned to a Wednesday in that test).
+- Kept and reworded "Grocery row is a 33px tap target on phones": measured 33px rows, so it is still open. The task's premise was wrong: the `var(--space-16)` and 12px 10px padding rules are overridden by the later `padding: 5px 6px` dense rule.
+- Docs only; no app or test code changed.

@@ -121,10 +121,6 @@ Bugs, gaps, and dead code. Fixing one = delete it here (note it in the git commi
   another writer changed the cloud, even when the cloud copy is newer. A device holding an older copy can
   undo a later chat write (any chat write; for TASK-103, a chat thaw can be replaced by the older freezer
   record). Pre-existing; fixing it changes the app's sync write path (red zone, blocked by the D-090 freeze).
-- **`release-hardening.spec.js` "review expiry-plan imported handler arguments stay literal" fails on Sundays
-  (found in TASK-099 round 7 gates, 2026-11-29)** — the fixture plans its recipe for Sunday dinner; on a Sunday
-  that slot is today, so the expiry-plan button the test clicks is not rendered. Test-date bug only, same
-  class as TASK-102. Fix as routine test maintenance (pick a day relative to today).
 - **Shared fridge-safety rule misses "mince" (found in TASK-099 review 5, 2026-11-28)** — the `ground`
   rule in `FRIDGE_SAFETY_LIMITS` (`shared/foodSafety.js` on `prop041-p1`) matches "minced" but not
   "mince", so "Pork mince" falls to the 3-day whole-cut rule in the app (FDA: 1-2 days for ground). The
@@ -168,10 +164,11 @@ Bugs, gaps, and dead code. Fixing one = delete it here (note it in the git commi
 - **`#storage` tab** — full UI + `renderStorageGuide()` but no nav button (superseded by Inventory).
 - ~~**Orphaned pantry reads**~~ — fixed in D-057; `addToPantry()` no longer reads the removed
   `#pantry-qty-input` / `#pantry-add-where`.
-- **Grocery row is a 33px tap target on phones** — `style.css` .grocery-item under the narrow
-  breakpoint sets `padding: 5px 6px`, giving a ~33px row against the 44px guideline. Pre-existing,
-  but D-057 made that row the primary inventory-write interaction, so it now carries more weight
-  than it used to. Found by the D-057 mobile smoke; left unfixed to keep that wave scoped.
+- **Grocery row is a 33px tap target on phones** — measured 33px per row (synthetic list, local Playwright,
+  viewports 375/430/600/768px wide, 2026-12-11). The `.grocery-item` rule with `padding: var(--space-16)` and
+  the `padding: 12px 10px` rule in the 768px block are both overridden by the later `padding: 5px 6px` in the
+  dense-grocery block of `style.css`, so rows stay below the 44px guideline. Pre-existing, but D-057 made that
+  row the primary inventory-write interaction. Found by the D-057 mobile smoke; left unfixed to keep that wave scoped.
 - **`colorScheme` localStorage key** — now fully unused (light-only release, D-013); harmless orphan in some users' storage.
 - **`recipe.highlights`** — rendered as tag chips but no edit-form input to set it.
 - Hidden features: Family Sharing modal, Community Feed / `sharedRecipes`.
