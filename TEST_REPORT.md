@@ -2901,3 +2901,11 @@ writes, in every build. Those numbers are superseded and are kept only in the se
 - Reproduction: `repro-signedin-desktop-fast-warm.json` 933 ms (922-972) vs matrix 969 ms (932-991), 4 percent;
   `repro-signedin-mobile-9mbps-warm.json` 2635 ms (2600-2705) vs 2493 ms (2371-2528), 6 percent. Within noise.
 - `git diff main -- app.js sw.js index.html style.css`: empty. Playwright test suite not run (no code change).
+
+## AP-MP-20261211-012 — test evidence
+
+- `npx playwright test tests/recipes-header-mobile.spec.js tests/mobile-layout.spec.js tests/final-daily-mobile.spec.js tests/mobile-home-polish.spec.js --project=local`: the first run had 29 passed and 1 failed. The failure was my new desktop check comparing element tops, which differ with button height. I changed it to compare vertical centers.
+- Re-run of `tests/recipes-header-mobile.spec.js` alone: 3 passed. I did not re-run the other three specs after that test-only change.
+
+### AP-MP-20261211-012 rework round 1
+- No code change; reverted unrelated task-114 screenshots. Verified with `git diff --stat origin/main..HEAD -- feature-evidence` (expected empty).

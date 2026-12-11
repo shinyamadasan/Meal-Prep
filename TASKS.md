@@ -8365,3 +8365,16 @@ acceptance:
   - [x] TASKS.md entry and CHANGELOG.md on the branch
 constraints: test-only; if rollback is unsafe, record the finding and do not fix app code.
 verification: npx playwright test tests/task-121-rollback.spec.js --project=local
+
+### AP-MP-20261211-012 · Mobile Recipes header: make Add New Recipe visible at 390px
+owner: autopilot
+status: review
+source: autopilot discovery (usability)
+depends-on: none
+files: style.css, tests/recipes-header-mobile.spec.js
+acceptance:
+  - [x] At 360/390px Add New Recipe is fully inside the container, no horizontal scroll (local Playwright)
+  - [x] documentElement.scrollWidth <= viewport width
+  - [x] Existing mobile specs pass; desktop single row unchanged
+constraints: CSS only, no app code.
+verification: npx playwright test tests/recipes-header-mobile.spec.js tests/mobile-layout.spec.js tests/final-daily-mobile.spec.js tests/mobile-home-polish.spec.js --project=local
