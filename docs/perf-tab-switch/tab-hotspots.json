@@ -1,0 +1,990 @@
+{
+  "mobile": {
+    "recipes": {
+      "medianMs": 707,
+      "minMs": 514,
+      "maxMs": 1460,
+      "n": 15,
+      "dom": {
+        "nodes": 8496,
+        "recipeCards": 77,
+        "pantryRows": 25
+      },
+      "split": {
+        "scriptMs": 87,
+        "forcedLayoutMs": 517
+      },
+      "self": [
+        [
+          "getBoundingClientRect ",
+          574
+        ],
+        [
+          "cloneNode ",
+          35.3
+        ],
+        [
+          "renderRecipeList app.js:5952",
+          32.3
+        ],
+        [
+          "replaceChildren ",
+          10.1
+        ],
+        [
+          "appendChild ",
+          8.2
+        ],
+        [
+          "(garbage collector) ",
+          7.6
+        ],
+        [
+          "escapeHtml app.js:16473",
+          2.7
+        ],
+        [
+          "(anon) foodSafety.js:455",
+          2.7
+        ],
+        [
+          "stockIngredientEntry foodSafety.js:451",
+          1.9
+        ],
+        [
+          "exactIngredientEntry foodSafety.js:39",
+          1.8
+        ],
+        [
+          "recipeCardMarkup app.js:6024",
+          1.5
+        ],
+        [
+          "renderCookSuggestions app.js:5031",
+          1.4
+        ]
+      ],
+      "inclusive": [
+        [
+          "getBoundingClientRect ",
+          574
+        ],
+        [
+          "click ",
+          123.1
+        ],
+        [
+          "showTab app.js:4381",
+          122.8
+        ],
+        [
+          "renderHouseholdTab app.js:4417",
+          120.8
+        ],
+        [
+          "renderRecipes app.js:5947",
+          120.7
+        ],
+        [
+          "withHouseholdRender app.js:182",
+          120.6
+        ],
+        [
+          "withPantryEvaluation foodSafety.js:26",
+          120.5
+        ],
+        [
+          "renderRecipeList app.js:5952",
+          119.7
+        ],
+        [
+          "cloneNode ",
+          35.3
+        ],
+        [
+          "renderCookSuggestions app.js:5031",
+          21.9
+        ],
+        [
+          "getCookableRecipes app.js:6664",
+          20
+        ],
+        [
+          "pantryLotAvailable app.js:177",
+          16
+        ],
+        [
+          "evaluatePantryLot foodSafety.js:415",
+          15.9
+        ],
+        [
+          "pantryDateSignalWithRule foodSafety.js:313",
+          14
+        ]
+      ]
+    },
+    "fridge": {
+      "medianMs": 258,
+      "minMs": 229,
+      "maxMs": 528,
+      "n": 15,
+      "dom": {
+        "nodes": 5000,
+        "recipeCards": 77,
+        "pantryRows": 25
+      },
+      "split": {
+        "scriptMs": 121,
+        "forcedLayoutMs": 96
+      },
+      "self": [
+        [
+          "getBoundingClientRect ",
+          132
+        ],
+        [
+          "renderPantryContent app.js:13513",
+          88.6
+        ],
+        [
+          "renderCookedMeals app.js:15405",
+          3.5
+        ],
+        [
+          "formatLocalDate app.js:363",
+          3.1
+        ],
+        [
+          "(anon) app.js:13674",
+          3
+        ],
+        [
+          "buildPantryItem app.js:13563",
+          2.7
+        ],
+        [
+          "(anon) foodSafety.js:455",
+          2.7
+        ],
+        [
+          "lookupPantryKnowledge app.js:17180",
+          2.2
+        ],
+        [
+          "querySelectorAll ",
+          2
+        ],
+        [
+          "stockIngredientEntry foodSafety.js:451",
+          1.6
+        ],
+        [
+          "exactIngredientEntry foodSafety.js:39",
+          1.6
+        ],
+        [
+          "(anon) foodSafety.js:42",
+          1.4
+        ]
+      ],
+      "inclusive": [
+        [
+          "getBoundingClientRect ",
+          132
+        ],
+        [
+          "click ",
+          128.2
+        ],
+        [
+          "showTab app.js:4381",
+          127.9
+        ],
+        [
+          "renderHouseholdTab app.js:4417",
+          124.6
+        ],
+        [
+          "renderPantry app.js:13509",
+          118.8
+        ],
+        [
+          "withPantryEvaluation foodSafety.js:26",
+          118.7
+        ],
+        [
+          "withHouseholdRender app.js:182",
+          118.7
+        ],
+        [
+          "renderPantryContent app.js:13513",
+          118.7
+        ],
+        [
+          "pantryDateSignal app.js:173",
+          13.4
+        ],
+        [
+          "getExpiredPantryItems app.js:13407",
+          13.3
+        ],
+        [
+          "renderPantryClearExpiredButton app.js:13414",
+          13.3
+        ],
+        [
+          "evaluatePantryLot foodSafety.js:415",
+          13.1
+        ],
+        [
+          "buildPantryItem app.js:13563",
+          12.2
+        ],
+        [
+          "pantryDateSignalWithRule foodSafety.js:313",
+          12.1
+        ]
+      ]
+    },
+    "grocery": {
+      "medianMs": 111,
+      "minMs": 84,
+      "maxMs": 279,
+      "n": 15,
+      "dom": {
+        "nodes": 682,
+        "recipeCards": 77,
+        "pantryRows": 25
+      },
+      "split": {
+        "scriptMs": 48,
+        "forcedLayoutMs": 39
+      },
+      "self": [
+        [
+          "getBoundingClientRect ",
+          50.1
+        ],
+        [
+          "renderGroceryListContent app.js:7499",
+          16.1
+        ],
+        [
+          "canonicalSyncJSON app.js:9951",
+          6.1
+        ],
+        [
+          "ordered app.js:9952",
+          4.1
+        ],
+        [
+          "pantrySyncCopy app.js:9926",
+          3.1
+        ],
+        [
+          "lookupIngredientPrice app.js:8103",
+          3
+        ],
+        [
+          "saveToLocalStorage app.js:634",
+          2.9
+        ],
+        [
+          "exactIngredientEntry foodSafety.js:39",
+          2.5
+        ],
+        [
+          "querySelectorAll ",
+          2.4
+        ],
+        [
+          "(anon) app.js:9956",
+          2.4
+        ],
+        [
+          "priceNameKey app.js:8168",
+          2.2
+        ],
+        [
+          "querySelector ",
+          2
+        ]
+      ],
+      "inclusive": [
+        [
+          "click ",
+          58.8
+        ],
+        [
+          "showTab app.js:4381",
+          58.4
+        ],
+        [
+          "renderHouseholdTab app.js:4417",
+          54.8
+        ],
+        [
+          "getBoundingClientRect ",
+          50.1
+        ],
+        [
+          "renderGroceryList app.js:7495",
+          37.1
+        ],
+        [
+          "withHouseholdRender app.js:182",
+          37.1
+        ],
+        [
+          "renderGroceryListContent app.js:7499",
+          37
+        ],
+        [
+          "withPantryEvaluation foodSafety.js:26",
+          37
+        ],
+        [
+          "saveToFirestore app.js:10405",
+          18.8
+        ],
+        [
+          "canonicalSyncJSON app.js:9951",
+          12.6
+        ],
+        [
+          "saveData app.js:10886",
+          12.6
+        ],
+        [
+          "saveToLocalStorage app.js:634",
+          10.4
+        ],
+        [
+          "findIngredientPrice app.js:8096",
+          9.4
+        ],
+        [
+          "lookupIngredientPrice app.js:8103",
+          9.1
+        ]
+      ]
+    },
+    "cook": {
+      "medianMs": 46,
+      "minMs": 33,
+      "maxMs": 78,
+      "n": 15,
+      "dom": {
+        "nodes": 50,
+        "recipeCards": 77,
+        "pantryRows": 25
+      },
+      "split": {
+        "scriptMs": 26,
+        "forcedLayoutMs": 14
+      },
+      "self": [
+        [
+          "getBoundingClientRect ",
+          18.2
+        ],
+        [
+          "stockIngredientEntry foodSafety.js:451",
+          2.3
+        ],
+        [
+          "querySelectorAll ",
+          2.3
+        ],
+        [
+          "renderCookHubContent app.js:4476",
+          2.2
+        ],
+        [
+          "(anon) foodSafety.js:455",
+          2.1
+        ],
+        [
+          "exactIngredientEntry foodSafety.js:39",
+          1.7
+        ],
+        [
+          "variantWordRule foodSafety.js:1020",
+          1.1
+        ],
+        [
+          "(anon) foodSafety.js:42",
+          1.1
+        ],
+        [
+          "querySelector ",
+          1
+        ],
+        [
+          "(anon) app.js:6683",
+          0.9
+        ],
+        [
+          "ingredientNamesMatch shoppingRead.js:88",
+          0.8
+        ],
+        [
+          "ingredientLineRole shoppingRead.js:33",
+          0.7
+        ]
+      ],
+      "inclusive": [
+        [
+          "click ",
+          25.4
+        ],
+        [
+          "showTab app.js:4381",
+          24.9
+        ],
+        [
+          "renderCookHub app.js:4472",
+          21.1
+        ],
+        [
+          "renderHouseholdTab app.js:4417",
+          21.1
+        ],
+        [
+          "withHouseholdRender app.js:182",
+          21
+        ],
+        [
+          "withPantryEvaluation foodSafety.js:26",
+          20.9
+        ],
+        [
+          "renderCookHubContent app.js:4476",
+          20.9
+        ],
+        [
+          "getBoundingClientRect ",
+          18.2
+        ],
+        [
+          "getCookableRecipes app.js:6664",
+          17.8
+        ],
+        [
+          "pantryLotAvailable app.js:177",
+          13.3
+        ],
+        [
+          "evaluatePantryLot foodSafety.js:415",
+          13.3
+        ],
+        [
+          "pantryDateSignalWithRule foodSafety.js:313",
+          12
+        ],
+        [
+          "pantryFridgeSafety foodSafety.js:296",
+          10.4
+        ],
+        [
+          "governingFridge foodSafety.js:418",
+          10.4
+        ]
+      ]
+    }
+  },
+  "desktop": {
+    "recipes": {
+      "medianMs": 107,
+      "minMs": 72,
+      "maxMs": 292,
+      "n": 15,
+      "dom": {
+        "nodes": 8496,
+        "recipeCards": 77,
+        "pantryRows": 25
+      },
+      "split": {
+        "scriptMs": 14,
+        "forcedLayoutMs": 69
+      },
+      "self": [
+        [
+          "getBoundingClientRect ",
+          79.9
+        ],
+        [
+          "cloneNode ",
+          5.9
+        ],
+        [
+          "renderRecipeList app.js:5952",
+          4.5
+        ],
+        [
+          "(garbage collector) ",
+          3.2
+        ],
+        [
+          "replaceChildren ",
+          1.8
+        ],
+        [
+          "appendChild ",
+          1.2
+        ],
+        [
+          "(anon) foodSafety.js:455",
+          0.7
+        ],
+        [
+          "stockIngredientEntry foodSafety.js:451",
+          0.4
+        ],
+        [
+          "exactIngredientEntry foodSafety.js:39",
+          0.3
+        ],
+        [
+          "querySelectorAll ",
+          0.3
+        ],
+        [
+          "escapeHtml app.js:16473",
+          0.2
+        ],
+        [
+          "formatQuantity app.js:4010",
+          0.2
+        ]
+      ],
+      "inclusive": [
+        [
+          "getBoundingClientRect ",
+          79.9
+        ],
+        [
+          "click ",
+          19.3
+        ],
+        [
+          "showTab app.js:4381",
+          19.3
+        ],
+        [
+          "renderHouseholdTab app.js:4417",
+          18.8
+        ],
+        [
+          "withHouseholdRender app.js:182",
+          18.8
+        ],
+        [
+          "renderRecipes app.js:5947",
+          18.8
+        ],
+        [
+          "withPantryEvaluation foodSafety.js:26",
+          18.7
+        ],
+        [
+          "renderRecipeList app.js:5952",
+          18.6
+        ],
+        [
+          "cloneNode ",
+          5.9
+        ],
+        [
+          "renderCookSuggestions app.js:5031",
+          3.5
+        ],
+        [
+          "getCookableRecipes app.js:6664",
+          3.3
+        ],
+        [
+          "evaluatePantryLot foodSafety.js:415",
+          2.4
+        ],
+        [
+          "pantryLotAvailable app.js:177",
+          2.4
+        ],
+        [
+          "pantryDateSignalWithRule foodSafety.js:313",
+          2.1
+        ]
+      ]
+    },
+    "fridge": {
+      "medianMs": 41,
+      "minMs": 29,
+      "maxMs": 91,
+      "n": 15,
+      "dom": {
+        "nodes": 5000,
+        "recipeCards": 77,
+        "pantryRows": 25
+      },
+      "split": {
+        "scriptMs": 19,
+        "forcedLayoutMs": 14
+      },
+      "self": [
+        [
+          "getBoundingClientRect ",
+          19.7
+        ],
+        [
+          "renderPantryContent app.js:13513",
+          12.8
+        ],
+        [
+          "(anon) foodSafety.js:455",
+          0.7
+        ],
+        [
+          "buildPantryItem app.js:13563",
+          0.6
+        ],
+        [
+          "renderCookedMeals app.js:15405",
+          0.5
+        ],
+        [
+          "formatLocalDate app.js:363",
+          0.5
+        ],
+        [
+          "querySelectorAll ",
+          0.5
+        ],
+        [
+          "(anon) app.js:13674",
+          0.5
+        ],
+        [
+          "(garbage collector) ",
+          0.4
+        ],
+        [
+          "stockIngredientEntry foodSafety.js:451",
+          0.3
+        ],
+        [
+          "lookupPantryKnowledge app.js:17180",
+          0.3
+        ],
+        [
+          "exactIngredientEntry foodSafety.js:39",
+          0.2
+        ]
+      ],
+      "inclusive": [
+        [
+          "getBoundingClientRect ",
+          19.7
+        ],
+        [
+          "showTab app.js:4381",
+          19.2
+        ],
+        [
+          "click ",
+          19.2
+        ],
+        [
+          "renderHouseholdTab app.js:4417",
+          18.5
+        ],
+        [
+          "renderPantryContent app.js:13513",
+          17.6
+        ],
+        [
+          "withPantryEvaluation foodSafety.js:26",
+          17.6
+        ],
+        [
+          "withHouseholdRender app.js:182",
+          17.6
+        ],
+        [
+          "renderPantry app.js:13509",
+          17.6
+        ],
+        [
+          "pantryDateSignal app.js:173",
+          2.1
+        ],
+        [
+          "evaluatePantryLot foodSafety.js:415",
+          2
+        ],
+        [
+          "getExpiredPantryItems app.js:13407",
+          2
+        ],
+        [
+          "renderPantryClearExpiredButton app.js:13414",
+          2
+        ],
+        [
+          "buildPantryItem app.js:13563",
+          1.9
+        ],
+        [
+          "pantryDateSignalWithRule foodSafety.js:313",
+          1.7
+        ]
+      ]
+    },
+    "grocery": {
+      "medianMs": 20,
+      "minMs": 18,
+      "maxMs": 72,
+      "n": 15,
+      "dom": {
+        "nodes": 682,
+        "recipeCards": 77,
+        "pantryRows": 25
+      },
+      "split": {
+        "scriptMs": 9,
+        "forcedLayoutMs": 7
+      },
+      "self": [
+        [
+          "getBoundingClientRect ",
+          9.7
+        ],
+        [
+          "renderGroceryListContent app.js:7499",
+          2.5
+        ],
+        [
+          "lookupIngredientPrice app.js:8103",
+          1.1
+        ],
+        [
+          "exactIngredientEntry foodSafety.js:39",
+          0.5
+        ],
+        [
+          "querySelectorAll ",
+          0.4
+        ],
+        [
+          "pantrySyncCopy app.js:9926",
+          0.4
+        ],
+        [
+          "saveToLocalStorage app.js:634",
+          0.4
+        ],
+        [
+          "(garbage collector) ",
+          0.4
+        ],
+        [
+          "priceNameKey app.js:8168",
+          0.4
+        ],
+        [
+          "ingredientNameMatches app.js:8179",
+          0.3
+        ],
+        [
+          "(anon) app.js:4386",
+          0.3
+        ],
+        [
+          "ownTombstone app.js:9635",
+          0.3
+        ]
+      ],
+      "inclusive": [
+        [
+          "click ",
+          11.3
+        ],
+        [
+          "showTab app.js:4381",
+          11.3
+        ],
+        [
+          "renderHouseholdTab app.js:4417",
+          10.4
+        ],
+        [
+          "getBoundingClientRect ",
+          9.7
+        ],
+        [
+          "renderGroceryListContent app.js:7499",
+          6.6
+        ],
+        [
+          "withPantryEvaluation foodSafety.js:26",
+          6.6
+        ],
+        [
+          "withHouseholdRender app.js:182",
+          6.6
+        ],
+        [
+          "renderGroceryList app.js:7495",
+          6.6
+        ],
+        [
+          "saveData app.js:10886",
+          2.7
+        ],
+        [
+          "findIngredientPrice app.js:8096",
+          2.3
+        ],
+        [
+          "lookupIngredientPrice app.js:8103",
+          2.2
+        ],
+        [
+          "saveToLocalStorage app.js:634",
+          1.3
+        ],
+        [
+          "groceryItemCost app.js:8212",
+          1.1
+        ],
+        [
+          "checkAndReplenishLowStock app.js:13945",
+          1
+        ]
+      ]
+    },
+    "cook": {
+      "medianMs": 17,
+      "minMs": 17,
+      "maxMs": 19,
+      "n": 15,
+      "dom": {
+        "nodes": 50,
+        "recipeCards": 77,
+        "pantryRows": 25
+      },
+      "split": {
+        "scriptMs": 4,
+        "forcedLayoutMs": 2
+      },
+      "self": [
+        [
+          "getBoundingClientRect ",
+          2.8
+        ],
+        [
+          "querySelectorAll ",
+          0.6
+        ],
+        [
+          "stockIngredientEntry foodSafety.js:451",
+          0.6
+        ],
+        [
+          "finishVariant foodSafety.js:939",
+          0.3
+        ],
+        [
+          "renderCookHubContent app.js:4476",
+          0.3
+        ],
+        [
+          "(anon) foodSafety.js:455",
+          0.2
+        ],
+        [
+          "(garbage collector) ",
+          0.2
+        ],
+        [
+          "click ",
+          0.2
+        ],
+        [
+          "(anon) ",
+          0.1
+        ],
+        [
+          "exactIngredientEntry foodSafety.js:39",
+          0.1
+        ],
+        [
+          "(anon) app.js:6674",
+          0.1
+        ],
+        [
+          "(anon) app.js:6683",
+          0.1
+        ]
+      ],
+      "inclusive": [
+        [
+          "click ",
+          3.8
+        ],
+        [
+          "showTab app.js:4381",
+          3.6
+        ],
+        [
+          "withPantryEvaluation foodSafety.js:26",
+          3
+        ],
+        [
+          "withHouseholdRender app.js:182",
+          3
+        ],
+        [
+          "renderCookHub app.js:4472",
+          3
+        ],
+        [
+          "renderHouseholdTab app.js:4417",
+          3
+        ],
+        [
+          "renderCookHubContent app.js:4476",
+          2.9
+        ],
+        [
+          "getBoundingClientRect ",
+          2.8
+        ],
+        [
+          "getCookableRecipes app.js:6664",
+          2.4
+        ],
+        [
+          "pantryLotAvailable app.js:177",
+          1.8
+        ],
+        [
+          "evaluatePantryLot foodSafety.js:415",
+          1.8
+        ],
+        [
+          "pantryDateSignalWithRule foodSafety.js:313",
+          1.7
+        ],
+        [
+          "pantryFridgeSafety foodSafety.js:296",
+          1.4
+        ],
+        [
+          "governingFridge foodSafety.js:418",
+          1.4
+        ]
+      ]
+    }
+  }
+}

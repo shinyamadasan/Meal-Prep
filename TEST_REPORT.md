@@ -2901,3 +2901,51 @@ writes, in every build. Those numbers are superseded and are kept only in the se
 - Reproduction: `repro-signedin-desktop-fast-warm.json` 933 ms (922-972) vs matrix 969 ms (932-991), 4 percent;
   `repro-signedin-mobile-9mbps-warm.json` 2635 ms (2600-2705) vs 2493 ms (2371-2528), 6 percent. Within noise.
 - `git diff main -- app.js sw.js index.html style.css`: empty. Playwright test suite not run (no code change).
+
+## AP-MP-20261211-012 — test evidence
+
+- `npx playwright test tests/recipes-header-mobile.spec.js tests/mobile-layout.spec.js tests/final-daily-mobile.spec.js tests/mobile-home-polish.spec.js --project=local`: the first run had 29 passed and 1 failed. The failure was my new desktop check comparing element tops, which differ with button height. I changed it to compare vertical centers.
+- Re-run of `tests/recipes-header-mobile.spec.js` alone: 3 passed. I did not re-run the other three specs after that test-only change.
+
+### AP-MP-20261211-012 rework round 1
+- No code change; reverted unrelated task-114 screenshots. Verified with `git diff --stat origin/main..HEAD -- feature-evidence` (expected empty).
+## AP-MP-20261211-013 — test evidence
+
+- `npx playwright test tests/banner-tap-targets.spec.js tests/food-attention-notifications.spec.js tests/mobile-layout.spec.js --project=local`: all passed (banner spec 2/2; food-attention 30 incl.; run total reported 32 for the last two files shown).
+- Banner spec asserts 390px View/dismiss boxes >=44x44, banner height <=58px, no horizontal overflow, dismiss/View hide the banner.
+## AP-MP-20261211-017 — measurement evidence (docs-only task)
+
+- Temporary spec (deleted, not committed) run with `npx playwright test <tmp spec> --project=local`: 4 passed. Synthetic 2-row grocery list; `.grocery-item` height 33px, computed padding `5px 6px` at 375, 430, 600 and 768px viewport widths.
+## AP-MP-20261211-020 — measurement evidence (research task; no app code changed)
+
+- `node tools/perf/profile.mjs --runs 3 --idle-ms 20000 --hotspots` ran to completion (mobile and desktop, 3 runs each);
+  idle: 0 writes, 0 reads. Output: `docs/perf-tab-switch/profile-hotspots.log`. Tab medians in that run (mobile): recipes 649 ms,
+  fridge 330 ms, grocery 150 ms, cook 53 ms.
+- `node docs/perf-tab-switch/tab-hotspots.mjs --runs 3 --reps 5 --idle-ms 0 --out docs/perf-tab-switch/tab-hotspots.json`
+  (n=15 per tab and profile). Mobile medians: recipes 707, fridge 258, grocery 111, cook 46 ms; desktop: 107, 41, 20, 17 ms.
+  The harness was run three times (the first two had a missing helper and an earlier version without the layout split).
+- Medians vary 20-30 percent between runs on this machine; estimates in the note are not measured gains.
+- Playwright test suite not run: no app code change. `git diff main -- app.js sw.js index.html style.css`: empty.
+## TASK-122-ARCH — architecture design (autopilot, 2026-12-10)
+
+Design-only task; no app code changed, so no test suite applies and none was run.
+- Finding coverage: a shell loop grepped `planning/TASK-122-ARCHITECTURE.md` for a finding-map table row for each
+  of R1-R6, F1-F8, G1-G7, H1-H6, U1-U6: all 33 present. D-104 is covered by its own paragraph under the map.
+  U4 is not listed in REVIEW.md round 5; it is the reviewer repro spec recorded in this file with U5/U6, and is
+  mapped with them.
+- Every app function and key named in the design was grepped in `app.js` (and `shared/foodSafety.js`,
+  `workers/conversational-bridge/src/mcp.js`): all present.
+- `git diff --name-only main...HEAD`: only `.autopilot/*`, `TASKS.md`, `CHANGELOG.md`, `TEST_REPORT.md`,
+  `planning/TASK-122-ARCHITECTURE.md`. `git diff --check`: clean.
+- Performance figures in the design are quoted from the reviewed feasibility study; none were re-measured here.
+
+## TASK-122-ARCH rework round 1 (autopilot, 2026-12-10)
+
+Design-only rework; no app code changed, so no test suite applies and none was run.
+- `grep -F` for a §14.1 table row for each of the 10 D-104 "Not ported" entries: all 10 present (1 each).
+- The phrases "withdrawn machinery is not reintroduced" and "new D-entry at implementation" no longer appear.
+- "never a replace" / "merge, not replace" present in §8.3, §8.4 and §9; §8.4 has new rows for the re-claim
+  merge, the mirror-after-old-tab-edit case and the interactive-sign-in re-claim; T2 and T9 list those tests.
+- `app.js` grepped for `hasPendingWrites|fromCache|includeMetadataChanges`: no matches, as §14.1 states.
+- `git diff --name-only main...HEAD`: only `.autopilot/*`, `TASKS.md`, `CHANGELOG.md`, `TEST_REPORT.md`,
+  `planning/TASK-122-ARCHITECTURE.md`. `git diff --check`: clean.

@@ -32,6 +32,34 @@ acceptance:
   - [x] Synthetic data and local servers only; app.js, sw.js, index.html, style.css unchanged
 constraints: read-only with respect to app code; 3-5 runs per cell, median reported.
 verification: re-run one measurement and confirm it reproduces within noise.
+### TASK-122-ARCH · TASK-122 architecture design: account-scoped local-first startup and P0 contamination fix
+status: done
+owner: autopilot (owner-authorized 2026-12-09, branch auto/TASK-122-ARCH only)
+source: TASK-122 'required before any implementation' items 3-4; inputs: reviewed branches
+  auto/TASK-122-FEAS (planning/TASK-122-FEASIBILITY.md) and auto/TASK-122-CHRONA
+  (planning/TASK-122-CHRONASENSE-STUDY.md)
+risk: Low for this task (design document only; no app code). The design it proposes is High / red zone.
+objective: Write the TASK-122 architecture design: P0 cross-account local data contamination;
+  account-scoped local-first startup; cache ownership (account, guest, signed-out); migration of existing
+  device copies without losing unsynced edits or guest data; offline writes and replay; account switching
+  with saves in flight; cloud reconciliation (stale saves vs newer MCP changes, tombstones); hanging saves;
+  food-safety freshness while showing cached data; service-worker interaction and rollback; Recipes/Kitchen
+  rendering. Address TASK-121 findings R1-R6, F1-F8, G1-G7, H1-H6, U1-U6 and D-104.
+files: planning/TASK-122-ARCHITECTURE.md
+acceptance:
+  - [x] planning/TASK-122-ARCHITECTURE.md covers every area in the objective, each with failure modes and
+        how the design prevents data loss
+  - [x] States which targets the design can meet under which conditions, citing the feasibility study
+  - [x] Migration and rollback plan; implementation split into small, independently reviewable tasks
+        (proposed only; not queued)
+  - [x] Respects D-001, Firebase Spark, Hard Rules 5 and 6; no new backend or paid service
+  - [x] No code changes; TASKS.md entry and CHANGELOG.md evidence on the branch
+constraints: design only; implementation gated on independent architecture review and owner approval.
+verification: each TASK-121 finding ID is addressed or explicitly out of scope with a reason (finding map
+  in the design); `git diff --name-only main...HEAD` shows no app code.
+rework round 1 (review R20261210T165617Z-312f4d): (1) §14 item-by-item table for every D-104 'Not ported'
+  entry, with the owner-approval requirement for superseding D-104; (2) §8.3/§9 re-claim into a non-empty
+  slot is a merge, mirror write re-claims an unclaimed old-build write first; both in §8.4 and T2/T9 scope.
 
 ### TASK-122 · Performance and data integrity follow-up: account-scoped local-first startup
 status: todo
@@ -8365,3 +8393,55 @@ acceptance:
   - [x] TASKS.md entry and CHANGELOG.md on the branch
 constraints: test-only; if rollback is unsafe, record the finding and do not fix app code.
 verification: npx playwright test tests/task-121-rollback.spec.js --project=local
+
+### AP-MP-20261211-012 · Mobile Recipes header: make Add New Recipe visible at 390px
+owner: autopilot
+status: done
+source: autopilot discovery (usability)
+depends-on: none
+files: style.css, tests/recipes-header-mobile.spec.js
+acceptance:
+  - [x] At 360/390px Add New Recipe is fully inside the container, no horizontal scroll (local Playwright)
+  - [x] documentElement.scrollWidth <= viewport width
+  - [x] Existing mobile specs pass; desktop single row unchanged
+constraints: CSS only, no app code.
+verification: npx playwright test tests/recipes-header-mobile.spec.js tests/mobile-layout.spec.js tests/final-daily-mobile.spec.js tests/mobile-home-polish.spec.js --project=local
+
+### AP-MP-20261211-013 · Mobile: enlarge expiry banner View and dismiss controls to 44px
+owner: autopilot
+status: done
+source: autopilot discovery (usability)
+depends-on: none
+files: style.css, tests/banner-tap-targets.spec.js
+acceptance:
+  - [x] At 390px the banner View and dismiss each have a >=44x44 bounding box, asserted in local Playwright
+  - [x] Banner height grows by no more than ~8px (negative margins keep it unchanged)
+  - [x] Dismiss and View behaviour unchanged
+constraints: CSS-only; no app.js change.
+verification: npx playwright test tests/banner-tap-targets.spec.js tests/food-attention-notifications.spec.js tests/mobile-layout.spec.js --project=local
+
+### AP-MP-20261211-017 · Remove stale Known Issues entries from planning/ROADMAP.md
+owner: autopilot
+status: done
+source: discovery (backlog) proposal
+depends-on: none
+files: planning/ROADMAP.md
+acceptance:
+  - [x] Sunday-test entry removed (fixed by TASK-105, which pinned the page clock to a Wednesday)
+  - [x] Grocery tap-target entry updated with measured 33px row height and the current cause (not removed)
+  - [x] Docs only; no code or test files modified
+constraints: docs only.
+verification: local Playwright measurement of .grocery-item height (temporary spec, not committed)
+
+### AP-MP-20261211-020 · Recipes and Kitchen tab switch on mobile: findings note and ranked fix list
+owner: autopilot
+status: done
+source: discovery (performance) proposal; planning/MEAL-PREP-PERF-RELEASE.md "< 100 ms — Recipes, Kitchen missed"
+depends-on: none
+files: docs/PERF_TAB_SWITCH.md
+acceptance:
+  - [x] Findings note lists per-tab self-time hotspots from `node tools/perf/profile.mjs --hotspots`, mobile and desktop, 3 runs
+  - [x] Each recommended fix has an estimated gain, a risk rating and whether it touches a Hard Rule surface
+  - [x] Follow-up implementation tasks are proposed, not built
+constraints: research only; no app code changes; separate from TASK-122-ARCH startup work.
+verification: node tools/perf/profile.mjs --runs 3 --idle-ms 20000 --hotspots

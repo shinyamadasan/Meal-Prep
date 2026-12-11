@@ -1,0 +1,160 @@
+mobile run 1/3
+mobile run 2/3
+mobile run 3/3
+desktop run 1/3
+desktop run 2/3
+desktop run 3/3
+ref working · data synthetic · runs 3 · auth 500 ms
+
+## mobile
+| launch | fcp | usable | cloud | settled | long tasks (ms, max) | requests | transfer kB | reads | writes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| cold | 420 | 2752 [2702–2892] | 2752 | 2765 | 692 (339) | 20 | 822 | 3 | 0 |
+| warm | 252 | 2803 [2792–2845] | 2803 | 2816 | 1056 (382) | 6 | 160 | 3 | 0 |
+
+| interaction | median ms | max ms | n |
+|---|---:|---:|---:|
+| tab cook | 53 | 130 | 9 |
+| tab fridge | 330 | 617 | 9 |
+| tab grocery | 150 | 353 | 9 |
+| tab recipes | 649 | 1257 | 9 |
+| tab flavors | 84 | 105 | 9 |
+| tab planner | 55 | 145 | 9 |
+| tab prep | 39 | 55 | 9 |
+| tab dashboard | 78 | 89 | 9 |
+| recipe search keystroke | 85 | 750 | 33 |
+| pantry search keystroke | 113 | 265 | 21 |
+| staple stock tap | 323 | 765 | 18 |
+
+idle 20 s: 0 household writes (0 kB), 0 reads, 0 long tasks (0 ms)
+
+warm launch self time:
+  323ms shown :14
+  55ms canonicalSyncJSON app.js:9951
+  52ms formatLocalDate app.js:363
+  35ms ordered app.js:9952
+  26ms variantWordRule foodSafety.js:1020
+  19ms (anon) app.js:9956
+  14ms (garbage collector) :0
+  13ms matchIngredientNames shoppingRead.js:97
+  11ms (anon) app.js:588
+  10ms clone firebase-firestore.js:3
+  9ms stockFoodClass foodSafety.js:459
+  9ms (anon) app.js:1
+  9ms renderDashboardContent app.js:6755
+  8ms (anon) shoppingRead.js:67
+  7ms stockCalendarDay foodSafety.js:486
+  7ms rememberPantryCloud app.js:9991
+  7ms (anon) foodSafety.js:42
+  6ms evaluate :297
+  6ms (anon) :1
+  6ms requestAnimationFrame :0
+  6ms (anon) foodSafety.js:276
+  5ms clearedOccurrence foodSafety.js:917
+  5ms (anon) shoppingRead.js:14
+  5ms pantryRegistrationFridgeSafety foodSafety.js:260
+  5ms exactIngredientEntry foodSafety.js:39
+
+interaction self time:
+  1511ms renderPantryContent app.js:13513
+  314ms cloneNode :0
+  217ms replaceChildren :0
+  214ms renderRecipeList app.js:5952
+  184ms (garbage collector) :0
+  172ms canonicalSyncJSON app.js:9951
+  119ms pantrySyncCopy app.js:9926
+  111ms (anon) foodSafety.js:455
+  92ms ordered app.js:9952
+  85ms exactIngredientEntry foodSafety.js:39
+  78ms stockIngredientEntry foodSafety.js:451
+  74ms querySelectorAll :0
+  66ms appendChild :0
+  62ms formatLocalDate app.js:363
+  61ms saveToLocalStorage app.js:634
+  56ms (anon) foodSafety.js:42
+  48ms stockCalendarDay foodSafety.js:486
+  48ms (anon) app.js:9956
+  46ms renderDashboardContent app.js:6755
+  46ms clone firebase-firestore.js:3
+  42ms variantWordRule foodSafety.js:1020
+  40ms escapeHtml app.js:16473
+  38ms (anon) app.js:10037
+  33ms querySelector :0
+  32ms (anon) app.js:13674
+
+## desktop
+| launch | fcp | usable | cloud | settled | long tasks (ms, max) | requests | transfer kB | reads | writes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| cold | 184 | 1148 [1043–1154] | 1148 | 1150 | 127 (74) | 20 | 822 | 3 | 0 |
+| warm | 104 | 1061 [995–1074] | 1061 | 1063 | 156 (83) | 6 | 160 | 3 | 0 |
+
+| interaction | median ms | max ms | n |
+|---|---:|---:|---:|
+| tab cook | 21 | 50 | 9 |
+| tab fridge | 74 | 149 | 9 |
+| tab grocery | 38 | 102 | 9 |
+| tab recipes | 173 | 273 | 9 |
+| tab flavors | 31 | 36 | 9 |
+| tab planner | 22 | 42 | 9 |
+| tab prep | 21 | 24 | 9 |
+| tab dashboard | 22 | 28 | 9 |
+| recipe search keystroke | 30 | 151 | 33 |
+| pantry search keystroke | 25 | 61 | 21 |
+| staple stock tap | 77 | 130 | 18 |
+
+idle 20 s: 0 household writes (0 kB), 0 reads, 0 long tasks (0 ms)
+
+warm launch self time:
+  56ms shown :14
+  17ms formatLocalDate app.js:363
+  12ms canonicalSyncJSON app.js:9951
+  8ms ordered app.js:9952
+  7ms (anon) app.js:9956
+  6ms (garbage collector) :0
+  5ms variantWordRule foodSafety.js:1020
+  3ms loadFromFirestore app.js:10559
+  3ms (anon) shoppingRead.js:14
+  2ms (anon) foodSafety.js:455
+  2ms (anon) foodSafety.js:276
+  2ms (anon) :1
+  2ms stockFoodClass foodSafety.js:459
+  2ms (anon) foodSafety.js:17
+  2ms (anon) app.js:588
+  2ms (anon) app.js:1
+  2ms clone firebase-firestore.js:3
+  2ms (anon) foodSafety.js:42
+  1ms rememberPantryCloud app.js:9991
+  1ms renderDashboardContent app.js:6755
+  1ms (anon) app.js:4242
+  1ms daysSinceCooked app.js:1989
+  1ms matchIngredientNames shoppingRead.js:97
+  1ms clearedOccurrence foodSafety.js:917
+  1ms setTimeout :0
+
+interaction self time:
+  263ms renderPantryContent app.js:13513
+  84ms (garbage collector) :0
+  76ms replaceChildren :0
+  65ms cloneNode :0
+  46ms renderRecipeList app.js:5952
+  42ms canonicalSyncJSON app.js:9951
+  34ms ordered app.js:9952
+  31ms (anon) foodSafety.js:455
+  24ms stockIngredientEntry foodSafety.js:451
+  23ms pantrySyncCopy app.js:9926
+  18ms exactIngredientEntry foodSafety.js:39
+  18ms appendChild :0
+  17ms finishVariant foodSafety.js:939
+  17ms querySelectorAll :0
+  16ms (anon) foodSafety.js:42
+  14ms formatLocalDate app.js:363
+  13ms querySelector :0
+  13ms mergePantryDeletions app.js:10009
+  12ms (anon) app.js:10444
+  11ms renderCookedMeals app.js:15405
+  11ms saveToLocalStorage app.js:634
+  11ms (anon) app.js:9956
+  11ms escapeHtml app.js:16473
+  11ms renderGroceryListContent app.js:7499
+  8ms clone firebase-firestore.js:3
+done

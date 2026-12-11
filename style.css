@@ -3932,19 +3932,20 @@ select.form-control {
   .planner-controls::-webkit-scrollbar { display: none; }
   .planner-controls .btn { flex-shrink: 0; }
 
+  /* Wrap instead of scrolling so the primary action is never clipped (AP-MP-20261211-012). */
   .header-actions {
     flex-direction: row !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    padding-bottom: 4px;
+    flex-wrap: wrap !important;
     width: 100%;
   }
-  .header-actions::-webkit-scrollbar { display: none; }
   .header-actions .btn {
-    flex-shrink: 0;
+    flex: 1 1 auto;
     width: auto !important;
+    min-width: 0;
+  }
+  .header-actions #add-recipe-btn {
+    order: -1;
+    flex: 1 1 100%;
   }
 
   .grocery-controls {
@@ -4969,6 +4970,10 @@ select.form-control {
   background: var(--color-surface);
   color: var(--color-text);
   cursor: pointer;
+  /* 44px tap target; negative margins keep the banner height unchanged */
+  min-height: 44px;
+  min-width: 44px;
+  margin: -7px 0;
 }
 .freshness-banner-close {
   font: inherit;
@@ -4979,6 +4984,10 @@ select.form-control {
   background: transparent;
   color: inherit;
   cursor: pointer;
+  /* 44px tap target; negative margins keep the banner size unchanged */
+  min-height: 44px;
+  min-width: 44px;
+  margin: -7px -8px;
 }
 
 /* Count badge on the My Fridge tab */
