@@ -3413,3 +3413,13 @@ deviations: whole-commit cherry-picks of the clean early commits keep their Code
   and without a query, including a bogus `shell=` param) load `app.js?shell=<v2>`, that cached assets match
   v2, and that only the v1/v2 caches remain. One more checks a sibling page in the subpath scope is not
   replaced by the app shell. No bug found. No app code, sw.js, config or package changes.
+
+## TASK-121-ROLLBACK-TEST — rollback test to 0679ca8 (autopilot, 2026-12-10)
+
+- New `tests/task-121-rollback.spec.js`: a returning client on the released TASK-121 shell saves synthetic
+  recipe and pantry data, the local server then serves `0679ca8` (read from git objects), and the worker
+  is updated. Checks: only the `0679ca8` cache (`meal-prep-v10-v21`) remains, nothing is installing or
+  waiting, the page loads plain `app.js` whose bytes and cached assets match `0679ca8`, every localStorage
+  key written by the released shell survives, the recipe and pantry data read back unchanged in memory and
+  in `mealPrepAppData`, and an offline reload on the rolled-back shell shows the same data. No bug found.
+- No app code, sw.js, config or package changes.

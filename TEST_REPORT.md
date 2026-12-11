@@ -2875,3 +2875,14 @@ writes, in every build. Those numbers are superseded and are kept only in the se
 
 - `npx playwright test tests/app-shell-update.spec.js --project=local`: 10 passed (5 existing + 5 new).
 - Same command with `--repeat-each=2`: 20 passed, no flakes.
+
+## TASK-121-ROLLBACK-TEST (autopilot, 2026-12-10)
+
+- `npx playwright test tests/task-121-rollback.spec.js --project=local`: 1 passed; `--repeat-each=3`: 3 passed.
+- With `tests/suite-classification.spec.js` and `tests/app-shell-update.spec.js`: 17 passed.
+- Environment note: the worktree's shared `node_modules` was empty and the installed browser was one build
+  behind the Playwright in the npx cache. The runs used that cached Playwright via a temporary shim and a
+  temporary config kept outside the repo (`NODE_PATH` shim for `@playwright/test`, `executablePath` for the
+  installed headless shell, `webServer.cwd`). The repo's playwright config was not modified. The
+  documented command needs a normal `npm ci` checkout.
+- First draft failures were test fixture mistakes (byte vs character length, array `instructions`), fixed in the spec.
