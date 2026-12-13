@@ -138,3 +138,46 @@ test('same, in memory: a stale tab coming online keeps the chat restock', async 
   expect(await parked(b)).toEqual([]);
   expect(await b.evaluate(() => window.syncCloud.pantry.find(x => x.id === 'rice-lot').quantity)).toBe(7);
 });
+
+test('a cold-open read older than the baseline adopted from another tab mid-read is ignored (re-check round 3)', async ({ context }) => {
+  const a = await open(context, baseCloud(), { clear: true });
+  await signIn(a, true);
+  const v1 = setKimchi(await a.evaluate(() => JSON.parse(JSON.stringify(window.syncCloud))), { quantity: 0 }, '2026-12-13T09:00:00.000Z');
+  await a.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); saveToLocalStorage(); }, v1);
+  // Tab C cold opens; its read is answered at v1 but delivered late.
+  const c = await open(context, v1);
+  await c.evaluate(() => { const frozen = JSON.parse(JSON.stringify(window.syncCloud));
+    const snap = { exists: () => true, data: () => JSON.parse(JSON.stringify(frozen)) };
+    window.firebase.getDoc = () => new Promise(res => { window.releaseRead = () => res(snap); }); });
+  await c.evaluate(([uid]) => { AppState.currentUser = { uid }; AppState.cloudReady = false; AppState.isOnline = true;
+    window.loadDone = loadUserData(); }, [UID]);
+  // Chat restocks to 1 (v2); tab A receives and caches it with its baseline.
+  const v2 = setKimchi(v1, { quantity: 1 }, '2026-12-13T10:00:00.000Z');
+  await a.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); saveToLocalStorage(); }, v2);
+  // C's stale read (v1) arrives now.
+  await c.evaluate(async cloud => { window.syncCloud = cloud; window.firebase.runTransaction = async () => { throw new Error('network dropped'); };
+    window.releaseRead(); await window.loadDone; }, v2);
+  expect(await k(c)).toBe(1);
+  const blob = await c.evaluate(id => { const b = JSON.parse(localStorage.getItem('mealPrepAppData'));
+    return [b.pantry.find(x => String(x.id) === String(id)).quantity, b.cloudBaseline.pantry.find(x => String(x.id) === String(id)).quantity]; }, KIMCHI_ID);
+  expect(blob).toEqual([1, 1]); // cache rows and baseline stay a consistent pair
+  // Tab A's next unrelated save keeps the restock.
+  await a.evaluate(async () => { const r = AppState.pantry.find(x => x.id === 'rice-lot'); r.quantity = 9; stampUpdated(r); await saveData(); });
+  expect(await cloudK(a)).toBe(1);
+  expect(await parked(a)).toEqual([]);
+});
+
+test('a realtime snapshot older than an adopted baseline is ignored', async ({ context }) => {
+  const a = await open(context, baseCloud(), { clear: true });
+  await signIn(a, true);
+  const b = await open(context, baseCloud());
+  await signIn(b, true);
+  const v1 = setKimchi(await a.evaluate(() => JSON.parse(JSON.stringify(window.syncCloud))), { quantity: 0 }, '2026-12-13T09:00:00.000Z');
+  const v2 = setKimchi(v1, { quantity: 1 }, '2026-12-13T10:00:00.000Z');
+  await a.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); saveToLocalStorage(); }, v2);
+  await b.evaluate(() => saveToLocalStorage()); // B takes A's rows and adopts its v2 baseline
+  // A late intermediate snapshot (v1) reaches B.
+  await b.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); }, v1);
+  expect(await k(b)).toBe(1);
+  expect(await parked(b)).toEqual([]);
+});

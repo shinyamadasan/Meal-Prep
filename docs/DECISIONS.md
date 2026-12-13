@@ -4318,7 +4318,9 @@ Decision:
   confirmed cloud read is never treated as stale. The saved baseline carries the cloud version it was
   confirmed at; when a tab takes another tab's newer cached rows (`reconcilePantryCache`), it also adopts
   that tab's newer baseline (`adoptNewerCachedBaseline`, in place), so its own older baseline can never make
-  those rows look like local edits and revert a newer cloud change, on a cold open or in memory.
+  those rows look like local edits and revert a newer cloud change, on a cold open or in memory. It adopts
+  only when it actually took new cache content (so a newer baseline is never paired with older rows), and a
+  cloud read or realtime snapshot older than the confirmed (possibly adopted) baseline is ignored as obsolete.
 - `mergePantryCopies(..., onConflict)`: on the cloud paths (load, both realtime branches, save transaction
   and post-commit), a lot that cannot be merged is settled alone instead of failing the merge. The saved
   (cloud) copy stays in use; the device copy is parked in `mealPrepPantryConflicts` (device-only,

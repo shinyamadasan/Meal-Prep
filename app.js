@@ -9936,6 +9936,9 @@ function rememberPantryCache(data) {
 function reconcilePantryCache() {
   var cached = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
   var baseline = pantryCacheBaseline || { rows: [], deletions: {} };
+  // New content from another tab: only then is its baseline the one these rows pair with.
+  var cacheChanged = !pantrySyncEqual(cached.pantry || [], baseline.rows || []) ||
+    !pantrySyncEqual(normalizeDeletions(cached.deletions).pantry, baseline.deletions || {});
   var deletions = mergePantryDeletions(normalizeDeletions(cached.deletions).pantry,
     normalizeDeletions(AppState.deletions).pantry, baseline.deletions);
   var ready = mergeReadyCopies(cached, AppState, readyCacheBaseline || {});
@@ -9951,7 +9954,7 @@ function reconcilePantryCache() {
   AppState.pantry = rows;
   ensureDeletions().pantry = deletions;
   rememberPantryCache(cached);
-  adoptNewerCachedBaseline(cached.cloudBaseline);
+  if (cacheChanged) adoptNewerCachedBaseline(cached.cloudBaseline);
 }
 // Another tab confirmed a newer cloud copy and cached it with its baseline. This tab has just
 // taken those rows, so it takes the matching baseline too; otherwise its older baseline would
@@ -10204,6 +10207,10 @@ function resolvePantryConflict(id, choice) {
   renderHouseholdViews();
 }
 
+function pantryConfirmedVersion() {
+  return pantryCloudBaseline && AppState.currentUser && pantryCloudBaseline.uid === AppState.currentUser.uid
+    ? (pantryCloudBaseline.confirmedVersion || 0) : 0;
+}
 function pantryReadVersion() {
   return pantryCloudBaseline && AppState.currentUser && pantryCloudBaseline.uid === AppState.currentUser.uid
     ? pantryCloudBaseline.version : 0;
@@ -10784,6 +10791,7 @@ async function loadFromFirestore(mergeLocalPantry) {
   restoreCloudBaseline(); // cold start: the baseline saved with this device's cache
   const readingUserId = AppState.currentUser.uid;
   const readingVersion = pantryReadVersion();
+  const readingConfirmedVersion = pantryConfirmedVersion();
   const readingReadyBaseline = readyCloudBaseline;
 
   try {
@@ -10805,6 +10813,10 @@ async function loadFromFirestore(mergeLocalPantry) {
     // when a confirmed read/write/listener advanced while this read awaited.
     if ((cloudExists && (data.version || 0) < confirmedVersion) ||
         (!cloudExists && confirmedVersion > readingVersion)) return 'loaded';
+    // D-106: another tab's newer confirmed baseline (and its rows) was adopted while this read
+    // awaited; a reply older than it is obsolete and must not be merged against it.
+    const adoptedVersion = pantryConfirmedVersion();
+    if (cloudExists && adoptedVersion > readingConfirmedVersion && (data.version || 0) < adoptedVersion) return 'loaded';
     
     if (cloudExists) {
       // Sign-in must reconcile cached edits before replacing anything. There is
@@ -11150,6 +11162,9 @@ function setupRealtimeListeners() {
       // arrives, so they're skipped. (Comparing recipe contents was unreliable
       // because local recipes are normalized/photo-attached and would look
       // "different" forever, causing constant re-syncs.)
+      // D-106: a snapshot older than a baseline already confirmed (here or adopted from another
+      // tab's cache) is obsolete; merging it against the newer baseline would read as remote edits.
+      if (remoteVersion < pantryConfirmedVersion()) return;
       if (remoteVersion === AppState.dataVersion) {
         try {
           recordLocalDeletions();
