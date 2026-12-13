@@ -670,6 +670,7 @@ function saveToLocalStorage() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToSave));
     lastLocalHousehold = householdSignature(buildFirestorePayload());
     rememberPantryCache(dataToSave);
+    persistCloudBaseline(); // after the cache: a saved baseline is never newer than its cache
     AppState.localSavedAt = dataToSave.lastSaved;
     markInitialized(); // a save means we're past first run — never auto-seed samples again
     console.log('Data saved to local storage');
@@ -9804,8 +9805,9 @@ function unionByIdLWW(cloudArr, localArr, stats) {
 // content is reconciled against confirmed reads; this clock never selects stock.
 function stampUpdated(item) { if (item) item.updatedAt = new Date().toISOString(); }
 
-// A read baseline is account-scoped and memory-only. Without one, different
-// copies of the same lot are ambiguous (including cached offline edits).
+// A read baseline is account-scoped. It lives in memory and is saved with the
+// device cache (persistCloudBaseline), so a reopened app still knows which copy
+// it last agreed with the cloud. Without one, different copies are ambiguous.
 // Ready-food uses confirmed reads, never timestamps, to reconcile stock.
 var readyCloudBaseline = null;
 var readyCacheBaseline = null;
@@ -10002,6 +10004,144 @@ function rememberPantryCloud(rows, deletions, version, readyData) {
     lastCloudHousehold = { uid: AppState.currentUser.uid, signature, data: JSON.parse(signature) };
   }
 }
+var CLOUD_BASELINE_KEY = 'mealPrepCloudBaseline';
+function persistCloudBaseline() {
+  var uid = AppState.currentUser && AppState.currentUser.uid;
+  if (!uid || !pantryCloudBaseline || pantryCloudBaseline.uid !== uid) return;
+  try {
+    localStorage.setItem(CLOUD_BASELINE_KEY, JSON.stringify({ uid: uid, pantry: pantryCloudBaseline.rows,
+      deletions: pantryCloudBaseline.deletions,
+      ready: readyCloudBaseline && readyCloudBaseline.uid === uid ? readyCloudBaseline.data : null }));
+  } catch (error) { reportError(error, 'persistCloudBaseline'); }
+}
+// Cold start: adopt the baseline saved with this device's cache, for the same account only.
+// Its version is not restored, so a confirmed cloud read is never mistaken for a stale one.
+function restoreCloudBaseline() {
+  var uid = AppState.currentUser && AppState.currentUser.uid;
+  if (!uid || pantryCloudBaseline) return;
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem(CLOUD_BASELINE_KEY) || 'null'); } catch (error) { saved = null; }
+  if (!saved || saved.uid !== uid || !Array.isArray(saved.pantry)) return;
+  pantryCloudBaseline = { uid: uid, rows: pantrySyncCopy(saved.pantry),
+    deletions: pantrySyncCopy(normalizeDeletions({ pantry: saved.deletions || {} }).pantry), version: 0 };
+  if (!readyCloudBaseline && saved.ready && typeof saved.ready === 'object') {
+    readyCloudBaseline = { uid: uid, data: readySyncData(saved.ready) };
+  }
+}
+
+// ── Pantry conflicts (P0 2026-12-13) ─────────────────────────────────────────
+// A lot changed both here and elsewhere is never overwritten either way: the saved
+// (cloud) copy stays in use and this device's copy is parked for the owner to pick.
+// Without a read baseline (first open after an upgrade) a strictly newer cloud copy
+// is used and the older device copy is kept, restorable, without asking.
+var PANTRY_CONFLICTS_KEY = 'mealPrepPantryConflicts';
+function loadPantryConflicts() {
+  if (!Array.isArray(AppState.pantryConflicts)) {
+    try { AppState.pantryConflicts = JSON.parse(localStorage.getItem(PANTRY_CONFLICTS_KEY) || '[]'); }
+    catch (error) { AppState.pantryConflicts = []; }
+    if (!Array.isArray(AppState.pantryConflicts)) AppState.pantryConflicts = [];
+  }
+  var uid = AppState.currentUser && AppState.currentUser.uid;
+  return AppState.pantryConflicts.filter(function(entry) { return entry && entry.uid === uid; });
+}
+function savePantryConflicts() {
+  try { localStorage.setItem(PANTRY_CONFLICTS_KEY, JSON.stringify(AppState.pantryConflicts || [])); }
+  catch (error) { reportError(error, 'savePantryConflicts'); }
+}
+function pantryConflictParker() {
+  var parked = Object.create(null);
+  return {
+    take: function(id, cloud, phone, base) {
+      var newerCloud = !base && (cloud.updatedAt || '') > (phone.updatedAt || '');
+      parked[id] = { id: String(id), uid: AppState.currentUser && AppState.currentUser.uid,
+        name: phone.name || cloud.name || 'Item', kind: newerCloud ? 'replaced' : 'choose',
+        phone: pantrySyncCopy(phone), cloud: pantrySyncCopy(cloud), at: new Date().toISOString() };
+      return pantrySyncCopy(cloud);
+    },
+    count: function() { return Object.keys(parked).length; },
+    commit: function() {
+      var ids = Object.keys(parked);
+      if (!ids.length) return;
+      loadPantryConflicts();
+      AppState.pantryConflicts = AppState.pantryConflicts.filter(function(entry) {
+        return !(entry && entry.uid === parked[entry.id]?.uid && parked[entry.id]);
+      }).concat(ids.map(function(id) { return parked[id]; }));
+      savePantryConflicts();
+      renderSyncConflictBanner();
+      ids.forEach(function(id) { reportError(new Error('Pantry lot parked: ' + parked[id].kind), 'pantry conflict ' + id); });
+    }
+  };
+}
+// One-time device copy of the sync-relevant data before the first reconciliation that
+// parks anything (local cache and the cloud copy it was compared with).
+function backupBeforePantryReconcile(cloudData) {
+  try {
+    var key = 'mealPrepSyncBackup';
+    var cached = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    var pick = function(d) { return d ? { version: d.version || 0, pantry: d.pantry || [], cookedMeals: d.cookedMeals || [],
+      mealConsumptions: d.mealConsumptions || [], deletions: d.deletions || {} } : null; };
+    var list = JSON.parse(localStorage.getItem(key) || '[]');
+    if (!Array.isArray(list)) list = [];
+    list.push({ at: new Date().toISOString(), uid: AppState.currentUser && AppState.currentUser.uid,
+      device: pick(cached), memoryPantry: AppState.pantry || [], cloud: pick(cloudData) });
+    localStorage.setItem(key, JSON.stringify(list.slice(-3)));
+  } catch (error) { reportError(error, 'backupBeforePantryReconcile'); }
+}
+function pantryConflictSummary(row) {
+  if (!row) return 'removed';
+  var parts = [];
+  if (row.quantity != null && row.quantity !== '') parts.push(row.quantity + (row.unit ? ' ' + row.unit : ''));
+  if (row.stockLevel) parts.push(row.stockLevel === 'empty' ? 'out of stock' : 'stock ' + row.stockLevel);
+  if (row.storage) parts.push(row.storage);
+  if (row.expiryDate) parts.push('use by ' + row.expiryDate);
+  return parts.join(', ') || 'no details';
+}
+function renderSyncConflictBanner() {
+  var banner = document.getElementById('sync-conflict-banner');
+  if (!banner) return;
+  var entries = loadPantryConflicts();
+  if (!entries.length) { banner.classList.add('hidden'); banner.innerHTML = ''; return; }
+  var choose = entries.filter(function(entry) { return entry.kind === 'choose'; }).length;
+  var heading = choose
+    ? (choose === 1 ? '1 item was' : choose + ' items were') + ' changed on this device and elsewhere. The saved copy is shown; pick which to keep.'
+    : 'A newer saved copy replaced ' + (entries.length === 1 ? 'an older copy' : 'older copies') + ' on this device.';
+  banner.innerHTML = '<p class="sync-conflict-heading">' + escapeHtml(heading) + '</p><ul class="sync-conflict-list">' +
+    entries.map(function(entry) {
+      var phone = pantryConflictSummary(entry.phone), cloud = pantryConflictSummary(entry.cloud);
+      if (phone === cloud) { phone += ' (other details differ)'; }
+      var id = escapeHtml(entry.id);
+      return '<li class="sync-conflict-item"><span><strong>' + escapeHtml(entry.name) + '</strong><br>' +
+        (entry.kind === 'replaced' ? '<span class="sync-conflict-copy">Newer saved copy in use.</span><br>' : '') +
+        '<span class="sync-conflict-copy">This device: ' + escapeHtml(phone) + '</span><br>' +
+        '<span class="sync-conflict-copy">Saved: ' + escapeHtml(cloud) + '</span></span>' +
+        '<span class="freshness-banner-actions">' +
+        '<button type="button" class="freshness-banner-view" data-id="' + id + '" onclick="resolvePantryConflict(this.dataset.id, \'device\')">' +
+        (entry.kind === 'choose' ? 'Use this device' : 'Restore') + '</button>' +
+        '<button type="button" class="freshness-banner-view" data-id="' + id + '" onclick="resolvePantryConflict(this.dataset.id, \'saved\')">' +
+        (entry.kind === 'choose' ? 'Keep saved' : 'OK') + '</button></span></li>';
+    }).join('') + '</ul>';
+  banner.classList.remove('hidden');
+}
+function resolvePantryConflict(id, choice) {
+  var uid = AppState.currentUser && AppState.currentUser.uid;
+  loadPantryConflicts();
+  var entry = AppState.pantryConflicts.find(function(item) { return item && item.uid === uid && item.id === String(id); });
+  if (!entry) { renderSyncConflictBanner(); return; }
+  AppState.pantryConflicts = AppState.pantryConflicts.filter(function(item) { return item !== entry; });
+  savePantryConflicts();
+  if (choice === 'device') {
+    var row = pantrySyncCopy(entry.phone);
+    var index = AppState.pantry.findIndex(function(item) { return String(item.id) === entry.id; });
+    // An explicit choice is a new edit: it is newer than the saved copy and any tombstone.
+    var historyCurrent = row.historyAt && row.historyAt === row.updatedAt;
+    stampUpdated(row);
+    if (historyCurrent) row.historyAt = row.updatedAt;
+    if (index >= 0) AppState.pantry[index] = row; else AppState.pantry.push(row);
+    saveData();
+  }
+  renderHouseholdViews();
+}
+
 function pantryReadVersion() {
   return pantryCloudBaseline && AppState.currentUser && pantryCloudBaseline.uid === AppState.currentUser.uid
     ? pantryCloudBaseline.version : 0;
@@ -10025,7 +10165,10 @@ function pantrySyncConflict(id) {
   error.pantrySyncConflict = true;
   return error;
 }
-function mergePantryCopies(remoteRows, localRows, baselineRows, deletions, preserveEqualTimestamp, stockFields, conflictError) {
+// onConflict(id, remoteRow, localRow, baselineRow), when given, settles one lot that
+// cannot be merged (returning the row to keep) instead of failing the whole merge,
+// so one conflicting lot never blocks unrelated changes.
+function mergePantryCopies(remoteRows, localRows, baselineRows, deletions, preserveEqualTimestamp, stockFields, conflictError, onConflict) {
   conflictError = conflictError || pantrySyncConflict;
   stockFields = stockFields || PANTRY_STOCK_FIELDS;
   var remote = Object.create(null), local = Object.create(null), baseline = Object.create(null), ids = Object.create(null);
@@ -10038,6 +10181,13 @@ function mergePantryCopies(remoteRows, localRows, baselineRows, deletions, prese
     var r = remote[id], l = local[id], b = baseline[id];
     // Absence alone is not deletion: only the existing tombstone protocol deletes.
     if (!r || !l) return r || l;
+    if (!onConflict) return mergePantryLot(id, r, l, b);
+    try { return mergePantryLot(id, r, l, b); } catch (error) {
+      if (!error.pantrySyncConflict) throw error;
+      return onConflict(id, r, l, b);
+    }
+  }).filter(Boolean);
+  function mergePantryLot(id, r, l, b) {
     var keys = Object.keys(Object.assign({}, b, r, l)).filter(function(key) { return key !== 'updatedAt'; });
     var groups = [stockFields].concat(keys.filter(function(key) {
       return stockFields.indexOf(key) < 0;
@@ -10077,7 +10227,7 @@ function mergePantryCopies(remoteRows, localRows, baselineRows, deletions, prese
     var deletedAt = ownTombstone(deletions, id);
     if (deletedAt && l.updatedAt > deletedAt && !(out.updatedAt > deletedAt)) throw conflictError(id);
     return out;
-  }).filter(Boolean);
+  }
 }
 
 // ── Consumption fact identity + canonical append-only merge ──────────────────
@@ -10424,6 +10574,8 @@ async function saveToFirestore() {
   inFlight.count++;
   inFlightHouseholdSaves.set(savingUserId, inFlight);
   let observedPantry = null;
+  const savePark = pantryConflictParker();
+  let txPark = pantryConflictParker();
 
   try {
     // A plain root setDoc can overwrite a fact that this client never read. Immutable
@@ -10449,7 +10601,9 @@ async function saveToFirestore() {
       observedPantry = { data: remote, version: remote.version || 0, baseline: pantryBaseline };
       var pantryDeletions = mergePantryDeletions(normalizeDeletions(remote.deletions).pantry,
         pendingPayload.deletions.pantry, pantryDeletionBaseline);
-      var mergedPantry = mergePantryCopies(remote.pantry || [], payload.pantry || [], pantryBaseline, pantryDeletions);
+      txPark = pantryConflictParker(); // per attempt: a retried transaction re-decides every lot
+      var mergedPantry = mergePantryCopies(remote.pantry || [], payload.pantry || [], pantryBaseline, pantryDeletions,
+        undefined, undefined, undefined, txPark.take);
       var ready = mergeReadyCopies(remote, pendingPayload, readyRead);
       var remoteVersion = remote.version || 0;
       var consumptionResult = mergeMealConsumptions(remote.mealConsumptions || [], payload.mealConsumptions || []);
@@ -10505,7 +10659,8 @@ async function saveToFirestore() {
     const pantryDeletions = mergePantryDeletions(committedDeletions.pantry, localDeletions.pantry,
       pendingPayload.deletions.pantry);
     const pantryAfterCommit = mergePantryCopies(committed.pantry || [], AppState.pantry || [],
-      pendingPayload.pantry || [], pantryDeletions);
+      pendingPayload.pantry || [], pantryDeletions, undefined, undefined, undefined, savePark.take);
+    if (savePark.count() || txPark.count()) backupBeforePantryReconcile(committed);
     TOMBSTONE_KEYS.forEach(key => {
       if (key === 'pantry' || key === 'cookedMeals') return;
       ensureDeletions()[key] = mergePantryDeletions(committedDeletions[key], localDeletions[key],
@@ -10513,6 +10668,8 @@ async function saveToFirestore() {
     });
     AppState.deletions.pantry = pantryDeletions;
     AppState.pantry = pantryAfterCommit;
+    txPark.commit();
+    savePark.commit();
     acceptReady(readyAfterCommit);
     reconcileCommittedFields(committed, pendingPayload); // a transaction-merged remote change reaches live state
     applyTombstones();
@@ -10562,6 +10719,7 @@ async function loadFromFirestore(mergeLocalPantry) {
   // while the real data sat in the cloud. Attempt the read; a genuine offline/failure is caught below
   // and returns 'error', so cloudReady stays false and we never overwrite the cloud doc (D-010 holds).
   if (!AppState.currentUser || !window.firebase) return 'error';
+  restoreCloudBaseline(); // cold start: the baseline saved with this device's cache
   const readingUserId = AppState.currentUser.uid;
   const readingVersion = pantryReadVersion();
   const readingReadyBaseline = readyCloudBaseline;
@@ -10592,9 +10750,12 @@ async function loadFromFirestore(mergeLocalPantry) {
       var pantryDeletions = !mergeLocalPantry ? normalizeDeletions(data.deletions).pantry :
         mergePantryDeletions(normalizeDeletions(data.deletions).pantry,
           normalizeDeletions(AppState.deletions).pantry, pantryReadDeletions());
+      var loadPark = pantryConflictParker();
       var mergedPantry = !mergeLocalPantry ? data.pantry || [] :
-        mergePantryCopies(data.pantry || [], AppState.pantry || [], pantryReadBaseline(), pantryDeletions);
+        mergePantryCopies(data.pantry || [], AppState.pantry || [], pantryReadBaseline(), pantryDeletions,
+          undefined, undefined, undefined, loadPark.take);
       var ready = mergeReadyCopies(data, AppState, readyBaseline());
+      if (loadPark.count()) backupBeforePantryReconcile(data);
       AppState.dataVersion = data.version || 0;
       AppState.cloudSavedAt = data.lastSaved || data.lastUpdated || null;
       AppState.recipes = data.recipes || [];
@@ -10629,6 +10790,7 @@ async function loadFromFirestore(mergeLocalPantry) {
       // entries. See D-074.
       AppState.preparedFlavors = normalizePreparedFlavors(data.preparedFlavors || []);
       AppState.pantry = mergedPantry;
+      loadPark.commit();
       AppState.userIngredients = data.userIngredients || [];
       AppState.ingredientPrices = data.ingredientPrices || {};
       AppState.myStores = data.myStores || [];
@@ -10938,8 +11100,9 @@ function setupRealtimeListeners() {
           var equalReady = mergeReadyCopies(data, AppState, readyBaseline());
           var equalPantryDeletions = mergePantryDeletions(normalizeDeletions(data.deletions).pantry,
             normalizeDeletions(AppState.deletions).pantry, pantryReadDeletions());
+          var equalPark = pantryConflictParker();
           var equalPantry = mergePantryCopies(data.pantry || [], AppState.pantry || [], pantryReadBaseline(),
-            equalPantryDeletions);
+            equalPantryDeletions, undefined, undefined, undefined, equalPark.take);
           const shownBefore = householdSignature(buildFirestorePayload());
           if (baseline) {
             reconcileCommittedFields(data, baseline);
@@ -10952,7 +11115,9 @@ function setupRealtimeListeners() {
           // Same-version stock changes (G5): previously only ready food was applied,
           // leaving a lot that expired elsewhere shown as "expiring soon".
           ensureDeletions().pantry = equalPantryDeletions;
+          if (equalPark.count()) backupBeforePantryReconcile(data);
           AppState.pantry = equalPantry;
+          equalPark.commit();
           acceptReady(equalReady);
           reconcileMealConsumptions(data.mealConsumptions || [], true);
           reconcileMealConsumptionConflicts(data.mealConsumptionConflicts || []);
@@ -10985,7 +11150,10 @@ function setupRealtimeListeners() {
           ready = mergeReadyCopies(data, AppState, readyBaseline());
           pantryDeletions = mergePantryDeletions(normalizeDeletions(data.deletions).pantry,
             normalizeDeletions(AppState.deletions).pantry, pantryReadDeletions());
-          mergedPantry = mergePantryCopies(data.pantry || [], AppState.pantry || [], pantryReadBaseline(), pantryDeletions);
+          var newerPark = pantryConflictParker();
+          mergedPantry = mergePantryCopies(data.pantry || [], AppState.pantry || [], pantryReadBaseline(), pantryDeletions,
+            undefined, undefined, undefined, newerPark.take);
+          if (newerPark.count()) backupBeforePantryReconcile(data);
         } catch (error) {
           reportError(error, 'realtime pantry sync');
           if (error.pantrySyncConflict) {
@@ -11013,6 +11181,7 @@ function setupRealtimeListeners() {
         AppState.flavors = normalizeFlavors(data.flavors || []);
         AppState.preparedFlavors = normalizePreparedFlavors(data.preparedFlavors || []);
         AppState.pantry = mergedPantry;
+        newerPark.commit();
         AppState.userIngredients = data.userIngredients || [];
         AppState.ingredientPrices = data.ingredientPrices || {};
         AppState.myStores = data.myStores || [];
@@ -15708,6 +15877,7 @@ function updateFreshnessBadges() {
 function refreshFreshnessAlerts() {
   withHouseholdRender(() => {
     renderFreshnessBanner();
+    renderSyncConflictBanner();
     updateFreshnessBadges();
     updateAppAttentionBadge();
   });

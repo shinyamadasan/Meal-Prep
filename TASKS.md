@@ -8445,3 +8445,28 @@ acceptance:
   - [x] Follow-up implementation tasks are proposed, not built
 constraints: research only; no app code changes; separate from TASK-122-ARCH startup work.
 verification: node tools/perf/profile.mjs --runs 3 --idle-ms 20000 --hotspots
+
+### P0-20261213-PANTRY-SYNC · Chat inventory change shows as a pantry sync conflict on the phone
+owner: claude2 (implementer; Codex unavailable until 2026-12-14) · reviewer: independent Claude session
+status: review
+source: owner P0 report 2026-12-13
+risk: High (sync / storage red zone) — solo, owner-visible merge
+depends-on: none
+files: app.js, index.html, style.css, tests/pantry-sync-incident-20261213.spec.js, tests/concurrent-pantry-save.spec.js, docs/DECISIONS.md (D-106)
+acceptance:
+  - [x] Root cause found and reproduced (cold start merges with no baseline; one conflict aborts the load)
+  - [x] Today's incident reproduced as a failing test on main, passing with the fix
+  - [x] Non-conflicting changes reconcile automatically (cloud changes, offline device edits, cooked meals)
+  - [x] A genuine conflict parks the device copy, keeps the saved copy, and blocks nothing else
+  - [x] Simple resolution UI: "Use this device" / "Keep saved"; survives reload
+  - [x] Never silently overwrites a newer record; older device copy restorable on the upgrade path
+  - [x] Device backup of sync data before any parking reconciliation
+  - [x] Tests: MCP→mobile, mobile→MCP, two devices, offline recovery, bulk (40 lots), upgrade, account scoping
+  - [ ] Independent review
+  - [ ] Production verification after deploy
+design brief (ui-design tier 2): goal — the owner sees which item differs and picks a copy in one tap.
+  Global banner under the freshness banner, reusing `.freshness-banner` tokens; per item: name, "This device"
+  vs "Saved" summary (quantity, stock, storage, use-by), two 44 px buttons; heading states that the saved copy
+  is shown. States: hidden when empty; "choose" and "replaced" entries labelled. 360 px: no horizontal
+  scroll; 200% text: wraps, no overflow. Copy has no jargon. Rendered: banner-light/zoom200 screenshots.
+verification: npx playwright test tests/pantry-sync-incident-20261213.spec.js tests/concurrent-pantry-save.spec.js --project=local; npm test; npm run test:bridge

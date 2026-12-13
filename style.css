@@ -4960,6 +4960,13 @@ select.form-control {
 }
 .freshness-banner.fresh-expired { background: rgba(var(--color-error-rgb), 0.15); }
 .freshness-banner.hidden { display: none; }
+.sync-conflict-banner { display: block; background: rgba(var(--color-warning-rgb), 0.15); }
+.sync-conflict-banner.hidden { display: none; }
+.sync-conflict-heading { margin: 0 0 0.5rem; }
+.sync-conflict-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.sync-conflict-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; }
+.sync-conflict-copy { font-weight: 400; }
+.sync-conflict-item .freshness-banner-view { margin: 0; }
 .freshness-banner-actions { display: inline-flex; gap: 0.4rem; align-items: center; }
 .freshness-banner-view {
   font: inherit;

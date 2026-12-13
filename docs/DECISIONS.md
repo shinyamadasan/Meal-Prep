@@ -4296,3 +4296,38 @@ names the failure its changed form prevents.
 
 Constraints that still apply: Hard Rules 5 and 6 unchanged; every implementation task High risk is reviewed
 solo (Hard Rule 10); Release A and Release B are owner-gated releases with upgrade and rollback specs.
+
+## D-106 — Pantry sync baseline survives app restarts; one conflicting lot never blocks a sync (P0 2026-12-13)
+
+Incident: after inventory changes made through ChatGPT (MCP bridge, cloud revision 39011), the phone
+showed stale stock and "Pantry sync conflict for 1784006524102.678. Local and cloud copies retained."
+
+Root cause: the pantry/ready-food three-way merge (TASK-109) compares cloud, device and the last copy
+this device agreed with the cloud (`pantryCloudBaseline`, `readyCloudBaseline`). That baseline lived only
+in memory. On every cold start (a phone closes PWAs constantly) `loadFromFirestore(true)` merged with no
+baseline, so any lot changed elsewhere since the last open — by chat, or by another device — differed
+from the cache with nothing to tell "changed in the cloud" from "edited here" and was refused as a
+conflict. `mergePantryCopies()` threw, which aborted the whole load: no lot, cooked meal or other change
+from the cloud was applied. The bridge itself is correct (stamped `updatedAt`, tombstones, `version + 1`).
+
+Decision:
+- `persistCloudBaseline()` saves the baseline (account uid, pantry rows and tombstones, ready-food data) to
+  `mealPrepCloudBaseline` in `saveToLocalStorage()`, right after the cache, so a saved baseline is never
+  newer than the cache it pairs with. `restoreCloudBaseline()` adopts it at the start of
+  `loadFromFirestore()` for the same uid only; its version is not restored (version 0), so a confirmed
+  cloud read is never treated as stale.
+- `mergePantryCopies(..., onConflict)`: on the cloud paths (load, both realtime branches, save transaction
+  and post-commit), a lot that cannot be merged is settled alone instead of failing the merge. The saved
+  (cloud) copy stays in use; the device copy is parked in `mealPrepPantryConflicts` (device-only,
+  account-scoped) and shown in `#sync-conflict-banner` with "Use this device" / "Keep saved". Neither copy
+  is overwritten without an explicit choice; every other change syncs.
+- No baseline at all (a cache saved before this fix, or another account's baseline): a strictly newer cloud
+  copy is used without asking and the older device copy is kept restorable ("Restore" / "OK"); anything
+  else is a normal choice.
+- Before the first reconciliation that parks anything, the device stores a copy of the sync data (device
+  cache, memory pantry, cloud pantry/ready food/tombstones) in `mealPrepSyncBackup` (last 3).
+- Unchanged: the tab-to-tab cache reconcile (`reconcilePantryCache`) and the ready-food merge still fail
+  closed; with the durable baseline, ready food no longer sees the false conflicts.
+
+Interaction with TASK-122 (unmerged T1/T2): their owner-slot storage must carry `mealPrepCloudBaseline`
+and `mealPrepPantryConflicts` per account slot when rebased.
