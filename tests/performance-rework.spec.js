@@ -102,10 +102,12 @@ test('R1/F1 retry before a listener echo retains a transaction-merged recipe aft
     const retry = await saveData();
     return { first, versionAfterConflict, firstRecipes, retry,
       finalRecipes: h.cloud[uid].recipes.map(recipe => recipe.id),
-      liveRecipes: AppState.recipes.map(recipe => recipe.id) };
+      liveRecipes: AppState.recipes.map(recipe => recipe.id),
+      parked: loadPantryConflicts().map(entry => entry.phone.quantity) };
   }, A);
-  expect(outcome).toEqual({ first: false, versionAfterConflict: 3, firstRecipes: ['remote'],
-    retry: true, finalRecipes: ['remote'], liveRecipes: ['remote'] });
+  // D-106: the conflicting lot is parked (device copy 3 kept), the rest of the save commits.
+  expect(outcome).toEqual({ first: true, versionAfterConflict: 5, firstRecipes: ['remote'],
+    retry: true, finalRecipes: ['remote'], liveRecipes: ['remote'], parked: [3] });
 });
 
 test('R1/F5 the first idle tick keeps a committed remote recipe and a late local edit across an early echo', async ({ page }) => {
@@ -195,9 +197,10 @@ test('H6 a conflicting pantry save refreshes unrelated committed expiry at mobil
     cloud.pantry[0].quantity = 2;
     cloud.pantry[1].expiryDate = '2000-01-01';
     AppState.pantry.find(row => row.id === 'conflicting').quantity = 3;
-    return { saved: await saveData(), pending: AppState.pantry.find(row => row.id === 'conflicting').quantity,
-      committed: cloud.pantry[0].quantity };
-  }, A)).toEqual({ saved: false, pending: 3, committed: 2 });
+    const saved = await saveData();
+    return { saved, shown: AppState.pantry.find(row => row.id === 'conflicting').quantity,
+      committed: household.cloud[uid].pantry[0].quantity, parked: loadPantryConflicts().map(entry => entry.phone.quantity) };
+  }, A)).toEqual({ saved: true, shown: 2, committed: 2, parked: [3] }); // D-106: device copy parked, not lost
   await expect(banner).toContainText('1 expired', { timeout: 1000 });
   await expect(page.locator('[data-tab="fridge"] .tab-badge')).toHaveClass(/tab-badge--expired/);
 });
@@ -219,10 +222,12 @@ test('H6b a lot another device adds is shown while this device has a pantry conf
     const saved = await saveData();
     await household.receive(uid); // the realtime listener then delivers the committed doc too
     return { saved, lots: AppState.pantry.map(row => row.id).filter(id => id === 'conflicting' || id === 'newcomer'),
-      pending: AppState.pantry.find(row => row.id === 'conflicting').quantity,
+      shown: AppState.pantry.find(row => row.id === 'conflicting').quantity,
+      parked: loadPantryConflicts().map(entry => entry.phone.quantity),
       expired: collectAttentionItems().expired.length };
   }, A);
-  expect(result).toEqual({ saved: false, lots: ['conflicting', 'newcomer'], pending: 3, expired: 1 });
+  // D-106: saved copy shown, device copy parked for a choice, the newcomer still arrives.
+  expect(result).toEqual({ saved: true, lots: ['conflicting', 'newcomer'], shown: 2, parked: [3], expired: 1 });
   await expect(page.locator('#freshness-alert-banner')).toContainText('1 expired', { timeout: 1000 });
 });
 

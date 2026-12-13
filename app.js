@@ -10035,17 +10035,18 @@ function restoreCloudBaseline() {
 // Without a read baseline (first open after an upgrade) a strictly newer cloud copy
 // is used and the older device copy is kept, restorable, without asking.
 var PANTRY_CONFLICTS_KEY = 'mealPrepPantryConflicts';
+var pantryConflictStore = null; // device-only; deliberately not an AppState key
 function loadPantryConflicts() {
-  if (!Array.isArray(AppState.pantryConflicts)) {
-    try { AppState.pantryConflicts = JSON.parse(localStorage.getItem(PANTRY_CONFLICTS_KEY) || '[]'); }
-    catch (error) { AppState.pantryConflicts = []; }
-    if (!Array.isArray(AppState.pantryConflicts)) AppState.pantryConflicts = [];
+  if (!Array.isArray(pantryConflictStore)) {
+    try { pantryConflictStore = JSON.parse(localStorage.getItem(PANTRY_CONFLICTS_KEY) || '[]'); }
+    catch (error) { pantryConflictStore = []; }
+    if (!Array.isArray(pantryConflictStore)) pantryConflictStore = [];
   }
   var uid = AppState.currentUser && AppState.currentUser.uid;
-  return AppState.pantryConflicts.filter(function(entry) { return entry && entry.uid === uid; });
+  return pantryConflictStore.filter(function(entry) { return entry && entry.uid === uid; });
 }
 function savePantryConflicts() {
-  try { localStorage.setItem(PANTRY_CONFLICTS_KEY, JSON.stringify(AppState.pantryConflicts || [])); }
+  try { localStorage.setItem(PANTRY_CONFLICTS_KEY, JSON.stringify(pantryConflictStore || [])); }
   catch (error) { reportError(error, 'savePantryConflicts'); }
 }
 function pantryConflictParker() {
@@ -10063,7 +10064,7 @@ function pantryConflictParker() {
       var ids = Object.keys(parked);
       if (!ids.length) return;
       loadPantryConflicts();
-      AppState.pantryConflicts = AppState.pantryConflicts.filter(function(entry) {
+      pantryConflictStore = pantryConflictStore.filter(function(entry) {
         return !(entry && entry.uid === parked[entry.id]?.uid && parked[entry.id]);
       }).concat(ids.map(function(id) { return parked[id]; }));
       savePantryConflicts();
@@ -10125,9 +10126,9 @@ function renderSyncConflictBanner() {
 function resolvePantryConflict(id, choice) {
   var uid = AppState.currentUser && AppState.currentUser.uid;
   loadPantryConflicts();
-  var entry = AppState.pantryConflicts.find(function(item) { return item && item.uid === uid && item.id === String(id); });
+  var entry = pantryConflictStore.find(function(item) { return item && item.uid === uid && item.id === String(id); });
   if (!entry) { renderSyncConflictBanner(); return; }
-  AppState.pantryConflicts = AppState.pantryConflicts.filter(function(item) { return item !== entry; });
+  pantryConflictStore = pantryConflictStore.filter(function(item) { return item !== entry; });
   savePantryConflicts();
   if (choice === 'device') {
     var row = pantrySyncCopy(entry.phone);
