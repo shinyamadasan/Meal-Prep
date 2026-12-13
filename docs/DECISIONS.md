@@ -4316,11 +4316,11 @@ Decision:
   two tabs can never pair a newer baseline with an older cache. `restoreCloudBaseline()` adopts it at the
   start of `loadFromFirestore()` for the same uid only; its version is not restored (version 0), so a
   confirmed cloud read is never treated as stale. The saved baseline carries the cloud version it was
-  confirmed at; when a tab takes another tab's newer cached rows (`reconcilePantryCache`), it also adopts
-  that tab's newer baseline (`adoptNewerCachedBaseline`, in place), so its own older baseline can never make
-  those rows look like local edits and revert a newer cloud change, on a cold open or in memory. It adopts
-  only when it actually took new cache content (so a newer baseline is never paired with older rows), and a
-  cloud read or realtime snapshot older than the confirmed (possibly adopted) baseline is ignored as obsolete.
+  confirmed at. `saveToLocalStorage()` never replaces a newer same-account baseline another tab cached
+  with an older one: this tab has just merged that tab's rows (`reconcilePantryCache`), so the newer
+  baseline still pairs with them. (Earlier rounds tried adopting the newer baseline into memory plus
+  stale-read guards; re-checks 3 and 4 showed each guard opened a worse race, including a cold open that
+  could write default goals/history over the cloud. Withdrawn in favour of this rule.)
 - `mergePantryCopies(..., onConflict)`: on the cloud paths (load, both realtime branches, save transaction
   and post-commit), a lot that cannot be merged is settled alone instead of failing the merge. The saved
   (cloud) copy stays in use; the device copy is parked in `mealPrepPantryConflicts` (device-only,
@@ -4340,6 +4340,10 @@ Decision:
   else is a normal choice.
 - Before the first reconciliation that parks anything, the device stores a copy of the sync data (device
   cache, memory pantry, cloud pantry/ready food/tombstones) in `mealPrepSyncBackup` (the first backup is kept, later ones rotate).
+- Known limit, pre-existing on main: a tab that stayed open but frozen/offline while another tab cached a
+  chat change keeps its older in-memory baseline; a later change to the same lot arriving in that tab can be
+  read as its own edit (tests/pantry-sync-tabs-20261213.spec.js, marked expected-to-fail). Cold opens,
+  the incident path, are not affected.
 - Unchanged (known limits, follow-up candidates): the tab-to-tab cache reconcile (`reconcilePantryCache`,
   two tabs on one device editing the same lot) and a genuine ready-food conflict still fail closed and hold
   the whole sync until resolved; with the durable baseline neither sees the false conflicts of this incident.
