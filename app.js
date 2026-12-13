@@ -10016,7 +10016,7 @@ function cloudBaselineForCache() {
 // Its version is not restored, so a confirmed cloud read is never mistaken for a stale one.
 function restoreCloudBaseline() {
   var uid = AppState.currentUser && AppState.currentUser.uid;
-  if (!uid || pantryCloudBaseline) return;
+  if (!uid || (pantryCloudBaseline && pantryCloudBaseline.uid === uid)) return;
   var saved = null;
   try { saved = (JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {}).cloudBaseline || null; } catch (error) { saved = null; }
   if (!saved || saved.uid !== uid || !Array.isArray(saved.pantry)) return;
@@ -10120,13 +10120,8 @@ var syncConflictBannerHtml = '';
 function renderSyncConflictBanner() {
   var banner = document.getElementById('sync-conflict-banner');
   if (!banner) return;
-  // An entry whose device copy now matches what is in use needs no decision any more.
-  var settled = loadPantryConflicts().filter(function(entry) {
-    return pantrySyncEqual(pantryContent(entry.phone), pantryContent(livePantryRow(entry.id)));
-  });
-  if (settled.length) updatePantryConflictStore(function(store) {
-    return store.filter(function(entry) { return !settled.some(function(done) { return samePantryConflict(entry, done); }); });
-  });
+  // Entries are settled only by an explicit choice (resolvePantryConflict): another tab's
+  // live row is not evidence that this device's parked copy is no longer needed.
   var entries = loadPantryConflicts();
   if (!entries.length) {
     syncConflictBannerHtml = '';
@@ -10135,17 +10130,17 @@ function renderSyncConflictBanner() {
   }
   var choose = entries.filter(function(entry) { return entry.kind === 'choose'; }).length;
   var heading = choose
-    ? (choose === 1 ? '1 item was' : choose + ' items were') + ' changed on this device and elsewhere. The saved copy is shown; pick which to keep.'
-    : 'A newer saved copy replaced ' + (entries.length === 1 ? 'an older copy' : 'older copies') + ' on this device.';
+    ? (choose === 1 ? '1 item was' : choose + ' items were') + ' changed on this device and elsewhere. The other copy is in use; pick which to keep.'
+    : 'A newer copy replaced ' + (entries.length === 1 ? 'an older copy' : 'older copies') + ' on this device.';
   var html = '<p class="sync-conflict-heading">' + escapeHtml(heading) + '</p><ul class="sync-conflict-list">' +
     entries.map(function(entry) {
       var phone = pantryConflictSummary(entry.phone), cloud = pantryConflictSummary(livePantryRow(entry.id));
       if (phone === cloud) { phone += ' (other details differ)'; }
       var id = escapeHtml(entry.id);
       return '<li class="sync-conflict-item"><span><strong>' + escapeHtml(entry.name) + '</strong><br>' +
-        (entry.kind === 'replaced' ? '<span class="sync-conflict-copy">Newer saved copy in use.</span><br>' : '') +
+        (entry.kind === 'replaced' ? '<span class="sync-conflict-copy">Newer copy in use.</span><br>' : '') +
         '<span class="sync-conflict-copy">This device: ' + escapeHtml(phone) + '</span><br>' +
-        '<span class="sync-conflict-copy">Saved: ' + escapeHtml(cloud) + '</span></span>' +
+        '<span class="sync-conflict-copy">In use: ' + escapeHtml(cloud) + '</span></span>' +
         '<span class="freshness-banner-actions">' +
         '<button type="button" class="freshness-banner-view" data-id="' + id + '" onclick="resolvePantryConflict(this.dataset.id, \'device\')">' +
         (entry.kind === 'choose' ? 'Use this device' : 'Restore') + '</button>' +
@@ -10173,7 +10168,7 @@ function resolvePantryConflict(id, choice) {
     });
     syncConflictBannerHtml = '';
     renderSyncConflictBanner();
-    showErrorMessage('The saved copy of ' + entry.name + ' changed again. Check it and choose again.');
+    showErrorMessage('The copy of ' + entry.name + ' in use changed again. Check it and choose again.');
     return;
   }
   updatePantryConflictStore(function(store) { return store.filter(function(item) { return !samePantryConflict(item, entry); }); });

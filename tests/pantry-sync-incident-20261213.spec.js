@@ -232,7 +232,7 @@ test.describe('P0 2026-12-13 pantry sync incident', () => {
     expect(row(cloud.cookedMeals, 'meal-1213')).toBeTruthy();   // cooked meals not blocked
     expect(s.banner).toContain('Kimchi');
     expect(s.banner).toContain('This device: 3 jar');
-    expect(s.banner).toContain('Saved: 0 jar');
+    expect(s.banner).toContain('In use: 0 jar');
     // The choice survives a reload, then resolving it with "Use this device" syncs it.
     const cache2 = await deviceCache(reopened);
     await reopened.close();
@@ -368,7 +368,7 @@ test.describe('P0 2026-12-13 review round 1', () => {
       refreshFreshnessAlerts();
     }, [KIMCHI_ID]);
     let s = await state(phone);
-    expect(s.banner).toContain('Saved: 5 jar');
+    expect(s.banner).toContain('In use: 5 jar');
     await phone.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
     s = await state(phone);
     expect(row((await cloudOf(phone)).pantry, KIMCHI_ID).quantity).toBe(5);   // newer restock kept
@@ -398,6 +398,22 @@ test.describe('P0 2026-12-13 review round 1', () => {
     // Tab A resolves kimchi; tab B's rice entry survives.
     await tabA.locator('#sync-conflict-banner button', { hasText: 'Keep saved' }).first().click();
     expect(await tabB.evaluate(() => loadPantryConflicts().map(e => e.id))).toEqual(['rice-lot']);
+  });
+
+  test('another tab still holding the device copy never clears the parked entry (re-check round 2)', async ({ context }) => {
+    const { reopened: tabA } = await parkedKimchi(context);
+    const tabB = await context.newPage();
+    await tabB.goto(tabA.url());
+    await tabB.waitForFunction(() => typeof saveData === 'function');
+    const remaining = await tabB.evaluate(([uid, id]) => {
+      AppState.currentUser = { uid };
+      const k = AppState.pantry.find(x => String(x.id) === String(id));
+      if (k) k.quantity = 3; else AppState.pantry.push({ id, name: 'Kimchi', quantity: 3, unit: 'jar' });
+      refreshFreshnessAlerts(); refreshFreshnessAlerts(); // clock ticks / focus
+      return loadPantryConflicts().map(e => [e.id, e.phone.quantity]);
+    }, [UID, KIMCHI_ID]);
+    expect(remaining).toEqual([[String(KIMCHI_ID), 3]]);
+    expect(await tabA.evaluate(() => loadPantryConflicts().length)).toBe(1);
   });
 
   test('two devices editing the same lot: the second save parks its copy and keeps the first', async ({ context }) => {

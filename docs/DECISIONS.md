@@ -4321,10 +4321,11 @@ Decision:
   (cloud) copy stays in use; the device copy is parked in `mealPrepPantryConflicts` (device-only,
   account-scoped) and shown in `#sync-conflict-banner` with "Use this device" / "Keep saved". Neither copy
   is overwritten without an explicit choice; every other change syncs.
-- The banner's "Saved" line is the live row. "Use this device" applies only if the saved copy is unchanged
+- The banner's "In use" line is the live row. "Use this device" applies only if the saved copy is unchanged
   since parking; otherwise the entry is refreshed and the owner is asked again (a newer chat change is never
   overwritten unseen). The parked list is re-read from storage and merged by (uid, id) on every change, so
-  tabs never overwrite each other's entries. An entry whose device copy matches the copy in use clears itself.
+  tabs never overwrite each other's entries. Entries clear only through an explicit choice (another tab's
+  live row is no evidence that a parked copy is no longer needed).
 - A device restore that is newer than both a cloud deletion and the deleted (older) cloud copy is the newest
   record and is kept, not parked.
 - No baseline at all (a cache saved before this fix, or another account's baseline): a strictly newer cloud
