@@ -9951,6 +9951,23 @@ function reconcilePantryCache() {
   AppState.pantry = rows;
   ensureDeletions().pantry = deletions;
   rememberPantryCache(cached);
+  adoptNewerCachedBaseline(cached.cloudBaseline);
+}
+// Another tab confirmed a newer cloud copy and cached it with its baseline. This tab has just
+// taken those rows, so it takes the matching baseline too; otherwise its older baseline would
+// make the other tab's rows look like local edits and revert a newer cloud change (D-106).
+// Updated in place: object identity and the read-guard `version` are unchanged.
+function adoptNewerCachedBaseline(saved) {
+  var uid = AppState.currentUser && AppState.currentUser.uid;
+  var mine = pantryCloudBaseline;
+  if (!uid || !mine || mine.uid !== uid || !saved || saved.uid !== uid || !Array.isArray(saved.pantry)) return;
+  if (!((saved.version || 0) > (mine.confirmedVersion || 0))) return;
+  mine.rows = pantrySyncCopy(saved.pantry);
+  mine.deletions = pantrySyncCopy(normalizeDeletions({ pantry: saved.deletions || {} }).pantry);
+  mine.confirmedVersion = saved.version;
+  if (readyCloudBaseline && readyCloudBaseline.uid === uid && saved.ready && typeof saved.ready === 'object') {
+    readyCloudBaseline.data = readySyncData(saved.ready);
+  }
 }
 function canonicalSyncJSON(value) {
   function ordered(value) {
@@ -9995,7 +10012,7 @@ function pantryReadBaseline() {
 function rememberPantryCloud(rows, deletions, version, readyData) {
   readyCloudBaseline = { uid: AppState.currentUser.uid, data: readySyncData(readyData || {}) };
   pantryCloudBaseline = { uid: AppState.currentUser.uid, rows: pantrySyncCopy(rows || []),
-    deletions: pantrySyncCopy(normalizeDeletions(deletions).pantry), version: version || 0 };
+    deletions: pantrySyncCopy(normalizeDeletions(deletions).pantry), version: version || 0, confirmedVersion: version || 0 };
   if (readyData) {
     // Compare the same accepted ledger representation that the payload builder
     // uses. Reading a legacy invalid fact alone is never a reason to write.
@@ -10009,7 +10026,8 @@ function rememberPantryCloud(rows, deletions, version, readyData) {
 function cloudBaselineForCache() {
   var uid = AppState.currentUser && AppState.currentUser.uid;
   if (!uid || !pantryCloudBaseline || pantryCloudBaseline.uid !== uid) return null;
-  return { uid: uid, pantry: pantryCloudBaseline.rows, deletions: pantryCloudBaseline.deletions,
+  return { uid: uid, version: pantryCloudBaseline.confirmedVersion || 0,
+    pantry: pantryCloudBaseline.rows, deletions: pantryCloudBaseline.deletions,
     ready: readyCloudBaseline && readyCloudBaseline.uid === uid ? readyCloudBaseline.data : null };
 }
 // Cold start: adopt the baseline saved with this device's cache, for the same account only.
@@ -10021,8 +10039,9 @@ function restoreCloudBaseline() {
   try { saved = (JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {}).cloudBaseline || null; } catch (error) { saved = null; }
   if (!saved || saved.uid !== uid || !Array.isArray(saved.pantry)) return;
   pantryCloudBaseline = { uid: uid, rows: pantrySyncCopy(saved.pantry),
-    deletions: pantrySyncCopy(normalizeDeletions({ pantry: saved.deletions || {} }).pantry), version: 0 };
-  if (!readyCloudBaseline && saved.ready && typeof saved.ready === 'object') {
+    deletions: pantrySyncCopy(normalizeDeletions({ pantry: saved.deletions || {} }).pantry), version: 0,
+    confirmedVersion: saved.version || 0 };
+  if ((!readyCloudBaseline || readyCloudBaseline.uid !== uid) && saved.ready && typeof saved.ready === 'object') {
     readyCloudBaseline = { uid: uid, data: readySyncData(saved.ready) };
   }
 }
@@ -11169,7 +11188,8 @@ function setupRealtimeListeners() {
             rememberPantryCloud(data.pantry || [], data.deletions, remoteVersion, data);
           } else {
             pantryCloudBaseline = { uid: listeningUserId, rows: pantrySyncCopy(data.pantry || []),
-              deletions: pantrySyncCopy(normalizeDeletions(data.deletions).pantry), version: remoteVersion };
+              deletions: pantrySyncCopy(normalizeDeletions(data.deletions).pantry), version: remoteVersion,
+              confirmedVersion: remoteVersion };
             readyCloudBaseline = { uid: listeningUserId, data: readySyncData(data) };
           }
           if (householdSignature(buildFirestorePayload()) === shownBefore) return;

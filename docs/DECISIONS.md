@@ -4315,7 +4315,10 @@ Decision:
   the cache blob itself (`mealPrepAppData.cloudBaseline`), so cache and baseline are one atomic write and
   two tabs can never pair a newer baseline with an older cache. `restoreCloudBaseline()` adopts it at the
   start of `loadFromFirestore()` for the same uid only; its version is not restored (version 0), so a
-  confirmed cloud read is never treated as stale.
+  confirmed cloud read is never treated as stale. The saved baseline carries the cloud version it was
+  confirmed at; when a tab takes another tab's newer cached rows (`reconcilePantryCache`), it also adopts
+  that tab's newer baseline (`adoptNewerCachedBaseline`, in place), so its own older baseline can never make
+  those rows look like local edits and revert a newer cloud change, on a cold open or in memory.
 - `mergePantryCopies(..., onConflict)`: on the cloud paths (load, both realtime branches, save transaction
   and post-commit), a lot that cannot be merged is settled alone instead of failing the merge. The saved
   (cloud) copy stays in use; the device copy is parked in `mealPrepPantryConflicts` (device-only,
@@ -4326,6 +4329,8 @@ Decision:
   overwritten unseen). The parked list is re-read from storage and merged by (uid, id) on every change, so
   tabs never overwrite each other's entries. Entries clear only through an explicit choice (another tab's
   live row is no evidence that a parked copy is no longer needed).
+- Parking the same lot again on the same device replaces its earlier parked entry with the newer device copy;
+  the earlier copy remains in `mealPrepSyncBackup`.
 - A device restore that is newer than both a cloud deletion and the deleted (older) cloud copy is the newest
   record and is kept, not parked.
 - No baseline at all (a cache saved before this fix, or another account's baseline): a strictly newer cloud
