@@ -167,7 +167,7 @@ test.describe('P0 2026-12-13 pantry sync incident', () => {
   test('two devices: edits on different lots from each device both survive', async ({ context }) => {
     const a = await openDevice(context, baseCloud(), null);
     await signIn(a);
-    const b = await openDevice(context, await cloudOf(a), null);
+    const b = await openDevice(await context.browser().newContext(), await cloudOf(a), null);
     await signIn(b);
     await a.evaluate(() => { const r = AppState.pantry.find(x => x.id === 'rice-lot'); r.quantity = 1; stampUpdated(r); return saveData(); });
     // Device B has not heard about A's save yet and edits kimchi, then saves against the newer cloud.
@@ -296,7 +296,9 @@ test.describe('P0 2026-12-13 pantry sync incident', () => {
     const phone = await openDevice(context, baseCloud(), null);
     await signIn(phone);
     const cache = await deviceCache(phone);
-    delete cache.mealPrepCloudBaseline; // what the owner's phone has today
+    const blob = JSON.parse(cache.mealPrepAppData);
+    delete blob.cloudBaseline; // what the owner's phone has today
+    cache.mealPrepAppData = JSON.stringify(blob);
     await phone.close();
     const cloud = chatAddsStockAndMeal(chatChangesKimchi(baseCloud(), { staple: true, stockLevel: 'empty' }));
     const reopened = await openDevice(context, cloud, cache);
@@ -314,7 +316,7 @@ test.describe('P0 2026-12-13 pantry sync incident', () => {
     expect(backup[0].cloud.version).toBe(cloud.version);
     // After this first open the baseline is saved, so the next chat change is plain sync.
     const cache2 = await deviceCache(reopened);
-    expect(cache2.mealPrepCloudBaseline).toBeTruthy();
+    expect(JSON.parse(cache2.mealPrepAppData).cloudBaseline).toBeTruthy();
     await reopened.close();
     const next = await openDevice(context, chatChangesKimchi(cloud, { stockLevel: 'full' }), cache2);
     await signIn(next);
@@ -328,14 +330,107 @@ test.describe('P0 2026-12-13 pantry sync incident', () => {
     const phone = await openDevice(context, baseCloud(), null);
     await signIn(phone);
     const cache = await deviceCache(phone);
-    const saved = JSON.parse(cache.mealPrepCloudBaseline);
-    saved.uid = 'someone-else';
-    cache.mealPrepCloudBaseline = JSON.stringify(saved);
+    const blob = JSON.parse(cache.mealPrepAppData);
+    blob.cloudBaseline.uid = 'someone-else';
+    cache.mealPrepAppData = JSON.stringify(blob);
     await phone.close();
     const reopened = await openDevice(context, chatChangesKimchi(baseCloud(), { quantity: 0 }), cache);
     await signIn(reopened);
     const s = await state(reopened);
     expect(row(s.pantry, KIMCHI_ID).quantity).toBe(0);           // newer saved copy shown
     expect(s.parked[0]).toMatchObject({ kind: 'replaced' });      // old device copy kept, not trusted
+  });
+});
+
+test.describe('P0 2026-12-13 review round 1', () => {
+  async function parkedKimchi(context) {
+    const phone = await openDevice(context, baseCloud(), null);
+    await signIn(phone);
+    await phone.evaluate(([id]) => { AppState.isOnline = false;
+      const k = AppState.pantry.find(x => String(x.id) === String(id)); k.quantity = 3; stampUpdated(k); return saveData(); }, [KIMCHI_ID]);
+    const cache = await deviceCache(phone);
+    await phone.close();
+    const reopened = await openDevice(context, chatChangesKimchi(baseCloud(), { quantity: 0 }), cache);
+    await signIn(reopened);
+    expect((await state(reopened)).parked).toHaveLength(1);
+    return { reopened, cache: await deviceCache(reopened) };
+  }
+
+  test('"Saved" follows a newer chat change, and "Use this device" never overwrites it unseen', async ({ context }) => {
+    const { reopened: phone } = await parkedKimchi(context);
+    // Chat restocks the kimchi to 5 while the conflict is parked.
+    await phone.evaluate(([id]) => {
+      const next = JSON.parse(JSON.stringify(window.syncCloud));
+      next.version++;
+      next.pantry = next.pantry.map(r => String(r.id) === String(id) ? Object.assign({}, r, { quantity: 5, updatedAt: '2026-12-13T11:00:00.000Z' }) : r);
+      window.syncCloud = next;
+      window.syncReceive(window.syncSnapshot());
+      refreshFreshnessAlerts();
+    }, [KIMCHI_ID]);
+    let s = await state(phone);
+    expect(s.banner).toContain('Saved: 5 jar');
+    await phone.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
+    s = await state(phone);
+    expect(row((await cloudOf(phone)).pantry, KIMCHI_ID).quantity).toBe(5);   // newer restock kept
+    expect(s.parked).toHaveLength(1);                                         // asked again
+    expect(s.errors.join(' ')).toContain('changed again');
+    // Second, informed choice applies.
+    await phone.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
+    await phone.evaluate(() => saveData());
+    expect(row((await cloudOf(phone)).pantry, KIMCHI_ID).quantity).toBe(3);
+    expect((await state(phone)).parked).toEqual([]);
+  });
+
+  test('two tabs never overwrite each other\'s parked copies', async ({ context }) => {
+    const { reopened: tabA } = await parkedKimchi(context);
+    const tabB = await context.newPage();
+    await tabB.goto(tabA.url());
+    await tabB.waitForFunction(() => typeof saveData === 'function');
+    // Tab B (already open, same storage) parks another lot through its own sync.
+    await tabB.evaluate(uid => {
+      AppState.currentUser = { uid };
+      const parker = pantryConflictParker();
+      parker.take('rice-lot', { id: 'rice-lot', name: 'Rice', quantity: 1 }, { id: 'rice-lot', name: 'Rice', quantity: 9 }, null);
+      parker.commit();
+    }, UID);
+    const ids = await tabA.evaluate(() => loadPantryConflicts().map(e => e.id).sort());
+    expect(ids).toEqual([String(KIMCHI_ID), 'rice-lot']);
+    // Tab A resolves kimchi; tab B's rice entry survives.
+    await tabA.locator('#sync-conflict-banner button', { hasText: 'Keep saved' }).first().click();
+    expect(await tabB.evaluate(() => loadPantryConflicts().map(e => e.id))).toEqual(['rice-lot']);
+  });
+
+  test('two devices editing the same lot: the second save parks its copy and keeps the first', async ({ context }) => {
+    const a = await openDevice(context, baseCloud(), null);
+    await signIn(a);
+    const otherDevice = await context.browser().newContext(); // separate storage: a second device, not a tab
+    const b = await openDevice(otherDevice, await cloudOf(a), null);
+    await signIn(b);
+    await a.evaluate(([id]) => { const r = AppState.pantry.find(x => String(x.id) === String(id)); r.quantity = 2; stampUpdated(r); return saveData(); }, [KIMCHI_ID]);
+    await b.evaluate(cloud => { window.syncCloud = cloud; }, await cloudOf(a));
+    await b.evaluate(([id]) => { const r = AppState.pantry.find(x => String(x.id) === String(id)); r.quantity = 4; stampUpdated(r);
+      const rice = AppState.pantry.find(x => x.id === 'rice-lot'); rice.quantity = 7; stampUpdated(rice); return saveData(); }, [KIMCHI_ID]);
+    const cloud = await cloudOf(b);
+    const s = await state(b);
+    expect(row(cloud.pantry, KIMCHI_ID).quantity).toBe(2);   // device A's save not overwritten
+    expect(row(cloud.pantry, 'rice-lot').quantity).toBe(7);  // B's unrelated edit synced
+    expect(s.parked.map(p => [p.id, p.phone.quantity])).toEqual([[String(KIMCHI_ID), 4]]);
+  });
+
+  test('ready-food conflict (documented limit): pantry is not lost and syncs once ready food agrees', async ({ context }) => {
+    const meal = { id: 'meal-x', name: 'Stew', cookedDate: '2026-12-12', storage: 'fridge', initialPortions: 4, portionsRemaining: 4 };
+    const phone = await openDevice(context, baseCloud({ cookedMeals: [meal] }), null);
+    await signIn(phone);
+    await phone.evaluate(() => { AppState.isOnline = false;
+      const r = AppState.pantry.find(x => x.id === 'rice-lot'); r.quantity = 0.5; stampUpdated(r); return saveData(); });
+    const cache = await deviceCache(phone);
+    await phone.close();
+    const cloud = baseCloud({ version: 39011, cookedMeals: [meal] });
+    const reopened = await openDevice(context, chatChangesKimchi(cloud, { quantity: 0 }), cache);
+    await signIn(reopened);
+    await reopened.evaluate(() => saveData());
+    const after = await cloudOf(reopened);
+    expect(row(after.pantry, 'rice-lot').quantity).toBe(0.5);
+    expect(row(after.pantry, KIMCHI_ID).quantity).toBe(0);
   });
 });

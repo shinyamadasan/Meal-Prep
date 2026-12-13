@@ -128,7 +128,7 @@ async function observe(page) {
   return page.evaluate(() => {
     const strip = data => {
       if (!data || typeof data !== 'object') return data;
-      const { lastSaved, lastUpdated, ...rest } = data;
+      const { lastSaved, lastUpdated, cloudBaseline, ...rest } = data; // D-106 baseline: sync bookkeeping
       // The sign-in union stamps merged recipes with the current time in both builds.
       if (Array.isArray(rest.recipes)) {
         rest.recipes = rest.recipes.map(recipe => ({ ...recipe, updatedAt: recipe.updatedAt ? '<stamped>' : recipe.updatedAt }));
@@ -138,7 +138,7 @@ async function observe(page) {
     const local = {};
     // D-106 sync bookkeeping (device-only, not user data): the saved cloud baseline, parked
     // conflict copies and the pre-reconcile backup. Kept out of the base/candidate comparison.
-    const syncKeys = ['mealPrepCloudBaseline', 'mealPrepPantryConflicts', 'mealPrepSyncBackup'];
+    const syncKeys = ['mealPrepPantryConflicts', 'mealPrepSyncBackup'];
     const parked = JSON.parse(localStorage.getItem('mealPrepPantryConflicts') || '[]');
     for (const key of Object.keys(localStorage).sort()) {
       if (syncKeys.includes(key)) continue;

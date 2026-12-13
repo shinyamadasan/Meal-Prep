@@ -287,17 +287,20 @@ test('timestamp-only restore survives an older remote duplicate and retained tom
   expect(result.cloud[0].updatedAt).toBe('2026-12-02T12:00:00.000Z');
 });
 
-test('restore racing different remote stock is parked visibly instead of losing the local restoration', async ({ page }) => {
+test('restore racing an older remote copy and its deletion keeps the newer restoration, cloud and device', async ({ page }) => {
   const result = await page.evaluate(async () => {
     window.syncCloud.pantry[0].quantity = 0.5;
     window.syncCloud.deletions = { pantry: { 'sync-lot': '2026-12-01T12:00:00.000Z' } };
     AppState.pantry[0].updatedAt = '2026-12-02T12:00:00.000Z';
-    await saveData();
-    return { parked: loadPantryConflicts(), banner: document.getElementById('sync-conflict-banner').textContent };
+    const saved = await saveData();
+    return { saved, parked: loadPantryConflicts(), cloud: window.syncCloud.pantry, local: AppState.pantry };
   });
-  expect(result.parked).toHaveLength(1);
-  expect(result.parked[0].phone).toMatchObject({ quantity: 1, updatedAt: '2026-12-02T12:00:00.000Z' });
-  expect(result.banner).toContain('Chicken Breast');
+  // D-106: the restore (12-02) is newer than both the deletion (12-01) and the deleted copy (11-27).
+  expect(result.saved).toBe(true);
+  expect(result.parked).toEqual([]);
+  expect(result.cloud).toHaveLength(1);
+  expect(result.cloud[0]).toMatchObject({ quantity: 1, updatedAt: '2026-12-02T12:00:00.000Z' });
+  expect(result.local[0]).toMatchObject({ quantity: 1, updatedAt: '2026-12-02T12:00:00.000Z' });
 });
 
 for (const [field, value] of [['stockLevel', 'empty'], ['staple', true], ['dateMode', 'expiry'],
