@@ -8464,7 +8464,9 @@ acceptance:
   - [x] Tests: MCP→mobile, mobile→MCP, two devices, offline recovery, bulk (40 lots), upgrade, account scoping
   - [ ] Independent review (rounds 1-5 returned rework, all fixed; round 5 rework 2026-12-16: durable
         "Keep saved", stale-copy rule, store-before-replace parking, listener-first cold start, banner
-        revisions, offline baseline carry-forward — tests/pantry-sync-recheck5-20261216.spec.js)
+        revisions, offline baseline carry-forward — tests/pantry-sync-recheck5-20261216.spec.js;
+        round 6 rework: per-item baseline pairing replaces timestamp rules, backup required before
+        parking, refused parks never refresh rows, durable/clock-safe "Use this device")
   - [ ] Production verification after deploy
 design brief (ui-design tier 2): goal — the owner sees which item differs and picks a copy in one tap.
   Global banner under the freshness banner, reusing `.freshness-banner` tokens; per item: name, "This device"

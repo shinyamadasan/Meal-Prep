@@ -4312,16 +4312,20 @@ from the cloud was applied. The bridge itself is correct (stamped `updatedAt`, t
 
 Decision:
 - `cloudBaselineForCache()` puts the baseline (account uid, pantry rows and tombstones, ready-food data) in
-  the cache blob itself (`mealPrepAppData.cloudBaseline`), so cache and baseline are one atomic write.
-  (They can still disagree row by row, e.g. a frozen tab replaying an older snapshot into the cache: the
-  stale-copy rule below keeps that from ever reaching the cloud.) `restoreCloudBaseline()` adopts it at the
+  the cache blob itself (`mealPrepAppData.cloudBaseline`), so cache and baseline are one atomic write. `restoreCloudBaseline()` adopts it at the
   start of `loadFromFirestore()` for the same uid only; its version is not restored (version 0), so a
   confirmed cloud read is never treated as stale. The saved baseline carries the cloud version it was
-  confirmed at. `saveToLocalStorage()` never replaces a newer same-account baseline another tab cached
-  with an older one: this tab has just merged that tab's rows (`reconcilePantryCache`), so the newer
-  baseline still pairs with them. (Earlier rounds tried adopting the newer baseline into memory plus
-  stale-read guards; re-checks 3 and 4 showed each guard opened a worse race, including a cold open that
-  could write default goals/history over the cloud. Withdrawn in favour of this rule.)
+  confirmed at.
+- Per-item pairing (re-check round 6): every cached row is saved with the baseline row it was compared
+  with. When `reconcilePantryCache()` takes rows another writer changed in the cache (`cacheChangedIds`:
+  pantry lots, cooked meals, their tombstones and consumption facts), it also takes that writer's baseline
+  rows for exactly those ids (`adoptCachedBaselineRows`), in memory as well. A tab therefore never compares
+  another tab's row, or a stale snapshot replay, against the wrong copy, whatever the timestamps, clocks or
+  document versions. No timestamp is used to decide what is an edit. (Rounds 3-5 tried whole-blob rules:
+  adopting a newer baseline, keeping the newer-version cached baseline, a document epoch, and a timestamp
+  stale-copy rule. Each failed on stale reads, clock skew or recreated documents. All withdrawn.)
+- A cold-open read older than rows another tab cached while it was in flight is read as unchanged for
+  those rows (version of the cached baseline vs the reply), and the baseline keeps the newer rows.
 - `mergePantryCopies(..., onConflict)`: on the cloud paths (load, both realtime branches, save transaction
   and post-commit), a lot that cannot be merged is settled alone instead of failing the merge. The saved
   (cloud) copy stays in use; the device copy is parked in `mealPrepPantryConflicts` (device-only,
@@ -4342,29 +4346,22 @@ Decision:
 - Before the first reconciliation that parks anything, the device stores a copy of the sync data (device
   cache, memory pantry, cloud pantry/ready food/tombstones) in `mealPrepSyncBackup` (the first backup is kept, later ones rotate).
 - Re-check round 5 (2026-12-16):
-  - Stale-copy rule (cloud paths only): a device copy that differs from the baseline is not taken as an
-    edit when a newer saved write exists, i.e. the baseline row is newer than the device copy (a replayed
-    stale copy), or the saved row was re-written after the device copy with the baseline's content (chat
-    restocked to the old value; a cloud document recreated under an older cached baseline). The saved copy
-    stays and the device copy is parked as "replaced" (restorable). Cost: a device whose clock runs behind
-    can see a real edit parked as "replaced" instead of applied; it is never lost.
-  - Parked copies are stored before the merged rows replace anything (`pantryConflictParker().commit()`
-    runs first and throws a pantry conflict if storage refuses), so a full disk keeps every copy instead of
-    dropping the device copy.
+  - Parked copies and the recovery backup are stored before the merged rows replace anything
+    (`pantryConflictParker().commit(cloudData)` runs first and throws a pantry conflict marked `parkFailed`
+    if storage refuses either; error paths then never refresh those rows), so a full disk keeps every copy.
   - A cold open that parks anything writes the cache at once (`parkedOnLoad`), so the parked device copy no
-    longer sits in the cache against the new baseline; "Keep saved" also writes the cache before clearing.
+    longer sits in the cache against the new baseline. Both banner choices write the cache before the parked
+    entry is cleared; if that fails the entry stays and the live row is put back. "Use this device" stamps
+    the chosen row after the saved copy and any deletion (so a device clock behind theirs cannot lose it) and
+    clears this device's tombstone for it (explicit restore, D-020).
   - Every banner entry carries a revision (`rev`); a choice made on a banner drawn before another tab parked a
     newer copy is refused and the owner is asked again.
   - `loadFromFirestore(true)` takes the device cache into memory before awaiting the read, so a realtime
     snapshot arriving first (listener-first cold start) merges against the cached rows, not empty defaults.
   - A tab with no baseline of its own (offline start, SDK unavailable, signed out) keeps the baseline saved
     with the cache instead of dropping it; never another account's.
-  - An "epoch" for recreated documents was tried and withdrawn: a cached or stale read also arrives with a
-    lower version and would have outranked a correct baseline.
-- Known limit, pre-existing on main: a tab that stayed open but frozen/offline while another tab cached a
-  chat change keeps its older in-memory baseline; a later change to the same lot arriving in that tab can be
-  read as its own edit (tests/pantry-sync-tabs-20261213.spec.js, marked expected-to-fail). Cold opens,
-  the incident path, are not affected.
+- The former known limit (a frozen tab keeping its older in-memory baseline after taking another tab's
+  rows) is fixed by per-item pairing; its test is now a normal test.
 - Unchanged (known limits, follow-up candidates): the tab-to-tab cache reconcile (`reconcilePantryCache`,
   two tabs on one device editing the same lot) and a genuine ready-food conflict still fail closed and hold
   the whole sync until resolved; with the durable baseline neither sees the false conflicts of this incident.

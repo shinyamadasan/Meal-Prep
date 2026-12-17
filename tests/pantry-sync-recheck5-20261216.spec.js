@@ -131,7 +131,7 @@ test('finding 2: a stale snapshot replayed into the cache never reaches the clou
   const blob = await b.evaluate(id => { const x = JSON.parse(localStorage.getItem('mealPrepAppData'));
     const f = rows => rows.find(r => String(r.id) === String(id)).quantity;
     return [f(x.pantry), f(x.cloudBaseline.pantry)]; }, KIMCHI_ID);
-  expect(blob).toEqual([0, 1]); // the stale row now sits in the cache against the newer baseline
+  expect(blob).toEqual([0, 0]); // the replayed row is cached with the baseline row it came from
   await a.close(); await b.close();
   const c = await openSignedIn(context, v2, v2, false);
   await settle(c);
@@ -156,8 +156,7 @@ test('finding 3: after a cloud document is recreated, a later saved change is ne
   await settle(d);
   expect(await cloudK(d)).toBe(1);
   expect(await k(d)).toBe(1);
-  // The older device copy is kept, restorable, and marked as replaced by the newer saved copy.
-  expect(await d.evaluate(() => loadPantryConflicts().map(e => [e.kind, e.phone.quantity]))).toEqual([['replaced', 6]]);
+  expect(await parked(d)).toEqual([]);
 });
 
 test('finding 4: a realtime snapshot arriving before the cold-open read causes no conflict and blocks nothing', async ({ context }) => {
@@ -239,4 +238,132 @@ test('should-fix 7: an offline save with no SDK keeps the cached baseline for th
   expect(await k(c)).toBe(0);
   expect(await parked(c)).toEqual([]);
   expect(await c.evaluate(() => window.syncCloud.pantry.find(x => x.id === 'rice-lot').quantity)).toBe(7);
+});
+
+// ── Re-check round 6 (2026-12-16) ───────────────────────────────────────────
+const blockStorage = (page, keys) => page.evaluate(keys => {
+  const original = window.originalSetItem || Storage.prototype.setItem;
+  window.originalSetItem = original;
+  window.restoreStorage = () => { Storage.prototype.setItem = original; };
+  Storage.prototype.setItem = function(key, value) {
+    if (keys.indexOf(key) >= 0) throw new DOMException('full', 'QuotaExceededError');
+    return original.call(this, key, value);
+  };
+}, keys);
+
+test('round 6 #1: a refused park during a save never replaces the device edit', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  await a.evaluate(id => { window.syncCloud.version++; window.syncCloud.pantry.find(x => String(x.id) === String(id)).quantity = 0;
+    window.syncCloud.pantry.find(x => String(x.id) === String(id)).updatedAt = '2026-12-16T09:00:00.000Z'; }, KIMCHI_ID);
+  await a.evaluate(id => { const r = AppState.pantry.find(x => String(x.id) === String(id)); r.quantity = 3; stampUpdated(r); }, KIMCHI_ID);
+  await blockStorage(a, ['mealPrepPantryConflicts', 'mealPrepSyncBackup']);
+  await a.evaluate(() => saveData());
+  await a.evaluate(() => saveData()); // a retry keeps it too
+  expect(await k(a)).toBe(3);
+  expect(await cachedK(a)).toBe(3);
+  expect(await cloudK(a)).toBe(0);
+  expect(await parked(a)).toEqual([]);
+});
+
+for (const [label, stamp] of [['equal timestamps', '2026-12-16T10:00:00.000Z'], ['no device timestamp', null],
+  ['device clock 30 s ahead', '2026-12-16T10:00:30.000Z']]) {
+  test(`round 6 #2: a stale pantry replay never reaches the cloud (${label})`, async ({ context }) => {
+    const a = await openLocal(context, baseCloud(), true);
+    await signIn(a);
+    const b = await openLocal(context, baseCloud());
+    await signIn(b);
+    const latest = await b.evaluate(() => JSON.parse(JSON.stringify(window.syncCloud)));
+    const v1 = setKimchi(latest, { quantity: 0 }, stamp || 'x');
+    if (!stamp) v1.pantry.forEach(r => { if (String(r.id) === String(KIMCHI_ID)) delete r.updatedAt; });
+    const v2 = setKimchi(v1, { quantity: 1 }, '2026-12-16T10:00:00.000Z');
+    await a.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); saveToLocalStorage(); }, v2);
+    await b.evaluate(() => saveToLocalStorage());
+    await b.evaluate(v1 => { window.firebase.runTransaction = async () => { throw new Error('network dropped'); };
+      window.syncCloud = v1; window.syncReceive(window.syncSnapshot()); }, v1);
+    await a.close(); await b.close();
+    const c = await openSignedIn(context, v2, v2, false);
+    await settle(c);
+    expect(await cloudK(c)).toBe(1);
+    expect(await k(c)).toBe(1);
+    expect(await c.evaluate(() => window.wrote)).toBe(0);
+  });
+}
+
+test('round 6 #3: a stale cooked-meal replay never overwrites the newer saved meal', async ({ context }) => {
+  const meal = { id: 'meal-1', recipeId: null, recipeName: 'Stew', cookedAt: '2026-12-15T18:00:00.000Z',
+    initialPortions: 4, portionsRemaining: 4, storage: 'fridge', updatedAt: '2026-12-15T18:00:00.000Z' };
+  const withMeal = () => Object.assign(baseCloud(), { cookedMeals: [clone(meal)] });
+  const setMeal = (cloud, fields, at) => { const n = clone(cloud); n.version++;
+    n.cookedMeals = n.cookedMeals.map(m => Object.assign({}, m, fields, { updatedAt: at })); return n; };
+  const a = await openLocal(context, withMeal(), true);
+  await signIn(a);
+  const b = await openLocal(context, withMeal());
+  await signIn(b);
+  const latest = await b.evaluate(() => JSON.parse(JSON.stringify(window.syncCloud)));
+  const v1 = setMeal(latest, { storage: 'freezer' }, '2026-12-16T09:00:00.000Z');
+  const v2 = setMeal(v1, { storage: 'fridge' }, '2026-12-16T10:00:00.000Z');
+  await a.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); saveToLocalStorage(); }, v2);
+  await b.evaluate(() => saveToLocalStorage());
+  await b.evaluate(v1 => { window.firebase.runTransaction = async () => { throw new Error('network dropped'); };
+    window.syncCloud = v1; window.syncReceive(window.syncSnapshot()); }, v1);
+  await a.close(); await b.close();
+  const c = await openSignedIn(context, v2, v2, false);
+  await settle(c);
+  expect(await c.evaluate(() => window.syncCloud.cookedMeals[0].storage)).toBe('fridge');
+  expect(await c.evaluate(() => AppState.cookedMeals[0].storage)).toBe('fridge');
+  expect(await c.evaluate(() => window.wrote)).toBe(0);
+});
+
+test('round 6 #4: "Use this device" keeps the parked copy until the chosen row is stored', async ({ context }) => {
+  await offlineEditThenClose(context);
+  const v1 = setKimchi(baseCloud(), { quantity: 0 }, '2026-12-16T09:00:00.000Z');
+  const c = await openSignedIn(context, v1, v1, false);
+  await settle(c);
+  expect(await parked(c)).toEqual([[String(KIMCHI_ID), 3]]);
+  await blockStorage(c, ['mealPrepAppData']);
+  await c.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
+  expect(await parked(c)).toEqual([[String(KIMCHI_ID), 3]]);
+  expect(await k(c)).toBe(0);
+  await c.evaluate(() => window.restoreStorage());
+  await c.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
+  await c.waitForTimeout(300);
+  expect(await parked(c)).toEqual([]);
+  expect(await k(c)).toBe(3);
+  expect(await cloudK(c)).toBe(3);
+});
+
+test('round 6 #4: an explicit restore survives a cloud deletion stamped ahead of this device clock', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  const future = new Date(Date.now() + 120000).toISOString();
+  const deleted = clone(await a.evaluate(() => window.syncCloud)); deleted.version++;
+  deleted.pantry = deleted.pantry.filter(r => String(r.id) !== String(KIMCHI_ID));
+  deleted.deletions = { pantry: { [String(KIMCHI_ID)]: future } };
+  await a.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); }, deleted);
+  expect(await k(a)).toBe(undefined);
+  await a.evaluate(([e]) => { updatePantryConflictStore(() => [e]); renderSyncConflictBanner(); },
+    [{ id: String(KIMCHI_ID), uid: UID, name: 'Kimchi', kind: 'choose', rev: 'r1', at: '2026-12-16T09:00:00.000Z',
+      phone: Object.assign({}, kimchi, { quantity: 3 }), cloud: null }]);
+  await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
+  await a.waitForTimeout(300);
+  expect(await k(a)).toBe(3);
+  expect(await cloudK(a)).toBe(3);
+  expect(await parked(a)).toEqual([]);
+  await a.evaluate(() => window.syncReceive(window.syncSnapshot())); // echo
+  expect(await k(a)).toBe(3);
+});
+
+test('round 6 #5: when only the recovery backup cannot be stored, nothing is replaced', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  await a.evaluate(id => { AppState.isOnline = false; const r = AppState.pantry.find(x => String(x.id) === String(id));
+    r.quantity = 3; stampUpdated(r); return saveData(); }, KIMCHI_ID);
+  await blockStorage(a, ['mealPrepSyncBackup']);
+  const v1 = setKimchi(baseCloud(), { quantity: 0 }, '2026-12-16T09:00:00.000Z');
+  await a.evaluate(cloud => { window.syncCloud = cloud; AppState.isOnline = true; window.syncReceive(window.syncSnapshot()); }, v1);
+  expect(await k(a)).toBe(3);
+  expect(await cachedK(a)).toBe(3);
+  expect(await parked(a)).toEqual([]);
+  expect(await a.evaluate(() => window.shownErrors.some(m => /storage is full/.test(m)))).toBe(true);
 });

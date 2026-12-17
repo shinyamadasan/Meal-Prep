@@ -125,7 +125,7 @@ test('a tab taking newer rows from another tab also takes its baseline: chat res
 // frozen/offline while another tab cached a chat change still holds its older in-memory baseline, so a
 // later restock arriving in that same tab can be read as its own edit. Cold opens are covered above.
 // Marked expected-to-fail so a future fix is noticed.
-test.fail('same, in memory: a stale tab coming online keeps the chat restock', async ({ context }) => {
+test('same, in memory: a stale tab coming online keeps the chat restock', async ({ context }) => {
   const a = await open(context, baseCloud(), { clear: true });
   await signIn(a, true);
   const b = await open(context, baseCloud());
