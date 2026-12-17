@@ -4363,7 +4363,14 @@ Decision:
 - A local (no-SDK) start takes the id baseline after seeding, so the first deletion is recorded; if the
   mass-delete guard trips against that boot baseline, it re-baselines as before.
 - A cold-open reply is obsolete when a snapshot was accepted while it was awaited and the reply's pantry
-  rows or deletions differ from it, also at the same document version (re-check round 10).
+  rows or deletions differ from it at the same or a lower document version; a higher version is applied
+  (re-checks 10 and 11).
+- Round 11: "Use this device" first takes in other tabs' cached changes and treats a saved copy deleted
+  since it was shown as changed (ask again). Edits made while a save transaction ran are checked against
+  that transaction's unseen deletions. A device copy with no baseline row (a cache from before D-106)
+  that was deleted elsewhere unseen is parked when it is newer than the deletion, otherwise dropped but
+  kept in the recovery backup (`mealPrepSyncBackup`); it is never restored automatically. A signed-out
+  start with the SDK present also takes the id baseline after seeding.
 - A cold-open reply that is older than rows another tab cached while the read was in flight may be shown
   until the current snapshot arrives. It is never written over the cloud (those rows differ from the
   baseline on both sides, so they are parked, never merged as edits).

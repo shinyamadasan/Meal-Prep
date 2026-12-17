@@ -773,3 +773,103 @@ test('round 10 #5: a delayed same-version reply never rolls back a newer pantry 
   expect(await k(c)).toBe(9);
   expect(await cloudK(c)).toBe(9);
 });
+
+// ── Re-check round 11 (2026-12-17) ──────────────────────────────────────────
+const deleteKimchi = (cloud, at) => { const n = clone(cloud); n.version++;
+  n.pantry = n.pantry.filter(x => String(x.id) !== String(KIMCHI_ID));
+  n.deletions = { pantry: { [String(KIMCHI_ID)]: at } }; return n; };
+const backupHasK = (page, quantity) => page.evaluate(([id, q]) => (JSON.parse(localStorage.getItem('mealPrepSyncBackup') || '[]'))
+  .some(b => b.device && b.device.pantry.some(x => String(x.id) === String(id) && x.quantity === q)), [KIMCHI_ID, quantity]);
+
+for (const offset of [-60000, 60000]) {
+  test(`round 11 #1: a deletion another tab cached is shown before "Use this device" applies (deletion ${offset > 0 ? 'ahead' : 'behind'})`, async ({ context }) => {
+    const a = await openLocal(context, baseCloud(), true);
+    await signIn(a);
+    const chat = setKimchi(await cloudOf(a), { quantity: 0 }, '2026-12-13T09:00:00.000Z');
+    await a.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); }, chat);
+    const b = await openLocal(context, chat, false);
+    await signIn(b);
+    const live = await a.evaluate(id => AppState.pantry.find(x => String(x.id) === String(id)), KIMCHI_ID);
+    await a.evaluate(([e]) => { updatePantryConflictStore(() => [e]); renderSyncConflictBanner(); },
+      [{ id: String(KIMCHI_ID), uid: UID, name: 'Kimchi', kind: 'choose', rev: 'r1', at: '2026-12-16T09:00:00.000Z',
+        phone: Object.assign({}, kimchi, { quantity: 3 }), cloud: live }]);
+    const gone = deleteKimchi(chat, new Date(Date.now() + offset).toISOString());
+    await b.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); }, gone);
+    await settle(b);
+    await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
+    await a.waitForTimeout(400);
+    expect(await parked(a)).toEqual([[String(KIMCHI_ID), 3]]);
+    expect(await a.evaluate(() => window.shownErrors.some(m => /changed again/.test(m)))).toBe(true);
+    expect(await a.evaluate(() => document.getElementById('sync-conflict-banner').textContent)).toContain('removed');
+    expect(await a.evaluate(id => (window.syncCloud.pantry.find(x => String(x.id) === String(id)) || {}).quantity, KIMCHI_ID)).not.toBe(3);
+  });
+}
+
+for (const offset of [-60000, 60000]) {
+  test(`round 11 #2: an edit made while a save commits is parked against a deletion it never saw (deletion ${offset > 0 ? 'ahead' : 'behind'})`, async ({ context }) => {
+    const a = await openLocal(context, baseCloud(), true);
+    await signIn(a);
+    await a.evaluate(cloud => { window.syncCloud = cloud; }, deleteKimchi(await cloudOf(a), new Date(Date.now() + offset).toISOString()));
+    await a.evaluate(async id => {
+      const transact = window.firebase.runTransaction;
+      window.firebase.runTransaction = async (db, cb) => { const out = await transact(db, cb);
+        const r = AppState.pantry.find(x => String(x.id) === String(id)); r.quantity = 4; stampUpdated(r); saveToLocalStorage(); return out; };
+      await saveData();
+      window.firebase.runTransaction = transact;
+      await saveData();
+    }, KIMCHI_ID);
+    expect(await hasKimchi(a)).toBe(false);
+    expect(await parked(a)).toEqual([[String(KIMCHI_ID), 4]]);
+    expect(await k(a)).toBe(undefined);
+  });
+}
+
+test('round 11 #3: a newer cold-open reply after an older snapshot is applied', async ({ context }) => {
+  const older = baseCloud();
+  const newer = setKimchi(older, { quantity: 9 }, '2026-12-16T09:00:00.000Z');
+  const c = await openSignedIn(context, newer, older, true);
+  await c.waitForFunction(() => typeof window.releaseRead === 'function' && typeof window.syncReceive === 'function');
+  await c.evaluate(() => window.syncReceive(window.syncSnapshot()));
+  await c.evaluate(() => window.releaseRead());
+  await settle(c);
+  expect(await k(c)).toBe(9);
+  expect(await c.evaluate(() => AppState.dataVersion)).toBe(39011);
+});
+
+for (const [label, at] of [['older', '2026-12-12T00:00:00.000Z'], ['newer', null]]) {
+  test(`round 11 #4: an upgraded cache without a baseline keeps an offline edit of a lot deleted elsewhere (${label} deletion)`, async ({ context }) => {
+    const a = await openLocal(context, baseCloud(), true);
+    await signIn(a);
+    await goOffline(a);
+    await a.evaluate(id => { const r = AppState.pantry.find(x => String(x.id) === String(id)); r.quantity = 4; stampUpdated(r); return saveData(); }, KIMCHI_ID);
+    await a.evaluate(() => { const c = JSON.parse(localStorage.getItem('mealPrepAppData')); delete c.cloudBaseline;
+      localStorage.setItem('mealPrepAppData', JSON.stringify(c)); });
+    const gone = deleteKimchi(await cloudOf(a), at || new Date(Date.now() + 60000).toISOString());
+    await a.close();
+    const c = await openSignedIn(context, gone, gone, false);
+    await settle(c);
+    await c.evaluate(() => saveData());
+    expect(await hasKimchi(c)).toBe(false); // never restored automatically
+    if (label === 'older') expect(await parked(c)).toEqual([[String(KIMCHI_ID), 4]]);
+    else { expect(await k(c)).toBe(undefined); expect(await backupHasK(c, 4)).toBe(true); }
+  });
+}
+
+test('round 11 #5: the first deletion after a signed-out start with the SDK present is recorded', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  await a.close();
+  const c = await context.newPage();
+  await c.route('**/*', r => new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort());
+  await c.addInitScript(() => {
+    window.firebase = { auth: {}, db: {}, doc: () => ({}), collection: () => ({}),
+      onAuthStateChanged: (_a, cb) => { setTimeout(() => cb(null), 0); }, getDoc: async () => { throw new Error('signed out'); },
+      getDocs: async () => ({ forEach() {} }), onSnapshot: () => {}, runTransaction: async () => { throw new Error('signed out'); } };
+  });
+  await c.goto('/index.html');
+  await c.waitForFunction(() => typeof saveData === 'function' && householdBooted);
+  expect(await k(c)).toBe(1);
+  await c.evaluate(async id => { AppState.pantry = AppState.pantry.filter(x => String(x.id) !== String(id)); await saveData(); }, KIMCHI_ID);
+  expect(await k(c)).toBe(undefined);
+  expect(await c.evaluate(id => !!readTombstone('pantry', id), KIMCHI_ID)).toBe(true);
+});

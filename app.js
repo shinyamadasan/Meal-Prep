@@ -4174,6 +4174,7 @@ function startFirebaseHousehold() {
         ensureStarterRecipes(); // R2: first-run starter content (respects an existing empty local record)
         seedPantryIfEmpty();
         seedNewDefaultHacks();
+        snapshotIdBaseline(); _idBaselineFromBoot = true; // the first deletion signed out is recorded too
         renderHouseholdViews();
         restorePrepModeSession();
         maybeNotifyAttention(); // app-open attention alert (opt-in; silent otherwise)
@@ -10300,10 +10301,15 @@ function loadPantryConflicts() {
 }
 function samePantryConflict(a, b) { return a.uid === b.uid && String(a.id) === String(b.id); }
 function pantryConflictParker() {
-  var parked = Object.create(null);
+  var parked = Object.create(null), dropped = [];
   return {
     take: function(id, cloud, phone, base, deletions) {
       if (!cloud) {
+        // No baseline row (e.g. a cache from before D-106): it cannot be told whether this copy
+        // was edited. Older than the deletion, it goes, kept in the recovery backup; newer, it
+        // is parked. Either way it is never restored automatically.
+        var unseenAt = deletions && ownTombstone(deletions, id);
+        if (!base && unseenAt && !((phone.updatedAt || '') > unseenAt)) { dropped.push(String(id)); return null; }
         // Deleted elsewhere after this device last saw it, and changed here: neither wins unseen.
         parked[id] = { id: String(id), uid: AppState.currentUser && AppState.currentUser.uid,
           name: phone.name || 'Item', kind: 'choose', phone: pantrySyncCopy(phone), cloud: null,
@@ -10330,19 +10336,20 @@ function pantryConflictParker() {
     // parkFailed, and the caller keeps every copy exactly as it was.
     commit: function(cloudData) {
       var ids = Object.keys(parked);
-      if (!ids.length) return;
-      var stored = backupBeforePantryReconcile(cloudData) && updatePantryConflictStore(function(store) {
+      if (!ids.length && !dropped.length) return;
+      var stored = backupBeforePantryReconcile(cloudData) && (!ids.length || updatePantryConflictStore(function(store) {
         return store.filter(function(entry) {
           return !ids.some(function(id) { return samePantryConflict(entry, parked[id]); });
         }).concat(ids.map(function(id) { return parked[id]; }));
-      });
+      }));
       if (!stored) {
-        var error = new Error('Could not keep a copy of ' + ids.length + ' changed pantry item(s) on this device (storage is full). ' +
+        var error = new Error('Could not keep a copy of ' + (ids.length + dropped.length) + ' changed pantry item(s) on this device (storage is full). ' +
           'Nothing was replaced. Free some space or export a backup, then retry.');
         error.pantrySyncConflict = true;
         error.parkFailed = true;
         throw error;
       }
+      if (!ids.length) return;
       renderSyncConflictBanner();
       ids.forEach(function(id) { reportError(new Error('Pantry lot parked: ' + parked[id].kind), 'pantry conflict ' + id); });
     }
@@ -10448,7 +10455,13 @@ function resolvePantryConflict(id, choice, rev) {
     showErrorMessage('This device has a newer copy of ' + entry.name + '. Check it and choose again.');
     return;
   }
+  if (choice === 'device' && householdBooted) {
+    // Another tab may have stored a newer saved copy or a deletion: take it in before deciding.
+    try { reconcilePantryCache(); } catch (error) { if (!error.pantrySyncConflict) throw error; }
+  }
   var live = livePantryRow(entry.id);
+  var deletedAt = readTombstone('pantry', entry.id);
+  if (live && deletedAt && !((live.updatedAt || '') > deletedAt)) live = null; // deleted since it was shown
   if (choice === 'device' && !pantrySyncEqual(pantryContent(live), pantryContent(entry.cloud))) {
     // The saved copy changed again since this was parked (e.g. chat restocked it). Never
     // apply the device copy over a newer saved copy unseen: show the new one and ask again.
@@ -10559,8 +10572,8 @@ function mergePantryCopies(remoteRows, localRows, baselineRows, deletions, prese
     var r = remote[id], l = local[id], b = baseline[id];
     // A lot deleted elsewhere since the baseline but changed here (an edit or an explicit
     // restore) is a conflict: the deletion was never seen, so neither copy wins by clock.
-    if (!r && l && b && onConflict && unseenDeleted && unseenDeleted[id] &&
-        !pantrySyncEqual(pantryContent(l), pantryContent(b))) return onConflict(id, null, l, b, deletions);
+    if (!r && l && onConflict && unseenDeleted && unseenDeleted[id] &&
+        (!b || !pantrySyncEqual(pantryContent(l), pantryContent(b)))) return onConflict(id, null, l, b, deletions);
     // Absence alone is not deletion: only the existing tombstone protocol deletes.
     if (!r || !l) return r || l;
     if (!onConflict) return mergePantryLot(id, r, l, b);
@@ -11045,7 +11058,8 @@ async function saveToFirestore() {
       pendingPayload.deletions.pantry);
     const parkedDeleted = txPark.deleted();
     const pantryAfterCommit = mergePantryCopies(committed.pantry || [], AppState.pantry || [],
-      pendingPayload.pantry || [], pantryDeletions, undefined, undefined, undefined, savePark.take)
+      pendingPayload.pantry || [], pantryDeletions, undefined, undefined, undefined, savePark.take,
+      unseenPantryDeletions(committedDeletions.pantry, pendingPayload.deletions.pantry))
       .filter(function(row) { // a device copy parked against a deletion leaves live state (unless edited again)
         return !parkedDeleted.some(function(entry) {
           return entry.id === String(row.id) && (row.updatedAt || '') === (entry.phone.updatedAt || '');
@@ -11138,9 +11152,10 @@ async function loadFromFirestore(mergeLocalPantry) {
     if (cloudAcceptSerial !== readingSerial && readyCloudBaseline &&
         readyCloudBaseline.uid === readingUserId &&
         (!cloudExists || !pantrySyncEqual(readySyncData(rawData), readyBaseline()) ||
-         !samePantryRowsById(rawData.pantry, pantryReadBaseline()) ||
-         !pantrySyncEqual(normalizeDeletions(rawData.deletions).pantry,
-           normalizeDeletions({ pantry: pantryReadDeletions() }).pantry))) return 'loaded';
+         ((rawData.version || 0) <= confirmedVersion &&
+          (!samePantryRowsById(rawData.pantry, pantryReadBaseline()) ||
+           !pantrySyncEqual(normalizeDeletions(rawData.deletions).pantry,
+             normalizeDeletions({ pantry: pantryReadDeletions() }).pantry))))) return 'loaded';
     // Keep a newer accepted account baseline. An empty reply is obsolete only
     // when a confirmed read/write/listener advanced while this read awaited.
     if ((cloudExists && (rawData.version || 0) < confirmedVersion) ||
