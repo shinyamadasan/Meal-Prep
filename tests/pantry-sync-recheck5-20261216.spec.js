@@ -1145,3 +1145,63 @@ for (const keepSaved of [false, true]) {
     expect(await cloudK(c)).toBe(0);
   });
 }
+
+// ── Re-check round 17 (2026-12-17) ──────────────────────────────────────────
+test('round 17 #1: a newer snapshot after a failed upload never replaces an unsynced offline recipe', async ({ context }) => {
+  const chat = await offlineKimchi3WithRecipe(context);
+  const c = await openSignedIn(context, chat, chat, true);
+  await c.waitForFunction(() => typeof window.releaseRead === 'function' && typeof window.syncReceive === 'function');
+  await c.evaluate(() => { window.realTx = window.firebase.runTransaction;
+    window.firebase.runTransaction = async () => { throw new Error('network'); }; });
+  await c.evaluate(() => window.syncReceive(window.syncSnapshot())); // the read is never released
+  await settle(c);
+  expect(await c.evaluate(() => AppState.syncStatus)).toBe('local');
+  await c.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+    const r = n.pantry.find(x => x.id === 'rice-lot'); r.quantity = 6; r.updatedAt = new Date().toISOString();
+    window.syncCloud = n; window.syncReceive(window.syncSnapshot()); });
+  await settle(c);
+  expect(await c.evaluate(() => AppState.recipes.some(r => r.id === 'r-offline'))).toBe(true);
+  expect(await c.evaluate(() => JSON.parse(localStorage.getItem('mealPrepAppData')).recipes.some(r => r.id === 'r-offline'))).toBe(true);
+  await c.evaluate(() => { window.firebase.runTransaction = window.realTx; return saveData(); });
+  expect(await c.evaluate(() => window.syncCloud.recipes.some(r => r.id === 'r-offline'))).toBe(true);
+  expect(await c.evaluate(() => window.syncCloud.pantry.find(x => x.id === 'rice-lot').quantity)).toBe(6);
+  expect(await cloudK(c)).toBe(0);
+});
+
+test('round 17 #2: saving while the sign-in loader awaits photos never drops or deletes an offline recipe', async ({ context }) => {
+  const chat = await offlineKimchi3WithRecipe(context);
+  const c = await openSignedIn(context, chat, chat, true);
+  await c.waitForFunction(() => typeof window.releaseRead === 'function');
+  await c.evaluate(() => { window.firebase.getDocs = () => new Promise(res => { window.releasePhotos = () => res({ forEach() {} }); }); });
+  await c.evaluate(() => window.releaseRead());
+  await c.waitForFunction(() => typeof window.releasePhotos === 'function');
+  await c.evaluate(() => { const r = AppState.pantry.find(x => x.id === 'rice-lot'); if (r) { r.quantity = 5; stampUpdated(r); }
+    autosaveChangedHousehold(); return saveData(); });
+  expect(await c.evaluate(() => !!readTombstone('recipes', 'r-offline'))).toBe(false);
+  await c.evaluate(() => window.releasePhotos());
+  await settle(c);
+  await c.evaluate(() => saveData());
+  expect(await c.evaluate(() => !!readTombstone('recipes', 'r-offline'))).toBe(false);
+  expect(await c.evaluate(() => window.syncCloud.recipes.some(r => r.id === 'r-offline'))).toBe(true);
+});
+
+test('round 17 #3: a snapshot from the SDK cache never stands in for the sign-in read', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  await a.evaluate(() => saveData());
+  await goOffline(a);
+  await a.evaluate(id => { const k = AppState.pantry.find(x => String(x.id) === String(id)); k.quantity = 3; stampUpdated(k); return saveData(); }, KIMCHI_ID);
+  const old = await cloudOf(a);
+  await a.close();
+  const rid = old.recipes[0].id;
+  const renamed = clone(old); renamed.version++;
+  renamed.recipes[0].name = 'New name'; renamed.recipes[0].updatedAt = new Date(Date.now() + 1000).toISOString();
+  const c = await openSignedIn(context, renamed, renamed, true);
+  await c.waitForFunction(() => typeof window.releaseRead === 'function' && typeof window.syncReceive === 'function');
+  await c.evaluate(o => window.syncReceive({ exists: () => true, data: () => JSON.parse(JSON.stringify(o)), metadata: { fromCache: true } }), old);
+  await c.evaluate(() => window.releaseRead());
+  await settle(c);
+  await c.evaluate(() => saveData());
+  expect(await c.evaluate(id => window.syncCloud.recipes.find(r => String(r.id) === String(id)).name, rid)).toBe('New name');
+  expect(await cloudK(c)).toBe(3);
+});

@@ -8483,7 +8483,9 @@ acceptance:
         by a deletion, rows added by another tab tracked for deletion; round 14 rework: listener-first
         sign-in keeps the device cache for the sign-in merge, refused realtime device write shows unsynced;
         round 15 rework: skip withdrawn — writes during a pending sign-in merge the cached household first;
-        round 16 rework: both withdrawn — sign-in read races the first snapshot through one sign-in merge)
+        round 16 rework: both withdrawn — sign-in read races the first snapshot through one sign-in merge;
+        round 17 rework: unsynced household fields survive a newer snapshot, no writes or deletion records
+        while sign-in awaits photos, cached SDK snapshots never stand in for the sign-in read)
   - [ ] Production verification after deploy
 design brief (ui-design tier 2): goal — the owner sees which item differs and picks a copy in one tap.
   Global banner under the freshness banner, reusing `.freshness-banner` tokens; per item: name, "This device"

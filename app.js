@@ -639,6 +639,9 @@ function saveToLocalStorage() {
     showErrorMessage('Still loading your data. Try again in a moment.');
     return false;
   }
+  // Sign-in has replaced state but not yet merged this device's cache back: keep the cache as it is
+  // (the merge, moments later, writes it). Memory keeps the change meanwhile.
+  if (signInStateReplaced && AppState.currentUser && signInStateReplaced === AppState.currentUser.uid) return true;
   try {
     reconcilePantryCache(); // another tab may have saved since this tab last read the cache
     const dataToSave = {
@@ -9729,6 +9732,8 @@ var _idBaselineFromBoot = false; // taken at a local (no-SDK) start rather than 
 
 // At save time: an id that was in the baseline but is gone now was deleted here → tombstone it.
 function recordLocalDeletions() {
+  // While sign-in has replaced state but not merged the cache back, a missing row is not a removal (D-106).
+  if (signInStateReplaced && AppState.currentUser && signInStateReplaced === AppState.currentUser.uid) return;
   if (!_idBaseline) { snapshotIdBaseline(); return; }
   var now = collectSyncedIds();
   var when = new Date().toISOString();
@@ -11002,7 +11007,9 @@ async function saveToFirestore() {
   AppState.syncStatus = 'saving'; updateSyncIndicator();
 
   const userDocRef = window.firebase.doc(window.firebase.db, 'users', AppState.currentUser.uid);
-  const loadedVersion = AppState.dataVersion || 0;
+  // Household fields kept through a newer snapshot were accepted at an older version: merge from there.
+  const loadedVersion = heldHouseholdVersion ? Math.min(AppState.dataVersion || 0, heldHouseholdVersion) : (AppState.dataVersion || 0);
+  const heldAtSave = heldHouseholdVersion;
   const savingUserId = AppState.currentUser.uid;
   const pantryBaseline = pantrySyncCopy(pantryReadBaseline());
   const pantryDeletionBaseline = pantrySyncCopy(pantryReadDeletions());
@@ -11133,6 +11140,7 @@ async function saveToFirestore() {
       AppState.syncStatus = 'local'; updateSyncIndicator();
       return false;
     }
+    if (heldHouseholdVersion === heldAtSave) heldHouseholdVersion = 0; // the held fields are merged now
     console.log('Data saved to Firestore (v' + AppState.dataVersion + ')');
     AppState.syncStatus = pantrySyncEqual(AppState.pantry, committed.pantry) &&
       pantrySyncEqual(AppState.deletions.pantry, committed.deletions.pantry) &&
@@ -11186,9 +11194,10 @@ async function loadFromFirestore(mergeLocalPantry, providedDoc) {
       // the read was issued). Whichever comes first is reconciled by this one sign-in path.
       var signInRead = Promise.resolve().then(function() { return window.firebase.getDoc(userDocRef); })
         .then(function(doc) { return { doc: doc, read: true }; }, function(error) { return { error: error, read: true }; });
+      var myWaiter = null;
       var first = await Promise.race([signInRead,
-        new Promise(function(resolve) { signInSnapshotWaiter = { uid: readingUserId, resolve: resolve }; })]);
-      signInSnapshotWaiter = null;
+        new Promise(function(resolve) { myWaiter = signInSnapshotWaiter = { uid: readingUserId, resolve: resolve }; })]);
+      if (signInSnapshotWaiter === myWaiter) signInSnapshotWaiter = null; // never another sign-in's
       docSnap = first.doc; readError = first.error;
       if (!first.read) {
         // The snapshot won (it may come from the local SDK cache). A newer read reply still counts:
@@ -11239,6 +11248,7 @@ async function loadFromFirestore(mergeLocalPantry, providedDoc) {
       var ready = mergeReadyCopies(data, AppState, readyBaseline());
       loadPark.commit(data); // backup + parked copies before any state changes; a refused store keeps every copy
       parkedOnLoad = loadPark.count() > 0;
+      if (mergeLocalPantry) signInStateReplaced = readingUserId;
       AppState.dataVersion = data.version || 0;
       AppState.cloudSavedAt = data.lastSaved || data.lastUpdated || null;
       AppState.recipes = data.recipes || [];
@@ -11407,17 +11417,29 @@ function mergeCachedHouseholdEdits(local) {
 var signInMergePending = null;
 var deferredSignInSnapshot = null; // { uid, version, doc, deliver }
 var signInSnapshotWaiter = null;   // { uid, resolve }: the sign-in read races the first snapshot
+// D-106: while this device has unsynced edits (syncStatus 'local'), a newer realtime snapshot applies
+// pantry and cooked meals but keeps this device's other household fields; the version they were
+// last accepted at is held here, so the next save merges them with the cloud (mergeCloudConflict).
+var heldHouseholdVersion = 0;
+// D-106: set while the sign-in loader has replaced household state with the cloud copy but has not yet
+// merged this device's cache back (it awaits photos in between). Device writes and deletion recording
+// wait for that merge, so neither drops nor tombstones the cached offline edits.
+var signInStateReplaced = null;
 var householdSnapshotReceiver = null; // { uid, receive }: the active realtime handler
 // providedDoc: a realtime snapshot used as the sign-in read (the read failed, or the snapshot won).
 async function loadUserData(providedDoc) {
   const loadingUserId = AppState.currentUser && AppState.currentUser.uid;
+  recordLocalDeletions(); // capture pending removals before any cloud/cache reconciliation
+  heldHouseholdVersion = 0;
   signInMergePending = loadingUserId;
   try { return await loadUserDataMerge(loadingUserId, providedDoc); }
   finally {
     if (signInMergePending === loadingUserId) signInMergePending = null;
     var held = deferredSignInSnapshot;
-    deferredSignInSnapshot = null;
-    if (held && held.uid === loadingUserId && AppState.currentUser && AppState.currentUser.uid === loadingUserId) held.deliver();
+    if (held && held.uid === loadingUserId) { // only this sign-in's held snapshot
+      deferredSignInSnapshot = null;
+      if (AppState.currentUser && AppState.currentUser.uid === loadingUserId) held.deliver();
+    }
   }
 }
 // A realtime snapshot's device write. A refused write shows the device as unsynced.
@@ -11428,10 +11450,11 @@ function saveSnapshotLocally() {
   return saved;
 }
 async function loadUserDataMerge(loadingUserId, providedDoc) {
-  recordLocalDeletions(); // capture pending removals before any cloud/cache reconciliation
   AppState.isOnline = navigator.onLine; // refresh the (iOS-flaky) flag — it's only read once at startup
   // Try to load from Firestore first, fallback to local storage
-  let status = await loadFromFirestore(true, providedDoc);
+  let status;
+  try { status = await loadFromFirestore(true, providedDoc); }
+  finally { if (signInStateReplaced === loadingUserId) signInStateReplaced = null; } // the merge follows synchronously
   if ((AppState.currentUser && AppState.currentUser.uid) !== loadingUserId) return;
   // One final acceptance gate covers loaded/empty/error/conflict, including
   // an unavailable SDK and edits during the loader's later photo await.
@@ -11591,8 +11614,10 @@ function setupRealtimeListeners() {
   const userDocRef = window.firebase.doc(window.firebase.db, 'users', AppState.currentUser.uid);
   
   function receiveHouseholdSnapshot(doc) {
+    var cachedSnapshot = !!(doc.metadata && doc.metadata.fromCache);
     if (doc.exists() && AppState.currentUser && AppState.currentUser.uid === listeningUserId &&
         !AppState.cloudReady && signInMergePending !== listeningUserId) {
+      if (cachedSnapshot) return; // the SDK's local copy is not a server read: wait for the server
       // No sign-in has merged this device's cache with the cloud yet (its read failed): this
       // snapshot is the read. Run the sign-in path with it, never a replacing realtime update.
       loadUserData(doc);
@@ -11600,7 +11625,7 @@ function setupRealtimeListeners() {
     }
     if (doc.exists() && AppState.currentUser && AppState.currentUser.uid === listeningUserId &&
         signInMergePending === listeningUserId) {
-      if (signInSnapshotWaiter && signInSnapshotWaiter.uid === listeningUserId) {
+      if (!cachedSnapshot && signInSnapshotWaiter && signInSnapshotWaiter.uid === listeningUserId) {
         signInSnapshotWaiter.resolve({ doc: doc }); // this snapshot is the sign-in read
         return;
       }
@@ -11708,7 +11733,11 @@ function setupRealtimeListeners() {
           AppState.syncStatus = 'local'; updateSyncIndicator();
           return; // no part of a conflicting snapshot replaces pending local state
         }
+        // Unsynced edits on this device: keep its household fields; the next save merges them.
+        var holdHousehold = AppState.syncStatus === 'local';
+        if (holdHousehold && !heldHouseholdVersion) heldHouseholdVersion = AppState.dataVersion || 0;
         AppState.dataVersion = remoteVersion;
+        if (!holdHousehold) {
         AppState.recipes = data.recipes || [];
         patchMissingNutrition(AppState.recipes);
         attachPhotosFromCache();
@@ -11725,11 +11754,12 @@ function setupRealtimeListeners() {
         AppState.customHacks = data.customHacks || [];
         AppState.flavors = normalizeFlavors(data.flavors || []);
         AppState.preparedFlavors = normalizePreparedFlavors(data.preparedFlavors || []);
-        AppState.pantry = mergedPantry;
         AppState.userIngredients = data.userIngredients || [];
         AppState.ingredientPrices = data.ingredientPrices || {};
         AppState.myStores = data.myStores || [];
         AppState.customStores = data.customStores || [];
+        }
+        AppState.pantry = mergedPantry;
         AppState.cookedMeals = normalizeCookedMeals(ready.rows);
         // A realtime snapshot must never wholesale-replace consumption history — an
         // unrelated remote write (or a stale/reordered snapshot) could otherwise erase local
@@ -11737,24 +11767,27 @@ function setupRealtimeListeners() {
         // Merged (not replaced) — see reconcileMealConsumptions().
         reconcileMealConsumptions(data.mealConsumptions || [], true);
         reconcileMealConsumptionConflicts(data.mealConsumptionConflicts || []);
-        AppState.cookHistory = data.cookHistory || [];
-        AppState.recentRecipes = data.recentRecipes || [];
-        AppState.prepModeSession = data.prepModeSession || null;
-        mergeDeletions(data.deletions); // retain pending local deletions as well
+        if (!holdHousehold) {
+          AppState.cookHistory = data.cookHistory || [];
+          AppState.recentRecipes = data.recentRecipes || [];
+          AppState.prepModeSession = data.prepModeSession || null;
+          mergeDeletions(data.deletions); // retain pending local deletions as well
+        }
         AppState.deletions.pantry = pantryDeletions;
         AppState.deletions.cookedMeals = ready.deletions;
         applyTombstones();                          // ...so a delete made on another device lands here too
         rememberPantryCloud(data.pantry || [], data.deletions, remoteVersion, data);
-        AppState.inventoryVerifiedAt = data.inventoryVerifiedAt || AppState.inventoryVerifiedAt;
+        if (!holdHousehold) AppState.inventoryVerifiedAt = data.inventoryVerifiedAt || AppState.inventoryVerifiedAt;
         // Whole-field like weeklyPlan: the remote doc's plan is the plan — but only when the
         // remote doc HAS the key. A save from an older app version (no plannedBatches in its
         // payload) must not read as "the user cleared the plan". A real clear arrives as [].
-        if (Array.isArray(data.plannedBatches)) AppState.plannedBatches = normalizePlannedBatches(data.plannedBatches);
+        if (!holdHousehold && Array.isArray(data.plannedBatches)) AppState.plannedBatches = normalizePlannedBatches(data.plannedBatches);
         snapshotIdBaseline();
         saveSnapshotLocally(); // retain the reconciled pantry and pending edits across reload
 
         // Update UI
         renderHouseholdViews();
+        if (holdHousehold && AppState.isOnline) saveData(); // merge the held fields with the cloud now
         // Silent — the ✓ Synced badge already conveys sync status.
       }
     }

@@ -4392,6 +4392,14 @@ Decision:
   additions, and re-filled cleared plans). A refused device write during a realtime update shows the
   device as unsynced. Known limit, as on main: the weekly plan and planned batches have no deletion
   record, so the sign-in merge fills slots another device cleared.
+- Round 17: a snapshot served from the SDK's local cache (`metadata.fromCache`) never stands in for the
+  sign-in read. While the sign-in loader has replaced state with the cloud copy but not yet merged this
+  device's cache back (it awaits photos; `signInStateReplaced`), device writes keep the cache as it is and
+  missing rows are not recorded as deletions; real removals are captured before sign-in starts. A newer
+  realtime snapshot while this device is unsynced (`syncStatus` 'local', e.g. a failed upload) applies
+  pantry and cooked meals but keeps the device's other household fields; their accepted version is held
+  (`heldHouseholdVersion`) so the next save merges them with the cloud instead of replacing them. The
+  sign-in waiter and held snapshot are scoped to their own account's sign-in.
 - A cold-open reply that is older than rows another tab cached while the read was in flight may be shown
   until the current snapshot arrives. It is never written over the cloud (those rows differ from the
   baseline on both sides, so they are parked, never merged as edits).
