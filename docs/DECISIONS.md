@@ -4312,8 +4312,9 @@ from the cloud was applied. The bridge itself is correct (stamped `updatedAt`, t
 
 Decision:
 - `cloudBaselineForCache()` puts the baseline (account uid, pantry rows and tombstones, ready-food data) in
-  the cache blob itself (`mealPrepAppData.cloudBaseline`), so cache and baseline are one atomic write and
-  two tabs can never pair a newer baseline with an older cache. `restoreCloudBaseline()` adopts it at the
+  the cache blob itself (`mealPrepAppData.cloudBaseline`), so cache and baseline are one atomic write.
+  (They can still disagree row by row, e.g. a frozen tab replaying an older snapshot into the cache: the
+  stale-copy rule below keeps that from ever reaching the cloud.) `restoreCloudBaseline()` adopts it at the
   start of `loadFromFirestore()` for the same uid only; its version is not restored (version 0), so a
   confirmed cloud read is never treated as stale. The saved baseline carries the cloud version it was
   confirmed at. `saveToLocalStorage()` never replaces a newer same-account baseline another tab cached
@@ -4340,6 +4341,26 @@ Decision:
   else is a normal choice.
 - Before the first reconciliation that parks anything, the device stores a copy of the sync data (device
   cache, memory pantry, cloud pantry/ready food/tombstones) in `mealPrepSyncBackup` (the first backup is kept, later ones rotate).
+- Re-check round 5 (2026-12-16):
+  - Stale-copy rule (cloud paths only): a device copy that differs from the baseline is not taken as an
+    edit when a newer saved write exists, i.e. the baseline row is newer than the device copy (a replayed
+    stale copy), or the saved row was re-written after the device copy with the baseline's content (chat
+    restocked to the old value; a cloud document recreated under an older cached baseline). The saved copy
+    stays and the device copy is parked as "replaced" (restorable). Cost: a device whose clock runs behind
+    can see a real edit parked as "replaced" instead of applied; it is never lost.
+  - Parked copies are stored before the merged rows replace anything (`pantryConflictParker().commit()`
+    runs first and throws a pantry conflict if storage refuses), so a full disk keeps every copy instead of
+    dropping the device copy.
+  - A cold open that parks anything writes the cache at once (`parkedOnLoad`), so the parked device copy no
+    longer sits in the cache against the new baseline; "Keep saved" also writes the cache before clearing.
+  - Every banner entry carries a revision (`rev`); a choice made on a banner drawn before another tab parked a
+    newer copy is refused and the owner is asked again.
+  - `loadFromFirestore(true)` takes the device cache into memory before awaiting the read, so a realtime
+    snapshot arriving first (listener-first cold start) merges against the cached rows, not empty defaults.
+  - A tab with no baseline of its own (offline start, SDK unavailable, signed out) keeps the baseline saved
+    with the cache instead of dropping it; never another account's.
+  - An "epoch" for recreated documents was tried and withdrawn: a cached or stale read also arrives with a
+    lower version and would have outranked a correct baseline.
 - Known limit, pre-existing on main: a tab that stayed open but frozen/offline while another tab cached a
   chat change keeps its older in-memory baseline; a later change to the same lot arriving in that tab can be
   read as its own edit (tests/pantry-sync-tabs-20261213.spec.js, marked expected-to-fail). Cold opens,

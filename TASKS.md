@@ -8452,7 +8452,7 @@ status: review
 source: owner P0 report 2026-12-13
 risk: High (sync / storage red zone) — solo, owner-visible merge
 depends-on: none
-files: app.js, index.html, style.css, tests/pantry-sync-incident-20261213.spec.js, tests/concurrent-pantry-save.spec.js, docs/DECISIONS.md (D-106)
+files: app.js, index.html, style.css, sw.js, tests/pantry-sync-incident-20261213.spec.js, tests/pantry-sync-tabs-20261213.spec.js, tests/pantry-sync-coldopen-20261213.spec.js, tests/pantry-sync-recheck5-20261216.spec.js, tests/concurrent-pantry-save.spec.js, docs/DECISIONS.md (D-106)
 acceptance:
   - [x] Root cause found and reproduced (cold start merges with no baseline; one conflict aborts the load)
   - [x] Today's incident reproduced as a failing test on main, passing with the fix
@@ -8462,11 +8462,13 @@ acceptance:
   - [x] Never silently overwrites a newer record; older device copy restorable on the upgrade path
   - [x] Device backup of sync data before any parking reconciliation
   - [x] Tests: MCP→mobile, mobile→MCP, two devices, offline recovery, bulk (40 lots), upgrade, account scoping
-  - [ ] Independent review
+  - [ ] Independent review (rounds 1-5 returned rework, all fixed; round 5 rework 2026-12-16: durable
+        "Keep saved", stale-copy rule, store-before-replace parking, listener-first cold start, banner
+        revisions, offline baseline carry-forward — tests/pantry-sync-recheck5-20261216.spec.js)
   - [ ] Production verification after deploy
 design brief (ui-design tier 2): goal — the owner sees which item differs and picks a copy in one tap.
   Global banner under the freshness banner, reusing `.freshness-banner` tokens; per item: name, "This device"
   vs "Saved" summary (quantity, stock, storage, use-by), two 44 px buttons; heading states that the saved copy
   is shown. States: hidden when empty; "choose" and "replaced" entries labelled. 360 px: no horizontal
   scroll; 200% text: wraps, no overflow. Copy has no jargon. Rendered: banner-light/zoom200 screenshots.
-verification: npx playwright test tests/pantry-sync-incident-20261213.spec.js tests/concurrent-pantry-save.spec.js --project=local; npm test; npm run test:bridge
+verification: npx playwright test tests/pantry-sync-incident-20261213.spec.js tests/pantry-sync-tabs-20261213.spec.js tests/pantry-sync-coldopen-20261213.spec.js tests/pantry-sync-recheck5-20261216.spec.js tests/concurrent-pantry-save.spec.js --project=local; npm test; npm run test:bridge
