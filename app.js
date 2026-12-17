@@ -668,8 +668,8 @@ function saveToLocalStorage() {
       lastSaved: new Date().toISOString()
     };
     // D-106: the cloud baseline travels in the same blob, so cache and baseline are one atomic write.
-    // Items another tab changed carry no baseline in this tab (dropBaselineRows, in reconcilePantryCache
-    // above), so every cached row is saved either with the copy it was compared with, or with none.
+    // Items another tab changed are re-paired in this tab (pairBaselineRows, in reconcilePantryCache
+    // above), so every cached row is saved with the copy it was compared with, or with none.
     var cloudBaseline = cloudBaselineForCache();
     var cachedBaseline = null;
     try { cachedBaseline = (JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {}).cloudBaseline || null; } catch (error) { cachedBaseline = null; }
@@ -9636,7 +9636,7 @@ function writeTombstone(collection, id, when) {
   var dels = ensureDeletions();
   when = when || new Date().toISOString();
   // A deletion on this device after an explicit restore stamped ahead of this clock must still win.
-  var restored = explicitStamps[collection + ':' + String(id)];
+  var restored = loadExplicitStamps()[collection + ':' + String(id)];
   if (restored && restored >= when) when = new Date(Date.parse(restored) + 1).toISOString();
   dels[collection][String(id)] = when;
 }
@@ -9644,15 +9644,33 @@ function writeTombstone(collection, id, when) {
 // device's clock is behind theirs, so it is stamped just after them. That stamp is remembered,
 // so a later deletion of the same item on this device is stamped after it in turn. Stamps
 // more than a day ahead are treated as a broken clock and ignored.
+var EXPLICIT_STAMPS_KEY = 'mealPrepExplicitStamps';
 var explicitStamps = Object.create(null);
+// Device-only and kept across restarts, so a deletion after reopening the app is still stamped
+// after a restore stamped ahead of this clock. Entries already in the past are dropped.
+function loadExplicitStamps() {
+  try {
+    var stored = JSON.parse(localStorage.getItem(EXPLICIT_STAMPS_KEY) || '{}');
+    if (stored && typeof stored === 'object') explicitStamps = Object.assign(Object.create(null), stored);
+  } catch (error) { /* keep the in-memory copy */ }
+  var now = new Date().toISOString(), changed = false;
+  Object.keys(explicitStamps).forEach(function(key) { if (!(explicitStamps[key] > now)) { delete explicitStamps[key]; changed = true; } });
+  if (changed) saveExplicitStamps();
+  return explicitStamps;
+}
+function saveExplicitStamps() {
+  try { localStorage.setItem(EXPLICIT_STAMPS_KEY, JSON.stringify(explicitStamps)); }
+  catch (error) { reportError(error, 'saveExplicitStamps'); }
+}
 function afterKnownStamps(collection, id, stamps) {
   var now = Date.now(), latest = now, key = collection + ':' + String(id);
-  stamps.concat([explicitStamps[key]]).forEach(function(at) {
+  stamps.concat([loadExplicitStamps()[key]]).forEach(function(at) {
     var t = at ? Date.parse(at) : NaN;
     if (Number.isFinite(t) && t < now + 86400000 && t + 1 > latest) latest = t + 1;
   });
   var stamp = new Date(latest).toISOString();
   if (latest > now) explicitStamps[key] = stamp; else delete explicitStamps[key];
+  saveExplicitStamps();
   return stamp;
 }
 
@@ -9970,6 +9988,15 @@ function readyWithoutStaleMeals(remote, baseline) {
   out.mealConsumptions = (remote.mealConsumptions || []).concat(baseFacts.filter(function(f) {
     return f && isStale(f.cookedMealId) && !remoteIds[f.id]; }));
   return out;
+}
+// The cloud copy as this device accepts it: stale cooked meals read as unchanged (above), so the
+// baseline remembered afterwards is exactly the copy that was compared.
+function effectiveCloudData(data) {
+  if (!data) return data;
+  var ready = readyWithoutStaleMeals(data, readyBaseline());
+  if (ready === data) return data;
+  return Object.assign({}, data, { cookedMeals: ready.cookedMeals, mealConsumptions: ready.mealConsumptions,
+    deletions: ready.deletions });
 }
 function acceptReady(result) {
   AppState.cookedMeals = result.rows;
@@ -10407,7 +10434,8 @@ function resolvePantryConflict(id, choice, rev) {
     if (choice === 'device') {
       if (previous) AppState.pantry[index] = previous;
       else AppState.pantry = AppState.pantry.filter(function(item) { return String(item.id) !== entry.id; });
-      delete explicitStamps['pantry:' + entry.id];
+      delete loadExplicitStamps()['pantry:' + entry.id];
+      saveExplicitStamps();
       if (previousTombstone) writeTombstone('pantry', entry.id, previousTombstone);
     }
     renderHouseholdViews();
@@ -11022,7 +11050,7 @@ async function loadFromFirestore(mergeLocalPantry) {
     if (mergeLocalPantry) reconcilePantryCache();
     if (readError) throw readError;
     const cloudExists = docSnap.exists();
-    const data = cloudExists ? docSnap.data() : null;
+    const data = cloudExists ? effectiveCloudData(docSnap.data()) : null;
     const confirmedVersion = pantryReadVersion();
     if (cloudAcceptSerial !== readingSerial && readyCloudBaseline &&
         readyCloudBaseline.uid === readingUserId &&
@@ -11364,7 +11392,7 @@ function setupRealtimeListeners() {
   
   function receiveHouseholdSnapshot(doc) {
     if (doc.exists() && AppState.currentUser && AppState.currentUser.uid === listeningUserId) {
-      const data = doc.data();
+      const data = effectiveCloudData(doc.data());
       var remoteVersion = data.version || 0;
       const pending = inFlightHouseholdSaves.get(listeningUserId);
       if (pending) {

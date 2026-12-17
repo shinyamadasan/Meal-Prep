@@ -523,3 +523,48 @@ test('round 7 should-fix: a recreated document read while another tab saved an o
   expect(await cloudK(c)).toBe(9);
   expect(await parked(c)).toEqual([[String(KIMCHI_ID), 3]]);
 });
+
+// ── Re-check round 8 (2026-12-17) ───────────────────────────────────────────
+test('round 8 #1: after a restore stamped ahead of this clock, a deletion after reopening the app still deletes', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  const ahead = new Date(Date.now() + 300000).toISOString();
+  const future = setKimchi(await cloudOf(a), { quantity: 0 }, ahead);
+  await a.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); }, future);
+  const live = await a.evaluate(id => AppState.pantry.find(x => String(x.id) === String(id)), KIMCHI_ID);
+  await a.evaluate(([e]) => { updatePantryConflictStore(() => [e]); renderSyncConflictBanner(); },
+    [{ id: String(KIMCHI_ID), uid: UID, name: 'Kimchi', kind: 'choose', rev: 'r1', at: '2026-12-16T09:00:00.000Z',
+      phone: Object.assign({}, kimchi, { quantity: 3 }), cloud: live }]);
+  await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
+  await a.waitForTimeout(300);
+  expect(await cloudK(a)).toBe(3);
+  const restored = await cloudOf(a);
+  await a.close();
+  const c = await openSignedIn(context, restored, restored, false);
+  await settle(c);
+  expect(await k(c)).toBe(3);
+  await c.evaluate(async id => { AppState.pantry = AppState.pantry.filter(x => String(x.id) !== String(id)); await saveData(); }, KIMCHI_ID);
+  expect(await k(c)).toBe(undefined);
+  expect(await c.evaluate(id => window.syncCloud.pantry.some(x => String(x.id) === String(id)), KIMCHI_ID)).toBe(false);
+  expect(await c.evaluate(id => JSON.parse(localStorage.getItem('mealPrepAppData')).pantry.some(x => String(x.id) === String(id)), KIMCHI_ID)).toBe(false);
+});
+
+test('round 8 #2: a delayed cooked-meal read never turns confirmed fields into edits over a newer cloud change', async ({ context }) => {
+  const a = await openLocal(context, mealCloud(), true);
+  await signIn(a);
+  await settle(a);
+  const stale = await cloudOf(a);
+  await a.evaluate(f => { AppState.cookedMeals[0].portionsRemaining = 3; AppState.cookedMeals[0].storage = 'freezer';
+    AppState.mealConsumptions = [f]; return saveData(); }, fact);
+  const confirmed = await cloudOf(a);
+  const newer = clone(confirmed); newer.version++; newer.cookedMeals[0].storage = 'fridge';
+  newer.cookedMeals[0].updatedAt = new Date(Date.now() + 1000).toISOString();
+  const c = await openSignedIn(context, stale, newer, true);
+  await c.waitForFunction(() => typeof window.releaseRead === 'function');
+  await c.evaluate(() => window.releaseRead());
+  await settle(c);
+  await c.evaluate(() => saveData());
+  expect(await c.evaluate(() => window.syncCloud.cookedMeals[0].storage)).toBe('fridge');
+  expect(await c.evaluate(() => window.syncCloud.cookedMeals[0].portionsRemaining)).toBe(3);
+  expect(await c.evaluate(() => window.syncCloud.mealConsumptions.length)).toBe(1);
+});

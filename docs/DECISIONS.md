@@ -4342,6 +4342,8 @@ Decision:
 - Cooked meals: consumption facts are append-only, so a copy that lacks a fact the baseline already holds
   for a meal is an older copy of that meal. `readyWithoutStaleMeals` reads it as unchanged for that meal,
   so a delayed snapshot can neither restore an eaten serving nor separate the count from the ledger.
+  Every path accepts the cloud copy through `effectiveCloudData`, so the baseline it then remembers is
+  exactly the copy it compared (re-check round 8).
 - A cold-open reply that is older than rows another tab cached while the read was in flight may be shown
   until the current snapshot arrives. It is never written over the cloud (those rows differ from the
   baseline on both sides, so they are parked, never merged as edits).
@@ -4374,8 +4376,9 @@ Decision:
   - "Use this device" clears this device's tombstone for the lot (explicit restore, D-020).
     `afterKnownStamps` stamps the chosen row after the saved copy and any deletion, so a device clock that
     is behind theirs cannot lose it. Stamps more than a day ahead are ignored as a broken clock.
-  - The stamp is remembered (`explicitStamps`). `writeTombstone` stamps a later deletion of the same lot
-    on this device after it, so the deletion still wins.
+  - The stamp is remembered (`explicitStamps`, also stored device-only in `mealPrepExplicitStamps` so it
+    survives a restart; entries already in the past are dropped). `writeTombstone` stamps a later deletion
+    of the same lot on this device after it, so the deletion still wins.
   - Every banner entry carries a revision (`rev`); a choice made on a banner drawn before another tab parked a
     newer copy is refused and the owner is asked again.
   - `loadFromFirestore(true)` takes the device cache into memory before awaiting the read, so a realtime
