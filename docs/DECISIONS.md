@@ -4409,6 +4409,14 @@ Decision:
   tab added or changed in the cache since this tab last read it (recipes, custom ingredients, hacks,
   flavors, prepared flavors, user ingredients; `adoptCachedRowsFromOtherTabs`) are taken into memory,
   never over a deletion or a removal made here, never over a newer copy.
+- Round 19: a record changed on both sides since the accepted copy keeps the newer copy (`updatedAt`,
+  `replayHouseholdRow`); a record removed here but edited elsewhere returns and its tombstone decides by
+  time, so an older removal or rename never overwrites a newer edit. A save that finds a newer cloud copy
+  (e.g. reconnecting before the realtime update) replays this device's edits the same way
+  (`replayHouseholdFields`) before the usual union. Legacy inline photos stay in the household doc until
+  their migration to the photos collection has run (`pendingInlinePhotos`). Records and deletions another
+  tab cached are taken in and the device marked unsynced, so they are uploaded rather than replaced by a
+  later snapshot.
 - A cold-open reply that is older than rows another tab cached while the read was in flight may be shown
   until the current snapshot arrives. It is never written over the cloud (those rows differ from the
   baseline on both sides, so they are parked, never merged as edits).

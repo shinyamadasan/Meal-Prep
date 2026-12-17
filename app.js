@@ -9822,9 +9822,15 @@ function withoutRecipePhoto(recipe) {
   return copy;
 }
 
+// D-106: recipe id -> inline photo still awaiting migration to the photos collection (sign-in loads
+// photo docs after the merge). Saves keep these photos in the household doc until then.
+var pendingInlinePhotos = Object.create(null);
 function buildFirestorePayload() {
   return {
-    recipes: AppState.recipes.map(withoutRecipePhoto),
+    recipes: AppState.recipes.map(function(recipe) {
+      var pending = recipe && recipe.id != null && pendingInlinePhotos[String(recipe.id)];
+      return pending ? Object.assign({}, withoutRecipePhoto(recipe), { photo: pending }) : withoutRecipePhoto(recipe);
+    }),
     weeklyPlan: AppState.weeklyPlan,
     groceryList: AppState.groceryList,
     nutritionGoals: AppState.nutritionGoals,
@@ -10048,8 +10054,10 @@ var seenCachedCloudBaseline = null; // the cloudBaseline the cache carried when 
 var CACHE_ADOPT_KEYS = ['recipes', 'customIngredients', 'customHacks', 'flavors', 'preparedFlavors', 'userIngredients'];
 var cacheSeenRows = null;
 function cacheRowStamps(data) {
-  var out = {};
+  var out = { deletions: {} };
+  var dels = normalizeDeletions(data.deletions);
   CACHE_ADOPT_KEYS.forEach(function(key) {
+    out.deletions[key] = Object.assign(Object.create(null), dels[key] || {});
     out[key] = Object.create(null);
     (data[key] || []).forEach(function(row) { if (row && row.id != null) out[key][String(row.id)] = row.updatedAt || ''; });
   });
@@ -10062,8 +10070,19 @@ function adoptCachedRowsFromOtherTabs(cached) {
   if (!cacheSeenRows) return false; // first read: memory was loaded from this cache, or sign-in merges it
   var changed = false;
   var dels = ensureDeletions();
+  var cachedDels = normalizeDeletions(cached.deletions);
   CACHE_ADOPT_KEYS.forEach(function(key) {
     var seen = cacheSeenRows[key] || {};
+    // Deletions another tab cached since this tab last read the cache (the later stamp wins).
+    var seenDels = (cacheSeenRows.deletions || {})[key] || {};
+    var bucket = dels[key] = dels[key] || {};
+    var adoptedDels = Object.create(null);
+    Object.keys(cachedDels[key] || {}).forEach(function(id) {
+      var at = ownTombstone(cachedDels[key], id);
+      if (at === ownTombstone(seenDels, id)) return;
+      var mine = ownTombstone(bucket, id);
+      if (!mine || at > mine) { bucket[id] = at; adoptedDels[String(id)] = true; }
+    });
     var rows = (AppState[key] || []).slice();
     var at = Object.create(null);
     rows.forEach(function(row, i) { if (row && row.id != null) at[String(row.id)] = i; });
@@ -10083,11 +10102,22 @@ function adoptCachedRowsFromOtherTabs(cached) {
         if (_idBaseline && _idBaseline[key] && _idBaseline[key][id] !== undefined) _idBaseline[key][id] = stamp;
       }
     });
+    var kept = rows.filter(function(row) { // a deletion taken from another tab: LWW, as applyTombstones()
+      var tombAt = row && row.id != null && adoptedDels[String(row.id)] && ownTombstone(bucket, row.id);
+      return !tombAt || (row.updatedAt && row.updatedAt > tombAt);
+    });
+    if (kept.length !== rows.length) { rows = kept; keyChanged = true; }
     if (!keyChanged) return;
     changed = true;
     AppState[key] = key === 'flavors' ? normalizeFlavors(rows) : key === 'preparedFlavors' ? normalizePreparedFlavors(rows) : rows;
     if (key === 'recipes') { patchMissingNutrition(AppState.recipes); attachPhotosFromCache(); }
   });
+  if (changed && AppState.currentUser) {
+    // These records are not in the cloud yet as far as this tab knows: upload them, and until then
+    // a newer snapshot replays them instead of replacing them.
+    AppState.syncStatus = 'local';
+    setTimeout(function() { if (AppState.syncStatus === 'local' && AppState.cloudReady && AppState.isOnline) saveData(); }, 0);
+  }
   return changed;
 }
 function rememberPantryCache(data) {
@@ -10938,9 +10968,20 @@ function replayHouseholdEdit(remote, local, baseline) {
   return local;
 }
 
-function reconcileCommittedFields(remote, baseline) {
-  const current = buildFirestorePayload();
-  let changed = false;
+// D-106: one record changed on both sides since the accepted copy. The newer copy (updatedAt) wins;
+// a record removed here but edited elsewhere comes back, and its tombstone decides by time
+// (applyTombstones), so an older removal never erases a newer edit.
+function replayHouseholdRow(committed, local, before) {
+  if (pantrySyncEqual(local, before)) return committed;
+  if (pantrySyncEqual(committed, before)) return local;
+  if (!local) return committed;
+  if (!committed) return local;
+  if (local.updatedAt && committed.updatedAt) return committed.updatedAt > local.updatedAt ? committed : local;
+  return replayHouseholdEdit(committed, local, before);
+}
+// Fields of `current` replayed three-way onto `remote` against `baseline`; returns only changed keys.
+function replayHouseholdFields(remote, current, baseline) {
+  const out = {};
   for (const key of Object.keys(current)) {
     if (SPECIAL_SYNC_FIELDS.has(key) || !Object.hasOwn(remote, key) || pantrySyncEqual(remote[key], baseline[key])) continue;
     let next;
@@ -10955,11 +10996,22 @@ function reconcileCommittedFields(remote, baseline) {
     const before = local && byId(baseline[key]);
     if (before) {
       next = [...new Set([...committed.keys(), ...local.keys()])]
-        .map(id => replayHouseholdEdit(committed.get(id), local.get(id), before.get(id))).filter(Boolean);
+        .map(id => replayHouseholdRow(committed.get(id), local.get(id), before.get(id))).filter(Boolean);
     } else {
       next = replayHouseholdEdit(remote[key], current[key], baseline[key]);
     }
-    if (!pantrySyncEqual(next, current[key])) {
+    if (!pantrySyncEqual(next, current[key])) out[key] = next;
+  }
+  return out;
+}
+
+function reconcileCommittedFields(remote, baseline) {
+  const current = buildFirestorePayload();
+  const replayed = replayHouseholdFields(remote, current, baseline);
+  let changed = false;
+  for (const key of Object.keys(replayed)) {
+    const next = replayed[key];
+    {
       if (key === 'recipes') cacheInlinePhotos();
       AppState[key] = next;
       if (key === 'recipes') {
@@ -11064,6 +11116,9 @@ async function saveToFirestore() {
   const pantryDeletionBaseline = pantrySyncCopy(pantryReadDeletions());
   const readyRead = pantrySyncCopy(readyBaseline());
   const pendingPayload = pantrySyncCopy(buildFirestorePayload());
+  // The household copy this device last accepted, at loadedVersion (not when fields are held).
+  const replayBase = !heldHouseholdVersion && lastCloudHousehold && lastCloudHousehold.uid === savingUserId
+    ? pantrySyncCopy(lastCloudHousehold.data) : null;
   const inFlight = inFlightHouseholdSaves.get(savingUserId) || { count: 0, snapshot: null };
   inFlight.count++;
   inFlightHouseholdSaves.set(savingUserId, inFlight);
@@ -11111,6 +11166,7 @@ async function saveToFirestore() {
       if (snap.exists()) {
         if (remoteVersion > loadedVersion) {
           mergeDeletions(remote.deletions, payload); // retries never mutate local state
+          if (replayBase) payload = Object.assign(payload, replayHouseholdFields(remote, payload, replayBase));
           payload = mergeCloudConflict(remote, payload);
           TOMBSTONE_KEYS.forEach(function (key) { // same LWW rule as applyTombstones(), including explicit restores
             payload[key] = (payload[key] || []).filter(function (it) {
@@ -11381,10 +11437,12 @@ async function loadFromFirestore(mergeLocalPantry, providedDoc) {
       // the photos subcollection. Cache both, attach to recipes, and migrate any
       // legacy inline photos out so the main doc shrinks below the 1 MiB limit.
       const inlinePhotoIds = [];
+      pendingInlinePhotos = Object.create(null);
       AppState.recipes.forEach(function(r) {
         if (r.photo && typeof r.photo === 'string') {
           recipePhotoCache[String(r.id)] = r.photo;
           inlinePhotoIds.push(String(r.id));
+          pendingInlinePhotos[String(r.id)] = r.photo;
         }
       });
       attachPhotosFromCache();
@@ -11398,6 +11456,7 @@ async function loadFromFirestore(mergeLocalPantry, providedDoc) {
         var migratedAnyPhoto = false;
         inlinePhotoIds.forEach(function(id) {
           if (!foundPhotoDocs[id]) { savePhotoDoc(id, recipePhotoCache[id]); migratedAnyPhoto = true; } // migrate
+          delete pendingInlinePhotos[id];
         });
         attachPhotosFromCache();
         var recipesTab = document.getElementById('recipes');

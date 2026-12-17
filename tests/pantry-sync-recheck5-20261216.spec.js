@@ -1292,3 +1292,82 @@ test('round 18 #4: a realtime update in another tab never erases an offline reci
   expect(await d.evaluate(() => AppState.recipes.some(r => r.id === 'r-offline'))).toBe(true);
   expect(await d.evaluate(() => window.syncCloud.recipes.some(r => r.id === 'r-offline'))).toBe(true);
 });
+
+const sinCloud = () => Object.assign(baseCloud(), { recipes: [recipe('r-sin', 'Sinangag')],
+  nutritionGoals: { calories: 2000, protein: 150, carbs: 250, fat: 67, fiber: 25, sodium: 2300 } });
+const cloudRenames = (page, name, calories) => page.evaluate(([name, calories]) => {
+  const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+  const r = n.recipes.find(x => x.id === 'r-sin'); r.name = name; r.updatedAt = new Date(Date.now() + 1000).toISOString();
+  if (calories) n.nutritionGoals = Object.assign({}, n.nutritionGoals, { calories });
+  window.syncCloud = n; }, [name, calories]);
+const cloudRecipe = (page, id) => page.evaluate(id => { const r = window.syncCloud.recipes.find(x => x.id === id); return r ? r.name : null; }, id);
+
+for (const reconnectFirst of [false, true]) {
+  test(`round 19 #1: an older offline removal never erases a newer edit made elsewhere (${reconnectFirst ? 'reconnect first' : 'snapshot first'})`, async ({ context }) => {
+    const a = await openLocal(context, sinCloud(), true);
+    await signIn(a);
+    await a.evaluate(() => { window.syncOffline = true; AppState.recipes = AppState.recipes.filter(r => r.id !== 'r-sin'); return saveData(); });
+    await cloudRenames(a, 'Garlic rice');
+    await a.evaluate(first => { window.syncOffline = false;
+      if (first) window.dispatchEvent(new Event('online')); else window.syncReceive(window.syncSnapshot()); }, reconnectFirst);
+    await settle(a);
+    expect(await cloudRecipe(a, 'r-sin')).toBe('Garlic rice');
+    expect(await a.evaluate(() => AppState.recipes.some(r => r.id === 'r-sin'))).toBe(true);
+  });
+
+  test(`round 19 #2: an older offline rename never overwrites a newer rename made elsewhere (${reconnectFirst ? 'reconnect first' : 'snapshot first'})`, async ({ context }) => {
+    const a = await openLocal(context, sinCloud(), true);
+    await signIn(a);
+    await a.evaluate(() => { window.syncOffline = true; const r = AppState.recipes.find(x => x.id === 'r-sin');
+      r.name = 'Old rename'; r.updatedAt = new Date().toISOString(); return saveData(); });
+    await cloudRenames(a, 'Garlic rice');
+    await a.evaluate(first => { window.syncOffline = false;
+      if (first) window.dispatchEvent(new Event('online')); else window.syncReceive(window.syncSnapshot()); }, reconnectFirst);
+    await settle(a);
+    expect(await cloudRecipe(a, 'r-sin')).toBe('Garlic rice');
+  });
+}
+
+test('round 19 #3: a save while sign-in photos load keeps a legacy inline photo in the cloud', async ({ context }) => {
+  const cloud = Object.assign(baseCloud(), { recipes: [Object.assign(recipe('r-photo', 'Adobo'), { photo: 'data:image/png;base64,AAAA' })] });
+  const c = await openSignedIn(context, cloud, cloud, true);
+  await c.waitForFunction(() => typeof window.releaseRead === 'function');
+  await c.evaluate(() => { window.firebase.getDocs = () => new Promise(res => { window.releasePhotos = () => res({ forEach() {} }); }); });
+  await c.evaluate(() => window.releaseRead());
+  await c.waitForFunction(() => typeof window.releasePhotos === 'function');
+  await c.evaluate(() => { const r = AppState.pantry.find(x => x.id === 'rice-lot'); r.quantity = 5; stampUpdated(r); return saveData(); });
+  await c.waitForTimeout(300);
+  expect(await c.evaluate(() => window.syncCloud.pantry.find(x => x.id === 'rice-lot').quantity)).toBe(5);
+  expect(await c.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-photo').photo)).toBe('data:image/png;base64,AAAA');
+});
+
+test('round 19 #4: records another tab cached survive several later snapshots, and its removals stay removed', async ({ context }) => {
+  const a = await openLocal(context, sinCloud(), true);
+  await signIn(a);
+  const b = await openLocal(context, sinCloud());
+  await signIn(b);
+  await a.evaluate(r => { window.syncOffline = true; AppState.recipes.push(r);
+    AppState.recipes = AppState.recipes.filter(x => x.id !== 'r-sin'); return saveData(); }, recipe('r-offline', 'Offline soup'));
+  await a.close();
+  for (const q of [6, 7]) {
+    await b.evaluate(q => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+      const r = n.pantry.find(x => x.id === 'rice-lot'); r.quantity = q; r.updatedAt = new Date().toISOString();
+      window.syncCloud = n; window.syncReceive(window.syncSnapshot()); }, q);
+    await settle(b);
+  }
+  expect(await b.evaluate(() => AppState.recipes.filter(r => r.id === 'r-offline' || r.id === 'r-sin').map(r => r.id))).toEqual(['r-offline']);
+  expect(await b.evaluate(() => window.syncCloud.recipes.filter(r => r.id === 'r-offline' || r.id === 'r-sin').map(r => r.id))).toEqual(['r-offline']);
+  expect(await b.evaluate(() => window.syncCloud.pantry.find(x => x.id === 'rice-lot').quantity)).toBe(7);
+});
+
+test('round 19 #5: reconnecting before the realtime update keeps edits made elsewhere and the offline recipe', async ({ context }) => {
+  const a = await openLocal(context, sinCloud(), true);
+  await signIn(a);
+  await a.evaluate(r => { window.syncOffline = true; AppState.recipes.push(r); return saveData(); }, recipe('r-offline', 'Offline soup'));
+  await cloudRenames(a, 'Garlic rice', 2101);
+  await a.evaluate(() => { window.syncOffline = false; window.dispatchEvent(new Event('online')); });
+  await settle(a);
+  expect(await cloudRecipe(a, 'r-sin')).toBe('Garlic rice');
+  expect(await cloudRecipe(a, 'r-offline')).toBe('Offline soup');
+  expect(await a.evaluate(() => window.syncCloud.nutritionGoals.calories)).toBe(2101);
+});

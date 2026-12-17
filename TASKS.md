@@ -8487,7 +8487,9 @@ acceptance:
         round 17 rework: unsynced household fields survive a newer snapshot, no writes or deletion records
         while sign-in awaits photos, cached SDK snapshots never stand in for the sign-in read; round 18 rework:
         unsynced edits replayed three-way onto newer snapshots, photos load after the sign-in merge, cached
-        getDoc replies never open writes, records cached by another tab kept)
+        getDoc replies never open writes, records cached by another tab kept; round 19 rework: newer copy
+        wins per record on both paths, legacy inline photos kept until migrated, cross-tab records and
+        deletions uploaded)
   - [ ] Production verification after deploy
 design brief (ui-design tier 2): goal — the owner sees which item differs and picks a copy in one tap.
   Global banner under the freshness banner, reusing `.freshness-banner` tokens; per item: name, "This device"
