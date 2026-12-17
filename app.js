@@ -9718,7 +9718,7 @@ function collectSyncedIds() {
   var s = {};
   TOMBSTONE_KEYS.forEach(function (key) {
     s[key] = Object.create(null);
-    (AppState[key] || []).forEach(function (it) { if (it && it.id != null) s[key][String(it.id)] = true; });
+    (AppState[key] || []).forEach(function (it) { if (it && it.id != null) s[key][String(it.id)] = it.updatedAt || true; });
   });
   return s;
 }
@@ -9737,7 +9737,14 @@ function recordLocalDeletions() {
   TOMBSTONE_KEYS.forEach(function(collection) {
     var before = (_idBaseline && _idBaseline[collection]) || {};
     var after = now[collection] || {};
-    var vanished = Object.keys(before).filter(function (id) { return !after[id]; });
+    var known = deletionBucket(collection);
+    var vanished = Object.keys(before).filter(function (id) {
+      if (after[id]) return false;
+      // Already deleted at or after the copy this device last showed: an imported deletion
+      // (cloud load, realtime, another tab). Re-stamping it now could delete a later restore.
+      var deletedAt = ownTombstone(known, id), shownAt = typeof before[id] === 'string' ? before[id] : '';
+      return !(deletedAt && deletedAt >= shownAt);
+    });
     vanishedByCollection[collection] = vanished;
     totalVanished += vanished.length;
   });
@@ -10045,13 +10052,22 @@ function reconcilePantryCache() {
   var ready = mergeReadyCopies(cached, AppState, readyCacheBaseline || {});
   var rows = mergePantryCopies(cached.pantry || [], AppState.pantry || [], baseline.rows, deletions, true);
   var parkedDeleted = loadPantryConflicts().filter(function(entry) { return !entry.cloud && entry.phone; });
+  var cachePark = pantryConflictParker();
+  var cacheBaseRows = Object.create(null);
+  (baseline.rows || []).forEach(function(row) { if (row && row.id != null) cacheBaseRows[String(row.id)] = row; });
   rows = rows.filter(function(row) {
     // The exact copy parked against a deletion elsewhere is not live until the owner chooses it.
     if (parkedDeleted.some(function(entry) { return entry.id === String(row.id) &&
       (row.updatedAt || '') === (entry.phone.updatedAt || ''); })) return false;
     var deletedAt = ownTombstone(deletions, row.id);
-    return !deletedAt || (row.updatedAt && row.updatedAt > deletedAt);
+    if (!deletedAt || (row.updatedAt && row.updatedAt > deletedAt)) return true;
+    // A copy changed since this tab last read the cache (e.g. an offline edit saved by another
+    // tab) is never dropped silently by a deletion: it is kept for the owner to choose.
+    var base = cacheBaseRows[String(row.id)];
+    if (base && !pantrySyncEqual(pantryContent(row), pantryContent(base))) cachePark.take(row.id, null, row, base, deletions);
+    return false;
   });
+  cachePark.commit(cached); // backup + parked copies before memory changes; a refused store throws
   // Assign only after every group passes. On conflict, live memory and the
   // other tab's durable cache remain separate and neither is overwritten.
   var firstRead = !pantryCacheBaseline;
@@ -10069,6 +10085,9 @@ function reconcilePantryCache() {
     ['pantry', 'cookedMeals'].forEach(function(collection) {
       Object.keys(shownBefore[collection] || {}).forEach(function(id) {
         if (!shownAfter[collection][id] && _idBaseline[collection]) delete _idBaseline[collection][id];
+      });
+      Object.keys(shownAfter[collection] || {}).forEach(function(id) {
+        if (!shownBefore[collection][id] && _idBaseline[collection]) _idBaseline[collection][id] = shownAfter[collection][id];
       });
     });
   }

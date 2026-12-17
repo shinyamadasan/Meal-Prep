@@ -950,3 +950,53 @@ test('round 12 #4: an unreadable cache aborts "Use this device" with a message',
   expect(await a.evaluate(() => window.shownErrors.some(m => /Could not read/.test(m)))).toBe(true);
   expect(await parked(a)).toEqual([[String(KIMCHI_ID), 3]]);
 });
+
+// ── Re-check round 13 (2026-12-17) ──────────────────────────────────────────
+test('round 13 #1: an offline edit another tab cached is kept when a newer deletion arrives', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  const b = await openLocal(context, await cloudOf(a), false);
+  await signIn(b);
+  await goOffline(a);
+  await a.evaluate(id => { const r = AppState.pantry.find(x => String(x.id) === String(id)); r.quantity = 7; stampUpdated(r); return saveData(); }, KIMCHI_ID);
+  expect(await cachedK(a)).toBe(7);
+  await a.close();
+  const gone = deleteKimchi(await cloudOf(b), new Date(Date.now() + 60000).toISOString());
+  await b.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); }, gone);
+  await settle(b);
+  expect(await hasKimchi(b)).toBe(false);
+  expect(await parked(b)).toEqual([[String(KIMCHI_ID), 7]]);
+});
+
+test('round 13 #2: signing in never re-stamps deletions the cloud load applied', async ({ context }) => {
+  const a = await openLocal(context, mealCloud(), true);
+  await signIn(a);
+  await settle(a);
+  await goOffline(a);
+  await a.evaluate(() => { const r = AppState.pantry.find(x => x.id === 'rice-lot'); r.quantity = 9; stampUpdated(r); return saveData(); });
+  const T = new Date(Date.now() - 60000).toISOString();
+  const gone = deleteKimchi(await cloudOf(a), T);
+  gone.cookedMeals = []; gone.deletions.cookedMeals = { 'meal-1': T };
+  await a.close();
+  const c = await openLocal(context, gone, false); // reopened signed out
+  await signIn(c);
+  await settle(c);
+  await c.evaluate(() => saveData());
+  const dels = await c.evaluate(() => [normalizeDeletions(AppState.deletions), normalizeDeletions(window.syncCloud.deletions)]);
+  for (const d of dels) { expect(d.pantry[String(KIMCHI_ID)]).toBe(T); expect(d.cookedMeals['meal-1']).toBe(T); }
+  expect(await c.evaluate(() => window.syncCloud.pantry.find(x => x.id === 'rice-lot').quantity)).toBe(9);
+});
+
+test('round 13 #3: the first deletion of a lot another tab added is recorded', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  const b = await openLocal(context, await cloudOf(a), false);
+  await signIn(b);
+  await goOffline(a); await goOffline(b);
+  await a.evaluate(() => { AppState.pantry.push({ id: 'new-lot', name: 'Oats', quantity: 1, unit: 'kg', updatedAt: new Date().toISOString() }); return saveData(); });
+  await b.evaluate(() => { const r = AppState.pantry.find(x => x.id === 'rice-lot'); r.quantity = 5; stampUpdated(r); return saveData(); });
+  expect(await b.evaluate(() => AppState.pantry.some(x => x.id === 'new-lot'))).toBe(true);
+  await b.evaluate(() => { AppState.pantry = AppState.pantry.filter(x => x.id !== 'new-lot'); return saveData(); });
+  expect(await b.evaluate(() => !!readTombstone('pantry', 'new-lot'))).toBe(true);
+  expect(await b.evaluate(() => AppState.pantry.some(x => x.id === 'new-lot'))).toBe(false);
+});

@@ -4376,6 +4376,11 @@ Decision:
   restored elsewhere since). The content-based obsolete check on a cold-open reply, ready food
   included, applies only at the same or a lower version. A reconciliation that only drops rows still
   writes the cache. An unreadable cache aborts "Use this device" with a message and changes nothing.
+- Round 13: the id baseline remembers each row's last-known `updatedAt`. A vanished id already covered by
+  a deletion at or after that stamp was removed by that deletion (cloud load, realtime, another tab) and
+  is never re-stamped by `recordLocalDeletions`. Rows another tab added join the baseline, so their first
+  deletion here is recorded. In `reconcilePantryCache`, a cached copy another writer changed is parked
+  (with a backup) rather than dropped silently when a deletion supersedes it.
 - A cold-open reply that is older than rows another tab cached while the read was in flight may be shown
   until the current snapshot arrives. It is never written over the cloud (those rows differ from the
   baseline on both sides, so they are parked, never merged as edits).
