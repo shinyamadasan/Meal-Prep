@@ -88,6 +88,9 @@ test('cold open whose read arrives after another tab cached a newer chat change:
   expect(res.cookHistory).toBe(1);
   expect(res.verified).toBe('2026-12-12T08:00:00.000Z');
   expect(res.memGoals).toBe(1500);
+  // The late reply (v1) may be shown until the current snapshot arrives; it never reaches the cloud.
+  expect(await c.evaluate(id => window.syncCloud.pantry.find(x => String(x.id) === String(id)).quantity, KIMCHI_ID)).toBe(1);
+  await c.evaluate(() => window.syncReceive(window.syncSnapshot()));
   expect(await k(c)).toBe(1);
   expect(await c.evaluate(id => window.syncCloud.pantry.find(x => String(x.id) === String(id)).quantity, KIMCHI_ID)).toBe(1);
 });

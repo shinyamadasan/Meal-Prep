@@ -8452,7 +8452,7 @@ status: review
 source: owner P0 report 2026-12-13
 risk: High (sync / storage red zone) — solo, owner-visible merge
 depends-on: none
-files: app.js, index.html, style.css, sw.js, tests/pantry-sync-incident-20261213.spec.js, tests/pantry-sync-tabs-20261213.spec.js, tests/pantry-sync-coldopen-20261213.spec.js, tests/pantry-sync-recheck5-20261216.spec.js, tests/concurrent-pantry-save.spec.js, docs/DECISIONS.md (D-106)
+files: app.js, index.html, style.css, sw.js, tests/performance-rework.spec.js, tests/task-121-upgrade.spec.js, tests/pantry-sync-incident-20261213.spec.js, tests/pantry-sync-tabs-20261213.spec.js, tests/pantry-sync-coldopen-20261213.spec.js, tests/pantry-sync-recheck5-20261216.spec.js, tests/concurrent-pantry-save.spec.js, docs/DECISIONS.md (D-106)
 acceptance:
   - [x] Root cause found and reproduced (cold start merges with no baseline; one conflict aborts the load)
   - [x] Today's incident reproduced as a failing test on main, passing with the fix
@@ -8466,7 +8466,10 @@ acceptance:
         "Keep saved", stale-copy rule, store-before-replace parking, listener-first cold start, banner
         revisions, offline baseline carry-forward — tests/pantry-sync-recheck5-20261216.spec.js;
         round 6 rework: per-item baseline pairing replaces timestamp rules, backup required before
-        parking, refused parks never refresh rows, durable/clock-safe "Use this device")
+        parking, refused parks never refresh rows, durable/clock-safe "Use this device";
+        round 7 rework: pairing per item and field group (adopt / compose / none) incl. baseline-only
+        changes, cooked-meal stale-copy detection by ledger, read-accept counter, tombstone rollback,
+        deletions after a restore)
   - [ ] Production verification after deploy
 design brief (ui-design tier 2): goal — the owner sees which item differs and picks a copy in one tap.
   Global banner under the freshness banner, reusing `.freshness-banner` tokens; per item: name, "This device"

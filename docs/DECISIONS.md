@@ -4316,16 +4316,35 @@ Decision:
   start of `loadFromFirestore()` for the same uid only; its version is not restored (version 0), so a
   confirmed cloud read is never treated as stale. The saved baseline carries the cloud version it was
   confirmed at.
-- Per-item pairing (re-check round 6): every cached row is saved with the baseline row it was compared
-  with. When `reconcilePantryCache()` takes rows another writer changed in the cache (`cacheChangedIds`:
-  pantry lots, cooked meals, their tombstones and consumption facts), it also takes that writer's baseline
-  rows for exactly those ids (`adoptCachedBaselineRows`), in memory as well. A tab therefore never compares
-  another tab's row, or a stale snapshot replay, against the wrong copy, whatever the timestamps, clocks or
-  document versions. No timestamp is used to decide what is an edit. (Rounds 3-5 tried whole-blob rules:
-  adopting a newer baseline, keeping the newer-version cached baseline, a document epoch, and a timestamp
-  stale-copy rule. Each failed on stale reads, clock skew or recreated documents. All withdrawn.)
-- A cold-open read older than rows another tab cached while it was in flight is read as unchanged for
-  those rows (version of the cached baseline vs the reply), and the baseline keeps the newer rows.
+- Per-item pairing (re-checks 6 and 7): every cached row is saved with the baseline row it was compared
+  with, or with none. `reconcilePantryCache()` finds the items another writer changed in the cache since
+  this tab last read it (`cacheChangedIds`: pantry lots, cooked meals, their tombstones and consumption
+  facts, and changes to the cached baseline itself, such as another tab's confirmed save). For each such item,
+  `pairBaselineRows` acts as follows:
+  - If the merged item equals the cached item, it takes the cached baseline row.
+  - If a pantry lot was merged from field groups of both sides, the baseline is composed per field group:
+    the cached baseline's group where the cache changed that group, and this tab's own group elsewhere.
+  - Otherwise (a cooked meal merged from both sides), the item keeps no baseline. A later difference from
+    the cloud is then parked or refused, never merged as an edit, and the next confirmed cloud read
+    restores the baseline.
+  - The first read of the cache in a tab, and a cache without a baseline for this account (pre-D-106), are
+    left unchanged.
+
+  Baselines are changed in place. The "newer read accepted while this read was in flight" guard uses a
+  counter (`cloudAcceptSerial`), not object identity. No timestamp or version decides what counts as an edit.
+  Rounds 3-6 tried several whole-blob or heuristic rules, and each failed on stale reads, clock skew,
+  recreated documents or mixed merges. All were withdrawn:
+  - adopting a newer baseline;
+  - keeping the newer-version cached baseline;
+  - a document epoch;
+  - a timestamp stale-copy rule;
+  - substituting stale replies.
+- Cooked meals: consumption facts are append-only, so a copy that lacks a fact the baseline already holds
+  for a meal is an older copy of that meal. `readyWithoutStaleMeals` reads it as unchanged for that meal,
+  so a delayed snapshot can neither restore an eaten serving nor separate the count from the ledger.
+- A cold-open reply that is older than rows another tab cached while the read was in flight may be shown
+  until the current snapshot arrives. It is never written over the cloud (those rows differ from the
+  baseline on both sides, so they are parked, never merged as edits).
 - `mergePantryCopies(..., onConflict)`: on the cloud paths (load, both realtime branches, save transaction
   and post-commit), a lot that cannot be merged is settled alone instead of failing the merge. The saved
   (cloud) copy stays in use; the device copy is parked in `mealPrepPantryConflicts` (device-only,
@@ -4351,9 +4370,12 @@ Decision:
     if storage refuses either; error paths then never refresh those rows), so a full disk keeps every copy.
   - A cold open that parks anything writes the cache at once (`parkedOnLoad`), so the parked device copy no
     longer sits in the cache against the new baseline. Both banner choices write the cache before the parked
-    entry is cleared; if that fails the entry stays and the live row is put back. "Use this device" stamps
-    the chosen row after the saved copy and any deletion (so a device clock behind theirs cannot lose it) and
-    clears this device's tombstone for it (explicit restore, D-020).
+    entry is cleared. If that fails, the entry stays and the live row and its tombstone are put back.
+  - "Use this device" clears this device's tombstone for the lot (explicit restore, D-020).
+    `afterKnownStamps` stamps the chosen row after the saved copy and any deletion, so a device clock that
+    is behind theirs cannot lose it. Stamps more than a day ahead are ignored as a broken clock.
+  - The stamp is remembered (`explicitStamps`). `writeTombstone` stamps a later deletion of the same lot
+    on this device after it, so the deletion still wins.
   - Every banner entry carries a revision (`rev`); a choice made on a banner drawn before another tab parked a
     newer copy is refused and the owner is asked again.
   - `loadFromFirestore(true)` takes the device cache into memory before awaiting the read, so a realtime

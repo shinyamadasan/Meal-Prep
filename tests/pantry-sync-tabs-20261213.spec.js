@@ -143,7 +143,7 @@ test('same, in memory: a stale tab coming online keeps the chat restock', async 
   expect(await b.evaluate(() => window.syncCloud.pantry.find(x => x.id === 'rice-lot').quantity)).toBe(7);
 });
 
-test('a cold-open read older than the baseline adopted from another tab mid-read is ignored (re-check round 3)', async ({ context }) => {
+test('a cold-open read older than rows another tab cached mid-read never reverts the cloud (re-check round 3)', async ({ context }) => {
   const a = await open(context, baseCloud(), { clear: true });
   await signIn(a, true);
   const v1 = setKimchi(await a.evaluate(() => JSON.parse(JSON.stringify(window.syncCloud))), { quantity: 0 }, '2026-12-13T09:00:00.000Z');
@@ -161,6 +161,9 @@ test('a cold-open read older than the baseline adopted from another tab mid-read
   // C's stale read (v1) arrives now.
   await c.evaluate(async cloud => { window.syncCloud = cloud; window.firebase.runTransaction = async () => { throw new Error('network dropped'); };
     window.releaseRead(); await window.loadDone; }, v2);
+  // The late reply (v1) may be shown until the current snapshot arrives; it never reaches the cloud.
+  expect(await cloudK(c)).toBe(1);
+  await c.evaluate(() => { setupRealtimeListeners(); window.syncReceive(window.syncSnapshot()); saveToLocalStorage(); });
   expect(await k(c)).toBe(1);
   const blob = await c.evaluate(id => { const b = JSON.parse(localStorage.getItem('mealPrepAppData'));
     return [b.pantry.find(x => String(x.id) === String(id)).quantity, b.cloudBaseline.pantry.find(x => String(x.id) === String(id)).quantity]; }, KIMCHI_ID);

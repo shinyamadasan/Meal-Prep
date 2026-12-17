@@ -367,3 +367,159 @@ test('round 6 #5: when only the recovery backup cannot be stored, nothing is rep
   expect(await parked(a)).toEqual([]);
   expect(await a.evaluate(() => window.shownErrors.some(m => /storage is full/.test(m)))).toBe(true);
 });
+
+// ── Re-check round 7 (2026-12-16) ───────────────────────────────────────────
+const cloudOf = page => page.evaluate(() => JSON.parse(JSON.stringify(window.syncCloud)));
+const goOffline = page => page.evaluate(() => { AppState.isOnline = false; });
+const editRice = (page, q) => page.evaluate(q => { const r = AppState.pantry.find(x => x.id === 'rice-lot'); r.quantity = q; stampUpdated(r); return saveData(); }, q);
+
+test('round 7 #1: a confirmation that changes only the cached baseline is kept by other tabs', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  const b = await openLocal(context, baseCloud());
+  await signIn(b);
+  await settle(b); // let both sign-in saves finish first (an in-flight save racing another tab is a separate case)
+  await goOffline(a);
+  await a.evaluate(id => { const r = AppState.pantry.find(x => String(x.id) === String(id)); r.quantity = 3; stampUpdated(r); return saveData(); }, KIMCHI_ID);
+  await b.evaluate(() => saveToLocalStorage()); // B reads A's offline edit (baseline 1)
+  await a.evaluate(() => { AppState.isOnline = true; return saveData(); }); // A commits 3: cache 3 / baseline 3
+  expect(await cloudK(a)).toBe(3);
+  await goOffline(b);
+  await editRice(b, 7); // B: unrelated offline save; must keep baseline 3 for kimchi
+  const chat = setKimchi(await cloudOf(a), { quantity: 1 }, new Date(Date.now() + 1000).toISOString());
+  await a.close(); await b.close();
+  const c = await openSignedIn(context, chat, chat, false);
+  await settle(c);
+  expect(await cloudK(c)).toBe(1);
+  expect(await k(c)).toBe(1);
+});
+
+test('round 7 #2: a lot merged from field groups of two tabs keeps each group paired', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  await goOffline(a);
+  const v3 = setKimchi(baseCloud(), { quantity: 3 }, '2026-12-16T09:00:00.000Z');
+  const b = await openSignedIn(context, v3, v3, false); // real boot: accepts 3, the cache still holds 1
+  await settle(b);
+  expect(await k(b)).toBe(3);
+  await a.evaluate(id => { const r = AppState.pantry.find(x => String(x.id) === String(id)); r.notes = 'Opened jar'; return saveData(); }, KIMCHI_ID);
+  await goOffline(b);
+  await editRice(b, 7);
+  const cache = await b.evaluate(id => { const x = JSON.parse(localStorage.getItem('mealPrepAppData'));
+    return [x.pantry.find(r => String(r.id) === String(id)).quantity, x.pantry.find(r => String(r.id) === String(id)).notes]; }, KIMCHI_ID);
+  expect(cache).toEqual([3, 'Opened jar']);
+  const back = setKimchi(v3, { quantity: 1 }, '2026-12-16T10:00:00.000Z');
+  await a.close(); await b.close();
+  const c = await openSignedIn(context, back, back, false);
+  await settle(c);
+  expect(await cloudK(c)).toBe(1);
+  expect(await c.evaluate(id => window.syncCloud.pantry.find(x => String(x.id) === String(id)).notes, KIMCHI_ID)).toBe('Opened jar');
+  expect(await parked(c)).toEqual([]);
+});
+
+const meal = { id: 'meal-1', name: 'Stew', cookedDate: '2026-12-15', storage: 'fridge', initialPortions: 4, portionsRemaining: 4 };
+const fact = { id: 'eat-1', cookedMealId: 'meal-1', recipeId: null, mealName: 'Stew', portionsConsumed: 1, consumedAt: '2026-12-16T08:00:00.000Z' };
+const mealCloud = () => Object.assign(baseCloud(), { cookedMeals: [clone(meal)] });
+
+test('round 7 #3: a delayed older snapshot cannot restore an eaten serving after taking another tab\'s', async ({ context }) => {
+  const a = await openLocal(context, mealCloud(), true);
+  await signIn(a);
+  const b = await openLocal(context, mealCloud());
+  await signIn(b);
+  const before = await cloudOf(b);
+  await a.evaluate(f => { AppState.cookedMeals[0].portionsRemaining = 3; AppState.mealConsumptions = [f]; return saveData(); }, fact);
+  const eaten = await cloudOf(a);
+  await b.evaluate(() => saveToLocalStorage()); // B takes A's confirmed serving
+  expect(await b.evaluate(() => AppState.cookedMeals[0].portionsRemaining)).toBe(3);
+  const old = clone(before); old.version = (await b.evaluate(() => AppState.dataVersion)) + 1;
+  const now = clone(eaten); now.version = old.version + 1;
+  await b.evaluate(([old, now]) => { window.syncCloud = old; window.syncReceive(window.syncSnapshot());
+    window.syncCloud = now; window.syncReceive(window.syncSnapshot()); }, [old, now]);
+  expect(await b.evaluate(() => AppState.cookedMeals[0].portionsRemaining)).toBe(3);
+  expect(await b.evaluate(() => window.shownErrors.filter(m => /conflict/i.test(m)))).toEqual([]);
+  await b.close(); await a.close();
+  const c = await openSignedIn(context, now, now, false);
+  await settle(c);
+  expect(await c.evaluate(() => [AppState.cloudReady, AppState.cookedMeals[0].portionsRemaining])).toEqual([true, 3]);
+});
+
+test('round 7 #4: another tab caching mid-read never makes the whole cloud reply look obsolete', async ({ context }) => {
+  const a = await openLocal(context, mealCloud(), true);
+  await signIn(a);
+  const reply = mealCloud(); reply.version = 39020;
+  reply.cookedMeals[0].portionsRemaining = 3; reply.mealConsumptions = [clone(fact)];
+  reply.cookedMeals.push({ id: 'meal-2', name: 'Soup', cookedDate: '2026-12-16', storage: 'fridge', initialPortions: 2, portionsRemaining: 2 });
+  reply.pantry.push({ id: 'new-lot', name: 'Eggs', category: 'Dairy', quantity: 12, unit: 'pc', storage: 'fridge', updatedAt: '2026-12-16T09:00:00.000Z' });
+  const c = await openSignedIn(context, reply, reply, true);
+  await c.waitForFunction(() => typeof window.releaseRead === 'function');
+  await c.evaluate(() => { window.firebase.runTransaction = async () => { throw new Error('network dropped'); }; });
+  await a.evaluate(f => { AppState.cookedMeals[0].portionsRemaining = 3; AppState.mealConsumptions = [f]; return saveData(); }, fact);
+  await c.evaluate(() => window.releaseRead());
+  await settle(c);
+  const res = await c.evaluate(() => ({ ready: AppState.cloudReady, version: AppState.dataVersion, meals: AppState.cookedMeals.length,
+    lot: AppState.pantry.some(r => r.id === 'new-lot') }));
+  expect(res).toEqual({ ready: true, version: 39020, meals: 2, lot: true });
+});
+
+async function parkedDeletedLot(context, deletedAt) {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  const deleted = await cloudOf(a); deleted.version++;
+  deleted.pantry = deleted.pantry.filter(r => String(r.id) !== String(KIMCHI_ID));
+  deleted.deletions = { pantry: { [String(KIMCHI_ID)]: deletedAt } };
+  await a.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); }, deleted);
+  await a.evaluate(([e]) => { updatePantryConflictStore(() => [e]); renderSyncConflictBanner(); },
+    [{ id: String(KIMCHI_ID), uid: UID, name: 'Kimchi', kind: 'choose', rev: 'r1', at: '2026-12-16T09:00:00.000Z',
+      phone: Object.assign({}, kimchi, { quantity: 3 }), cloud: null }]);
+  return a;
+}
+const tomb = page => page.evaluate(id => [normalizeDeletions(AppState.deletions).pantry[String(id)] || null,
+  (normalizeDeletions(JSON.parse(localStorage.getItem('mealPrepAppData')).deletions).pantry[String(id)]) || null,
+  (normalizeDeletions(window.syncCloud.deletions).pantry[String(id)]) || null], KIMCHI_ID);
+
+test('round 7 #5: a refused "Use this device" puts the deletion back too', async ({ context }) => {
+  const at = new Date(Date.now() - 60000).toISOString();
+  const a = await parkedDeletedLot(context, at);
+  await blockStorage(a, ['mealPrepAppData']);
+  await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
+  expect(await parked(a)).toEqual([[String(KIMCHI_ID), 3]]);
+  expect(await k(a)).toBe(undefined);
+  await a.evaluate(() => window.restoreStorage());
+  await a.locator('#sync-conflict-banner button', { hasText: 'Keep saved' }).click();
+  await a.evaluate(() => saveData());
+  expect(await tomb(a)).toEqual([at, at, at]);
+});
+
+test('round 7 #6: a deletion after a restore stamped ahead of this clock still deletes', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  const ahead = new Date(Date.now() + 300000).toISOString();
+  const future = setKimchi(await cloudOf(a), { quantity: 0 }, ahead);
+  await a.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); }, future);
+  const live = await a.evaluate(id => AppState.pantry.find(x => String(x.id) === String(id)), KIMCHI_ID);
+  await a.evaluate(([e]) => { updatePantryConflictStore(() => [e]); renderSyncConflictBanner(); },
+    [{ id: String(KIMCHI_ID), uid: UID, name: 'Kimchi', kind: 'choose', rev: 'r1', at: '2026-12-16T09:00:00.000Z',
+      phone: Object.assign({}, kimchi, { quantity: 3 }), cloud: live }]);
+  await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
+  await a.waitForTimeout(300);
+  expect(await cloudK(a)).toBe(3);
+  await a.evaluate(async id => { AppState.pantry = AppState.pantry.filter(x => String(x.id) !== String(id)); await saveData(); }, KIMCHI_ID);
+  expect(await k(a)).toBe(undefined);
+  expect(await a.evaluate(id => window.syncCloud.pantry.some(x => String(x.id) === String(id)), KIMCHI_ID)).toBe(false);
+  expect(await a.evaluate(id => JSON.parse(localStorage.getItem('mealPrepAppData')).pantry.some(x => String(x.id) === String(id)), KIMCHI_ID)).toBe(false);
+});
+
+test('round 7 should-fix: a recreated document read while another tab saved an old-baseline edit parks it', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  await goOffline(a);
+  const recreated = baseCloud(); recreated.version = 1; recreated.pantry[0].quantity = 9; recreated.pantry[0].updatedAt = '2026-12-16T09:00:00.000Z';
+  const c = await openSignedIn(context, recreated, recreated, true);
+  await c.waitForFunction(() => typeof window.releaseRead === 'function');
+  await a.evaluate(id => { const r = AppState.pantry.find(x => String(x.id) === String(id)); r.quantity = 3; stampUpdated(r); return saveData(); }, KIMCHI_ID);
+  await c.evaluate(() => window.releaseRead());
+  await settle(c);
+  await c.evaluate(() => saveData());
+  expect(await cloudK(c)).toBe(9);
+  expect(await parked(c)).toEqual([[String(KIMCHI_ID), 3]]);
+});

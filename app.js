@@ -668,8 +668,8 @@ function saveToLocalStorage() {
       lastSaved: new Date().toISOString()
     };
     // D-106: the cloud baseline travels in the same blob, so cache and baseline are one atomic write.
-    // Rows this tab took from another tab's cache carry that tab's baseline rows (adoptCachedBaselineRows,
-    // in reconcilePantryCache above), so every cached row is saved with the copy it was compared with.
+    // Items another tab changed carry no baseline in this tab (dropBaselineRows, in reconcilePantryCache
+    // above), so every cached row is saved either with the copy it was compared with, or with none.
     var cloudBaseline = cloudBaselineForCache();
     var cachedBaseline = null;
     try { cachedBaseline = (JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {}).cloudBaseline || null; } catch (error) { cachedBaseline = null; }
@@ -9634,7 +9634,26 @@ function deletionBucket(collection) {
 function writeTombstone(collection, id, when) {
   if (!isTombstoneCollection(collection) || id == null) return;
   var dels = ensureDeletions();
-  dels[collection][String(id)] = when || new Date().toISOString();
+  when = when || new Date().toISOString();
+  // A deletion on this device after an explicit restore stamped ahead of this clock must still win.
+  var restored = explicitStamps[collection + ':' + String(id)];
+  if (restored && restored >= when) when = new Date(Date.parse(restored) + 1).toISOString();
+  dels[collection][String(id)] = when;
+}
+// D-106: an explicit restore must outrank the saved copy and any deletion even when this
+// device's clock is behind theirs, so it is stamped just after them. That stamp is remembered,
+// so a later deletion of the same item on this device is stamped after it in turn. Stamps
+// more than a day ahead are treated as a broken clock and ignored.
+var explicitStamps = Object.create(null);
+function afterKnownStamps(collection, id, stamps) {
+  var now = Date.now(), latest = now, key = collection + ':' + String(id);
+  stamps.concat([explicitStamps[key]]).forEach(function(at) {
+    var t = at ? Date.parse(at) : NaN;
+    if (Number.isFinite(t) && t < now + 86400000 && t + 1 > latest) latest = t + 1;
+  });
+  var stamp = new Date(latest).toISOString();
+  if (latest > now) explicitStamps[key] = stamp; else delete explicitStamps[key];
+  return stamp;
 }
 
 function readTombstone(collection, id) {
@@ -9835,6 +9854,7 @@ function readySyncConflict(id) {
   return error;
 }
 function mergeReadyCopies(remote, local, baseline) {
+  remote = readyWithoutStaleMeals(remote, baseline);
   var r = pantrySyncCopy(remote.cookedMeals || []), l = pantrySyncCopy(local.cookedMeals || []);
   var b = pantrySyncCopy(baseline.cookedMeals || []);
   var originalRows = r.concat(l).map(function(row) { return Object.assign({}, row); });
@@ -9925,6 +9945,32 @@ function mergeReadyCopies(remote, local, baseline) {
     return !deletedAt || (row.updatedAt && row.updatedAt > deletedAt);
   }), deletions: deletions };
 }
+// D-106: consumption facts are append-only, so a copy missing a fact the baseline already holds
+// for a meal is an older copy of that meal (e.g. a delayed snapshot after this tab took another
+// tab's confirmed serving). For that meal it is read as unchanged from the baseline, so it can
+// neither restore an eaten serving nor separate the serving count from the ledger.
+function readyWithoutStaleMeals(remote, baseline) {
+  var baseFacts = (baseline && baseline.mealConsumptions) || [];
+  if (!baseFacts.length) return remote;
+  var remoteIds = Object.create(null);
+  (remote.mealConsumptions || []).forEach(function(f) { if (f && f.id != null) remoteIds[f.id] = true; });
+  var stale = [];
+  baseFacts.forEach(function(f) {
+    if (f && f.cookedMealId != null && !remoteIds[f.id] && stale.indexOf(String(f.cookedMealId)) < 0) stale.push(String(f.cookedMealId));
+  });
+  if (!stale.length) return remote;
+  var out = Object.assign({}, remote);
+  var isStale = function(id) { return stale.indexOf(String(id)) >= 0; };
+  out.cookedMeals = (remote.cookedMeals || []).filter(function(row) { return !row || !isStale(row.id); })
+    .concat((baseline.cookedMeals || []).filter(function(row) { return row && isStale(row.id); }));
+  var dels = normalizeDeletions(remote.deletions), baseDels = normalizeDeletions(baseline.deletions).cookedMeals;
+  var meals = Object.assign({}, dels.cookedMeals);
+  stale.forEach(function(id) { delete meals[id]; if (ownTombstone(baseDels, id)) meals[id] = ownTombstone(baseDels, id); });
+  out.deletions = Object.assign({}, dels, { cookedMeals: meals });
+  out.mealConsumptions = (remote.mealConsumptions || []).concat(baseFacts.filter(function(f) {
+    return f && isStale(f.cookedMealId) && !remoteIds[f.id]; }));
+  return out;
+}
 function acceptReady(result) {
   AppState.cookedMeals = result.rows;
   ensureDeletions().cookedMeals = result.deletions;
@@ -9936,7 +9982,9 @@ var PANTRY_STOCK_FIELDS = ['quantity', 'stockLevel', 'staple', 'unit', 'name', '
   'storage', 'purchaseDate', 'shelfLifeDays', 'expiryDate', 'dateMode', 'printedDateKind', 'fridgeDaysUsed',
   'fridgeSince', 'frozenOn', 'thawMethod', 'historyPurchaseDate', 'historyAt'];
 function pantrySyncCopy(value) { return JSON.parse(JSON.stringify(value)); }
+var seenCachedCloudBaseline = null; // the cloudBaseline the cache carried when this tab last read/wrote it
 function rememberPantryCache(data) {
+  seenCachedCloudBaseline = data.cloudBaseline ? pantrySyncCopy(data.cloudBaseline) : null;
   readyCacheBaseline = readySyncData(data);
   pantryCacheBaseline = { rows: pantrySyncCopy(data.pantry || []),
     deletions: pantrySyncCopy(normalizeDeletions(data.deletions).pantry) };
@@ -9954,16 +10002,15 @@ function reconcilePantryCache() {
   });
   // Assign only after every group passes. On conflict, live memory and the
   // other tab's durable cache remain separate and neither is overwritten.
+  var firstRead = !pantryCacheBaseline;
   var changedByOthers = cacheChangedIds(cached);
   acceptReady(ready);
   reconcileMealConsumptions(cached.mealConsumptions || [], true);
   AppState.pantry = rows;
   ensureDeletions().pantry = deletions;
-  adoptCachedBaselineRows(cached.cloudBaseline, changedByOthers);
+  // The first read of the cache in this tab takes the cache with its own baseline (restoreCloudBaseline).
+  if (!firstRead) pairBaselineRows(cached, changedByOthers);
   rememberPantryCache(cached);
-  var uid = AppState.currentUser && AppState.currentUser.uid;
-  return { changed: changedByOthers, savedVersion: cached.cloudBaseline && cached.cloudBaseline.uid === uid ?
-    cached.cloudBaseline.version || 0 : 0 };
 }
 // D-106: ids whose cached copy another writer (another tab, or this device before a restart)
 // changed since this tab last read the cache.
@@ -9989,44 +10036,106 @@ function cacheChangedIds(cached) {
     var inSeen = (seenReady.mealConsumptions || []).some(function(f) { return f && f.id === fact.id; });
     if (inNow !== inSeen && readyIds.indexOf(id) < 0) readyIds.push(id);
   });
-  return { pantry: changed(cached.pantry, seenPantry.rows, normalizeDeletions(cached.deletions).pantry, seenPantry.deletions),
-    ready: readyIds };
+  var pantryIds = changed(cached.pantry, seenPantry.rows, normalizeDeletions(cached.deletions).pantry, seenPantry.deletions);
+  // A confirmation by another tab can change only the baseline (the row stays byte-identical).
+  var nowBase = cached.cloudBaseline || {}, seenBase = seenCachedCloudBaseline || {};
+  if (!pantrySyncEqual(nowBase, seenBase)) {
+    changed(nowBase.pantry, seenBase.pantry, normalizeDeletions({ pantry: nowBase.deletions || {} }).pantry,
+      normalizeDeletions({ pantry: seenBase.deletions || {} }).pantry).forEach(function(id) {
+      if (pantryIds.indexOf(id) < 0) pantryIds.push(id);
+    });
+    var nowReadyBase = readySyncData(nowBase.ready || {}), seenReadyBase = readySyncData(seenBase.ready || {});
+    changed(nowReadyBase.cookedMeals, seenReadyBase.cookedMeals, nowReadyBase.deletions.cookedMeals,
+      seenReadyBase.deletions.cookedMeals).forEach(function(id) { if (readyIds.indexOf(id) < 0) readyIds.push(id); });
+    nowReadyBase.mealConsumptions.concat(seenReadyBase.mealConsumptions).forEach(function(fact) {
+      if (!fact || fact.cookedMealId == null) return;
+      var id = String(fact.cookedMealId);
+      var a = nowReadyBase.mealConsumptions.some(function(f) { return f && f.id === fact.id; });
+      var b = seenReadyBase.mealConsumptions.some(function(f) { return f && f.id === fact.id; });
+      if (a !== b && readyIds.indexOf(id) < 0) readyIds.push(id);
+    });
+  }
+  return { pantry: pantryIds, ready: readyIds };
 }
-// D-106: a row taken from the cache is paired with the baseline row it was saved with, so
-// this tab never compares another tab's (or a stale replay's) row against the wrong copy.
-// Every cached row therefore stays paired with its own baseline row, whatever the order of
-// tab writes, snapshot replays, or document versions. Same account only.
-function adoptCachedBaselineRows(saved, changed) {
+// D-106: for an item another writer changed in the cache, this tab's baseline row no longer
+// describes the row it now holds. Every cached row must be saved with the copy it was compared
+// with, or with none:
+// - the merged item is exactly the cached item (all of it came from the cache, or only the cached
+//   baseline changed, e.g. another tab's confirmed save): take the cached baseline row with it;
+// - a pantry lot merged from field groups of both sides: per field group, the cached baseline's
+//   group where the cache (or its baseline) changed that group, this tab's own group elsewhere;
+// - anything else (e.g. a cooked meal merged from both sides): keep NO baseline for it. A later
+//   difference from the cloud is then parked for a choice, never merged as an edit. A confirmed
+//   cloud read or snapshot restores it (rememberPantryCloud).
+// A cache without a baseline for this account (written before D-106) changes nothing here,
+// exactly as before D-106.
+// Baselines are changed in place, so no read guard mistakes this for a newer cloud read.
+function pairBaselineRows(cached, changed) {
   var uid = AppState.currentUser && AppState.currentUser.uid;
-  if (!uid || !saved || saved.uid !== uid || !Array.isArray(saved.pantry)) return;
-  function swap(ownRows, savedRows, ids) {
-    var keep = (ownRows || []).filter(function(row) { return !row || ids.indexOf(String(row.id)) < 0; });
-    return keep.concat((savedRows || []).filter(function(row) { return row && ids.indexOf(String(row.id)) >= 0; }));
+  if (!uid) return;
+  var saved = cached.cloudBaseline && cached.cloudBaseline.uid === uid && Array.isArray(cached.cloudBaseline.pantry)
+    ? cached.cloudBaseline : null;
+  if (!saved) return;
+  var seenCache = pantryCacheBaseline || { rows: [] }, seenBase = seenCachedCloudBaseline || {};
+  function find(rows, id) { return (rows || []).find(function(row) { return row && String(row.id) === id; }) || null; }
+  if (changed.pantry.length && pantryCloudBaseline && pantryCloudBaseline.uid === uid) {
+    var cachedDel = normalizeDeletions(cached.deletions).pantry, liveDel = normalizeDeletions(AppState.deletions).pantry;
+    var savedDel = saved ? normalizeDeletions({ pantry: saved.deletions || {} }).pantry : {};
+    changed.pantry.forEach(function(id) {
+      var whole = pantrySyncEqual(find(AppState.pantry, id), find(cached.pantry, id)) &&
+        (ownTombstone(liveDel, id) || null) === (ownTombstone(cachedDel, id) || null);
+      var own = find(pantryCloudBaseline.rows, id), other = find(saved.pantry, id);
+      var composed = null;
+      if (!whole && own && other && (ownTombstone(liveDel, id) || null) === (ownTombstone(cachedDel, id) || null)) {
+        // Field groups as mergePantryLot sees them: the stock group, then each other field alone.
+        var cachedRow = find(cached.pantry, id) || {}, seenRow = find(seenCache.rows, id) || {};
+        var seenOther = find(seenBase.pantry, id) || {};
+        var keys = Object.keys(Object.assign({}, own, other, cachedRow, seenRow)).filter(function(key) {
+          return key !== 'updatedAt' && key !== 'id' && PANTRY_STOCK_FIELDS.indexOf(key) < 0; });
+        composed = pantrySyncCopy(own);
+        [PANTRY_STOCK_FIELDS].concat(keys.map(function(key) { return [key]; })).forEach(function(group) {
+          var pick = function(row) { var v = {}; group.forEach(function(key) {
+            if (Object.prototype.hasOwnProperty.call(row, key)) v[key] = row[key]; }); return v; };
+          if (pantrySyncEqual(pick(cachedRow), pick(seenRow)) && pantrySyncEqual(pick(other), pick(seenOther))) return;
+          group.forEach(function(key) {
+            if (Object.prototype.hasOwnProperty.call(other, key)) composed[key] = pantrySyncCopy(other[key]); else delete composed[key];
+          });
+        });
+      }
+      pantryCloudBaseline.rows = (pantryCloudBaseline.rows || []).filter(function(row) { return !row || String(row.id) !== id; });
+      delete pantryCloudBaseline.deletions[id];
+      if (whole) {
+        if (other) pantryCloudBaseline.rows.push(pantrySyncCopy(other));
+        if (ownTombstone(savedDel, id)) pantryCloudBaseline.deletions[id] = ownTombstone(savedDel, id);
+      } else if (composed) {
+        pantryCloudBaseline.rows.push(composed);
+      }
+    });
   }
-  function swapDel(ownDel, savedDel, ids) {
-    var out = Object.create(null);
-    Object.keys(ownDel || {}).forEach(function(id) { if (ids.indexOf(id) < 0) out[id] = ownDel[id]; });
-    ids.forEach(function(id) { var at = ownTombstone(savedDel || {}, id); if (at) out[id] = at; });
-    return out;
-  }
-  if (changed.pantry.length) {
-    if (!pantryCloudBaseline || pantryCloudBaseline.uid !== uid) {
-      pantryCloudBaseline = { uid: uid, rows: [], deletions: {}, version: 0, confirmedVersion: saved.version || 0 };
-    }
-    pantryCloudBaseline.rows = pantrySyncCopy(swap(pantryCloudBaseline.rows, saved.pantry, changed.pantry));
-    pantryCloudBaseline.deletions = pantrySyncCopy(swapDel(pantryCloudBaseline.deletions,
-      normalizeDeletions({ pantry: saved.deletions || {} }).pantry, changed.pantry));
-  }
-  if (changed.ready.length && saved.ready && typeof saved.ready === 'object') {
-    var own = readyCloudBaseline && readyCloudBaseline.uid === uid ? readyCloudBaseline.data : readySyncData({});
-    var from = readySyncData(saved.ready);
-    var facts = (own.mealConsumptions || []).filter(function(f) { return !f || changed.ready.indexOf(String(f.cookedMealId)) < 0; })
-      .concat((from.mealConsumptions || []).filter(function(f) { return f && changed.ready.indexOf(String(f.cookedMealId)) >= 0; }));
-    readyCloudBaseline = { uid: uid, data: readySyncData({ cookedMeals: swap(own.cookedMeals, from.cookedMeals, changed.ready),
-      mealConsumptions: facts,
-      deletions: { cookedMeals: swapDel(own.deletions.cookedMeals, from.deletions.cookedMeals, changed.ready) } }) };
+  if (changed.ready.length && readyCloudBaseline && readyCloudBaseline.uid === uid && readyCloudBaseline.data) {
+    var data = readyCloudBaseline.data;
+    var from = saved.ready && typeof saved.ready === 'object' ? readySyncData(saved.ready) : null;
+    var nowCached = readySyncData(cached), live = readySyncData(AppState);
+    changed.ready.forEach(function(id) {
+      var facts = function(d) { return (d.mealConsumptions || []).filter(function(f) { return f && String(f.cookedMealId) === id; })
+        .map(function(f) { return f.id; }).sort(); };
+      var whole = pantrySyncEqual(find(live.cookedMeals, id), find(nowCached.cookedMeals, id)) &&
+        (ownTombstone(live.deletions.cookedMeals, id) || null) === (ownTombstone(nowCached.deletions.cookedMeals, id) || null) &&
+        pantrySyncEqual(facts(live), facts(nowCached));
+      data.cookedMeals = (data.cookedMeals || []).filter(function(row) { return !row || String(row.id) !== id; });
+      data.mealConsumptions = (data.mealConsumptions || []).filter(function(f) { return !f || String(f.cookedMealId) !== id; });
+      delete data.deletions.cookedMeals[id];
+      if (whole && from) {
+        var row = find(from.cookedMeals, id);
+        if (row) data.cookedMeals.push(pantrySyncCopy(row));
+        data.mealConsumptions = data.mealConsumptions.concat(pantrySyncCopy((from.mealConsumptions || []).filter(function(f) {
+          return f && String(f.cookedMealId) === id; })));
+        if (ownTombstone(from.deletions.cookedMeals, id)) data.deletions.cookedMeals[id] = ownTombstone(from.deletions.cookedMeals, id);
+      }
+    });
   }
 }
+
 function canonicalSyncJSON(value) {
   function ordered(value) {
     if (Array.isArray(value)) return value.map(ordered);
@@ -10067,7 +10176,9 @@ function pantryReadBaseline() {
   return pantryCloudBaseline && AppState.currentUser && pantryCloudBaseline.uid === AppState.currentUser.uid
     ? pantryCloudBaseline.rows : [];
 }
+var cloudAcceptSerial = 0; // advances only when a confirmed cloud read/snapshot/commit is accepted
 function rememberPantryCloud(rows, deletions, version, readyData) {
+  cloudAcceptSerial++;
   readyCloudBaseline = { uid: AppState.currentUser.uid, data: readySyncData(readyData || {}) };
   pantryCloudBaseline = { uid: AppState.currentUser.uid, rows: pantrySyncCopy(rows || []),
     deletions: pantrySyncCopy(normalizeDeletions(deletions).pantry), version: version || 0, confirmedVersion: version || 0 };
@@ -10275,7 +10386,7 @@ function resolvePantryConflict(id, choice, rev) {
     showErrorMessage('The copy of ' + entry.name + ' in use changed again. Check it and choose again.');
     return;
   }
-  var previous = null, index = -1;
+  var previous = null, index = -1, previousTombstone;
   if (choice === 'device') {
     var row = pantrySyncCopy(entry.phone);
     index = AppState.pantry.findIndex(function(item) { return String(item.id) === entry.id; });
@@ -10283,23 +10394,21 @@ function resolvePantryConflict(id, choice, rev) {
     // An explicit choice is a new edit. It must outrank the saved copy and any deletion even
     // when this device's clock is behind theirs, so it is stamped after all of them.
     var historyCurrent = row.historyAt && row.historyAt === row.updatedAt;
-    var latest = Date.now();
-    [live && live.updatedAt, entry.cloud && entry.cloud.updatedAt, entry.phone && entry.phone.updatedAt,
-      ownTombstone(normalizeDeletions(AppState.deletions).pantry, entry.id),
-      ownTombstone(pantryReadDeletions(), entry.id)].forEach(function(at) {
-      var t = at ? Date.parse(at) : NaN;
-      if (Number.isFinite(t) && t + 1 > latest) latest = t + 1;
-    });
-    row.updatedAt = new Date(latest).toISOString();
+    row.updatedAt = afterKnownStamps('pantry', entry.id, [live && live.updatedAt, entry.cloud && entry.cloud.updatedAt,
+      entry.phone && entry.phone.updatedAt, ownTombstone(normalizeDeletions(AppState.deletions).pantry, entry.id),
+      ownTombstone(pantryReadDeletions(), entry.id)]);
     if (historyCurrent) row.historyAt = row.updatedAt;
     if (index >= 0) AppState.pantry[index] = row; else AppState.pantry.push(row);
-    if (ownTombstone(normalizeDeletions(AppState.deletions).pantry, entry.id)) clearTombstone('pantry', entry.id);
+    previousTombstone = ownTombstone(normalizeDeletions(AppState.deletions).pantry, entry.id);
+    if (previousTombstone) clearTombstone('pantry', entry.id);
   }
   // The chosen copy must be durable on this device before the parked copy goes.
   if (householdBooted && !saveToLocalStorage()) {
     if (choice === 'device') {
       if (previous) AppState.pantry[index] = previous;
       else AppState.pantry = AppState.pantry.filter(function(item) { return String(item.id) !== entry.id; });
+      delete explicitStamps['pantry:' + entry.id];
+      if (previousTombstone) writeTombstone('pantry', entry.id, previousTombstone);
     }
     renderHouseholdViews();
     return;
@@ -10901,7 +11010,7 @@ async function loadFromFirestore(mergeLocalPantry) {
   }
   const readingUserId = AppState.currentUser.uid;
   const readingVersion = pantryReadVersion();
-  const readingReadyBaseline = readyCloudBaseline;
+  const readingSerial = cloudAcceptSerial;
 
   try {
     const userDocRef = window.firebase.doc(window.firebase.db, 'users', AppState.currentUser.uid);
@@ -10910,12 +11019,12 @@ async function loadFromFirestore(mergeLocalPantry) {
     if (!AppState.currentUser || AppState.currentUser.uid !== readingUserId) return 'error';
     // Accept local state before branching on ANY read outcome. Empty and failed
     // reads must not route around the same cache/memory conflict check.
-    var midRead = mergeLocalPantry ? reconcilePantryCache() : null;
+    if (mergeLocalPantry) reconcilePantryCache();
     if (readError) throw readError;
     const cloudExists = docSnap.exists();
     const data = cloudExists ? docSnap.data() : null;
     const confirmedVersion = pantryReadVersion();
-    if (readyCloudBaseline !== readingReadyBaseline && readyCloudBaseline &&
+    if (cloudAcceptSerial !== readingSerial && readyCloudBaseline &&
         readyCloudBaseline.uid === readingUserId &&
         (!cloudExists || !pantrySyncEqual(readySyncData(data), readyBaseline()))) return 'loaded';
     // Keep a newer accepted account baseline. An empty reply is obsolete only
@@ -10926,22 +11035,12 @@ async function loadFromFirestore(mergeLocalPantry) {
     if (cloudExists) {
       // Sign-in must reconcile cached edits before replacing anything. There is
       // no durable baseline in old caches, so ambiguous duplicate lots fail closed.
-      // D-106: rows another tab cached while this read was in flight, from a cloud version newer
-      // than this reply, are newer than the reply: for them the reply is read as unchanged.
-      var readPantry = data.pantry || [], readPantryDeletions = normalizeDeletions(data.deletions).pantry;
-      if (midRead && midRead.savedVersion > (data.version || 0) && midRead.changed.pantry.length) {
-        var newerIds = midRead.changed.pantry, baseRows = pantryReadBaseline(), baseDel = pantryReadDeletions();
-        readPantry = readPantry.filter(function(row) { return !row || newerIds.indexOf(String(row.id)) < 0; })
-          .concat(baseRows.filter(function(row) { return row && newerIds.indexOf(String(row.id)) >= 0; }));
-        readPantryDeletions = Object.assign({}, readPantryDeletions);
-        newerIds.forEach(function(id) { delete readPantryDeletions[id]; var at = ownTombstone(baseDel, id); if (at) readPantryDeletions[id] = at; });
-      }
       var pantryDeletions = !mergeLocalPantry ? normalizeDeletions(data.deletions).pantry :
-        mergePantryDeletions(readPantryDeletions,
+        mergePantryDeletions(normalizeDeletions(data.deletions).pantry,
           normalizeDeletions(AppState.deletions).pantry, pantryReadDeletions());
       var loadPark = pantryConflictParker();
       var mergedPantry = !mergeLocalPantry ? data.pantry || [] :
-        mergePantryCopies(readPantry, AppState.pantry || [], pantryReadBaseline(), pantryDeletions,
+        mergePantryCopies(data.pantry || [], AppState.pantry || [], pantryReadBaseline(), pantryDeletions,
           undefined, undefined, undefined, loadPark.take);
       var ready = mergeReadyCopies(data, AppState, readyBaseline());
       loadPark.commit(data); // backup + parked copies before any state changes; a refused store keeps every copy
@@ -11017,10 +11116,7 @@ async function loadFromFirestore(mergeLocalPantry) {
         });
       });
       applyTombstones(); // LWW: tombstone wins only if newer than item's updatedAt
-      // The baseline pairs each row with the copy it was compared with (the newer cached one
-      // for rows another tab cached mid-read).
-      rememberPantryCloud(readPantry, Object.assign({}, normalizeDeletions(data.deletions), { pantry: readPantryDeletions }),
-        data.version, data);
+      rememberPantryCloud(data.pantry || [], data.deletions, data.version, data);
       markInitialized(); // the account's cloud doc exists → not first run, never auto-seed samples
 
       // Photos: legacy data may have them inline in this doc; new photos live in
@@ -11325,6 +11421,7 @@ function setupRealtimeListeners() {
               deletions: pantrySyncCopy(normalizeDeletions(data.deletions).pantry), version: remoteVersion,
               confirmedVersion: remoteVersion };
             readyCloudBaseline = { uid: listeningUserId, data: readySyncData(data) };
+            cloudAcceptSerial++;
           }
           if (householdSignature(buildFirestorePayload()) === shownBefore) return;
           snapshotIdBaseline();
