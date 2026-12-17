@@ -4205,6 +4205,8 @@ function startLocalHousehold() {
 
   seedPantryIfEmpty();
   seedNewDefaultHacks();
+  // After seeding: the first deletion on this device is recorded too (no sync has set a baseline).
+  snapshotIdBaseline(); _idBaselineFromBoot = true;
 
   renderHouseholdViews();
   restorePrepModeSession();
@@ -9650,7 +9652,14 @@ var explicitStampsSaved = true;
 // Device-only and kept across restarts, so a deletion after reopening the app is still stamped
 // after a restore stamped ahead of this clock. Entries already in the past are dropped.
 function explicitStampKey(collection, id) {
-  return ((AppState.currentUser && AppState.currentUser.uid) || '') + ':' + collection + ':' + String(id);
+  return stampAccountUid() + ':' + collection + ':' + String(id);
+}
+// Signed out (offline restart, SDK unavailable), the cached rows belong to the account whose
+// baseline is saved with the cache, so its restore stamps still apply to them.
+function stampAccountUid() {
+  if (AppState.currentUser && AppState.currentUser.uid) return AppState.currentUser.uid;
+  try { var cached = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
+    return (cached.cloudBaseline && cached.cloudBaseline.uid) || ''; } catch (error) { return ''; }
 }
 function loadExplicitStamps() {
   // Merge, never replace: a stamp that could not be stored stays effective in this session.
@@ -9714,7 +9723,8 @@ function collectSyncedIds() {
 }
 
 // Remember the current id set so the next save can tell which ids the USER removed on this device.
-function snapshotIdBaseline() { _idBaseline = collectSyncedIds(); }
+function snapshotIdBaseline() { _idBaseline = collectSyncedIds(); _idBaselineFromBoot = false; }
+var _idBaselineFromBoot = false; // taken at a local (no-SDK) start rather than after a sync
 
 // At save time: an id that was in the baseline but is gone now was deleted here → tombstone it.
 function recordLocalDeletions() {
@@ -9740,6 +9750,9 @@ function recordLocalDeletions() {
   // unaffected by this guard.
   if (totalVanished > MASS_DELETE_GUARD) {
     console.warn('recordLocalDeletions: ignored ' + totalVanished + ' simultaneous disappearances across synced collections as a suspected transient load state (not tombstoning).');
+    // A boot-time baseline predates any state replacement; start again from what is shown now
+    // (the behaviour before a boot baseline existed), so later deletions are still recorded.
+    if (_idBaselineFromBoot) snapshotIdBaseline();
     return; // keep _idBaseline unchanged so state can re-align once the transient empty resolves
   }
   TOMBSTONE_KEYS.forEach(function(collection) {
@@ -10030,7 +10043,11 @@ function reconcilePantryCache() {
     normalizeDeletions(AppState.deletions).pantry, baseline.deletions);
   var ready = mergeReadyCopies(cached, AppState, readyCacheBaseline || {});
   var rows = mergePantryCopies(cached.pantry || [], AppState.pantry || [], baseline.rows, deletions, true);
+  var parkedDeleted = loadPantryConflicts().filter(function(entry) { return !entry.cloud && entry.phone; });
   rows = rows.filter(function(row) {
+    // The exact copy parked against a deletion elsewhere is not live until the owner chooses it.
+    if (parkedDeleted.some(function(entry) { return entry.id === String(row.id) &&
+      (row.updatedAt || '') === (entry.phone.updatedAt || ''); })) return false;
     var deletedAt = ownTombstone(deletions, row.id);
     return !deletedAt || (row.updatedAt && row.updatedAt > deletedAt);
   });
@@ -10286,6 +10303,13 @@ function pantryConflictParker() {
   var parked = Object.create(null);
   return {
     take: function(id, cloud, phone, base, deletions) {
+      if (!cloud) {
+        // Deleted elsewhere after this device last saw it, and changed here: neither wins unseen.
+        parked[id] = { id: String(id), uid: AppState.currentUser && AppState.currentUser.uid,
+          name: phone.name || 'Item', kind: 'choose', phone: pantrySyncCopy(phone), cloud: null,
+          at: new Date().toISOString(), rev: newPantryConflictRev() };
+        return null;
+      }
       var deletedAt = deletions && ownTombstone(deletions, id);
       if (deletedAt && !((cloud.updatedAt || '') > deletedAt) && (phone.updatedAt || '') > deletedAt) {
         return pantrySyncCopy(phone); // explicit restore, newer than the deletion and the deleted copy
@@ -10298,6 +10322,9 @@ function pantryConflictParker() {
       return pantrySyncCopy(cloud);
     },
     count: function() { return Object.keys(parked).length; },
+    // Lots parked because the other side deleted them: the device copy must leave live state too.
+    deleted: function() { return Object.keys(parked).filter(function(id) { return !parked[id].cloud; })
+      .map(function(id) { return parked[id]; }); },
     // Stores a recovery backup and the parked device copies. Call it BEFORE the merged rows
     // replace anything: if storage refuses either, it throws a pantry conflict marked
     // parkFailed, and the caller keeps every copy exactly as it was.
@@ -10437,6 +10464,7 @@ function resolvePantryConflict(id, choice, rev) {
     return;
   }
   var previous = null, index = -1, previousTombstone;
+  var stampKey = explicitStampKey('pantry', entry.id), previousStamp = loadExplicitStamps()[stampKey];
   if (choice === 'device') {
     var row = pantrySyncCopy(entry.phone);
     index = AppState.pantry.findIndex(function(item) { return String(item.id) === entry.id; });
@@ -10460,7 +10488,8 @@ function resolvePantryConflict(id, choice, rev) {
     if (choice === 'device') {
       if (previous) AppState.pantry[index] = previous;
       else AppState.pantry = AppState.pantry.filter(function(item) { return String(item.id) !== entry.id; });
-      delete loadExplicitStamps()[explicitStampKey('pantry', entry.id)];
+      // Put back the stamp of an earlier successful restore; a later deletion must still win.
+      if (previousStamp) loadExplicitStamps()[stampKey] = previousStamp; else delete loadExplicitStamps()[stampKey];
       saveExplicitStamps();
       if (previousTombstone) writeTombstone('pantry', entry.id, previousTombstone);
     }
@@ -10476,6 +10505,12 @@ function resolvePantryConflict(id, choice, rev) {
   renderHouseholdViews();
 }
 
+function samePantryRowsById(a, b) {
+  function byId(rows) { var out = Object.create(null);
+    (rows || []).forEach(function(row) { if (row && row.id != null) out[String(row.id)] = row; }); return out; }
+  var x = byId(a), y = byId(b), ids = Object.keys(x);
+  return ids.length === Object.keys(y).length && ids.every(function(id) { return pantrySyncEqual(x[id], y[id]); });
+}
 function pantryReadVersion() {
   return pantryCloudBaseline && AppState.currentUser && pantryCloudBaseline.uid === AppState.currentUser.uid
     ? pantryCloudBaseline.version : 0;
@@ -10502,7 +10537,16 @@ function pantrySyncConflict(id) {
 // onConflict(id, remoteRow, localRow, baselineRow), when given, settles one lot that
 // cannot be merged (returning the row to keep) instead of failing the whole merge,
 // so one conflicting lot never blocks unrelated changes.
-function mergePantryCopies(remoteRows, localRows, baselineRows, deletions, preserveEqualTimestamp, stockFields, conflictError, onConflict) {
+// D-106: ids the remote side deleted since the baseline this device compared against.
+function unseenPantryDeletions(remoteDeletions, baselineDeletions) {
+  var out = Object.create(null);
+  Object.keys(remoteDeletions || {}).forEach(function(id) {
+    var r = ownTombstone(remoteDeletions, id);
+    if (r && r !== ownTombstone(baselineDeletions || {}, id)) out[id] = true;
+  });
+  return out;
+}
+function mergePantryCopies(remoteRows, localRows, baselineRows, deletions, preserveEqualTimestamp, stockFields, conflictError, onConflict, unseenDeleted) {
   conflictError = conflictError || pantrySyncConflict;
   stockFields = stockFields || PANTRY_STOCK_FIELDS;
   var remote = Object.create(null), local = Object.create(null), baseline = Object.create(null), ids = Object.create(null);
@@ -10513,6 +10557,10 @@ function mergePantryCopies(remoteRows, localRows, baselineRows, deletions, prese
   });
   return Object.keys(ids).map(function(id) {
     var r = remote[id], l = local[id], b = baseline[id];
+    // A lot deleted elsewhere since the baseline but changed here (an edit or an explicit
+    // restore) is a conflict: the deletion was never seen, so neither copy wins by clock.
+    if (!r && l && b && onConflict && unseenDeleted && unseenDeleted[id] &&
+        !pantrySyncEqual(pantryContent(l), pantryContent(b))) return onConflict(id, null, l, b, deletions);
     // Absence alone is not deletion: only the existing tombstone protocol deletes.
     if (!r || !l) return r || l;
     if (!onConflict) return mergePantryLot(id, r, l, b);
@@ -10939,7 +10987,8 @@ async function saveToFirestore() {
         pendingPayload.deletions.pantry, pantryDeletionBaseline);
       txPark = pantryConflictParker(); // per attempt: a retried transaction re-decides every lot
       var mergedPantry = mergePantryCopies(remote.pantry || [], payload.pantry || [], pantryBaseline, pantryDeletions,
-        undefined, undefined, undefined, txPark.take);
+        undefined, undefined, undefined, txPark.take,
+        unseenPantryDeletions(normalizeDeletions(remote.deletions).pantry, pantryDeletionBaseline));
       var ready = mergeReadyCopies(remote, pendingPayload, readyRead);
       var remoteVersion = remote.version || 0;
       var consumptionResult = mergeMealConsumptions(remote.mealConsumptions || [], payload.mealConsumptions || []);
@@ -10994,8 +11043,14 @@ async function saveToFirestore() {
     const committedDeletions = normalizeDeletions(committed.deletions);
     const pantryDeletions = mergePantryDeletions(committedDeletions.pantry, localDeletions.pantry,
       pendingPayload.deletions.pantry);
+    const parkedDeleted = txPark.deleted();
     const pantryAfterCommit = mergePantryCopies(committed.pantry || [], AppState.pantry || [],
-      pendingPayload.pantry || [], pantryDeletions, undefined, undefined, undefined, savePark.take);
+      pendingPayload.pantry || [], pantryDeletions, undefined, undefined, undefined, savePark.take)
+      .filter(function(row) { // a device copy parked against a deletion leaves live state (unless edited again)
+        return !parkedDeleted.some(function(entry) {
+          return entry.id === String(row.id) && (row.updatedAt || '') === (entry.phone.updatedAt || '');
+        });
+      });
     txPark.commit(committed); // before any state changes: a refused store keeps every copy in memory
     savePark.commit(committed);
     TOMBSTONE_KEYS.forEach(key => {
@@ -11082,7 +11137,10 @@ async function loadFromFirestore(mergeLocalPantry) {
     const confirmedVersion = pantryReadVersion();
     if (cloudAcceptSerial !== readingSerial && readyCloudBaseline &&
         readyCloudBaseline.uid === readingUserId &&
-        (!cloudExists || !pantrySyncEqual(readySyncData(rawData), readyBaseline()))) return 'loaded';
+        (!cloudExists || !pantrySyncEqual(readySyncData(rawData), readyBaseline()) ||
+         !samePantryRowsById(rawData.pantry, pantryReadBaseline()) ||
+         !pantrySyncEqual(normalizeDeletions(rawData.deletions).pantry,
+           normalizeDeletions({ pantry: pantryReadDeletions() }).pantry))) return 'loaded';
     // Keep a newer accepted account baseline. An empty reply is obsolete only
     // when a confirmed read/write/listener advanced while this read awaited.
     if ((cloudExists && (rawData.version || 0) < confirmedVersion) ||
@@ -11098,7 +11156,8 @@ async function loadFromFirestore(mergeLocalPantry) {
       var loadPark = pantryConflictParker();
       var mergedPantry = !mergeLocalPantry ? data.pantry || [] :
         mergePantryCopies(data.pantry || [], AppState.pantry || [], pantryReadBaseline(), pantryDeletions,
-          undefined, undefined, undefined, loadPark.take);
+          undefined, undefined, undefined, loadPark.take,
+          unseenPantryDeletions(normalizeDeletions(data.deletions).pantry, pantryReadDeletions()));
       var ready = mergeReadyCopies(data, AppState, readyBaseline());
       loadPark.commit(data); // backup + parked copies before any state changes; a refused store keeps every copy
       parkedOnLoad = loadPark.count() > 0;
@@ -11452,7 +11511,8 @@ function setupRealtimeListeners() {
             normalizeDeletions(AppState.deletions).pantry, pantryReadDeletions());
           var equalPark = pantryConflictParker();
           var equalPantry = mergePantryCopies(data.pantry || [], AppState.pantry || [], pantryReadBaseline(),
-            equalPantryDeletions, undefined, undefined, undefined, equalPark.take);
+            equalPantryDeletions, undefined, undefined, undefined, equalPark.take,
+            unseenPantryDeletions(normalizeDeletions(data.deletions).pantry, pantryReadDeletions()));
           equalPark.commit(data); // backup + parked copies before any state changes; a refused store keeps every copy
           const shownBefore = householdSignature(buildFirestorePayload());
           if (baseline) {
@@ -11503,7 +11563,8 @@ function setupRealtimeListeners() {
             normalizeDeletions(AppState.deletions).pantry, pantryReadDeletions());
           var newerPark = pantryConflictParker();
           mergedPantry = mergePantryCopies(data.pantry || [], AppState.pantry || [], pantryReadBaseline(), pantryDeletions,
-            undefined, undefined, undefined, newerPark.take);
+            undefined, undefined, undefined, newerPark.take,
+            unseenPantryDeletions(normalizeDeletions(data.deletions).pantry, pantryReadDeletions()));
           newerPark.commit(data); // backup + parked copies before any state changes; a refused store keeps every copy
         } catch (error) {
           reportError(error, 'realtime pantry sync');

@@ -650,3 +650,126 @@ test('round 9 #5: copies that differ only in notes show both notes', async ({ co
   expect(text).toContain('notes: Device note');
   expect(text).toContain('notes: Saved note');
 });
+
+// ── Re-check round 10 (2026-12-17) ──────────────────────────────────────────
+const hasKimchi = page => page.evaluate(id => window.syncCloud.pantry.some(x => String(x.id) === String(id)), KIMCHI_ID);
+async function restoreAhead(a, quantity) { // a "Use this device" restore stamped 5 min ahead of this clock
+  const future = setKimchi(await cloudOf(a), { quantity: 0 }, new Date(Date.now() + 300000).toISOString());
+  await a.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); }, future);
+  const live = await a.evaluate(id => AppState.pantry.find(x => String(x.id) === String(id)), KIMCHI_ID);
+  await a.evaluate(([e]) => { updatePantryConflictStore(() => [e]); renderSyncConflictBanner(); },
+    [{ id: String(KIMCHI_ID), uid: UID, name: 'Kimchi', kind: 'choose', rev: 'r1', at: '2026-12-16T09:00:00.000Z',
+      phone: Object.assign({}, kimchi, { quantity }), cloud: live }]);
+  await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
+  await a.waitForTimeout(300);
+}
+
+for (const offset of [-10000, 30000]) {
+  test(`round 10 #1: a deletion the banner never showed keeps the device copy parked (deletion ${offset > 0 ? 'ahead of' : 'behind'} this clock)`, async ({ context }) => {
+    const a = await openLocal(context, baseCloud(), true);
+    await signIn(a);
+    const chat = setKimchi(await cloudOf(a), { quantity: 0 }, '2026-12-13T09:00:00.000Z');
+    await a.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); }, chat);
+    const live = await a.evaluate(id => AppState.pantry.find(x => String(x.id) === String(id)), KIMCHI_ID);
+    await a.evaluate(([e]) => { updatePantryConflictStore(() => [e]); renderSyncConflictBanner(); },
+      [{ id: String(KIMCHI_ID), uid: UID, name: 'Kimchi', kind: 'choose', rev: 'r1', at: '2026-12-16T09:00:00.000Z',
+        phone: Object.assign({}, kimchi, { quantity: 3 }), cloud: live }]);
+    // Another device deletes the lot; this phone has not received that snapshot.
+    await a.evaluate(([id, at]) => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+      n.pantry = n.pantry.filter(x => String(x.id) !== String(id));
+      n.deletions = { pantry: { [String(id)]: at } }; window.syncCloud = n; },
+      [KIMCHI_ID, new Date(Date.now() + offset).toISOString()]);
+    await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
+    await a.waitForTimeout(400);
+    expect(await hasKimchi(a)).toBe(false); // not resurrected unseen
+    expect(await parked(a)).toEqual([[String(KIMCHI_ID), 3]]); // not lost either
+    expect(await k(a)).toBe(undefined);
+    expect(await a.evaluate(() => document.getElementById('sync-conflict-banner').textContent)).toContain('removed');
+    expect(await a.evaluate(() => AppState.pantry.some(x => x.id === 'rice-lot'))).toBe(true);
+    // Choosing again, now that the deletion is shown, restores it.
+    await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
+    await a.waitForTimeout(400);
+    expect(await cloudK(a)).toBe(3);
+    expect(await parked(a)).toEqual([]);
+  });
+}
+
+test('round 10 #1b: an offline edit of a lot deleted elsewhere is parked, not settled by clock', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  await goOffline(a);
+  await a.evaluate(id => { const r = AppState.pantry.find(x => String(x.id) === String(id)); r.quantity = 4; stampUpdated(r); return saveData(); }, KIMCHI_ID);
+  await a.evaluate(id => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+    n.pantry = n.pantry.filter(x => String(x.id) !== String(id));
+    n.deletions = { pantry: { [String(id)]: new Date(Date.now() - 60000).toISOString() } }; window.syncCloud = n; }, KIMCHI_ID);
+  await a.evaluate(async () => { AppState.isOnline = true; window.syncReceive(window.syncSnapshot()); await saveData(); });
+  expect(await hasKimchi(a)).toBe(false);
+  expect(await parked(a)).toEqual([[String(KIMCHI_ID), 4]]);
+});
+
+test('round 10 #2: after a restore stamped ahead, a deletion after an offline restart without the SDK still deletes', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  await restoreAhead(a, 3);
+  expect(await cloudK(a)).toBe(3);
+  const restored = await cloudOf(a);
+  await a.close();
+  const c = await openLocal(context, restored, false); // SDK unavailable, signed out
+  expect(await k(c)).toBe(3);
+  await c.evaluate(() => saveData());
+  await c.evaluate(async id => { AppState.pantry = AppState.pantry.filter(x => String(x.id) !== String(id)); await saveData(); }, KIMCHI_ID);
+  expect(await k(c)).toBe(undefined);
+  await signIn(c);
+  await c.evaluate(() => saveData());
+  expect(await k(c)).toBe(undefined);
+  expect(await hasKimchi(c)).toBe(false);
+});
+
+test('round 10 #3: a refused second restore keeps the earlier restore stamp', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  await restoreAhead(a, 3);
+  expect(await cloudK(a)).toBe(3);
+  const live = await a.evaluate(id => AppState.pantry.find(x => String(x.id) === String(id)), KIMCHI_ID);
+  await a.evaluate(([e]) => { updatePantryConflictStore(() => [e]); renderSyncConflictBanner(); },
+    [{ id: String(KIMCHI_ID), uid: UID, name: 'Kimchi', kind: 'choose', rev: 'r2', at: '2026-12-16T10:00:00.000Z',
+      phone: Object.assign({}, kimchi, { quantity: 5 }), cloud: live }]);
+  await blockStorage(a, ['mealPrepAppData']);
+  await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
+  await a.evaluate(() => window.restoreStorage());
+  expect(await k(a)).toBe(3);
+  expect(await a.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mealPrepExplicitStamps') || '{}')).length)).toBe(1);
+  await a.evaluate(() => updatePantryConflictStore(() => []));
+  await a.evaluate(async id => { AppState.pantry = AppState.pantry.filter(x => String(x.id) !== String(id)); await saveData(); }, KIMCHI_ID);
+  expect(await k(a)).toBe(undefined);
+  expect(await hasKimchi(a)).toBe(false);
+});
+
+test('round 10 #4: the first deletion after an offline start without the SDK is recorded', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  await a.close();
+  const c = await openLocal(context, baseCloud(), false);
+  expect(await k(c)).toBe(1);
+  await c.evaluate(async id => { AppState.pantry = AppState.pantry.filter(x => String(x.id) !== String(id)); await saveData(); }, KIMCHI_ID);
+  expect(await k(c)).toBe(undefined);
+  expect(await c.evaluate(id => !!readTombstone('pantry', id), KIMCHI_ID)).toBe(true);
+});
+
+test('round 10 #5: a delayed same-version reply never rolls back a newer pantry snapshot', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  await settle(a);
+  const stale = await cloudOf(a);
+  await a.close();
+  const newer = clone(stale);
+  newer.pantry.find(r => String(r.id) === String(KIMCHI_ID)).quantity = 9;
+  const c = await openSignedIn(context, stale, newer, true);
+  await c.waitForFunction(() => typeof window.releaseRead === 'function' && typeof window.syncReceive === 'function');
+  await c.evaluate(() => window.syncReceive(window.syncSnapshot()));
+  expect(await k(c)).toBe(9);
+  await c.evaluate(() => window.releaseRead());
+  await settle(c);
+  expect(await k(c)).toBe(9);
+  expect(await cloudK(c)).toBe(9);
+});

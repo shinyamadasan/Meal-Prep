@@ -4353,6 +4353,17 @@ Decision:
 - The banner wraps at 200% text without horizontal overflow, and when both copies have the same stock
   summary it lists up to three differing fields, so a metadata-only conflict is still readable (re-check
   round 9).
+- A deletion made elsewhere after this device's baseline (`unseenPantryDeletions`) of a lot this device
+  changed (an edit or an explicit "Use this device") is a conflict, not a clock race: the device copy is
+  parked with the saved copy shown as "removed", and it leaves live state on every path (save
+  transaction and post-commit, load, both realtime branches, the cross-tab cache merge). Choosing it again
+  restores it after the deletion it now shows (re-check round 10).
+- Signed out (offline restart without the SDK), restore stamps are read for the account whose baseline
+  is saved with the cache. A refused restore puts back the stamp of an earlier successful restore.
+- A local (no-SDK) start takes the id baseline after seeding, so the first deletion is recorded; if the
+  mass-delete guard trips against that boot baseline, it re-baselines as before.
+- A cold-open reply is obsolete when a snapshot was accepted while it was awaited and the reply's pantry
+  rows or deletions differ from it, also at the same document version (re-check round 10).
 - A cold-open reply that is older than rows another tab cached while the read was in flight may be shown
   until the current snapshot arrives. It is never written over the cloud (those rows differ from the
   baseline on both sides, so they are parked, never merged as edits).
