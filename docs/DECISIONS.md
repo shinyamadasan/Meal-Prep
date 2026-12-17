@@ -4343,7 +4343,16 @@ Decision:
   for a meal is an older copy of that meal. `readyWithoutStaleMeals` reads it as unchanged for that meal,
   so a delayed snapshot can neither restore an eaten serving nor separate the count from the ledger.
   Every path accepts the cloud copy through `effectiveCloudData`, so the baseline it then remembers is
-  exactly the copy it compared (re-check round 8).
+  exactly the copy it compared (re-check round 8). The obsolete-read guards (read serial, version)
+  check the raw reply before `effectiveCloudData` runs, so a rewritten copy is never mistaken for a
+  current one (re-check round 9).
+- Restore stamps (`mealPrepExplicitStamps`) are scoped by account and merged into memory, never replaced
+  by what storage holds. A "Use this device" restore that must be stamped ahead of the clock is refused
+  when its stamp cannot be stored, because an unstored stamp would let a later deletion lose (re-check
+  round 9).
+- The banner wraps at 200% text without horizontal overflow, and when both copies have the same stock
+  summary it lists up to three differing fields, so a metadata-only conflict is still readable (re-check
+  round 9).
 - A cold-open reply that is older than rows another tab cached while the read was in flight may be shown
   until the current snapshot arrives. It is never written over the cloud (those rows differ from the
   baseline on both sides, so they are parked, never merged as edits).

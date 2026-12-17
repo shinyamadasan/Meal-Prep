@@ -4964,9 +4964,12 @@ select.form-control {
 .sync-conflict-banner.hidden { display: none; }
 .sync-conflict-heading { margin: 0 0 0.5rem; }
 .sync-conflict-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
-.sync-conflict-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; }
+.sync-conflict-banner, .sync-conflict-heading, .sync-conflict-list { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.sync-conflict-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; min-width: 0; }
+.sync-conflict-item > span:first-child { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.sync-conflict-item .freshness-banner-actions { flex-wrap: wrap; max-width: 100%; }
 .sync-conflict-copy { font-weight: 400; }
-.sync-conflict-item .freshness-banner-view { margin: 0; }
+.sync-conflict-item .freshness-banner-view { margin: 0; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
 .freshness-banner-actions { display: inline-flex; gap: 0.4rem; align-items: center; }
 .freshness-banner-view {
   font: inherit;

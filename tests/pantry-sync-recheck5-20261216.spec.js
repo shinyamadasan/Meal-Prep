@@ -568,3 +568,85 @@ test('round 8 #2: a delayed cooked-meal read never turns confirmed fields into e
   expect(await c.evaluate(() => window.syncCloud.cookedMeals[0].portionsRemaining)).toBe(3);
   expect(await c.evaluate(() => window.syncCloud.mealConsumptions.length)).toBe(1);
 });
+
+// ── Re-check round 9 (2026-12-17) ───────────────────────────────────────────
+test('round 9 #1: a delayed reply older than a snapshot already applied never rolls the pantry back', async ({ context }) => {
+  const a = await openLocal(context, mealCloud(), true);
+  await signIn(a);
+  await settle(a);
+  const stale = await cloudOf(a);
+  await a.close();
+  const newer = clone(stale); newer.version++;
+  newer.pantry.find(r => String(r.id) === String(KIMCHI_ID)).quantity = 9;
+  newer.cookedMeals[0].portionsRemaining = 3; newer.mealConsumptions = [clone(fact)];
+  const c = await openSignedIn(context, stale, newer, true);
+  await c.waitForFunction(() => typeof window.releaseRead === 'function' && typeof window.syncReceive === 'function');
+  await c.evaluate(() => window.syncReceive(window.syncSnapshot()));
+  await c.evaluate(() => window.releaseRead());
+  await settle(c);
+  expect(await k(c)).toBe(9);
+  expect(await cloudK(c)).toBe(9);
+  expect(await c.evaluate(() => AppState.cookedMeals[0].portionsRemaining)).toBe(3);
+});
+
+test('round 9 #2: a restore stamped ahead of this clock is refused when its stamp cannot be stored', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  const future = setKimchi(await cloudOf(a), { quantity: 0 }, new Date(Date.now() + 300000).toISOString());
+  await a.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); }, future);
+  const live = await a.evaluate(id => AppState.pantry.find(x => String(x.id) === String(id)), KIMCHI_ID);
+  await a.evaluate(([e]) => { updatePantryConflictStore(() => [e]); renderSyncConflictBanner(); },
+    [{ id: String(KIMCHI_ID), uid: UID, name: 'Kimchi', kind: 'choose', rev: 'r1', at: '2026-12-16T09:00:00.000Z',
+      phone: Object.assign({}, kimchi, { quantity: 3 }), cloud: live }]);
+  await blockStorage(a, ['mealPrepExplicitStamps']);
+  await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
+  await a.waitForTimeout(300);
+  expect(await parked(a)).toEqual([[String(KIMCHI_ID), 3]]);
+  expect(await k(a)).toBe(0);
+  expect(await cloudK(a)).toBe(0);
+  expect(await a.evaluate(() => window.shownErrors.some(m => /storage is full/.test(m)))).toBe(true);
+});
+
+test('round 9 #3: restore stamps belong to one account', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  const res = await a.evaluate(() => {
+    const ahead = new Date(Date.now() + 300000).toISOString();
+    AppState.currentUser = { uid: 'account-a' }; afterKnownStamps('pantry', 'shared-lot', [ahead]);
+    AppState.currentUser = { uid: 'account-b' }; writeTombstone('pantry', 'shared-lot');
+    return { ahead, b: AppState.deletions.pantry['shared-lot'] };
+  });
+  expect(res.b < res.ahead).toBe(true);
+});
+
+for (const [width, name] of [[360, 'Champignoncremesuppe mit Pilzen und Kräutern'], [320, 'Kimchi (napa cabbage, homemade)']]) {
+  test(`round 9 #4: the conflict banner fits ${width} px at 200% text`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width, height: 740 }, serviceWorkers: 'block' });
+    const page = await openLocal(context, baseCloud(), true);
+    await signIn(page);
+    const overflow = await page.evaluate(([n, id]) => {
+      document.documentElement.style.fontSize = '200%';
+      updatePantryConflictStore(() => [{ id: String(id), uid: 'incident-uid', name: n, kind: 'choose', rev: 'r', at: 'x',
+        phone: { quantity: 3, unit: 'jar', storage: 'fridge' }, cloud: null }]);
+      renderSyncConflictBanner();
+      showTab('pantry');
+      const banner = document.getElementById('sync-conflict-banner');
+      const buttons = [...banner.querySelectorAll('button')].map(b => b.getBoundingClientRect());
+      return { page: document.documentElement.scrollWidth > window.innerWidth,
+        button: buttons.some(r => r.right > window.innerWidth + 0.5 || r.left < -0.5) };
+    }, [name, KIMCHI_ID]);
+    expect(overflow).toEqual({ page: false, button: false });
+    await context.close();
+  });
+}
+
+test('round 9 #5: copies that differ only in notes show both notes', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  await a.evaluate(id => { AppState.pantry.find(x => String(x.id) === String(id)).notes = 'Saved note'; }, KIMCHI_ID);
+  const text = await a.evaluate(([e]) => { updatePantryConflictStore(() => [e]); renderSyncConflictBanner();
+    return document.getElementById('sync-conflict-banner').textContent; },
+    [{ id: String(KIMCHI_ID), uid: UID, name: 'Kimchi', kind: 'choose', rev: 'r1', at: 'x',
+      phone: Object.assign({}, kimchi, { notes: 'Device note' }), cloud: null }]);
+  expect(text).toContain('notes: Device note');
+  expect(text).toContain('notes: Saved note');
+});

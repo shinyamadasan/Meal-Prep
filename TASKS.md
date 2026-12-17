@@ -8470,7 +8470,9 @@ acceptance:
         round 7 rework: pairing per item and field group (adopt / compose / none) incl. baseline-only
         changes, cooked-meal stale-copy detection by ledger, read-accept counter, tombstone rollback,
         deletions after a restore; round 8 rework: restore stamps survive restarts, effective cloud copy
-        remembered as the baseline)
+        remembered as the baseline; round 9 rework: obsolete-read guards on the raw reply,
+        account-scoped restore stamps that refuse an unstorable future stamp, banner reflow at 200% text,
+        field-level detail for metadata-only conflicts)
   - [ ] Production verification after deploy
 design brief (ui-design tier 2): goal — the owner sees which item differs and picks a copy in one tap.
   Global banner under the freshness banner, reusing `.freshness-banner` tokens; per item: name, "This device"

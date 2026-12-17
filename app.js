@@ -9636,7 +9636,7 @@ function writeTombstone(collection, id, when) {
   var dels = ensureDeletions();
   when = when || new Date().toISOString();
   // A deletion on this device after an explicit restore stamped ahead of this clock must still win.
-  var restored = loadExplicitStamps()[collection + ':' + String(id)];
+  var restored = loadExplicitStamps()[explicitStampKey(collection, id)];
   if (restored && restored >= when) when = new Date(Date.parse(restored) + 1).toISOString();
   dels[collection][String(id)] = when;
 }
@@ -9646,12 +9646,19 @@ function writeTombstone(collection, id, when) {
 // more than a day ahead are treated as a broken clock and ignored.
 var EXPLICIT_STAMPS_KEY = 'mealPrepExplicitStamps';
 var explicitStamps = Object.create(null);
+var explicitStampsSaved = true;
 // Device-only and kept across restarts, so a deletion after reopening the app is still stamped
 // after a restore stamped ahead of this clock. Entries already in the past are dropped.
+function explicitStampKey(collection, id) {
+  return ((AppState.currentUser && AppState.currentUser.uid) || '') + ':' + collection + ':' + String(id);
+}
 function loadExplicitStamps() {
+  // Merge, never replace: a stamp that could not be stored stays effective in this session.
   try {
     var stored = JSON.parse(localStorage.getItem(EXPLICIT_STAMPS_KEY) || '{}');
-    if (stored && typeof stored === 'object') explicitStamps = Object.assign(Object.create(null), stored);
+    if (stored && typeof stored === 'object') Object.keys(stored).forEach(function(key) {
+      if (typeof stored[key] === 'string' && !(explicitStamps[key] >= stored[key])) explicitStamps[key] = stored[key];
+    });
   } catch (error) { /* keep the in-memory copy */ }
   var now = new Date().toISOString(), changed = false;
   Object.keys(explicitStamps).forEach(function(key) { if (!(explicitStamps[key] > now)) { delete explicitStamps[key]; changed = true; } });
@@ -9659,18 +9666,18 @@ function loadExplicitStamps() {
   return explicitStamps;
 }
 function saveExplicitStamps() {
-  try { localStorage.setItem(EXPLICIT_STAMPS_KEY, JSON.stringify(explicitStamps)); }
-  catch (error) { reportError(error, 'saveExplicitStamps'); }
+  try { localStorage.setItem(EXPLICIT_STAMPS_KEY, JSON.stringify(explicitStamps)); return true; }
+  catch (error) { reportError(error, 'saveExplicitStamps'); return false; }
 }
 function afterKnownStamps(collection, id, stamps) {
-  var now = Date.now(), latest = now, key = collection + ':' + String(id);
+  var now = Date.now(), latest = now, key = explicitStampKey(collection, id);
   stamps.concat([loadExplicitStamps()[key]]).forEach(function(at) {
     var t = at ? Date.parse(at) : NaN;
     if (Number.isFinite(t) && t < now + 86400000 && t + 1 > latest) latest = t + 1;
   });
   var stamp = new Date(latest).toISOString();
   if (latest > now) explicitStamps[key] = stamp; else delete explicitStamps[key];
-  saveExplicitStamps();
+  explicitStampsSaved = saveExplicitStamps();
   return stamp;
 }
 
@@ -10340,6 +10347,19 @@ function pantryConflictSummary(row) {
   if (row.expiryDate) parts.push('use by ' + row.expiryDate);
   return parts.join(', ') || 'no details';
 }
+// When stock matches, name the other fields that differ (e.g. notes), so a choice is informed.
+function pantryConflictDetails(a, b) {
+  var skip = ['id', 'updatedAt', 'historyAt'];
+  var keys = Object.keys(Object.assign({}, a || {}, b || {})).filter(function(key) {
+    return skip.indexOf(key) < 0 && !pantrySyncEqual(a ? a[key] : undefined, b ? b[key] : undefined); }).slice(0, 3);
+  function show(row) {
+    return keys.length ? '; ' + keys.map(function(key) {
+      var v = row && row[key] !== undefined && row[key] !== null && row[key] !== '' ? String(typeof row[key] === 'object' ? JSON.stringify(row[key]) : row[key]) : 'none';
+      return key + ': ' + (v.length > 60 ? v.slice(0, 57) + '...' : v);
+    }).join('; ') : ' (other details differ)';
+  }
+  return { phone: show(a), cloud: show(b) };
+}
 function livePantryRow(id) {
   return (AppState.pantry || []).find(function(row) { return row && String(row.id) === String(id); }) || null;
 }
@@ -10368,7 +10388,10 @@ function renderSyncConflictBanner() {
   var html = '<p class="sync-conflict-heading">' + escapeHtml(heading) + '</p><ul class="sync-conflict-list">' +
     entries.map(function(entry) {
       var phone = pantryConflictSummary(entry.phone), cloud = pantryConflictSummary(livePantryRow(entry.id));
-      if (phone === cloud) { phone += ' (other details differ)'; }
+      if (phone === cloud) {
+        var diff = pantryConflictDetails(entry.phone, livePantryRow(entry.id));
+        phone += diff.phone; cloud += diff.cloud;
+      }
       var id = escapeHtml(entry.id), rev = escapeHtml(entry.rev || entry.at || '');
       return '<li class="sync-conflict-item"><span><strong>' + escapeHtml(entry.name) + '</strong><br>' +
         (entry.kind === 'replaced' ? '<span class="sync-conflict-copy">Newer copy in use.</span><br>' : '') +
@@ -10429,12 +10452,15 @@ function resolvePantryConflict(id, choice, rev) {
     previousTombstone = ownTombstone(normalizeDeletions(AppState.deletions).pantry, entry.id);
     if (previousTombstone) clearTombstone('pantry', entry.id);
   }
-  // The chosen copy must be durable on this device before the parked copy goes.
-  if (householdBooted && !saveToLocalStorage()) {
+  // The chosen copy must be durable on this device before the parked copy goes, and so must
+  // a restore stamp ahead of this clock (a later deletion after a restart must still win).
+  var stampStored = choice !== 'device' || !(row.updatedAt > new Date().toISOString()) || explicitStampsSaved;
+  if (!stampStored) showErrorMessage('Could not save this choice on this device (storage is full). Nothing was changed.');
+  if (!stampStored || (householdBooted && !saveToLocalStorage())) {
     if (choice === 'device') {
       if (previous) AppState.pantry[index] = previous;
       else AppState.pantry = AppState.pantry.filter(function(item) { return String(item.id) !== entry.id; });
-      delete loadExplicitStamps()['pantry:' + entry.id];
+      delete loadExplicitStamps()[explicitStampKey('pantry', entry.id)];
       saveExplicitStamps();
       if (previousTombstone) writeTombstone('pantry', entry.id, previousTombstone);
     }
@@ -11050,15 +11076,18 @@ async function loadFromFirestore(mergeLocalPantry) {
     if (mergeLocalPantry) reconcilePantryCache();
     if (readError) throw readError;
     const cloudExists = docSnap.exists();
-    const data = cloudExists ? effectiveCloudData(docSnap.data()) : null;
+    // Obsolete-read checks look at the reply exactly as received; only an accepted reply is
+    // normalised (effectiveCloudData), which must never hide that the reply is outdated.
+    const rawData = cloudExists ? docSnap.data() : null;
     const confirmedVersion = pantryReadVersion();
     if (cloudAcceptSerial !== readingSerial && readyCloudBaseline &&
         readyCloudBaseline.uid === readingUserId &&
-        (!cloudExists || !pantrySyncEqual(readySyncData(data), readyBaseline()))) return 'loaded';
+        (!cloudExists || !pantrySyncEqual(readySyncData(rawData), readyBaseline()))) return 'loaded';
     // Keep a newer accepted account baseline. An empty reply is obsolete only
     // when a confirmed read/write/listener advanced while this read awaited.
-    if ((cloudExists && (data.version || 0) < confirmedVersion) ||
+    if ((cloudExists && (rawData.version || 0) < confirmedVersion) ||
         (!cloudExists && confirmedVersion > readingVersion)) return 'loaded';
+    const data = cloudExists ? effectiveCloudData(rawData) : null;
     
     if (cloudExists) {
       // Sign-in must reconcile cached edits before replacing anything. There is
