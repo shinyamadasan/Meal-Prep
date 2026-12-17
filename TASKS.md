@@ -8476,7 +8476,9 @@ acceptance:
         parks the device copy on every path, signed-out stamp lookup, rollback keeps the earlier stamp,
         first offline deletion recorded, same-version obsolete reply detected by pantry content; round 11
         rework: cross-tab deletion revalidated before a choice, mid-commit edits vs unseen deletions,
-        newer cold-open replies applied, pre-D-106 caches preserved, signed-out SDK start baseline)
+        newer cold-open replies applied, pre-D-106 caches preserved, signed-out SDK start baseline; round 12
+        rework: deletions imported from another tab are never re-stamped, newer replies with cooked-meal
+        changes applied, drop-only reconciliation persisted, unreadable cache handled)
   - [ ] Production verification after deploy
 design brief (ui-design tier 2): goal — the owner sees which item differs and picks a copy in one tap.
   Global banner under the freshness banner, reusing `.freshness-banner` tokens; per item: name, "This device"

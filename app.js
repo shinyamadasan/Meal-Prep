@@ -10056,10 +10056,22 @@ function reconcilePantryCache() {
   // other tab's durable cache remain separate and neither is overwritten.
   var firstRead = !pantryCacheBaseline;
   var changedByOthers = cacheChangedIds(cached);
+  var shownBefore = collectSyncedIds();
   acceptReady(ready);
   reconcileMealConsumptions(cached.mealConsumptions || [], true);
   AppState.pantry = rows;
   ensureDeletions().pantry = deletions;
+  // A row that leaves memory here was removed by another tab (its deletion is already recorded
+  // there). Never let recordLocalDeletions() re-stamp it as a new deletion made in this tab:
+  // that newer stamp could delete a copy restored elsewhere since.
+  if (_idBaseline) {
+    var shownAfter = collectSyncedIds();
+    ['pantry', 'cookedMeals'].forEach(function(collection) {
+      Object.keys(shownBefore[collection] || {}).forEach(function(id) {
+        if (!shownAfter[collection][id] && _idBaseline[collection]) delete _idBaseline[collection][id];
+      });
+    });
+  }
   // The first read of the cache in this tab takes the cache with its own baseline (restoreCloudBaseline).
   if (!firstRead) pairBaselineRows(cached, changedByOthers);
   rememberPantryCache(cached);
@@ -10327,7 +10339,7 @@ function pantryConflictParker() {
         rev: newPantryConflictRev() };
       return pantrySyncCopy(cloud);
     },
-    count: function() { return Object.keys(parked).length; },
+    count: function() { return Object.keys(parked).length + dropped.length; }, // parked or dropped
     // Lots parked because the other side deleted them: the device copy must leave live state too.
     deleted: function() { return Object.keys(parked).filter(function(id) { return !parked[id].cloud; })
       .map(function(id) { return parked[id]; }); },
@@ -10457,7 +10469,13 @@ function resolvePantryConflict(id, choice, rev) {
   }
   if (choice === 'device' && householdBooted) {
     // Another tab may have stored a newer saved copy or a deletion: take it in before deciding.
-    try { reconcilePantryCache(); } catch (error) { if (!error.pantrySyncConflict) throw error; }
+    try { reconcilePantryCache(); } catch (error) {
+      if (!error.pantrySyncConflict) {
+        reportError(error, 'resolvePantryConflict cache');
+        showErrorMessage('Could not read this device\'s storage. Nothing was changed.');
+        return;
+      }
+    }
   }
   var live = livePantryRow(entry.id);
   var deletedAt = readTombstone('pantry', entry.id);
@@ -11151,9 +11169,9 @@ async function loadFromFirestore(mergeLocalPantry) {
     const confirmedVersion = pantryReadVersion();
     if (cloudAcceptSerial !== readingSerial && readyCloudBaseline &&
         readyCloudBaseline.uid === readingUserId &&
-        (!cloudExists || !pantrySyncEqual(readySyncData(rawData), readyBaseline()) ||
-         ((rawData.version || 0) <= confirmedVersion &&
-          (!samePantryRowsById(rawData.pantry, pantryReadBaseline()) ||
+        (!cloudExists || ((rawData.version || 0) <= confirmedVersion &&
+          (!pantrySyncEqual(readySyncData(rawData), readyBaseline()) ||
+           !samePantryRowsById(rawData.pantry, pantryReadBaseline()) ||
            !pantrySyncEqual(normalizeDeletions(rawData.deletions).pantry,
              normalizeDeletions({ pantry: pantryReadDeletions() }).pantry))))) return 'loaded';
     // Keep a newer accepted account baseline. An empty reply is obsolete only

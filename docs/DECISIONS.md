@@ -4371,6 +4371,11 @@ Decision:
   that was deleted elsewhere unseen is parked when it is newer than the deletion, otherwise dropped but
   kept in the recovery backup (`mealPrepSyncBackup`); it is never restored automatically. A signed-out
   start with the SDK present also takes the id baseline after seeding.
+- Round 12: a row that leaves memory during `reconcilePantryCache` was removed by another tab, so it is
+  taken out of the id baseline and never re-stamped as a new local deletion (which could delete a copy
+  restored elsewhere since). The content-based obsolete check on a cold-open reply, ready food
+  included, applies only at the same or a lower version. A reconciliation that only drops rows still
+  writes the cache. An unreadable cache aborts "Use this device" with a message and changes nothing.
 - A cold-open reply that is older than rows another tab cached while the read was in flight may be shown
   until the current snapshot arrives. It is never written over the cloud (those rows differ from the
   baseline on both sides, so they are parked, never merged as edits).
