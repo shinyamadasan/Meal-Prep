@@ -4381,10 +4381,14 @@ Decision:
   is never re-stamped by `recordLocalDeletions`. Rows another tab added join the baseline, so their first
   deletion here is recorded. In `reconcilePantryCache`, a cached copy another writer changed is parked
   (with a backup) rather than dropped silently when a deletion supersedes it.
-- Round 14: until the sign-in merge (`loadUserData`) has taken this device's cached edits back in, a
-  realtime snapshot updates memory but does not overwrite the device cache (`signInMergePending`,
-  `saveSnapshotLocally`), so offline recipes and deletions in other collections survive a listener-first
-  sign-in. A refused device write during a realtime update shows the device as unsynced.
+- Rounds 14-15: until the sign-in merge (`loadUserData`) has taken this device's cached edits back in
+  (`signInMergePending`), every device write (`saveToLocalStorage`: realtime snapshots, banner choices,
+  edits) first merges the cached household into memory with the same sign-in merge
+  (`mergeCachedHouseholdEdits`). Offline recipes and deletions in other collections therefore survive a
+  listener-first sign-in, and the accepted pantry state and baseline are still written, so a parked
+  device copy cannot upload later over a newer cloud change. (Round 14's skipped cache write was
+  withdrawn: it left the parked copy in the cache.) A refused device write during a realtime update
+  shows the device as unsynced.
 - A cold-open reply that is older than rows another tab cached while the read was in flight may be shown
   until the current snapshot arrives. It is never written over the cloud (those rows differ from the
   baseline on both sides, so they are parked, never merged as edits).

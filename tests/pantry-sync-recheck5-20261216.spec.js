@@ -1061,3 +1061,61 @@ test('round 14 should-fix: a refused cache park during a realtime update shows t
   await b.evaluate(() => saveData());
   expect(await parked(b)).toEqual([[String(KIMCHI_ID), 7]]);
 });
+
+// ── Re-check round 15 (2026-12-17) ──────────────────────────────────────────
+async function offlineKimchi3WithRecipe(context) {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  await goOffline(a);
+  await a.evaluate(([id, r]) => { const k = AppState.pantry.find(x => String(x.id) === String(id)); k.quantity = 3; stampUpdated(k);
+    AppState.recipes.push(r); return saveData(); }, [KIMCHI_ID, recipe('r-offline', 'Offline soup')]);
+  const chat = setKimchi(await cloudOf(a), { quantity: 0 }, new Date(Date.now() + 1000).toISOString());
+  await a.close();
+  return chat;
+}
+
+for (const interrupted of [false, true]) {
+  test(`round 15 #1: a parked device copy never overwrites a later chat restock after reopening (${interrupted ? 'sign-in interrupted' : 'sign-in completed'})`, async ({ context }) => {
+    const chat = await offlineKimchi3WithRecipe(context);
+    let cloud;
+    if (interrupted) {
+      const c = await openSignedIn(context, chat, chat, true);
+      await c.waitForFunction(() => typeof window.syncReceive === 'function');
+      await c.evaluate(() => window.syncReceive(window.syncSnapshot()));
+      await c.waitForTimeout(300);
+      cloud = await cloudOf(c);
+      await c.close(); // closed before the sign-in read returned
+    } else {
+      const c = await openSignedIn(context, chat, chat, true);
+      await c.waitForFunction(() => typeof window.releaseRead === 'function' && typeof window.syncReceive === 'function');
+      await c.evaluate(() => window.syncReceive(window.syncSnapshot()));
+      await c.evaluate(() => window.releaseRead());
+      await settle(c);
+      cloud = await cloudOf(c);
+      await c.close(); // no further save before closing
+    }
+    const restock = setKimchi(cloud, { quantity: 1 }, new Date(Date.now() + 5000).toISOString());
+    const d = await openSignedIn(context, restock, restock, false);
+    await settle(d);
+    await d.evaluate(() => saveData());
+    expect(await cloudK(d)).toBe(1);
+    expect(await d.evaluate(() => window.syncCloud.recipes.some(r => r.id === 'r-offline'))).toBe(true);
+  });
+}
+
+for (const button of ['Keep saved', 'Use this device']) {
+  test(`round 15 #2: "${button}" during a slow sign-in keeps an unrelated offline recipe`, async ({ context }) => {
+    const chat = await offlineKimchi3WithRecipe(context);
+    const c = await openSignedIn(context, chat, chat, true);
+    await c.waitForFunction(() => typeof window.releaseRead === 'function' && typeof window.syncReceive === 'function');
+    await c.evaluate(() => window.syncReceive(window.syncSnapshot()));
+    await c.locator('#sync-conflict-banner button', { hasText: button }).click();
+    await c.waitForTimeout(300);
+    expect(await c.evaluate(() => JSON.parse(localStorage.getItem('mealPrepAppData')).recipes.some(r => r.id === 'r-offline'))).toBe(true);
+    await c.evaluate(() => window.releaseRead());
+    await settle(c);
+    await c.evaluate(() => saveData());
+    expect(await c.evaluate(() => window.syncCloud.recipes.some(r => r.id === 'r-offline'))).toBe(true);
+    expect(await cloudK(c)).toBe(button === 'Keep saved' ? 0 : 3);
+  });
+}

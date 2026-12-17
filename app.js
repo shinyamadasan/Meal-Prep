@@ -641,6 +641,11 @@ function saveToLocalStorage() {
   }
   try {
     reconcilePantryCache(); // another tab may have saved since this tab last read the cache
+    if (signInMergePending && AppState.currentUser && signInMergePending === AppState.currentUser.uid) {
+      // Sign-in has not merged this device's cached edits yet: take them in before replacing the cache.
+      var pendingCache = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (pendingCache) mergeCachedHouseholdEdits(pendingCache);
+    }
     const dataToSave = {
       recipes: AppState.recipes,
       weeklyPlan: AppState.weeklyPlan,
@@ -11330,6 +11335,51 @@ async function initializeUserData() {
   loadUserData();
 }
 
+// Sign-in merge of this device's cached household into memory (D-106): non-pantry collections
+// union last-write-wins, append-only logs merge, deletions merge with pantry/cooked meals kept as
+// already reconciled. Used by loadUserData and, while that merge is still pending, by every device
+// write, so no write replaces cached offline edits (recipes, deletions, ...) before they are merged.
+function mergeCachedHouseholdEdits(local) {
+  var UKEYS = ['recipes', 'pantry', 'customIngredients', 'customHacks', 'flavors', 'preparedFlavors', 'cookedMeals', 'userIngredients', 'groceryList'];
+  var before = 0;
+  var localNow = new Date().toISOString();
+  var mergeStats = { localWins: 0 };
+  UKEYS.forEach(function (key) {
+    before += (AppState[key] || []).length;
+    // Union local into the cloud copy with last-write-wins on a duplicate id, so a
+    // fresh local edit made offline / signed out (newer updatedAt) survives sign-in
+    // instead of being overwritten by the older cloud copy. Do this BEFORE the stamp
+    // below, so the synthetic localNow can't fake an edit and win the union.
+    if (key !== 'pantry' && key !== 'cookedMeals') AppState[key] = unionByIdLWW(AppState[key] || [], local[key] || [], mergeStats);
+    // Stamp any still-untimestamped survivors (legacy local-only items) so LWW can
+    // compare them against tombstones. Firestore items already carry updatedAt from
+    // the firestoreSavedAt patch in loadFromFirestore(); the union keeps those.
+    (AppState[key] || []).forEach(function(it) { if (key !== 'cookedMeals' && it && it.updatedAt == null) it.updatedAt = localNow; });
+  });
+  patchMissingNutrition(AppState.recipes);
+  normalizeCookedMeals(AppState.cookedMeals); // portions may arrive from the other device
+  AppState.flavors = normalizeFlavors(AppState.flavors); // flavors may arrive from the other device
+  AppState.preparedFlavors = normalizePreparedFlavors(AppState.preparedFlavors); // prepared stock may arrive from the other device
+  if (local.weeklyPlan) mergeWeeklyPlan(local.weeklyPlan); // fill empty slots only — never wipe a planned meal
+  if (local.plannedBatches) mergePlannedBatches(local.plannedBatches); // add missing ids only — never wipe a planned batch
+  AppState.ingredientPrices = Object.assign({}, local.ingredientPrices || {}, AppState.ingredientPrices);
+  AppState.myStores = unionStrings(AppState.myStores || [], local.myStores || []);
+  AppState.customStores = unionStrings(AppState.customStores || [], local.customStores || []);
+  // mealConsumptions is NOT a UKEYS/LWW field: it is an append-only immutable fact log,
+  // not an editable record, so it gets the canonical id+content merge instead — never
+  // dropped by sign-in reconciliation the way an omitted key previously would be.
+  var consumptionsChanged = reconcileMealConsumptions(local.mealConsumptions || []);
+  var consumptionConflictsChanged = reconcileMealConsumptionConflicts(local.mealConsumptionConflicts || []);
+  var localDeletions = normalizeDeletions(local.deletions);
+  localDeletions.cookedMeals = AppState.deletions.cookedMeals;
+  localDeletions.pantry = AppState.deletions.pantry; // pantry already reconciled against its read baseline
+  mergeDeletions(localDeletions); // LWW in applyTombstones() means stale tombstones lose to newer items
+  applyTombstones(); // LWW: tombstone wins only if newer than item's updatedAt (D-020)
+  var after = 0;
+  UKEYS.forEach(function (key) { after += (AppState[key] || []).length; });
+  return { before: before, after: after, localWins: mergeStats.localWins,
+    consumptionsChanged: consumptionsChanged, consumptionConflictsChanged: consumptionConflictsChanged };
+}
 // D-106: the account whose sign-in merge has not yet taken this device's cached edits back in.
 var signInMergePending = null;
 async function loadUserData() {
@@ -11338,10 +11388,8 @@ async function loadUserData() {
   try { return await loadUserDataMerge(loadingUserId); }
   finally { if (signInMergePending === loadingUserId) signInMergePending = null; }
 }
-// A realtime snapshot's own device write: skipped while the sign-in merge still needs the cache
-// as this device left it (offline recipes, deletions, ...). A refused write shows as unsynced.
-function saveSnapshotLocally(uid) {
-  if (signInMergePending && signInMergePending === uid) return true;
+// A realtime snapshot's device write. A refused write shows the device as unsynced.
+function saveSnapshotLocally() {
   var saved = saveToLocalStorage();
   AppState.lastLocalSaveSucceeded = saved;
   if (!saved) { AppState.syncStatus = 'local'; updateSyncIndicator(); }
@@ -11399,44 +11447,8 @@ async function loadUserDataMerge(loadingUserId) {
       if (raw) {
         const local = JSON.parse(raw) || {};
         const cloudDelN = tombstoneCount(AppState.deletions);
-        const UKEYS = ['recipes', 'pantry', 'customIngredients', 'customHacks', 'flavors', 'preparedFlavors', 'cookedMeals', 'userIngredients', 'groceryList'];
-        let before = 0;
-        var localNow = new Date().toISOString();
-        var mergeStats = { localWins: 0 };
-        UKEYS.forEach(function (key) {
-          before += (AppState[key] || []).length;
-          // Union local into the cloud copy with last-write-wins on a duplicate id, so a
-          // fresh local edit made offline / signed out (newer updatedAt) survives sign-in
-          // instead of being overwritten by the older cloud copy. Do this BEFORE the stamp
-          // below, so the synthetic localNow can't fake an edit and win the union.
-          if (key !== 'pantry' && key !== 'cookedMeals') AppState[key] = unionByIdLWW(AppState[key] || [], local[key] || [], mergeStats);
-          // Stamp any still-untimestamped survivors (legacy local-only items) so LWW can
-          // compare them against tombstones. Firestore items already carry updatedAt from
-          // the firestoreSavedAt patch in loadFromFirestore(); the union keeps those.
-          (AppState[key] || []).forEach(function(it) { if (key !== 'cookedMeals' && it && it.updatedAt == null) it.updatedAt = localNow; });
-        });
-        patchMissingNutrition(AppState.recipes);
-        normalizeCookedMeals(AppState.cookedMeals); // portions may arrive from the other device
-        AppState.flavors = normalizeFlavors(AppState.flavors); // flavors may arrive from the other device
-        AppState.preparedFlavors = normalizePreparedFlavors(AppState.preparedFlavors); // prepared stock may arrive from the other device
-        if (local.weeklyPlan) mergeWeeklyPlan(local.weeklyPlan); // fill empty slots only — never wipe a planned meal
-        if (local.plannedBatches) mergePlannedBatches(local.plannedBatches); // add missing ids only — never wipe a planned batch
-        AppState.ingredientPrices = Object.assign({}, local.ingredientPrices || {}, AppState.ingredientPrices);
-        AppState.myStores = unionStrings(AppState.myStores || [], local.myStores || []);
-        AppState.customStores = unionStrings(AppState.customStores || [], local.customStores || []);
-        // mealConsumptions is NOT a UKEYS/LWW field: it is an append-only immutable fact log,
-        // not an editable record, so it gets the canonical id+content merge instead — never
-        // dropped by sign-in reconciliation the way an omitted key previously would be.
-        var consumptionsChanged = reconcileMealConsumptions(local.mealConsumptions || []);
-        var consumptionConflictsChanged = reconcileMealConsumptionConflicts(local.mealConsumptionConflicts || []);
-        var localDeletions = normalizeDeletions(local.deletions);
-        localDeletions.cookedMeals = AppState.deletions.cookedMeals;
-        localDeletions.pantry = AppState.deletions.pantry; // pantry already reconciled against its read baseline
-        mergeDeletions(localDeletions); // LWW in applyTombstones() means stale tombstones lose to newer items
-        applyTombstones(); // LWW: tombstone wins only if newer than item's updatedAt (D-020)
-        let after = 0;
-        UKEYS.forEach(function (key) { after += (AppState[key] || []).length; });
-        if (readyNeedsSync || pantryNeedsSync || after !== before || mergeStats.localWins > 0 || tombstoneCount(AppState.deletions) !== cloudDelN || consumptionsChanged || consumptionConflictsChanged) {
+        var merged = mergeCachedHouseholdEdits(local);
+        if (readyNeedsSync || pantryNeedsSync || merged.after !== merged.before || merged.localWins > 0 || tombstoneCount(AppState.deletions) !== cloudDelN || merged.consumptionsChanged || merged.consumptionConflictsChanged) {
           console.log('loadUserData: reconciled local data/tombstones — syncing the merged set up');
           reconciledSave = true;
           saveData(); // persist the reconciled superset to BOTH local + cloud so the account has everything
@@ -11610,7 +11622,7 @@ function setupRealtimeListeners() {
           }
           if (householdSignature(buildFirestorePayload()) === shownBefore) return;
           snapshotIdBaseline();
-          saveSnapshotLocally(listeningUserId);
+          saveSnapshotLocally();
           renderHouseholdViews();
         } catch (error) {
           reportError(error, 'realtime same-version sync');
@@ -11686,7 +11698,7 @@ function setupRealtimeListeners() {
         // payload) must not read as "the user cleared the plan". A real clear arrives as [].
         if (Array.isArray(data.plannedBatches)) AppState.plannedBatches = normalizePlannedBatches(data.plannedBatches);
         snapshotIdBaseline();
-        saveSnapshotLocally(listeningUserId); // retain the reconciled pantry and pending edits across reload
+        saveSnapshotLocally(); // retain the reconciled pantry and pending edits across reload
 
         // Update UI
         renderHouseholdViews();
