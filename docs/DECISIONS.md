@@ -4381,14 +4381,17 @@ Decision:
   is never re-stamped by `recordLocalDeletions`. Rows another tab added join the baseline, so their first
   deletion here is recorded. In `reconcilePantryCache`, a cached copy another writer changed is parked
   (with a backup) rather than dropped silently when a deletion supersedes it.
-- Rounds 14-15: until the sign-in merge (`loadUserData`) has taken this device's cached edits back in
-  (`signInMergePending`), every device write (`saveToLocalStorage`: realtime snapshots, banner choices,
-  edits) first merges the cached household into memory with the same sign-in merge
-  (`mergeCachedHouseholdEdits`). Offline recipes and deletions in other collections therefore survive a
-  listener-first sign-in, and the accepted pantry state and baseline are still written, so a parked
-  device copy cannot upload later over a newer cloud change. (Round 14's skipped cache write was
-  withdrawn: it left the parked copy in the cache.) A refused device write during a realtime update
-  shows the device as unsynced.
+- Rounds 14-16 (sign-in vs realtime): one path reconciles a sign-in. During `loadUserData`
+  (`signInMergePending`) the household read races the first realtime snapshot; whichever arrives first is
+  the sign-in reply, merged once with this device's cache (`mergeCachedHouseholdEdits`, shared with the
+  regular sign-in merge). A later snapshot during the merge is held (`deferredSignInSnapshot`) and
+  delivered after it; a read reply that loses the race is delivered afterwards only if strictly newer. A
+  snapshot arriving after a failed sign-in read (`cloudReady` false) re-runs sign-in with that snapshot as
+  the reply. Banner choices wait until sign-in finishes. Withdrawn: round 14's skipped cache write and
+  round 15's merge-on-every-write (they left a parked copy cached, consumed the evidence of local
+  additions, and re-filled cleared plans). A refused device write during a realtime update shows the
+  device as unsynced. Known limit, as on main: the weekly plan and planned batches have no deletion
+  record, so the sign-in merge fills slots another device cleared.
 - A cold-open reply that is older than rows another tab cached while the read was in flight may be shown
   until the current snapshot arrives. It is never written over the cloud (those rows differ from the
   baseline on both sides, so they are parked, never merged as edits).

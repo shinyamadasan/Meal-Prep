@@ -641,11 +641,6 @@ function saveToLocalStorage() {
   }
   try {
     reconcilePantryCache(); // another tab may have saved since this tab last read the cache
-    if (signInMergePending && AppState.currentUser && signInMergePending === AppState.currentUser.uid) {
-      // Sign-in has not merged this device's cached edits yet: take them in before replacing the cache.
-      var pendingCache = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-      if (pendingCache) mergeCachedHouseholdEdits(pendingCache);
-    }
     const dataToSave = {
       recipes: AppState.recipes,
       weeklyPlan: AppState.weeklyPlan,
@@ -10481,6 +10476,10 @@ function renderSyncConflictBanner() {
   }
 }
 function resolvePantryConflict(id, choice, rev) {
+  if (signInMergePending && AppState.currentUser && signInMergePending === AppState.currentUser.uid) {
+    showErrorMessage('Still syncing this device. Try again in a moment.');
+    return;
+  }
   var entry = loadPantryConflicts().find(function(item) { return String(item.id) === String(id); });
   if (!entry) { renderSyncConflictBanner(); return; }
   if (rev !== undefined && rev !== (entry.rev || entry.at || '')) {
@@ -11159,7 +11158,7 @@ async function saveToFirestore() {
 // Returns 'loaded' (cloud data applied), 'empty' (no cloud doc yet), or
 // 'error' (offline / read failed), or 'conflict' (retain pending memory/cache).
 // The caller seeds the cloud only on 'empty'.
-async function loadFromFirestore(mergeLocalPantry) {
+async function loadFromFirestore(mergeLocalPantry, providedDoc) {
   // Don't gate the cloud READ on navigator.onLine — iOS Safari reports it unreliably (often false
   // right after login), which silently skipped the read and left a device showing empty/seeded data
   // while the real data sat in the cloud. Attempt the read; a genuine offline/failure is caught below
@@ -11180,7 +11179,29 @@ async function loadFromFirestore(mergeLocalPantry) {
   try {
     const userDocRef = window.firebase.doc(window.firebase.db, 'users', AppState.currentUser.uid);
     var docSnap, readError;
-    try { docSnap = await window.firebase.getDoc(userDocRef); } catch (error) { readError = error; }
+    if (providedDoc) {
+      docSnap = providedDoc;
+    } else if (signInMergePending === readingUserId) {
+      // D-106: during sign-in the first realtime snapshot is as good as the read (it arrived after
+      // the read was issued). Whichever comes first is reconciled by this one sign-in path.
+      var signInRead = Promise.resolve().then(function() { return window.firebase.getDoc(userDocRef); })
+        .then(function(doc) { return { doc: doc, read: true }; }, function(error) { return { error: error, read: true }; });
+      var first = await Promise.race([signInRead,
+        new Promise(function(resolve) { signInSnapshotWaiter = { uid: readingUserId, resolve: resolve }; })]);
+      signInSnapshotWaiter = null;
+      docSnap = first.doc; readError = first.error;
+      if (!first.read) {
+        // The snapshot won (it may come from the local SDK cache). A newer read reply still counts:
+        // it is delivered like any later snapshot once it arrives.
+        signInRead.then(function(late) {
+          if (late.doc && late.doc.exists() && ((late.doc.data() || {}).version || 0) > (AppState.dataVersion || 0) &&
+              householdSnapshotReceiver &&
+              householdSnapshotReceiver.uid === readingUserId) householdSnapshotReceiver.receive(late.doc);
+        });
+      }
+    } else {
+      try { docSnap = await window.firebase.getDoc(userDocRef); } catch (error) { readError = error; }
+    }
     if (!AppState.currentUser || AppState.currentUser.uid !== readingUserId) return 'error';
     // Accept local state before branching on ANY read outcome. Empty and failed
     // reads must not route around the same cache/memory conflict check.
@@ -11380,13 +11401,24 @@ function mergeCachedHouseholdEdits(local) {
   return { before: before, after: after, localWins: mergeStats.localWins,
     consumptionsChanged: consumptionsChanged, consumptionConflictsChanged: consumptionConflictsChanged };
 }
-// D-106: the account whose sign-in merge has not yet taken this device's cached edits back in.
+// D-106: the account whose sign-in (read + merge of this device's cache) has not finished. A
+// realtime snapshot arriving meanwhile is held (deferredSignInSnapshot) and delivered after it: the
+// sign-in path alone reconciles the cache, so no snapshot replaces cached offline edits first.
 var signInMergePending = null;
-async function loadUserData() {
+var deferredSignInSnapshot = null; // { uid, version, doc, deliver }
+var signInSnapshotWaiter = null;   // { uid, resolve }: the sign-in read races the first snapshot
+var householdSnapshotReceiver = null; // { uid, receive }: the active realtime handler
+// providedDoc: a realtime snapshot used as the sign-in read (the read failed, or the snapshot won).
+async function loadUserData(providedDoc) {
   const loadingUserId = AppState.currentUser && AppState.currentUser.uid;
   signInMergePending = loadingUserId;
-  try { return await loadUserDataMerge(loadingUserId); }
-  finally { if (signInMergePending === loadingUserId) signInMergePending = null; }
+  try { return await loadUserDataMerge(loadingUserId, providedDoc); }
+  finally {
+    if (signInMergePending === loadingUserId) signInMergePending = null;
+    var held = deferredSignInSnapshot;
+    deferredSignInSnapshot = null;
+    if (held && held.uid === loadingUserId && AppState.currentUser && AppState.currentUser.uid === loadingUserId) held.deliver();
+  }
 }
 // A realtime snapshot's device write. A refused write shows the device as unsynced.
 function saveSnapshotLocally() {
@@ -11395,11 +11427,11 @@ function saveSnapshotLocally() {
   if (!saved) { AppState.syncStatus = 'local'; updateSyncIndicator(); }
   return saved;
 }
-async function loadUserDataMerge(loadingUserId) {
+async function loadUserDataMerge(loadingUserId, providedDoc) {
   recordLocalDeletions(); // capture pending removals before any cloud/cache reconciliation
   AppState.isOnline = navigator.onLine; // refresh the (iOS-flaky) flag — it's only read once at startup
   // Try to load from Firestore first, fallback to local storage
-  let status = await loadFromFirestore(true);
+  let status = await loadFromFirestore(true, providedDoc);
   if ((AppState.currentUser && AppState.currentUser.uid) !== loadingUserId) return;
   // One final acceptance gate covers loaded/empty/error/conflict, including
   // an unavailable SDK and edits during the loader's later photo await.
@@ -11559,6 +11591,27 @@ function setupRealtimeListeners() {
   const userDocRef = window.firebase.doc(window.firebase.db, 'users', AppState.currentUser.uid);
   
   function receiveHouseholdSnapshot(doc) {
+    if (doc.exists() && AppState.currentUser && AppState.currentUser.uid === listeningUserId &&
+        !AppState.cloudReady && signInMergePending !== listeningUserId) {
+      // No sign-in has merged this device's cache with the cloud yet (its read failed): this
+      // snapshot is the read. Run the sign-in path with it, never a replacing realtime update.
+      loadUserData(doc);
+      return;
+    }
+    if (doc.exists() && AppState.currentUser && AppState.currentUser.uid === listeningUserId &&
+        signInMergePending === listeningUserId) {
+      if (signInSnapshotWaiter && signInSnapshotWaiter.uid === listeningUserId) {
+        signInSnapshotWaiter.resolve({ doc: doc }); // this snapshot is the sign-in read
+        return;
+      }
+      // Sign-in is merging: hold the newest snapshot until it has finished.
+      var heldVersion = (doc.data() || {}).version || 0;
+      if (!deferredSignInSnapshot || deferredSignInSnapshot.uid !== listeningUserId || heldVersion >= deferredSignInSnapshot.version) {
+        deferredSignInSnapshot = { uid: listeningUserId, version: heldVersion, doc: doc,
+          deliver: function() { receiveHouseholdSnapshot(doc); } };
+      }
+      return;
+    }
     if (doc.exists() && AppState.currentUser && AppState.currentUser.uid === listeningUserId) {
       const data = effectiveCloudData(doc.data());
       var remoteVersion = data.version || 0;
@@ -11706,6 +11759,7 @@ function setupRealtimeListeners() {
       }
     }
   }
+  householdSnapshotReceiver = { uid: listeningUserId, receive: receiveHouseholdSnapshot };
   window.firebase.onSnapshot(userDocRef, receiveHouseholdSnapshot);
 }
 

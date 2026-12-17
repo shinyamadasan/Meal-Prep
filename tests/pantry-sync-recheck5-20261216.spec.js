@@ -51,7 +51,9 @@ async function openSignedIn(context, cloudAtRead, cloudNow, holdRead) {
     window.syncSnapshot = () => snapOf(window.syncCloud);
     window.firebase = { auth: {}, db: {}, doc: () => ({}), collection: () => ({}),
       onAuthStateChanged: (_a, cb) => { setTimeout(() => cb({ uid }), 0); },
-      getDoc: () => hold ? new Promise(res => { window.releaseRead = () => res(snapOf(readCloud)); }) : Promise.resolve(snapOf(window.syncCloud)),
+      // Only the first read (the household sign-in read) is held; later reads (profile) answer at once.
+      getDoc: () => hold && !window.readHeld ? (window.readHeld = true, new Promise(res => { window.releaseRead = () => res(snapOf(readCloud)); }))
+        : Promise.resolve(snapOf(window.syncCloud)),
       getDocs: async () => ({ forEach() {} }),
       onSnapshot: (_r, cb) => { window.syncReceive = cb; },
       runTransaction: async (_db, cb) => cb({ get: async () => window.syncSnapshot(),
@@ -1117,5 +1119,29 @@ for (const button of ['Keep saved', 'Use this device']) {
     await c.evaluate(() => saveData());
     expect(await c.evaluate(() => window.syncCloud.recipes.some(r => r.id === 'r-offline'))).toBe(true);
     expect(await cloudK(c)).toBe(button === 'Keep saved' ? 0 : 3);
+  });
+}
+
+// ── Re-check round 16 (2026-12-17) ──────────────────────────────────────────
+for (const keepSaved of [false, true]) {
+  test(`round 16 #1: an offline recipe survives a listener-first sign-in whose read never returns, then a later chat change${keepSaved ? ' (after "Keep saved")' : ''}`, async ({ context }) => {
+    const chat = await offlineKimchi3WithRecipe(context);
+    const c = await openSignedIn(context, chat, chat, true);
+    await c.waitForFunction(() => typeof window.releaseRead === 'function' && typeof window.syncReceive === 'function');
+    await c.evaluate(() => window.syncReceive(window.syncSnapshot())); // the read is never released
+    await settle(c);
+    if (keepSaved) {
+      await c.locator('#sync-conflict-banner button', { hasText: 'Keep saved' }).click();
+      await c.waitForTimeout(300);
+    }
+    await c.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+      n.pantry.find(x => x.id === 'rice-lot').quantity = 6; n.pantry.find(x => x.id === 'rice-lot').updatedAt = new Date().toISOString();
+      window.syncCloud = n; window.syncReceive(window.syncSnapshot()); });
+    await settle(c);
+    await c.evaluate(() => saveData());
+    expect(await c.evaluate(() => AppState.recipes.some(r => r.id === 'r-offline'))).toBe(true);
+    expect(await c.evaluate(() => window.syncCloud.recipes.some(r => r.id === 'r-offline'))).toBe(true);
+    expect(await c.evaluate(() => window.syncCloud.pantry.find(x => x.id === 'rice-lot').quantity)).toBe(6);
+    expect(await cloudK(c)).toBe(0);
   });
 }
