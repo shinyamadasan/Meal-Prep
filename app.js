@@ -10043,7 +10043,55 @@ var PANTRY_STOCK_FIELDS = ['quantity', 'stockLevel', 'staple', 'unit', 'name', '
   'fridgeSince', 'frozenOn', 'thawMethod', 'historyPurchaseDate', 'historyAt'];
 function pantrySyncCopy(value) { return JSON.parse(JSON.stringify(value)); }
 var seenCachedCloudBaseline = null; // the cloudBaseline the cache carried when this tab last read/wrote it
+// D-106: per id, the copy (updatedAt) of each non-pantry record this tab last read or wrote in the
+// device cache. A cached copy that differs was saved by another tab (e.g. an offline recipe).
+var CACHE_ADOPT_KEYS = ['recipes', 'customIngredients', 'customHacks', 'flavors', 'preparedFlavors', 'userIngredients'];
+var cacheSeenRows = null;
+function cacheRowStamps(data) {
+  var out = {};
+  CACHE_ADOPT_KEYS.forEach(function(key) {
+    out[key] = Object.create(null);
+    (data[key] || []).forEach(function(row) { if (row && row.id != null) out[key][String(row.id)] = row.updatedAt || ''; });
+  });
+  return out;
+}
+// Take into memory records another tab added or changed in the cache since this tab last read it,
+// so this tab's next cache write never erases them. Never resurrects a record deleted here (a
+// tombstone, or a removal not yet recorded) and never replaces a newer copy in memory.
+function adoptCachedRowsFromOtherTabs(cached) {
+  if (!cacheSeenRows) return false; // first read: memory was loaded from this cache, or sign-in merges it
+  var changed = false;
+  var dels = ensureDeletions();
+  CACHE_ADOPT_KEYS.forEach(function(key) {
+    var seen = cacheSeenRows[key] || {};
+    var rows = (AppState[key] || []).slice();
+    var at = Object.create(null);
+    rows.forEach(function(row, i) { if (row && row.id != null) at[String(row.id)] = i; });
+    var keyChanged = false;
+    (cached[key] || []).forEach(function(row) {
+      if (!row || row.id == null) return;
+      var id = String(row.id), stamp = row.updatedAt || '';
+      if (Object.prototype.hasOwnProperty.call(seen, id) && seen[id] === stamp) return; // this tab's own copy
+      var deletedAt = ownTombstone(dels[key] || {}, id);
+      if (deletedAt && !(stamp && stamp > deletedAt)) return;
+      if (at[id] === undefined) {
+        if (_idBaseline && _idBaseline[key] && _idBaseline[key][id]) return; // removed here, not yet recorded
+        rows.push(row); keyChanged = true;
+        if (_idBaseline && _idBaseline[key]) _idBaseline[key][id] = stamp || true;
+      } else if (stamp && stamp > (rows[at[id]].updatedAt || '')) {
+        rows[at[id]] = row; keyChanged = true;
+        if (_idBaseline && _idBaseline[key] && _idBaseline[key][id] !== undefined) _idBaseline[key][id] = stamp;
+      }
+    });
+    if (!keyChanged) return;
+    changed = true;
+    AppState[key] = key === 'flavors' ? normalizeFlavors(rows) : key === 'preparedFlavors' ? normalizePreparedFlavors(rows) : rows;
+    if (key === 'recipes') { patchMissingNutrition(AppState.recipes); attachPhotosFromCache(); }
+  });
+  return changed;
+}
 function rememberPantryCache(data) {
+  cacheSeenRows = cacheRowStamps(data);
   seenCachedCloudBaseline = data.cloudBaseline ? pantrySyncCopy(data.cloudBaseline) : null;
   readyCacheBaseline = readySyncData(data);
   pantryCacheBaseline = { rows: pantrySyncCopy(data.pantry || []),
@@ -10080,6 +10128,7 @@ function reconcilePantryCache() {
   var shownBefore = collectSyncedIds();
   acceptReady(ready);
   reconcileMealConsumptions(cached.mealConsumptions || [], true);
+  adoptCachedRowsFromOtherTabs(cached);
   AppState.pantry = rows;
   ensureDeletions().pantry = deletions;
   // A row that leaves memory here was removed by another tab (its deletion is already recorded
@@ -11211,6 +11260,11 @@ async function loadFromFirestore(mergeLocalPantry, providedDoc) {
     } else {
       try { docSnap = await window.firebase.getDoc(userDocRef); } catch (error) { readError = error; }
     }
+    // D-106: a reply served from the SDK's local cache (offline) is not a read of the cloud: writes
+    // stay closed (cloudReady false) until the server's copy arrives.
+    if (!readError && docSnap && docSnap.metadata && docSnap.metadata.fromCache) {
+      readError = new Error('Cloud copy unavailable (offline); using this device\'s data.');
+    }
     if (!AppState.currentUser || AppState.currentUser.uid !== readingUserId) return 'error';
     // Accept local state before branching on ANY read outcome. Empty and failed
     // reads must not route around the same cache/memory conflict check.
@@ -11333,16 +11387,24 @@ async function loadFromFirestore(mergeLocalPantry, providedDoc) {
           inlinePhotoIds.push(String(r.id));
         }
       });
-      const foundPhotoDocs = await loadPhotoDocsIntoCache();
-      inlinePhotoIds.forEach(function(id) {
-        if (!foundPhotoDocs[id]) savePhotoDoc(id, recipePhotoCache[id]); // migrate
-      });
       attachPhotosFromCache();
-      const migratedAnyPhoto = inlinePhotoIds.some(function(id) { return !foundPhotoDocs[id]; });
-
-      // If we patched nutrition or migrated inline photos, re-save the main doc
-      // (now photo-stripped) so Firebase stops sending stale/oversized data.
-      if (didPatch || migratedAnyPhoto) { setTimeout(saveToFirestore, 800); }
+      // If we patched nutrition, re-save the main doc so Firebase stops sending stale data.
+      if (didPatch) { setTimeout(saveToFirestore, 800); }
+      // D-106: photos load after this reply is reconciled, never in between. Awaiting them here
+      // left a window where the household shown was the cloud copy but this device's cached
+      // offline edits were not merged back yet (a save or a close then lost them).
+      loadPhotoDocsIntoCache().then(function(foundPhotoDocs) {
+        if (!AppState.currentUser || AppState.currentUser.uid !== readingUserId) return;
+        var migratedAnyPhoto = false;
+        inlinePhotoIds.forEach(function(id) {
+          if (!foundPhotoDocs[id]) { savePhotoDoc(id, recipePhotoCache[id]); migratedAnyPhoto = true; } // migrate
+        });
+        attachPhotosFromCache();
+        var recipesTab = document.getElementById('recipes');
+        if (recipesTab && recipesTab.classList.contains('active')) renderRecipes();
+        // Migrated inline photos: re-save the main doc (now photo-stripped).
+        if (migratedAnyPhoto) setTimeout(saveToFirestore, 800);
+      }).catch(function(error) { reportError(error, 'loadPhotoDocsIntoCache'); });
 
       console.log('Data loaded from Firestore');
       return 'loaded';
@@ -11735,7 +11797,17 @@ function setupRealtimeListeners() {
         }
         // Unsynced edits on this device: keep its household fields; the next save merges them.
         var holdHousehold = AppState.syncStatus === 'local';
-        if (holdHousehold && !heldHouseholdVersion) heldHouseholdVersion = AppState.dataVersion || 0;
+        var replayBaseline = holdHousehold && lastCloudHousehold && lastCloudHousehold.uid === listeningUserId
+          ? lastCloudHousehold.data : null;
+        if (replayBaseline) {
+          // Three-way against the copy this device last accepted: the other device's changes apply and
+          // this device's unsynced edits are replayed on top, so neither side is overwritten (D-106).
+          reconcileCommittedFields(data, replayBaseline);
+          var incomingDels = normalizeDeletions(data.deletions), acceptedDels = normalizeDeletions(replayBaseline.deletions);
+          TOMBSTONE_KEYS.filter(function(key) { return key !== 'pantry' && key !== 'cookedMeals'; }).forEach(function(key) {
+            ensureDeletions()[key] = mergePantryDeletions(incomingDels[key], ensureDeletions()[key], acceptedDels[key]);
+          });
+        } else if (holdHousehold && !heldHouseholdVersion) heldHouseholdVersion = AppState.dataVersion || 0;
         AppState.dataVersion = remoteVersion;
         if (!holdHousehold) {
         AppState.recipes = data.recipes || [];

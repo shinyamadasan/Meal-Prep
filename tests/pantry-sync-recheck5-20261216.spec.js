@@ -52,7 +52,7 @@ async function openSignedIn(context, cloudAtRead, cloudNow, holdRead) {
     window.firebase = { auth: {}, db: {}, doc: () => ({}), collection: () => ({}),
       onAuthStateChanged: (_a, cb) => { setTimeout(() => cb({ uid }), 0); },
       // Only the first read (the household sign-in read) is held; later reads (profile) answer at once.
-      getDoc: () => hold && !window.readHeld ? (window.readHeld = true, new Promise(res => { window.releaseRead = () => res(snapOf(readCloud)); }))
+      getDoc: () => hold && !window.readHeld ? (window.readHeld = true, new Promise(res => { window.releaseRead = () => res(Object.assign(snapOf(readCloud), window.readMeta ? { metadata: window.readMeta } : {})); }))
         : Promise.resolve(snapOf(window.syncCloud)),
       getDocs: async () => ({ forEach() {} }),
       onSnapshot: (_r, cb) => { window.syncReceive = cb; },
@@ -1204,4 +1204,91 @@ test('round 17 #3: a snapshot from the SDK cache never stands in for the sign-in
   await c.evaluate(() => saveData());
   expect(await c.evaluate(id => window.syncCloud.recipes.find(r => String(r.id) === String(id)).name, rid)).toBe('New name');
   expect(await cloudK(c)).toBe(3);
+});
+
+test('round 18 #1: a newer snapshot after a failed upload keeps both sides: edits from the other device and the offline recipe', async ({ context }) => {
+  const start = Object.assign(baseCloud(), { recipes: [recipe('r-sin', 'Sinangag')],
+    nutritionGoals: { calories: 2000, protein: 150, carbs: 250, fat: 67, fiber: 25, sodium: 2300 } });
+  const a = await openLocal(context, start, true);
+  await signIn(a);
+  await a.evaluate(r => { window.syncOffline = true; AppState.recipes.push(r); return saveData(); }, recipe('r-offline', 'Offline soup'));
+  expect(await a.evaluate(() => AppState.syncStatus)).toBe('local');
+  await a.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+    const r = n.recipes.find(x => x.id === 'r-sin'); r.name = 'Garlic rice'; r.updatedAt = new Date().toISOString();
+    n.nutritionGoals = Object.assign({}, n.nutritionGoals, { calories: 2101 });
+    window.syncOffline = false; window.syncCloud = n; window.syncReceive(window.syncSnapshot()); });
+  await settle(a);
+  const cloud = await cloudOf(a);
+  expect(cloud.recipes.find(r => r.id === 'r-sin').name).toBe('Garlic rice');
+  expect(cloud.nutritionGoals.calories).toBe(2101);
+  expect(cloud.recipes.some(r => r.id === 'r-offline')).toBe(true);
+  expect(await a.evaluate(() => [AppState.recipes.find(r => r.id === 'r-sin').name, AppState.nutritionGoals.calories]))
+    .toEqual(['Garlic rice', 2101]);
+});
+
+test('round 18 #2: an edit saved while sign-in photos are still loading survives closing the app', async ({ context }) => {
+  const chat = await offlineKimchi3WithRecipe(context);
+  const c = await openSignedIn(context, chat, chat, true);
+  await c.waitForFunction(() => typeof window.releaseRead === 'function');
+  await c.evaluate(() => { window.firebase.getDocs = () => new Promise(res => { window.releasePhotos = () => res({ forEach() {} }); }); });
+  await c.evaluate(() => window.releaseRead());
+  await c.waitForFunction(() => typeof window.releasePhotos === 'function');
+  expect(await c.evaluate(() => (async () => { const r = AppState.pantry.find(x => x.id === 'rice-lot'); r.quantity = 5; stampUpdated(r); await saveData(); return AppState.lastLocalSaveSucceeded !== false; })())).toBe(true);
+  await c.waitForTimeout(300);
+  const cached = await c.evaluate(() => JSON.parse(localStorage.getItem('mealPrepAppData')));
+  expect(cached.pantry.find(r => r.id === 'rice-lot').quantity).toBe(5);
+  expect(cached.recipes.some(r => r.id === 'r-offline')).toBe(true);
+  const cloud = await cloudOf(c);
+  await c.close();
+  const d = await openSignedIn(context, cloud, cloud, false);
+  await settle(d);
+  expect(await d.evaluate(() => AppState.pantry.find(r => r.id === 'rice-lot').quantity)).toBe(5);
+  expect(await d.evaluate(() => window.syncCloud.pantry.find(r => r.id === 'rice-lot').quantity)).toBe(5);
+  expect(await d.evaluate(() => window.syncCloud.recipes.some(r => r.id === 'r-offline'))).toBe(true);
+});
+
+test('round 18 #3: a sign-in read served from the SDK cache never opens cloud writes', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  await a.evaluate(r => { AppState.recipes.push(r); return saveData(); }, recipe('r-common', 'Old name'));
+  await goOffline(a);
+  await a.evaluate(id => { const k = AppState.pantry.find(x => String(x.id) === String(id)); k.quantity = 3; stampUpdated(k); return saveData(); }, KIMCHI_ID);
+  const old = await cloudOf(a);
+  await a.close();
+  const renamed = clone(old); renamed.version++;
+  renamed.recipes.find(r => r.id === 'r-common').name = 'New name';
+  renamed.recipes.find(r => r.id === 'r-common').updatedAt = new Date(Date.now() + 1000).toISOString();
+  const c = await openSignedIn(context, old, renamed, true);
+  await c.waitForFunction(() => typeof window.releaseRead === 'function');
+  await c.evaluate(() => { window.readMeta = { fromCache: true }; window.realTx = window.firebase.runTransaction;
+    window.firebase.runTransaction = async () => { throw new Error('offline'); }; window.releaseRead(); });
+  await settle(c);
+  expect(await c.evaluate(() => AppState.cloudReady)).toBe(false);
+  expect(await c.evaluate(() => window.syncCloud.recipes.find(r => r.id === 'r-common').name)).toBe('New name');
+  await c.evaluate(() => { window.firebase.runTransaction = window.realTx; window.dispatchEvent(new Event('online')); });
+  await settle(c);
+  await c.evaluate(() => saveData());
+  expect(await c.evaluate(() => window.syncCloud.recipes.find(r => r.id === 'r-common').name)).toBe('New name');
+  expect(await cloudK(c)).toBe(3);
+});
+
+test('round 18 #4: a realtime update in another tab never erases an offline recipe this device cached', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  const b = await openLocal(context, baseCloud());
+  await signIn(b);
+  await a.evaluate(r => { window.syncOffline = true; AppState.recipes.push(r); return saveData(); }, recipe('r-offline', 'Offline soup'));
+  expect(await a.evaluate(() => JSON.parse(localStorage.getItem('mealPrepAppData')).recipes.some(r => r.id === 'r-offline'))).toBe(true);
+  await a.close();
+  await b.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+    const r = n.pantry.find(x => x.id === 'rice-lot'); r.quantity = 6; r.updatedAt = new Date().toISOString();
+    window.syncCloud = n; window.syncReceive(window.syncSnapshot()); });
+  await settle(b);
+  expect(await b.evaluate(() => JSON.parse(localStorage.getItem('mealPrepAppData')).recipes.some(r => r.id === 'r-offline'))).toBe(true);
+  const cloud = await cloudOf(b);
+  await b.close();
+  const d = await openSignedIn(context, cloud, cloud, false);
+  await settle(d);
+  expect(await d.evaluate(() => AppState.recipes.some(r => r.id === 'r-offline'))).toBe(true);
+  expect(await d.evaluate(() => window.syncCloud.recipes.some(r => r.id === 'r-offline'))).toBe(true);
 });

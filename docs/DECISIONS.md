@@ -4400,6 +4400,15 @@ Decision:
   pantry and cooked meals but keeps the device's other household fields; their accepted version is held
   (`heldHouseholdVersion`) so the next save merges them with the cloud instead of replacing them. The
   sign-in waiter and held snapshot are scoped to their own account's sign-in.
+- Round 18: the newer-snapshot hold above now replays this device's unsynced edits three-way onto the
+  snapshot against the copy it last accepted (`reconcileCommittedFields`, as the same-version path does),
+  so another device's edits apply and the offline edits survive; the held version remains only as a
+  fallback without an accepted copy. Sign-in photos load after the reply is reconciled (no await between
+  replacing state and merging the cache back). A `getDoc` reply from the SDK's local cache counts as a
+  failed read (writes stay closed until the server copy arrives). Before any cache write, records another
+  tab added or changed in the cache since this tab last read it (recipes, custom ingredients, hacks,
+  flavors, prepared flavors, user ingredients; `adoptCachedRowsFromOtherTabs`) are taken into memory,
+  never over a deletion or a removal made here, never over a newer copy.
 - A cold-open reply that is older than rows another tab cached while the read was in flight may be shown
   until the current snapshot arrives. It is never written over the cloud (those rows differ from the
   baseline on both sides, so they are parked, never merged as edits).
