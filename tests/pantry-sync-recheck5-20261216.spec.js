@@ -1000,3 +1000,64 @@ test('round 13 #3: the first deletion of a lot another tab added is recorded', a
   expect(await b.evaluate(() => !!readTombstone('pantry', 'new-lot'))).toBe(true);
   expect(await b.evaluate(() => AppState.pantry.some(x => x.id === 'new-lot'))).toBe(false);
 });
+
+// ── Re-check round 14 (2026-12-17) ──────────────────────────────────────────
+const recipe = (id, name) => ({ id, name, servings: 2, ingredients: [], instructions: '', updatedAt: '2026-12-10T12:00:00.000Z' });
+async function listenerFirstSignIn(context, cloud) {
+  const c = await openSignedIn(context, cloud, cloud, true);
+  await c.waitForFunction(() => typeof window.releaseRead === 'function' && typeof window.syncReceive === 'function');
+  await c.evaluate(() => window.syncReceive(window.syncSnapshot())); // snapshot before the read returns
+  await c.evaluate(() => window.releaseRead());
+  await settle(c);
+  await c.evaluate(() => saveData());
+  return c;
+}
+
+test('round 14 #1: a listener-first sign-in keeps an offline recipe added alongside a pantry conflict', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  await goOffline(a);
+  await a.evaluate(([id, r]) => { const k = AppState.pantry.find(x => String(x.id) === String(id)); k.quantity = 3; stampUpdated(k);
+    AppState.recipes.push(r); return saveData(); }, [KIMCHI_ID, recipe('r-offline', 'Offline soup')]);
+  const chat = setKimchi(await cloudOf(a), { quantity: 0 }, new Date(Date.now() + 1000).toISOString());
+  await a.close();
+  const c = await listenerFirstSignIn(context, chat);
+  expect(await c.evaluate(() => window.syncCloud.recipes.some(r => r.id === 'r-offline'))).toBe(true);
+  expect(await c.evaluate(() => AppState.recipes.some(r => r.id === 'r-offline'))).toBe(true);
+  expect(await cloudK(c)).toBe(0);
+  expect(await parked(c)).toEqual([[String(KIMCHI_ID), 3]]);
+});
+
+test('round 14 #2: a listener-first sign-in keeps an offline recipe deletion alongside a pantry conflict', async ({ context }) => {
+  const start = baseCloud(); start.recipes = [recipe('r-old', 'Old stew')];
+  const a = await openLocal(context, start, true);
+  await signIn(a);
+  await goOffline(a);
+  await a.evaluate(id => { const k = AppState.pantry.find(x => String(x.id) === String(id)); k.quantity = 3; stampUpdated(k);
+    AppState.recipes = AppState.recipes.filter(r => r.id !== 'r-old'); return saveData(); }, KIMCHI_ID);
+  const chat = setKimchi(await cloudOf(a), { quantity: 0 }, new Date(Date.now() + 1000).toISOString());
+  await a.close();
+  const c = await listenerFirstSignIn(context, chat);
+  expect(await c.evaluate(() => window.syncCloud.recipes.some(r => r.id === 'r-old'))).toBe(false);
+  expect(await c.evaluate(() => !!normalizeDeletions(window.syncCloud.deletions).recipes['r-old'])).toBe(true);
+  expect(await c.evaluate(() => AppState.recipes.some(r => r.id === 'r-old'))).toBe(false);
+  expect(await parked(c)).toEqual([[String(KIMCHI_ID), 3]]);
+});
+
+test('round 14 should-fix: a refused cache park during a realtime update shows the device as unsynced', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  const b = await openLocal(context, await cloudOf(a), false);
+  await signIn(b);
+  await goOffline(a);
+  await a.evaluate(id => { const r = AppState.pantry.find(x => String(x.id) === String(id)); r.quantity = 7; stampUpdated(r); return saveData(); }, KIMCHI_ID);
+  await a.close();
+  await blockStorage(b, ['mealPrepSyncBackup']);
+  const gone = deleteKimchi(await cloudOf(b), new Date(Date.now() + 60000).toISOString());
+  await b.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); }, gone);
+  expect(await b.evaluate(() => [AppState.syncStatus, AppState.lastLocalSaveSucceeded])).toEqual(['local', false]);
+  expect(await cachedK(b)).toBe(7); // the cached edit is still there
+  await b.evaluate(() => window.restoreStorage());
+  await b.evaluate(() => saveData());
+  expect(await parked(b)).toEqual([[String(KIMCHI_ID), 7]]);
+});

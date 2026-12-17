@@ -8480,7 +8480,8 @@ acceptance:
         rework: deletions imported from another tab are never re-stamped, newer replies with cooked-meal
         changes applied, drop-only reconciliation persisted, unreadable cache handled; round 13 rework:
         imported deletions never re-stamped (stamp-aware id baseline), cached edits parked not dropped
-        by a deletion, rows added by another tab tracked for deletion)
+        by a deletion, rows added by another tab tracked for deletion; round 14 rework: listener-first
+        sign-in keeps the device cache for the sign-in merge, refused realtime device write shows unsynced)
   - [ ] Production verification after deploy
 design brief (ui-design tier 2): goal — the owner sees which item differs and picks a copy in one tap.
   Global banner under the freshness banner, reusing `.freshness-banner` tokens; per item: name, "This device"

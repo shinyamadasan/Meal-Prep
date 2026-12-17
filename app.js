@@ -11330,8 +11330,24 @@ async function initializeUserData() {
   loadUserData();
 }
 
+// D-106: the account whose sign-in merge has not yet taken this device's cached edits back in.
+var signInMergePending = null;
 async function loadUserData() {
   const loadingUserId = AppState.currentUser && AppState.currentUser.uid;
+  signInMergePending = loadingUserId;
+  try { return await loadUserDataMerge(loadingUserId); }
+  finally { if (signInMergePending === loadingUserId) signInMergePending = null; }
+}
+// A realtime snapshot's own device write: skipped while the sign-in merge still needs the cache
+// as this device left it (offline recipes, deletions, ...). A refused write shows as unsynced.
+function saveSnapshotLocally(uid) {
+  if (signInMergePending && signInMergePending === uid) return true;
+  var saved = saveToLocalStorage();
+  AppState.lastLocalSaveSucceeded = saved;
+  if (!saved) { AppState.syncStatus = 'local'; updateSyncIndicator(); }
+  return saved;
+}
+async function loadUserDataMerge(loadingUserId) {
   recordLocalDeletions(); // capture pending removals before any cloud/cache reconciliation
   AppState.isOnline = navigator.onLine; // refresh the (iOS-flaky) flag — it's only read once at startup
   // Try to load from Firestore first, fallback to local storage
@@ -11594,7 +11610,7 @@ function setupRealtimeListeners() {
           }
           if (householdSignature(buildFirestorePayload()) === shownBefore) return;
           snapshotIdBaseline();
-          saveToLocalStorage();
+          saveSnapshotLocally(listeningUserId);
           renderHouseholdViews();
         } catch (error) {
           reportError(error, 'realtime same-version sync');
@@ -11670,7 +11686,7 @@ function setupRealtimeListeners() {
         // payload) must not read as "the user cleared the plan". A real clear arrives as [].
         if (Array.isArray(data.plannedBatches)) AppState.plannedBatches = normalizePlannedBatches(data.plannedBatches);
         snapshotIdBaseline();
-        saveToLocalStorage(); // retain the reconciled pantry and pending edits across reload
+        saveSnapshotLocally(listeningUserId); // retain the reconciled pantry and pending edits across reload
 
         // Update UI
         renderHouseholdViews();
