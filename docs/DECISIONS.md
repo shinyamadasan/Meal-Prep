@@ -4430,6 +4430,13 @@ Decision:
   itself; a local edit that keeps the photo (editor rename, favorite) keeps it pending under the new stamp,
   and the editor drops it only once the photo doc write is confirmed. Toggling a favorite is stamped as a
   real user edit.
+- Round 22: a record changed on both sides merges field by field (`replayHouseholdRow`); only a field
+  changed on both sides goes to the newer copy, so an offline favorite never takes back a rename made
+  elsewhere. Pending inline photos are no longer tied to a stamp: any photo whose photo-doc write is not
+  confirmed (a legacy photo awaiting migration, or one just saved in the editor) stays inline in the
+  household doc, and is dropped only when confirmed, replaced or removed here, or when another device's
+  copy of the recipe arrives without that inline photo (`reconcilePendingPhotos`, which also clears the
+  stale cached image so a delayed migration or a later edit never writes it back).
 - A cold-open reply that is older than rows another tab cached while the read was in flight may be shown
   until the current snapshot arrives. It is never written over the cloud (those rows differ from the
   baseline on both sides, so they are parked, never merged as edits).

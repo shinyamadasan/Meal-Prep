@@ -1374,8 +1374,9 @@ test('round 19 #5: reconnecting before the realtime update keeps edits made else
 });
 
 // The real recipe form: open (edit an id, or add), set the name, keep one valid ingredient row, submit.
-const formSaveRecipe = (page, id, name) => page.evaluate(([id, name]) => {
+const formSaveRecipe = (page, id, name, photo) => page.evaluate(([id, name, photo]) => {
   if (id) openEditRecipeModal(id); else openAddRecipeModal();
+  if (photo) currentRecipePhoto = photo;
   document.getElementById('recipe-name').value = name;
   let row = document.querySelector('.ingredient-item');
   if (!row && typeof addIngredientField === 'function') { addIngredientField(); row = document.querySelector('.ingredient-item'); }
@@ -1387,7 +1388,7 @@ const formSaveRecipe = (page, id, name) => page.evaluate(([id, name]) => {
   saveRecipe({ preventDefault() {}, target: form }); // the form's own submit handler (skips browser-only field validation)
   const r = AppState.recipes.find(x => x.name === name);
   return r ? String(r.id) : null;
-}, [id, name]);
+}, [id, name, photo || null]);
 
 // Device B is another phone: its own browser context (own storage), its cloud copied to A by the test.
 async function otherDevice(browser, cloud) {
@@ -1530,4 +1531,67 @@ test('round 21 #4: a favorite set offline in another tab during this tab\'s save
   await settle(b);
   expect(await b.evaluate(() => window.syncCloud.recipes.find(r => r.id === 'r-sin').favorite)).toBe(true);
   expect(await b.evaluate(() => JSON.parse(localStorage.getItem('mealPrepAppData')).recipes.find(r => r.id === 'r-sin').favorite)).toBe(true);
+});
+
+for (const reconnectFirst of [false, true]) {
+  test(`round 22 #1: an offline favorite never takes back a rename made on another device (${reconnectFirst ? 'reconnect first' : 'snapshot first'})`, async ({ context, browser }) => {
+    const a = await openLocal(context, sinCloud(), true);
+    await signIn(a);
+    const b = await otherDevice(browser, await cloudOf(a));
+    await a.evaluate(() => { window.syncOffline = true; });
+    await formSaveRecipe(b, 'r-sin', 'Garlic rice');
+    await settle(b);
+    await a.waitForTimeout(50);
+    await a.evaluate(() => toggleFavorite('r-sin'));
+    await a.evaluate(([cloud, first]) => { window.syncOffline = false; window.syncCloud = cloud;
+      if (first) window.dispatchEvent(new Event('online')); else window.syncReceive(window.syncSnapshot()); },
+      [await cloudOf(b), reconnectFirst]);
+    await settle(a);
+    await a.evaluate(() => saveData());
+    const r = await a.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-sin'));
+    expect([r.name, r.favorite]).toEqual(['Garlic rice', true]);
+  });
+}
+
+test('round 22 #2: a favorite set on another device never strips the only cloud copy of a pending photo', async ({ context }) => {
+  const c = await openSignedIn(context, photoCloud(), photoCloud(), false);
+  await c.waitForTimeout(2000);
+  await c.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+    const r = n.recipes.find(x => x.id === 'r-photo'); r.favorite = true; r.updatedAt = new Date(Date.now() + 1000).toISOString();
+    window.syncCloud = n; window.syncReceive(window.syncSnapshot()); });
+  await settle(c);
+  await c.evaluate(() => { const r = AppState.pantry.find(x => x.id === 'rice-lot'); r.quantity = 5; stampUpdated(r); return saveData(); });
+  const r = await c.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-photo'));
+  expect([r.favorite, r.photo]).toEqual([true, 'data:image/png;base64,AAAA']);
+});
+
+test('round 22 #3: a photo removed elsewhere while the photo list loads is never written back', async ({ context }) => {
+  const c = await openSignedIn(context, photoCloud(), photoCloud(), true);
+  await c.waitForFunction(() => typeof window.releaseRead === 'function');
+  await c.evaluate(() => { window.photoWrites = []; window.photoWrite = d => { window.photoWrites.push(d.data); return Promise.resolve(); };
+    window.firebase.getDocs = () => new Promise(res => { window.releasePhotos = () => res({ forEach() {} }); }); window.releaseRead(); });
+  await c.waitForFunction(() => typeof window.releasePhotos === 'function');
+  await c.evaluate(() => { window.firebase.getDocs = async () => ({ forEach() {} });
+    const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+    const r = n.recipes.find(x => x.id === 'r-photo'); delete r.photo; r.updatedAt = new Date(Date.now() + 1000).toISOString();
+    window.syncCloud = n; window.syncReceive(window.syncSnapshot()); });
+  await settle(c);
+  await c.evaluate(() => window.releasePhotos());
+  await settle(c);
+  await formSaveRecipe(c, 'r-photo', 'Adobo 2');
+  await settle(c);
+  expect(await c.evaluate(() => window.photoWrites)).toEqual([]);
+  expect(await c.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-photo').photo || null)).toBeNull();
+});
+
+test('round 22 #4: replacing a photo while photo writes are refused keeps a photo in the cloud', async ({ context }) => {
+  const c = await openSignedIn(context, photoCloud(), photoCloud(), false);
+  await c.waitForTimeout(2000);
+  await formSaveRecipe(c, 'r-photo', 'Adobo', 'data:image/png;base64,BBBB');
+  await settle(c);
+  expect(await c.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-photo').photo)).toBe('data:image/png;base64,BBBB');
+  await c.evaluate(() => { window.photoWrite = () => Promise.resolve(); });
+  await formSaveRecipe(c, 'r-photo', 'Adobo', 'data:image/png;base64,CCCC');
+  await c.waitForTimeout(1500);
+  expect(await c.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-photo').photo)).toBeUndefined(); // confirmed: stripped
 });

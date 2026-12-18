@@ -4585,11 +4585,14 @@ function formatStorageLife(days) {
 }
 
 function persistRecipe(recipe) {
-  var previousStamp = recipe.updatedAt;
   stampUpdated(recipe); // D-106: a real user edit must beat an older copy elsewhere (and an older removal)
-  var pendingPhoto = pendingInlinePhotos[String(recipe.id)];
-  if (pendingPhoto && recipe.photo === pendingPhoto.photo) keepPendingPhotoStamp(recipe, previousStamp); // photo unchanged
-  else delete pendingInlinePhotos[String(recipe.id)]; // a new or removed photo: the editor owns it now
+  // The photo stays inline in the household doc until its photo-doc write is confirmed (D-106).
+  var pendingEntry = null;
+  if (recipe.photo) {
+    var current = pendingInlinePhotos[String(recipe.id)];
+    pendingEntry = current && current.photo === recipe.photo ? current : { photo: recipe.photo };
+    pendingInlinePhotos[String(recipe.id)] = pendingEntry;
+  } else delete pendingInlinePhotos[String(recipe.id)];
   const index = AppState.recipes.findIndex(r => String(r.id) === String(recipe.id));
   if (index >= 0) AppState.recipes[index] = recipe;
   else AppState.recipes.push(recipe);
@@ -4599,9 +4602,10 @@ function persistRecipe(recipe) {
   saveData();
 
   if (recipe.photo) {
-    Promise.resolve(savePhotoDoc(recipe.id, recipe.photo)).then(function(saved) { // migrated now: the inline copy may go
-      var pending = pendingInlinePhotos[String(recipe.id)];
-      if (saved && pending && pending.photo === recipe.photo) delete pendingInlinePhotos[String(recipe.id)];
+    Promise.resolve(savePhotoDoc(recipe.id, recipe.photo)).then(function(saved) { // confirmed: the inline copy may go
+      if (!saved || pendingInlinePhotos[String(recipe.id)] !== pendingEntry) return;
+      delete pendingInlinePhotos[String(recipe.id)];
+      if (AppState.currentUser && AppState.cloudReady && AppState.isOnline) setTimeout(saveToFirestore, 800);
     });
   } else deletePhotoDoc(recipe.id);
 }
@@ -4887,9 +4891,7 @@ function toggleFavorite(recipeId) {
   const recipe = AppState.recipes.find(r => String(r.id) === String(recipeId));
   if (!recipe) return;
   recipe.favorite = !recipe.favorite;
-  var previousStamp = recipe.updatedAt;
   stampUpdated(recipe); // D-106: a real user edit (seen by newest-copy-wins and other tabs)
-  keepPendingPhotoStamp(recipe, previousStamp);
   saveData();
   renderRecipes();
 }
@@ -9834,18 +9836,31 @@ function withoutRecipePhoto(recipe) {
   return copy;
 }
 
-// D-106: recipe id -> { photo, updatedAt }: an inline photo still awaiting migration to the photos
-// collection. Saves keep it in the household doc while the recipe is still that copy (or a local edit
-// of it that kept the photo); a copy changed on another device decides the photo itself.
+// D-106: recipe id -> { photo }: an inline photo whose photo-doc write is not confirmed yet (a legacy
+// photo awaiting migration, or one just saved in the editor). Saves keep it in the household doc until
+// the write is confirmed, so the cloud always holds the photo somewhere.
 var pendingInlinePhotos = Object.create(null);
 function pendingInlinePhoto(recipe) {
   var pending = recipe && recipe.id != null && pendingInlinePhotos[String(recipe.id)];
-  return pending && (pending.updatedAt || '') === (recipe.updatedAt || '') ? pending.photo : null;
+  return pending ? pending.photo : null;
 }
-// A local edit stamped this recipe: a still-pending photo it kept stays pending, under the new stamp.
-function keepPendingPhotoStamp(recipe, previousStamp) {
-  var pending = recipe && pendingInlinePhotos[String(recipe.id)];
-  if (pending && (pending.updatedAt || '') === (previousStamp || '')) pending.updatedAt = recipe.updatedAt;
+// Another device's household copy arrived. A recipe it holds without an inline photo had its photo
+// migrated or removed there: drop ours (and the stale cached image) so it is never written back.
+function reconcilePendingPhotos(remoteRecipes) {
+  var byId = Object.create(null);
+  (remoteRecipes || []).forEach(function(r) { if (r && r.id != null) byId[String(r.id)] = r; });
+  var dropped = false;
+  Object.keys(pendingInlinePhotos).forEach(function(id) {
+    var remote = byId[id];
+    if (remote && remote.photo === pendingInlinePhotos[id].photo) return; // still inline there too
+    if (recipePhotoCache[id] === pendingInlinePhotos[id].photo) delete recipePhotoCache[id];
+    (AppState.recipes || []).forEach(function(r) {
+      if (r && String(r.id) === id && r.photo === pendingInlinePhotos[id].photo) delete r.photo;
+    });
+    delete pendingInlinePhotos[id];
+    dropped = true;
+  });
+  if (dropped) loadPhotoDocsIntoCache().then(function() { attachPhotosFromCache(); }).catch(function() {});
 }
 function buildFirestorePayload() {
   return {
@@ -11000,8 +11015,23 @@ function replayHouseholdRow(committed, local, before) {
   if (pantrySyncEqual(committed, before)) return local;
   if (!local) return committed;
   if (!committed) return local;
-  if (local.updatedAt && committed.updatedAt) return committed.updatedAt > local.updatedAt ? committed : local;
-  return replayHouseholdEdit(committed, local, before);
+  var localNewer = (local.updatedAt || '') > (committed.updatedAt || '');
+  var isRecord = function(v) { return v && typeof v === 'object' && !Array.isArray(v); };
+  if (!isRecord(local) || !isRecord(committed) || !isRecord(before)) {
+    return local.updatedAt && committed.updatedAt ? (localNewer ? local : committed) : replayHouseholdEdit(committed, local, before);
+  }
+  var out = {};
+  Object.keys(Object.assign({}, before, committed, local)).forEach(function(field) {
+    if (field === 'updatedAt') return;
+    var value;
+    if (pantrySyncEqual(local[field], before[field])) value = committed[field];
+    else if (pantrySyncEqual(committed[field], before[field])) value = local[field];
+    else value = localNewer ? local[field] : committed[field];
+    if (value !== undefined) out[field] = value;
+  });
+  var stamp = localNewer ? local.updatedAt : committed.updatedAt;
+  if (stamp) out.updatedAt = stamp;
+  return out;
 }
 // Fields of `current` replayed three-way onto `remote` against `baseline`; returns only changed keys.
 function replayHouseholdFields(remote, current, baseline) {
@@ -11470,7 +11500,7 @@ async function loadFromFirestore(mergeLocalPantry, providedDoc) {
         if (r.photo && typeof r.photo === 'string') {
           recipePhotoCache[String(r.id)] = r.photo;
           inlinePhotoIds.push(String(r.id));
-          pendingInlinePhotos[String(r.id)] = { photo: r.photo, updatedAt: r.updatedAt || '' };
+          pendingInlinePhotos[String(r.id)] = { photo: r.photo };
         }
       });
       attachPhotosFromCache();
@@ -11483,10 +11513,12 @@ async function loadFromFirestore(mergeLocalPantry, providedDoc) {
         if (!AppState.currentUser || AppState.currentUser.uid !== readingUserId) return;
         var migrations = [];
         inlinePhotoIds.forEach(function(id) {
+          var pending = pendingInlinePhotos[id];
+          if (!pending) return; // removed or migrated elsewhere meanwhile: never write it back
           if (foundPhotoDocs[id]) { delete pendingInlinePhotos[id]; return; } // already migrated
           // Migrate; the inline copy stays in the household doc until the photo doc write is confirmed.
-          migrations.push(savePhotoDoc(id, recipePhotoCache[id]).then(function(saved) {
-            if (saved) delete pendingInlinePhotos[id];
+          migrations.push(savePhotoDoc(id, pending.photo).then(function(saved) {
+            if (saved && pendingInlinePhotos[id] === pending) delete pendingInlinePhotos[id];
             return saved;
           }));
         });
@@ -11810,6 +11842,7 @@ function setupRealtimeListeners() {
       // arrives, so they're skipped. (Comparing recipe contents was unreliable
       // because local recipes are normalized/photo-attached and would look
       // "different" forever, causing constant re-syncs.)
+      if (remoteVersion >= AppState.dataVersion) reconcilePendingPhotos(data.recipes); // photos settled elsewhere
       if (remoteVersion === AppState.dataVersion) {
         try {
           recordLocalDeletions();
