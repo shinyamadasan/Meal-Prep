@@ -2988,3 +2988,8 @@ Private captured-current-stock localmobile390x844 acceptance PASS: canonicalfiel
 suite: GitHub Actions run50379896678 and read-only live asset/canonical checks
 result: local1158passed/27authorized skips; production155passed/4skips; ten asset hashes match; canonical pantry/cooked/facts/deletions unchanged against immediate premerge backup
 untested: physical-phone readback pending; no production stock writes or OAuth reconnection
+
+## P0 Option A final owner acceptance ·2026-12-18
+suite: owner physical-phone readback
+result: PASS — pantry and ready food correct; no unexpected conflicts. Authenticated MCP acceptance, independent qualification, live asset verification and production smoke results recorded above.
+untested: deferred recipe/photo/nutrition-goal defects remain outside scope; feature development frozen.

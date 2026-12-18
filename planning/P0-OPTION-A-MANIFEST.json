@@ -53,7 +53,7 @@
     "independentApproved": true,
     "actualCanonicalPrivateMobileReplay": true,
     "actualOwnerMcpRpc": true,
-    "physicalPhone": false,
+    "physicalPhone": true,
     "rollbackPrivateStockAndRecoveryKeys": true
   },
   "releaseHeld": false,
@@ -66,6 +66,6 @@
     "productionPassed": 155,
     "productionSkipped": 4,
     "canonicalUnchanged": true,
-    "phoneAcceptance": "pending"
+    "phoneAcceptance": "owner-reported pass"
   }
 }

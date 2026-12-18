@@ -45,13 +45,13 @@ identical to production dcb164a; this is an app-only release, retaining all twen
       generation, initialization/mobile navigation, no new data-loss/safety errors.
 - [x] Read current canonical stock after publication, compare against sealed preflight snapshot
       allowing only explained legitimate client activity. No synthetic production inventory writes.
-- [ ] Existing ChatGPT connection and physical-phone readback: open updated app twice and confirm
+- [x] Existing ChatGPT connection and physical-phone readback: open updated app twice and confirm
       actual pantry/cooked records. Distinguish owner physical acceptance from local mobile emulation.
-- [ ] Final consolidated production report, qualification limits and deferred tasks; stop feature work.
+- [x] Final consolidated production report, qualification limits and deferred tasks; stop feature work.
 
 Private evidence stays outside the repository under the task-specific release folder. No real stock,
 food names, household IDs, tokens, cookbook contents or raw request records belong in public logs.
 
 ## Production verification2026-12-18
 
-PR17 merged as816c87be6c39e756bcbfef8b0ac71382caa6aaa5. All ten live asset hashes match the frozen manifest. GitHub Actions run50379896678 succeeded: local1158passed/27authorized skips; production155passed/4skips. Canonical pantry, cooked meals, immutable consumption facts, deletion records and revision compare unchanged against the sealed immediate premerge backup. No production data writes were performed. Physical-phone acceptance remains pending; no new feature work authorized.
+PR17 merged as816c87be6c39e756bcbfef8b0ac71382caa6aaa5. All ten live asset hashes match the frozen manifest. GitHub Actions run50379896678 succeeded: local1158passed/27authorized skips; production155passed/4skips. Canonical pantry, cooked meals, immutable consumption facts, deletion records and revision compare unchanged against the sealed immediate premerge backup. No production data writes were performed. Owner physical-phone acceptance passed: pantry and ready food correct, no unexpected conflicts. Release acceptance complete; feature development frozen.
