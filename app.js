@@ -4585,8 +4585,11 @@ function formatStorageLife(days) {
 }
 
 function persistRecipe(recipe) {
+  var previousStamp = recipe.updatedAt;
   stampUpdated(recipe); // D-106: a real user edit must beat an older copy elsewhere (and an older removal)
-  delete pendingInlinePhotos[String(recipe.id)]; // the editor now owns this recipe's photo
+  var pendingPhoto = pendingInlinePhotos[String(recipe.id)];
+  if (pendingPhoto && recipe.photo === pendingPhoto.photo) keepPendingPhotoStamp(recipe, previousStamp); // photo unchanged
+  else delete pendingInlinePhotos[String(recipe.id)]; // a new or removed photo: the editor owns it now
   const index = AppState.recipes.findIndex(r => String(r.id) === String(recipe.id));
   if (index >= 0) AppState.recipes[index] = recipe;
   else AppState.recipes.push(recipe);
@@ -4595,8 +4598,12 @@ function persistRecipe(recipe) {
   renderRecipeSelectionGrid();
   saveData();
 
-  if (recipe.photo) savePhotoDoc(recipe.id, recipe.photo);
-  else deletePhotoDoc(recipe.id);
+  if (recipe.photo) {
+    Promise.resolve(savePhotoDoc(recipe.id, recipe.photo)).then(function(saved) { // migrated now: the inline copy may go
+      var pending = pendingInlinePhotos[String(recipe.id)];
+      if (saved && pending && pending.photo === recipe.photo) delete pendingInlinePhotos[String(recipe.id)];
+    });
+  } else deletePhotoDoc(recipe.id);
 }
 
 function updateServingSize(recipeId, newServings) {
@@ -4880,6 +4887,9 @@ function toggleFavorite(recipeId) {
   const recipe = AppState.recipes.find(r => String(r.id) === String(recipeId));
   if (!recipe) return;
   recipe.favorite = !recipe.favorite;
+  var previousStamp = recipe.updatedAt;
+  stampUpdated(recipe); // D-106: a real user edit (seen by newest-copy-wins and other tabs)
+  keepPendingPhotoStamp(recipe, previousStamp);
   saveData();
   renderRecipes();
 }
@@ -9824,13 +9834,23 @@ function withoutRecipePhoto(recipe) {
   return copy;
 }
 
-// D-106: recipe id -> inline photo still awaiting migration to the photos collection (sign-in loads
-// photo docs after the merge). Saves keep these photos in the household doc until then.
+// D-106: recipe id -> { photo, updatedAt }: an inline photo still awaiting migration to the photos
+// collection. Saves keep it in the household doc while the recipe is still that copy (or a local edit
+// of it that kept the photo); a copy changed on another device decides the photo itself.
 var pendingInlinePhotos = Object.create(null);
+function pendingInlinePhoto(recipe) {
+  var pending = recipe && recipe.id != null && pendingInlinePhotos[String(recipe.id)];
+  return pending && (pending.updatedAt || '') === (recipe.updatedAt || '') ? pending.photo : null;
+}
+// A local edit stamped this recipe: a still-pending photo it kept stays pending, under the new stamp.
+function keepPendingPhotoStamp(recipe, previousStamp) {
+  var pending = recipe && pendingInlinePhotos[String(recipe.id)];
+  if (pending && (pending.updatedAt || '') === (previousStamp || '')) pending.updatedAt = recipe.updatedAt;
+}
 function buildFirestorePayload() {
   return {
     recipes: AppState.recipes.map(function(recipe) {
-      var pending = recipe && recipe.id != null && pendingInlinePhotos[String(recipe.id)];
+      var pending = pendingInlinePhoto(recipe);
       return pending ? Object.assign({}, withoutRecipePhoto(recipe), { photo: pending }) : withoutRecipePhoto(recipe);
     }),
     weeklyPlan: AppState.weeklyPlan,
@@ -11450,7 +11470,7 @@ async function loadFromFirestore(mergeLocalPantry, providedDoc) {
         if (r.photo && typeof r.photo === 'string') {
           recipePhotoCache[String(r.id)] = r.photo;
           inlinePhotoIds.push(String(r.id));
-          pendingInlinePhotos[String(r.id)] = r.photo;
+          pendingInlinePhotos[String(r.id)] = { photo: r.photo, updatedAt: r.updatedAt || '' };
         }
       });
       attachPhotosFromCache();
@@ -11813,7 +11833,8 @@ function setupRealtimeListeners() {
             const incoming = normalizeDeletions(data.deletions);
             const before = normalizeDeletions(baseline.deletions);
             TOMBSTONE_KEYS.filter(key => key !== 'pantry' && key !== 'cookedMeals').forEach(key => {
-              ensureDeletions()[key] = mergePantryDeletions(incoming[key], ensureDeletions()[key], before[key]);
+              var liveDels = ensureDeletions(); // normalizes into a new map: assign into the one kept
+              liveDels[key] = mergePantryDeletions(incoming[key], liveDels[key], before[key]);
             });
           }
           // Same-version stock changes (G5): previously only ready food was applied,
@@ -11878,7 +11899,8 @@ function setupRealtimeListeners() {
           reconcileCommittedFields(data, replayBaseline);
           var incomingDels = normalizeDeletions(data.deletions), acceptedDels = normalizeDeletions(replayBaseline.deletions);
           TOMBSTONE_KEYS.filter(function(key) { return key !== 'pantry' && key !== 'cookedMeals'; }).forEach(function(key) {
-            ensureDeletions()[key] = mergePantryDeletions(incomingDels[key], ensureDeletions()[key], acceptedDels[key]);
+            var liveDels = ensureDeletions(); // normalizes into a new map: assign into the one kept
+            liveDels[key] = mergePantryDeletions(incomingDels[key], liveDels[key], acceptedDels[key]);
           });
         } else if (holdHousehold && !heldHouseholdVersion) heldHouseholdVersion = AppState.dataVersion || 0;
         AppState.dataVersion = remoteVersion;

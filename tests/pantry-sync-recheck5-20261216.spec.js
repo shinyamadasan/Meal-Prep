@@ -1464,3 +1464,70 @@ test('round 20 #3b: a confirmed photo migration takes the inline photo out of th
   expect(await c.evaluate(() => window.photoDocs.last)).toBe('data:image/png;base64,AAAA');
   expect(await c.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-photo').photo)).toBeUndefined();
 });
+
+for (const reconnectFirst of [false, true]) {
+  test(`round 21 #1: a newer removal on another device beats an older offline rename (${reconnectFirst ? 'reconnect first' : 'snapshot first'})`, async ({ context, browser }) => {
+    const a = await openLocal(context, sinCloud(), true);
+    await signIn(a);
+    const b = await otherDevice(browser, await cloudOf(a));
+    await a.evaluate(() => { window.syncOffline = true; });
+    await formSaveRecipe(a, 'r-sin', 'Old offline name');
+    await a.waitForTimeout(50);
+    await b.evaluate(() => { AppState.recipes = AppState.recipes.filter(r => r.id !== 'r-sin'); return saveData(); });
+    await settle(b);
+    expect(await cloudRecipe(b, 'r-sin')).toBeNull();
+    await a.evaluate(([cloud, first]) => { window.syncOffline = false; window.syncCloud = cloud;
+      if (first) window.dispatchEvent(new Event('online')); else window.syncReceive(window.syncSnapshot()); },
+      [await cloudOf(b), reconnectFirst]);
+    await settle(a);
+    await a.evaluate(() => saveData());
+    expect(await cloudRecipe(a, 'r-sin')).toBeNull();
+    expect(await a.evaluate(() => !!(window.syncCloud.deletions.recipes || {})['r-sin'])).toBe(true);
+    expect(await a.evaluate(() => AppState.recipes.some(r => r.id === 'r-sin'))).toBe(false);
+  });
+}
+
+const photoCloud = () => Object.assign(baseCloud(), { recipes: [Object.assign(recipe('r-photo', 'Adobo'), { photo: 'data:image/png;base64,AAAA' })] });
+test('round 21 #2: a photo another device removed stays removed while this device\'s migration is pending', async ({ context }) => {
+  const c = await openSignedIn(context, photoCloud(), photoCloud(), false);
+  await c.waitForTimeout(2000);
+  await c.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+    const r = n.recipes.find(x => x.id === 'r-photo'); delete r.photo; r.updatedAt = new Date(Date.now() + 1000).toISOString();
+    window.syncCloud = n; window.syncReceive(window.syncSnapshot()); });
+  await settle(c);
+  await c.evaluate(() => { const r = AppState.pantry.find(x => x.id === 'rice-lot'); r.quantity = 5; stampUpdated(r); return saveData(); });
+  expect(await c.evaluate(() => window.syncCloud.pantry.find(x => x.id === 'rice-lot').quantity)).toBe(5);
+  expect(await c.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-photo').photo)).toBeUndefined();
+});
+
+test('round 21 #3: renaming a recipe in the form while its photo migration is refused keeps the cloud photo', async ({ context }) => {
+  const c = await openSignedIn(context, photoCloud(), photoCloud(), false);
+  await c.waitForTimeout(2000);
+  await formSaveRecipe(c, 'r-photo', 'Adobo 2');
+  await settle(c);
+  expect(await cloudRecipe(c, 'r-photo')).toBe('Adobo 2');
+  expect(await c.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-photo').photo)).toBe('data:image/png;base64,AAAA');
+});
+
+test('round 21 #4: a favorite set offline in another tab during this tab\'s save in flight reaches the cloud', async ({ context }) => {
+  const a = await openLocal(context, sinCloud(), true);
+  await signIn(a);
+  const b = await openLocal(context, sinCloud());
+  await signIn(b);
+  await b.evaluate(() => { const real = window.firebase.runTransaction;
+    window.firebase.runTransaction = (db, cb) => new Promise((res, rej) => { window.releaseTx = () => real(db, cb).then(res, rej); });
+    window.realTx = real;
+    AppState.nutritionGoals = Object.assign({}, AppState.nutritionGoals, { calories: 2101 }); window.bSave = saveData(); });
+  await b.waitForFunction(() => typeof window.releaseTx === 'function');
+  await a.evaluate(() => { window.syncOffline = true; toggleFavorite('r-sin'); });
+  expect(await a.evaluate(() => JSON.parse(localStorage.getItem('mealPrepAppData')).recipes.find(r => r.id === 'r-sin').favorite)).toBe(true);
+  await a.close();
+  await b.evaluate(async () => { window.firebase.runTransaction = window.realTx; window.releaseTx(); await window.bSave; });
+  await b.waitForTimeout(50);
+  await b.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+    const r = n.pantry.find(x => x.id === 'rice-lot'); r.quantity = 6; r.updatedAt = new Date().toISOString();
+    window.syncCloud = n; window.syncReceive(window.syncSnapshot()); });
+  await settle(b);
+  expect(await b.evaluate(() => window.syncCloud.recipes.find(r => r.id === 'r-sin').favorite)).toBe(true);
+  expect(await b.evaluate(() => JSON.parse(localStorage.getItem('mealPrepAppData')).recipes.find(r => r.id === 'r-sin').favorite)).toBe(true);
+});

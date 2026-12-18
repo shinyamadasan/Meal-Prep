@@ -4423,6 +4423,13 @@ Decision:
   Records another tab cached that are taken in while a save is in flight keep the device unsynced and
   are uploaded next (`cacheAdoptSerial`). A legacy inline photo leaves the household doc only after its
   photo doc write is confirmed (`savePhotoDoc` resolves true/false).
+- Round 21: deletions merged during a snapshot are assigned into the live deletion map
+  (`ensureDeletions()` normalizes into a new object, so it is taken once before the merge); a newer removal
+  elsewhere now beats an older offline rename in both delivery orders. A pending inline photo is tied to
+  the recipe copy it belongs to (`pendingInlinePhoto`): a copy changed on another device decides the photo
+  itself; a local edit that keeps the photo (editor rename, favorite) keeps it pending under the new stamp,
+  and the editor drops it only once the photo doc write is confirmed. Toggling a favorite is stamped as a
+  real user edit.
 - A cold-open reply that is older than rows another tab cached while the read was in flight may be shown
   until the current snapshot arrives. It is never written over the cloud (those rows differ from the
   baseline on both sides, so they are parked, never merged as edits).
