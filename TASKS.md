@@ -8448,7 +8448,10 @@ verification: node tools/perf/profile.mjs --runs 3 --idle-ms 20000 --hotspots
 
 ### P0-20261213-PANTRY-SYNC · Chat inventory change shows as a pantry sync conflict on the phone
 owner: Codex builder in isolated worktree; fresh independent Codex reviewer
-status: codex
+status: approved
+release: conditional owner authorization received; publication held until actual-data mobile
+  qualification, secured writer-pause backup and compatible rollback gates pass. Source and
+  explicit deferrals independently approved; full standard-port1158PASS/27authorizeddeferrals.
 owner decision 2026-12-18: explicitly defer existing nutrition-goal sync alongside recipe/photo defects.
   Preserve exact failing reproduction and production comparison; resume qualification. Conditional
   authorization to proceed with established merge/deploy protocol ONLY after qualification, secured

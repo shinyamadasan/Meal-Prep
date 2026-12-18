@@ -90,8 +90,9 @@ fails: begin at calorie goal2000; save an offline recipe; another device sets210
 the realtime snapshot. The household transaction restores2000. An isolated comparison loading
 production dcb164a app.js through the same test fails identically (expected2101/actual2000).
 This is a pre-existing shared-field defect, not an established pantry/ready-food regression.
-The failing assertion remains active. Its deferral or repair needs the owner's scope decision;
-no general household baseline/replay machinery has been reintroduced.
+At that initial check the assertion remained active pending the owner's decision. The explicit
+deferral recorded above now applies; the exact failing source remains archived. No general
+household baseline/replay machinery has been reintroduced.
 
 Independent Standards qualification found four mixed original declarations also contained pantry
 assertions. Their recipe/photo expectations remain deferred, but matching active `Option A pantry`
