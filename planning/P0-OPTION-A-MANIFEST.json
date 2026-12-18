@@ -52,7 +52,7 @@
     "importPassed": 9,
     "independentApproved": true,
     "actualCanonicalPrivateMobileReplay": true,
-    "actualOwnerMcpRpc": false,
+    "actualOwnerMcpRpc": true,
     "physicalPhone": false,
     "rollbackPrivateStockAndRecoveryKeys": true
   },

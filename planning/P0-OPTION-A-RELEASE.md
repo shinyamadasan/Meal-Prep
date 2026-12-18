@@ -25,9 +25,9 @@ identical to production dcb164a; this is an app-only release, retaining all twen
 - [x] Ten canonical assets frozen in manifest; reverse code patch to dcb164a checks clean.
       Private legacy-source replay preserves stock/facts plus nonempty recovery backup/parked keys.
       Actual SW activation and conflict-choice UI not exercised in this probe; shell suites separate.
-- [ ] Existing owner ChatGPT connection: get_inventory and get_ready_food once each, confirm
+- [x] Existing owner ChatGPT connection: get_inventory and get_ready_food once each, confirm
       returned revisions/counts and intended latest values. Owner-only: root exposes no MCP tool.
-      No reconnection or stock mutation; authenticated owner readback gates publication.
+      Owner reported both authenticated reads successful on2026-12-18 at the same revision; exactly one call each, no reconnection or stock mutation. Private counts/revision retained outside repository.
 
 ## Approved execution gates
 
