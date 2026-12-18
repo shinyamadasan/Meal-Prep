@@ -76,6 +76,13 @@ The bridge suite ran from the clean checkout at the identical commit because the
 
 ## Explicitly withdrawn improvement assertions
 
+Independent Standards qualification found four mixed original declarations also contained pantry
+assertions. Their recipe/photo expectations remain deferred, but matching active `Option A pantry`
+cases now replay the complete original setup and assert stock independently: round17#1 (failed
+upload/new snapshot/retry: rice6,kimchi0), round19#3 (held photo list: rice5), round19#4 (two tabs
+and successive snapshots: rice7), round20#3 (refused photo migration: rice5). Deferred recipe
+expectations cannot prevent these active pantry assertions from executing.
+
 These tests request recipe/photo behavior beyond the production baseline. They remain visibly skipped, with their original complete source preserved in the adjacent evidence file. No pantry/safety test is skipped: rounds 14–16 (including mixed pantry assertions), round 17 #3 and round 18 #3 read-before-write guards stay active.
 
 - test('round 17 #1: a newer snapshot after a failed upload never replaces an unsynced offline recipe', async ({ context }) => {

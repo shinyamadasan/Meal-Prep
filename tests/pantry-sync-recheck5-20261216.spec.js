@@ -1698,3 +1698,61 @@ test.skip('round 23 #5: an older photo doc never replaces a newer inline photo a
   expect(await cloudPhotoOf(c)).toBe('data:image/png;base64,AAAA');
   expect(await c.evaluate(() => AppState.recipes.find(x => x.id === 'r-photo').photo)).toBe('data:image/png;base64,AAAA');
 });
+
+
+// Pantry assertions split from deferred recipe/photo expectations; original scenarios retained.
+test('Option A pantry round 17 #1: newer stock survives failed upload and retry', async ({ context }) => {
+  const chat = await offlineKimchi3WithRecipe(context);
+  const c = await openSignedIn(context, chat, chat, true);
+  await c.waitForFunction(() => typeof window.releaseRead === 'function' && typeof window.syncReceive === 'function');
+  await c.evaluate(() => { window.realTx = window.firebase.runTransaction;
+    window.firebase.runTransaction = async () => { throw new Error('network'); }; });
+  await c.evaluate(() => window.syncReceive(window.syncSnapshot())); // the read is never released
+  await settle(c);
+  expect(await c.evaluate(() => AppState.syncStatus)).toBe('local');
+  await c.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+    const r = n.pantry.find(x => x.id === 'rice-lot'); r.quantity = 6; r.updatedAt = new Date().toISOString();
+    window.syncCloud = n; window.syncReceive(window.syncSnapshot()); });
+  await settle(c);
+  await c.evaluate(() => { window.firebase.runTransaction = window.realTx; return saveData(); });
+  expect(await c.evaluate(() => window.syncCloud.pantry.find(x => x.id === 'rice-lot').quantity)).toBe(6);
+  expect(await cloudK(c)).toBe(0);
+});
+
+test('Option A pantry round 19 #3: stock saves while the photo list hangs', async ({ context }) => {
+  const cloud = Object.assign(baseCloud(), { recipes: [Object.assign(recipe('r-photo', 'Adobo'), { photo: 'data:image/png;base64,AAAA' })] });
+  const c = await openSignedIn(context, cloud, cloud, true);
+  await c.waitForFunction(() => typeof window.releaseRead === 'function');
+  await c.evaluate(() => { window.firebase.getDocs = () => new Promise(res => { window.releasePhotos = () => res({ forEach() {} }); }); });
+  await c.evaluate(() => window.releaseRead());
+  await c.waitForFunction(() => typeof window.releasePhotos === 'function');
+  await c.evaluate(() => { const r = AppState.pantry.find(x => x.id === 'rice-lot'); r.quantity = 5; stampUpdated(r); return saveData(); });
+  await c.waitForTimeout(300);
+  expect(await c.evaluate(() => window.syncCloud.pantry.find(x => x.id === 'rice-lot').quantity)).toBe(5);
+});
+
+test('Option A pantry round 19 #4: successive snapshots after another tab closes retain current stock', async ({ context }) => {
+  const a = await openLocal(context, sinCloud(), true);
+  await signIn(a);
+  const b = await openLocal(context, sinCloud());
+  await signIn(b);
+  await a.evaluate(r => { window.syncOffline = true; AppState.recipes.push(r);
+    AppState.recipes = AppState.recipes.filter(x => x.id !== 'r-sin'); return saveData(); }, recipe('r-offline', 'Offline soup'));
+  await a.close();
+  for (const q of [6, 7]) {
+    await b.evaluate(q => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+      const r = n.pantry.find(x => x.id === 'rice-lot'); r.quantity = q; r.updatedAt = new Date().toISOString();
+      window.syncCloud = n; window.syncReceive(window.syncSnapshot()); }, q);
+    await settle(b);
+  }
+  expect(await b.evaluate(() => window.syncCloud.pantry.find(x => x.id === 'rice-lot').quantity)).toBe(7);
+});
+
+test('Option A pantry round 20 #3: refused photo migration does not block stock save', async ({ context }) => {
+  const cloud = Object.assign(baseCloud(), { recipes: [Object.assign(recipe('r-photo', 'Adobo'), { photo: 'data:image/png;base64,AAAA' })] });
+  const c = await openSignedIn(context, cloud, cloud, false);
+  await c.waitForTimeout(2000);
+  await c.evaluate(() => { const r = AppState.pantry.find(x => x.id === 'rice-lot'); r.quantity = 5; stampUpdated(r); return saveData(); });
+  await c.waitForTimeout(300);
+  expect(await c.evaluate(() => window.syncCloud.pantry.find(x => x.id === 'rice-lot').quantity)).toBe(5);
+});
