@@ -4296,3 +4296,218 @@ names the failure its changed form prevents.
 
 Constraints that still apply: Hard Rules 5 and 6 unchanged; every implementation task High risk is reviewed
 solo (Hard Rule 10); Release A and Release B are owner-gated releases with upgrade and rollback specs.
+
+## D-106 — Pantry sync baseline survives app restarts; one conflicting lot never blocks a sync (P0 2026-12-13)
+
+Owner Option A implementation, 2026-12-18 (supersedes the recipe/photo improvements described in
+rounds 18–23 below; those paragraphs remain historical evidence): recipe editing/favorites no longer
+receive new timestamps; household payloads strip photos; photo writes, deletes and list loading use
+production dcb164a behavior. Production `reconcileCommittedFields` and duplicate-record sign-in LWW
+replace the branch's field-level recipe replay. Cross-tab household adoption, held household versions,
+persisted household baselines and pending-photo migration/origin machinery are removed.
+
+Shared pantry safeguards remain: one sign-in reconciliation races the server read and first server
+snapshot, defers subsequent snapshots, refuses SDK-cached sign-in reads, scopes continuations by account,
+and prevents partial sign-in state from replacing the cache. Photo IO remains outside sign-in
+reconciliation. Restoring production's await at that point was tested and lost a pantry quantity edit
+across two saves/reopen; the retained ordering is a shared pantry invariant, not a recipe/photo merge
+improvement. Pantry/cooked-meal baseline pairing, atomic cache writes, parking, deletion stamps and
+immutable consumption merging remain unchanged. Deferred evidence and original reviewer classifications:
+`planning/P0-DEFERRED-RECIPE-PHOTO-ROUND24.md`. This is local qualification only; actual MCP/mobile
+readback, independent review and production authorization remain outstanding.
+
+Incident: after inventory changes made through ChatGPT (MCP bridge, cloud revision 39011), the phone
+showed stale stock and "Pantry sync conflict for 1784006524102.678. Local and cloud copies retained."
+
+Root cause: the pantry/ready-food three-way merge (TASK-109) compares cloud, device and the last copy
+this device agreed with the cloud (`pantryCloudBaseline`, `readyCloudBaseline`). That baseline lived only
+in memory. On every cold start (a phone closes PWAs constantly) `loadFromFirestore(true)` merged with no
+baseline, so any lot changed elsewhere since the last open — by chat, or by another device — differed
+from the cache with nothing to tell "changed in the cloud" from "edited here" and was refused as a
+conflict. `mergePantryCopies()` threw, which aborted the whole load: no lot, cooked meal or other change
+from the cloud was applied. The bridge itself is correct (stamped `updatedAt`, tombstones, `version + 1`).
+
+Decision:
+- `cloudBaselineForCache()` puts the baseline (account uid, pantry rows and tombstones, ready-food data) in
+  the cache blob itself (`mealPrepAppData.cloudBaseline`), so cache and baseline are one atomic write. `restoreCloudBaseline()` adopts it at the
+  start of `loadFromFirestore()` for the same uid only; its version is not restored (version 0), so a
+  confirmed cloud read is never treated as stale. The saved baseline carries the cloud version it was
+  confirmed at.
+- Per-item pairing (re-checks 6 and 7): every cached row is saved with the baseline row it was compared
+  with, or with none. `reconcilePantryCache()` finds the items another writer changed in the cache since
+  this tab last read it (`cacheChangedIds`: pantry lots, cooked meals, their tombstones and consumption
+  facts, and changes to the cached baseline itself, such as another tab's confirmed save). For each such item,
+  `pairBaselineRows` acts as follows:
+  - If the merged item equals the cached item, it takes the cached baseline row.
+  - If a pantry lot was merged from field groups of both sides, the baseline is composed per field group:
+    the cached baseline's group where the cache changed that group, and this tab's own group elsewhere.
+  - Otherwise (a cooked meal merged from both sides), the item keeps no baseline. A later difference from
+    the cloud is then parked or refused, never merged as an edit, and the next confirmed cloud read
+    restores the baseline.
+  - The first read of the cache in a tab, and a cache without a baseline for this account (pre-D-106), are
+    left unchanged.
+
+  Baselines are changed in place. The "newer read accepted while this read was in flight" guard uses a
+  counter (`cloudAcceptSerial`), not object identity. No timestamp or version decides what counts as an edit.
+  Rounds 3-6 tried several whole-blob or heuristic rules, and each failed on stale reads, clock skew,
+  recreated documents or mixed merges. All were withdrawn:
+  - adopting a newer baseline;
+  - keeping the newer-version cached baseline;
+  - a document epoch;
+  - a timestamp stale-copy rule;
+  - substituting stale replies.
+- Cooked meals: consumption facts are append-only, so a copy that lacks a fact the baseline already holds
+  for a meal is an older copy of that meal. `readyWithoutStaleMeals` reads it as unchanged for that meal,
+  so a delayed snapshot can neither restore an eaten serving nor separate the count from the ledger.
+  Every path accepts the cloud copy through `effectiveCloudData`, so the baseline it then remembers is
+  exactly the copy it compared (re-check round 8). The obsolete-read guards (read serial, version)
+  check the raw reply before `effectiveCloudData` runs, so a rewritten copy is never mistaken for a
+  current one (re-check round 9).
+- Restore stamps (`mealPrepExplicitStamps`) are scoped by account and merged into memory, never replaced
+  by what storage holds. A "Use this device" restore that must be stamped ahead of the clock is refused
+  when its stamp cannot be stored, because an unstored stamp would let a later deletion lose (re-check
+  round 9).
+- The banner wraps at 200% text without horizontal overflow, and when both copies have the same stock
+  summary it lists up to three differing fields, so a metadata-only conflict is still readable (re-check
+  round 9).
+- A deletion made elsewhere after this device's baseline (`unseenPantryDeletions`) of a lot this device
+  changed (an edit or an explicit "Use this device") is a conflict, not a clock race: the device copy is
+  parked with the saved copy shown as "removed", and it leaves live state on every path (save
+  transaction and post-commit, load, both realtime branches, the cross-tab cache merge). Choosing it again
+  restores it after the deletion it now shows (re-check round 10).
+- Signed out (offline restart without the SDK), restore stamps are read for the account whose baseline
+  is saved with the cache. A refused restore puts back the stamp of an earlier successful restore.
+- A local (no-SDK) start takes the id baseline after seeding, so the first deletion is recorded; if the
+  mass-delete guard trips against that boot baseline, it re-baselines as before.
+- A cold-open reply is obsolete when a snapshot was accepted while it was awaited and the reply's pantry
+  rows or deletions differ from it at the same or a lower document version; a higher version is applied
+  (re-checks 10 and 11).
+- Round 11: "Use this device" first takes in other tabs' cached changes and treats a saved copy deleted
+  since it was shown as changed (ask again). Edits made while a save transaction ran are checked against
+  that transaction's unseen deletions. A device copy with no baseline row (a cache from before D-106)
+  that was deleted elsewhere unseen is parked when it is newer than the deletion, otherwise dropped but
+  kept in the recovery backup (`mealPrepSyncBackup`); it is never restored automatically. A signed-out
+  start with the SDK present also takes the id baseline after seeding.
+- Round 12: a row that leaves memory during `reconcilePantryCache` was removed by another tab, so it is
+  taken out of the id baseline and never re-stamped as a new local deletion (which could delete a copy
+  restored elsewhere since). The content-based obsolete check on a cold-open reply, ready food
+  included, applies only at the same or a lower version. A reconciliation that only drops rows still
+  writes the cache. An unreadable cache aborts "Use this device" with a message and changes nothing.
+- Round 13: the id baseline remembers each row's last-known `updatedAt`. A vanished id already covered by
+  a deletion at or after that stamp was removed by that deletion (cloud load, realtime, another tab) and
+  is never re-stamped by `recordLocalDeletions`. Rows another tab added join the baseline, so their first
+  deletion here is recorded. In `reconcilePantryCache`, a cached copy another writer changed is parked
+  (with a backup) rather than dropped silently when a deletion supersedes it.
+- Rounds 14-16 (sign-in vs realtime): one path reconciles a sign-in. During `loadUserData`
+  (`signInMergePending`) the household read races the first realtime snapshot; whichever arrives first is
+  the sign-in reply, merged once with this device's cache (`mergeCachedHouseholdEdits`, shared with the
+  regular sign-in merge). A later snapshot during the merge is held (`deferredSignInSnapshot`) and
+  delivered after it; a read reply that loses the race is delivered afterwards only if strictly newer. A
+  snapshot arriving after a failed sign-in read (`cloudReady` false) re-runs sign-in with that snapshot as
+  the reply. Banner choices wait until sign-in finishes. Withdrawn: round 14's skipped cache write and
+  round 15's merge-on-every-write (they left a parked copy cached, consumed the evidence of local
+  additions, and re-filled cleared plans). A refused device write during a realtime update shows the
+  device as unsynced. Known limit, as on main: the weekly plan and planned batches have no deletion
+  record, so the sign-in merge fills slots another device cleared.
+- Round 17: a snapshot served from the SDK's local cache (`metadata.fromCache`) never stands in for the
+  sign-in read. While the sign-in loader has replaced state with the cloud copy but not yet merged this
+  device's cache back (it awaits photos; `signInStateReplaced`), device writes keep the cache as it is and
+  missing rows are not recorded as deletions; real removals are captured before sign-in starts. A newer
+  realtime snapshot while this device is unsynced (`syncStatus` 'local', e.g. a failed upload) applies
+  pantry and cooked meals but keeps the device's other household fields; their accepted version is held
+  (`heldHouseholdVersion`) so the next save merges them with the cloud instead of replacing them. The
+  sign-in waiter and held snapshot are scoped to their own account's sign-in.
+- Round 18: the newer-snapshot hold above now replays this device's unsynced edits three-way onto the
+  snapshot against the copy it last accepted (`reconcileCommittedFields`, as the same-version path does),
+  so another device's edits apply and the offline edits survive; the held version remains only as a
+  fallback without an accepted copy. Sign-in photos load after the reply is reconciled (no await between
+  replacing state and merging the cache back). A `getDoc` reply from the SDK's local cache counts as a
+  failed read (writes stay closed until the server copy arrives). Before any cache write, records another
+  tab added or changed in the cache since this tab last read it (recipes, custom ingredients, hacks,
+  flavors, prepared flavors, user ingredients; `adoptCachedRowsFromOtherTabs`) are taken into memory,
+  never over a deletion or a removal made here, never over a newer copy.
+- Round 19: a record changed on both sides since the accepted copy keeps the newer copy (`updatedAt`,
+  `replayHouseholdRow`); a record removed here but edited elsewhere returns and its tombstone decides by
+  time, so an older removal or rename never overwrites a newer edit. A save that finds a newer cloud copy
+  (e.g. reconnecting before the realtime update) replays this device's edits the same way
+  (`replayHouseholdFields`) before the usual union. Legacy inline photos stay in the household doc until
+  their migration to the photos collection has run (`pendingInlinePhotos`). Records and deletions another
+  tab cached are taken in and the device marked unsynced, so they are uploaded rather than replaced by a
+  later snapshot.
+- Round 20: a recipe saved from the editor or an import is stamped as a real user edit (`persistRecipe`
+  calls `stampUpdated`); before, an edit kept its old `updatedAt`, so newest-copy-wins and tombstone LWW
+  could not see it (the recipe-edit-preservation test now expects the stamp to move forward, not stay).
+  Records another tab cached that are taken in while a save is in flight keep the device unsynced and
+  are uploaded next (`cacheAdoptSerial`). A legacy inline photo leaves the household doc only after its
+  photo doc write is confirmed (`savePhotoDoc` resolves true/false).
+- Round 21: deletions merged during a snapshot are assigned into the live deletion map
+  (`ensureDeletions()` normalizes into a new object, so it is taken once before the merge); a newer removal
+  elsewhere now beats an older offline rename in both delivery orders. A pending inline photo is tied to
+  the recipe copy it belongs to (`pendingInlinePhoto`): a copy changed on another device decides the photo
+  itself; a local edit that keeps the photo (editor rename, favorite) keeps it pending under the new stamp,
+  and the editor drops it only once the photo doc write is confirmed. Toggling a favorite is stamped as a
+  real user edit.
+- Round 22: a record changed on both sides merges field by field (`replayHouseholdRow`); only a field
+  changed on both sides goes to the newer copy, so an offline favorite never takes back a rename made
+  elsewhere. Pending inline photos are no longer tied to a stamp: any photo whose photo-doc write is not
+  confirmed (a legacy photo awaiting migration, or one just saved in the editor) stays inline in the
+  household doc, and is dropped only when confirmed, replaced or removed here, or when another device's
+  copy of the recipe arrives without that inline photo (`reconcilePendingPhotos`, which also clears the
+  stale cached image so a delayed migration or a later edit never writes it back).
+- Round 23: the cache's cloud baseline also carries the household rows this device last accepted
+  (`cloudBaseline.household`), so the sign-in merge of a record changed both offline here and elsewhere
+  merges field by field (`cachedHouseholdBaseline`) instead of the whole newer record winning. Pending
+  photos record their origin: one from the cloud is written back by any transaction only while the cloud
+  still holds it inline; an inline photo another device holds (its upload was refused too) becomes
+  pending here and is migrated when possible (`migratePendingPhoto`). A photo list read that started
+  before a removal is stale for that recipe (`photoRemovedAt`), and an existing photo doc confirms a
+  pending inline photo only when it is the same image (an unconfirmed inline photo is newer).
+- A cold-open reply that is older than rows another tab cached while the read was in flight may be shown
+  until the current snapshot arrives. It is never written over the cloud (those rows differ from the
+  baseline on both sides, so they are parked, never merged as edits).
+- `mergePantryCopies(..., onConflict)`: on the cloud paths (load, both realtime branches, save transaction
+  and post-commit), a lot that cannot be merged is settled alone instead of failing the merge. The saved
+  (cloud) copy stays in use; the device copy is parked in `mealPrepPantryConflicts` (device-only,
+  account-scoped) and shown in `#sync-conflict-banner` with "Use this device" / "Keep saved". Neither copy
+  is overwritten without an explicit choice; every other change syncs.
+- The banner's "In use" line is the live row. "Use this device" applies only if the saved copy is unchanged
+  since parking; otherwise the entry is refreshed and the owner is asked again (a newer chat change is never
+  overwritten unseen). The parked list is re-read from storage and merged by (uid, id) on every change, so
+  tabs never overwrite each other's entries. Entries clear only through an explicit choice (another tab's
+  live row is no evidence that a parked copy is no longer needed).
+- Parking the same lot again on the same device replaces its earlier parked entry with the newer device copy;
+  the earlier copy remains in `mealPrepSyncBackup`.
+- A device restore that is newer than both a cloud deletion and the deleted (older) cloud copy is the newest
+  record and is kept, not parked.
+- No baseline at all (a cache saved before this fix, or another account's baseline): a strictly newer cloud
+  copy is used without asking and the older device copy is kept restorable ("Restore" / "OK"); anything
+  else is a normal choice.
+- Before the first reconciliation that parks anything, the device stores a copy of the sync data (device
+  cache, memory pantry, cloud pantry/ready food/tombstones) in `mealPrepSyncBackup` (the first backup is kept, later ones rotate).
+- Re-check round 5 (2026-12-16):
+  - Parked copies and the recovery backup are stored before the merged rows replace anything
+    (`pantryConflictParker().commit(cloudData)` runs first and throws a pantry conflict marked `parkFailed`
+    if storage refuses either; error paths then never refresh those rows), so a full disk keeps every copy.
+  - A cold open that parks anything writes the cache at once (`parkedOnLoad`), so the parked device copy no
+    longer sits in the cache against the new baseline. Both banner choices write the cache before the parked
+    entry is cleared. If that fails, the entry stays and the live row and its tombstone are put back.
+  - "Use this device" clears this device's tombstone for the lot (explicit restore, D-020).
+    `afterKnownStamps` stamps the chosen row after the saved copy and any deletion, so a device clock that
+    is behind theirs cannot lose it. Stamps more than a day ahead are ignored as a broken clock.
+  - The stamp is remembered (`explicitStamps`, also stored device-only in `mealPrepExplicitStamps` so it
+    survives a restart; entries already in the past are dropped). `writeTombstone` stamps a later deletion
+    of the same lot on this device after it, so the deletion still wins.
+  - Every banner entry carries a revision (`rev`); a choice made on a banner drawn before another tab parked a
+    newer copy is refused and the owner is asked again.
+  - `loadFromFirestore(true)` takes the device cache into memory before awaiting the read, so a realtime
+    snapshot arriving first (listener-first cold start) merges against the cached rows, not empty defaults.
+  - A tab with no baseline of its own (offline start, SDK unavailable, signed out) keeps the baseline saved
+    with the cache instead of dropping it; never another account's.
+- The former known limit (a frozen tab keeping its older in-memory baseline after taking another tab's
+  rows) is fixed by per-item pairing; its test is now a normal test.
+- Unchanged (known limits, follow-up candidates): the tab-to-tab cache reconcile (`reconcilePantryCache`,
+  two tabs on one device editing the same lot) and a genuine ready-food conflict still fail closed and hold
+  the whole sync until resolved; with the durable baseline neither sees the false conflicts of this incident.
+
+Interaction with TASK-122 (unmerged T1/T2): their owner-slot storage must carry the blob's `cloudBaseline`
+and `mealPrepPantryConflicts` per account slot when rebased.

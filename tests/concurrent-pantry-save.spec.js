@@ -73,11 +73,15 @@ test('sign-in with an unknown offline baseline retains both conflicting copies',
     saveToLocalStorage();
     window.syncCloud.pantry[0].quantity = 0.5;
     await loadUserData();
-    return { local: AppState.pantry.find(row => row.id === 'sync-lot'), cloud: window.syncCloud.pantry[0], writes: window.syncWrites };
+    return { shown: AppState.pantry.find(row => row.id === 'sync-lot'), cloud: window.syncCloud.pantry[0],
+      parked: loadPantryConflicts() };
   });
-  expect(result.local.quantity).toBe(2);
+  // P0 2026-12-13: both copies retained; the saved copy is shown, this device's is parked.
+  expect(result.shown.quantity).toBe(0.5);
   expect(result.cloud.quantity).toBe(0.5);
-  expect(result.writes).toBe(0);
+  expect(result.parked).toHaveLength(1);
+  expect(result.parked[0]).toMatchObject({ id: 'sync-lot', kind: 'choose' });
+  expect(result.parked[0].phone.quantity).toBe(2);
 });
 
 test('transaction retries reread stock and preserve edits made while commit awaits', async ({ page }) => {
@@ -102,19 +106,23 @@ test('transaction retries reread stock and preserve edits made while commit awai
 });
 
 for (const timestamp of [null, '2026-11-27T12:00:00.000Z', '2099-01-01T00:00:00.000Z']) {
-  test(`competing stock edits fail closed regardless of local timestamp ${timestamp}`, async ({ page }) => {
+  test(`competing stock edits never overwrite either copy, regardless of local timestamp ${timestamp}`, async ({ page }) => {
     const result = await page.evaluate(async timestamp => {
       AppState.pantry[0].quantity = 2;
       if (timestamp) AppState.pantry[0].updatedAt = timestamp; else delete AppState.pantry[0].updatedAt;
+      AppState.pantry.push({ id: 'unrelated-oats', name: 'Oats', quantity: 1, unit: 'kg' });
       window.syncCloud.pantry[0].quantity = 0.5;
       const saved = await saveData();
       const again = await saveData();
-      return { saved, again, writes: window.syncWrites, local: AppState.pantry[0], cloud: window.syncCloud.pantry[0],
-        text: document.body.textContent };
+      return { saved, again, shown: AppState.pantry[0], cloud: window.syncCloud.pantry,
+        parked: loadPantryConflicts(), banner: document.getElementById('sync-conflict-banner').textContent };
     }, timestamp);
-    expect(result.saved).toBe(false); expect(result.again).toBe(false); expect(result.writes).toBe(0);
-    expect(result.local.quantity).toBe(2); expect(result.cloud.quantity).toBe(0.5);
-    expect(result.text).toContain('Pantry sync conflict');
+    expect(result.saved).toBe(true); expect(result.again).toBe(true);
+    expect(result.cloud.find(row => row.id === 'sync-lot').quantity).toBe(0.5);
+    expect(result.cloud.find(row => row.id === 'unrelated-oats').quantity).toBe(1); // unrelated change not blocked
+    expect(result.shown.quantity).toBe(0.5);
+    expect(result.parked).toHaveLength(1); expect(result.parked[0].phone.quantity).toBe(2);
+    expect(result.banner).toContain('Chicken Breast');
   });
 }
 
@@ -216,14 +224,16 @@ test('unknown-baseline conflict can be resolved by comparing and editing the exi
     AppState.currentUser = { uid: 'restart-account' };
     window.syncCloud.pantry[0].quantity = 0.5;
     AppState.pantry[0].quantity = 2;
-    const refused = await saveData();
-    AppState.pantry[0].quantity = 0.5; // explicit user decision after comparing both copies
-    stampUpdated(AppState.pantry[0]);
-    const resolved = await saveData();
-    return { refused, resolved, writes: window.syncWrites, row: window.syncCloud.pantry[0] };
+    const first = await saveData();
+    const keptSaved = window.syncCloud.pantry[0].quantity;
+    // Explicit choice in the conflict banner: use this device's copy.
+    document.querySelector('#sync-conflict-banner button[data-id="sync-lot"]').click();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    await saveData();
+    return { first, keptSaved, row: window.syncCloud.pantry[0], parked: loadPantryConflicts() };
   });
-  expect(result.refused).toBe(false); expect(result.resolved).toBe(true);
-  expect(result.writes).toBe(1); expect(result.row.quantity).toBe(0.5);
+  expect(result.first).toBe(true); expect(result.keptSaved).toBe(0.5);
+  expect(result.row.quantity).toBe(2); expect(result.parked).toHaveLength(0);
 });
 
 test('routine cached sign-in ignores timestamp-only differences and syncs a local addition', async ({ page }) => {
@@ -277,16 +287,20 @@ test('timestamp-only restore survives an older remote duplicate and retained tom
   expect(result.cloud[0].updatedAt).toBe('2026-12-02T12:00:00.000Z');
 });
 
-test('restore racing different remote stock fails visibly instead of deleting the local restoration', async ({ page }) => {
+test('restore racing an older remote copy and its deletion keeps the newer restoration, cloud and device', async ({ page }) => {
   const result = await page.evaluate(async () => {
     window.syncCloud.pantry[0].quantity = 0.5;
     window.syncCloud.deletions = { pantry: { 'sync-lot': '2026-12-01T12:00:00.000Z' } };
     AppState.pantry[0].updatedAt = '2026-12-02T12:00:00.000Z';
     const saved = await saveData();
-    return { saved, writes: window.syncWrites, local: AppState.pantry[0], cloud: window.syncCloud.pantry[0] };
+    return { saved, parked: loadPantryConflicts(), cloud: window.syncCloud.pantry, local: AppState.pantry };
   });
-  expect(result.saved).toBe(false); expect(result.writes).toBe(0);
-  expect(result.local.quantity).toBe(1); expect(result.cloud.quantity).toBe(0.5);
+  // D-106: the restore (12-02) is newer than both the deletion (12-01) and the deleted copy (11-27).
+  expect(result.saved).toBe(true);
+  expect(result.parked).toEqual([]);
+  expect(result.cloud).toHaveLength(1);
+  expect(result.cloud[0]).toMatchObject({ quantity: 1, updatedAt: '2026-12-02T12:00:00.000Z' });
+  expect(result.local[0]).toMatchObject({ quantity: 1, updatedAt: '2026-12-02T12:00:00.000Z' });
 });
 
 for (const [field, value] of [['stockLevel', 'empty'], ['staple', true], ['dateMode', 'expiry'],
@@ -295,11 +309,13 @@ for (const [field, value] of [['stockLevel', 'empty'], ['staple', true], ['dateM
     const result = await page.evaluate(async ({ field, value }) => {
       AppState.pantry[0][field] = value;
       window.syncCloud.pantry[0].quantity = 0.5;
-      const saved = await saveData();
-      return { saved, writes: window.syncWrites, localValue: AppState.pantry[0][field], quantity: window.syncCloud.pantry[0].quantity };
+      await saveData();
+      const parked = loadPantryConflicts();
+      return { parkedValue: parked[0] && parked[0].phone[field], parked: parked.length,
+        cloudValue: window.syncCloud.pantry[0][field], quantity: window.syncCloud.pantry[0].quantity };
     }, { field, value });
-    expect(result.saved).toBe(false); expect(result.writes).toBe(0);
-    expect(result.localValue).toBe(value); expect(result.quantity).toBe(0.5);
+    expect(result.parked).toBe(1); expect(result.parkedValue).toBe(value);
+    expect(result.cloudValue).not.toBe(value); expect(result.quantity).toBe(0.5);
   });
 }
 

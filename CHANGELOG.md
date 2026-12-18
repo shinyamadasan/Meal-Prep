@@ -3498,3 +3498,17 @@ deviations: whole-commit cherry-picks of the clean early commits keep their Code
   `account-reading` stated as an intended change from main (§4.2); stalled-SDK fallback moved to Release A/T2
   (§4.6, §15); §13 desktop estimate labelled as from FEAS §5 item 1; §6.3 `storage` event revokes, never grants.
 - No change to app code, tests, Worker or docs/.
+
+
+## P0-20261213-PANTRY-SYNC — Option A (branch: t3/narrow-pantry-sync)
+changed:
+  - app.js: restore production recipe timestamps, household replay/union and photo payload/IO policies; remove broad household adoption/baseline/pending-photo machinery (30 added, 323 removed versus fe64a03).
+  - Preserve pantry/ready baselines, pairing, cache atomicity, account/read-before-write gates, immutable facts, tombstones and parking/resolution. Retain sign-in ordering and visible cache-write failures on both listener paths.
+  - Photo IO stays after sign-in reconciliation: restoring production's await lost an offline pantry edit across two saves; regression reproduced first and now passes.
+  - sw.js: regenerate shell manifest for app bytes. No index.html/style.css/Worker/shared changes.
+  - tests: two new app-interface regressions (mobile viewport, repeated saves/reopen); restore recipe-edit-preservation exactly to production. Explicitly defer 21 recipe/photo test declarations (26 expanded cases); preserve complete original source and round-24 findings in planning/P0-DEFERRED-RECIPE-PHOTO-ROUND24.md and its adjacent source archive.
+  - docs/DECISIONS.md D-106 and planning/P0-OPTION-A-COMPATIBILITY.md: source mapping and shared-invariant exceptions.
+tests: npm test 1152 passed / 26 deferred / 0 failed; focused sync/compatibility within it 145 passed; bridge 796, ledger 13, import 9 passed. Node syntax and diff checks pass.
+blockers: independent review, today's actual MCP/mobile readback, secured backups and final release approval remain root/owner gates; no production acceptance claimed.
+deviations: no whole-commit revert; photo IO ordering and shared sign-in guards retained for pantry safety. No push, merge, deployment or production writes.
+→ status set to `review` in TASKS.md

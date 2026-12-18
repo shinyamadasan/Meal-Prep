@@ -128,7 +128,7 @@ async function observe(page) {
   return page.evaluate(() => {
     const strip = data => {
       if (!data || typeof data !== 'object') return data;
-      const { lastSaved, lastUpdated, ...rest } = data;
+      const { lastSaved, lastUpdated, cloudBaseline, ...rest } = data; // D-106 baseline: sync bookkeeping
       // The sign-in union stamps merged recipes with the current time in both builds.
       if (Array.isArray(rest.recipes)) {
         rest.recipes = rest.recipes.map(recipe => ({ ...recipe, updatedAt: recipe.updatedAt ? '<stamped>' : recipe.updatedAt }));
@@ -136,7 +136,12 @@ async function observe(page) {
       return rest;
     };
     const local = {};
+    // D-106 sync bookkeeping (device-only, not user data): the saved cloud baseline, parked
+    // conflict copies and the pre-reconcile backup. Kept out of the base/candidate comparison.
+    const syncKeys = ['mealPrepPantryConflicts', 'mealPrepSyncBackup'];
+    const parked = JSON.parse(localStorage.getItem('mealPrepPantryConflicts') || '[]');
     for (const key of Object.keys(localStorage).sort()) {
+      if (syncKeys.includes(key)) continue;
       let value = localStorage.getItem(key);
       if (key === 'mealPrepAppData') value = strip(JSON.parse(value));
       else if (key === 'mealPrepBackup') value = '<backup>';
@@ -151,6 +156,7 @@ async function observe(page) {
       pantry: AppState.pantry.map(row => row.id + ':' + (row.quantity ?? '')).sort(),
       goals: AppState.nutritionGoals,
       local,
+      parked: parked.map(entry => entry.id + ':' + entry.kind + ':' + (entry.phone?.quantity ?? '')),
       cloud: Object.fromEntries(Object.entries(household.cloud).map(([uid, doc]) => [uid, strip(doc)])),
       writes: household.writes
     };
@@ -242,15 +248,21 @@ test('a 0679ca8 device with an offline edit upgrades with no data change', async
 });
 
 // 0679ca8 keeps no pantry baseline across a reload, so an offline lot edit meets the
-// unchanged cloud lot as a pantry conflict and the device copy is retained, not merged.
-// The candidate must reproduce that outcome exactly, including what is (not) shown.
-test('a 0679ca8 device with an offline pantry edit upgrades with the same conflict outcome', async ({ browser }) => {
+// unchanged cloud lot as a pantry conflict. In 0679ca8 that conflict blocked the whole
+// sign-in sync. D-106 (P0 2026-12-13) intentionally changes the outcome: the device copy
+// of that one lot is parked for an explicit choice (never lost, never written over the
+// cloud copy), and every other offline change still syncs.
+test('a 0679ca8 device with an offline pantry edit upgrades: the lot is parked, nothing else is blocked', async ({ browser }) => {
   const device = await recordBaseDevice(browser, 'offline-pantry');
   const { base, cand } = await bootBoth(browser, device, page => page.evaluate(uid => household.auth(uid), A));
-  expect(cand).toEqual(base);
-  expect(JSON.parse(cand.local.mealPrepAppData.recipes ? JSON.stringify(cand.local.mealPrepAppData) : '{}').recipes
-    .map(recipe => recipe.id)).toContain('offline-recipe');
-  expect(cand.writes).toEqual([]);
+  expect(base.writes).toEqual([]);                       // 0679ca8: the whole sync was blocked
+  expect(cand.parked).toEqual(['cloud-lot:choose:1']);   // device copy kept for a choice
+  expect(cand.pantry).toEqual(expect.arrayContaining([expect.stringMatching(/^cloud-lot:/)]));
+  expect(cand.pantry).not.toContain('cloud-lot:1');      // the saved copy is shown meanwhile
+  expect(cand.cloud[A].pantry.find(row => row.id === 'cloud-lot').quantity)
+    .toBe(device.cloud[A].pantry.find(row => row.id === 'cloud-lot').quantity); // cloud lot not overwritten
+  expect(cand.cloud[A].recipes.map(recipe => recipe.id)).toContain('offline-recipe'); // the rest synced
+  expect(cand.recipes).toContain('offline-recipe');
 });
 
 for (const mode of ['blocked SDK', 'throwing SDK', 'offline auth']) {

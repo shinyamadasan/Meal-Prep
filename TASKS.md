@@ -8445,3 +8445,90 @@ acceptance:
   - [x] Follow-up implementation tasks are proposed, not built
 constraints: research only; no app code changes; separate from TASK-122-ARCH startup work.
 verification: node tools/perf/profile.mjs --runs 3 --idle-ms 20000 --hotspots
+
+### P0-20261213-PANTRY-SYNC · Chat inventory change shows as a pantry sync conflict on the phone
+owner: Codex builder in isolated worktree; fresh independent Codex reviewer
+status: approved
+release: conditional owner authorization received; publication held until actual-data mobile
+  qualification, secured writer-pause backup and compatible rollback gates pass. Source and
+  explicit deferrals independently approved; full standard-port1158PASS/27authorizeddeferrals.
+owner decision 2026-12-18: explicitly defer existing nutrition-goal sync alongside recipe/photo defects.
+  Preserve exact failing reproduction and production comparison; resume qualification. Conditional
+  authorization to proceed with established merge/deploy protocol ONLY after qualification, secured
+  backups and applicable real-data/mobile checks. No further scope expansion except introduced
+  regressions or direct pantry/cooked compromise.
+scope decision 2026-12-18 (owner Option A): resume strictly for pantry/cooked-meal synchronization.
+  Restore recipe/photo synchronization to verified production behavior, including removing the
+  branch's household-wide merge/photo machinery where separable. Preserve pantry/ready-food
+  baselines, account scoping, cache pairing, tombstones, consumption facts, read-before-write and
+  conflict parking/resolution. A shared defect that cannot be separated safely requires owner escalation.
+  Preserve all round-24 findings and prior recipe/photo issues in a separate deferred task, with
+  baseline-vs-branch classification; do not repair deferred issues in this incident fix.
+  Verification seams: existing MCP-to-mobile incident and real app load/listener/save/cache/resolution
+  paths, cold restart/offline/reconnect, two devices/tabs, pantry and cooked-meal field/fact readback;
+  recipe/photo compatibility versus production through those same paths. Full regression suites and
+  fresh independent Codex approval required. Today's actual MCP changes need read-only evidence;
+  synthetic replay alone must never be called live/mobile acceptance. No production writes, merge,
+  deployment or push; secure backups and obtain final approval after qualification.
+deferred backlog: BACKLOG-RECIPE-SYNC (P1), BACKLOG-PHOTO-SYNC (P1),
+  BACKLOG-NUTRITION-GOAL-SYNC (P2); severity/acceptance in planning/P0-DEFERRED-BACKLOG.md.
+  No implementation authorized by the incident release; preserve production-baseline comparisons.
+deferred work: DEFERRED-RECIPE-PHOTO-SYNC; full round-24 findings and original recipe/photo
+  improvement assertions preserved in planning/P0-DEFERRED-RECIPE-PHOTO-ROUND24.md and
+  planning/pantry-sync-recheck5.recipe-photo-original.js. Historical rounds 18–23 improvements below
+  are withdrawn under Option A, not current acceptance claims.
+source: owner P0 report 2026-12-13
+risk: High (sync / storage red zone) — solo, owner-visible merge
+depends-on: none
+files: app.js, index.html, style.css, sw.js, tests/performance-rework.spec.js, tests/task-121-upgrade.spec.js, tests/pantry-sync-incident-20261213.spec.js, tests/pantry-sync-tabs-20261213.spec.js, tests/pantry-sync-coldopen-20261213.spec.js, tests/pantry-sync-recheck5-20261216.spec.js, tests/concurrent-pantry-save.spec.js, docs/DECISIONS.md (D-106)
+acceptance:
+  - [x] Root cause found and reproduced (cold start merges with no baseline; one conflict aborts the load)
+  - [x] Today's incident reproduced as a failing test on main, passing with the fix
+  - [x] Non-conflicting changes reconcile automatically (cloud changes, offline device edits, cooked meals)
+  - [x] A genuine conflict parks the device copy, keeps the saved copy, and blocks nothing else
+  - [x] Simple resolution UI: "Use this device" / "Keep saved"; survives reload
+  - [x] Never silently overwrites a newer record; older device copy restorable on the upgrade path
+  - [x] Device backup of sync data before any parking reconciliation
+  - [x] Tests: MCP→mobile, mobile→MCP, two devices, offline recovery, bulk (40 lots), upgrade, account scoping
+  - [ ] Independent review (rounds 1-5 returned rework, all fixed; round 5 rework 2026-12-16: durable
+        "Keep saved", stale-copy rule, store-before-replace parking, listener-first cold start, banner
+        revisions, offline baseline carry-forward — tests/pantry-sync-recheck5-20261216.spec.js;
+        round 6 rework: per-item baseline pairing replaces timestamp rules, backup required before
+        parking, refused parks never refresh rows, durable/clock-safe "Use this device";
+        round 7 rework: pairing per item and field group (adopt / compose / none) incl. baseline-only
+        changes, cooked-meal stale-copy detection by ledger, read-accept counter, tombstone rollback,
+        deletions after a restore; round 8 rework: restore stamps survive restarts, effective cloud copy
+        remembered as the baseline; round 9 rework: obsolete-read guards on the raw reply,
+        account-scoped restore stamps that refuse an unstorable future stamp, banner reflow at 200% text,
+        field-level detail for metadata-only conflicts; round 10 rework: unseen deletion of a changed lot
+        parks the device copy on every path, signed-out stamp lookup, rollback keeps the earlier stamp,
+        first offline deletion recorded, same-version obsolete reply detected by pantry content; round 11
+        rework: cross-tab deletion revalidated before a choice, mid-commit edits vs unseen deletions,
+        newer cold-open replies applied, pre-D-106 caches preserved, signed-out SDK start baseline; round 12
+        rework: deletions imported from another tab are never re-stamped, newer replies with cooked-meal
+        changes applied, drop-only reconciliation persisted, unreadable cache handled; round 13 rework:
+        imported deletions never re-stamped (stamp-aware id baseline), cached edits parked not dropped
+        by a deletion, rows added by another tab tracked for deletion; round 14 rework: listener-first
+        sign-in keeps the device cache for the sign-in merge, refused realtime device write shows unsynced;
+        round 15 rework: skip withdrawn — writes during a pending sign-in merge the cached household first;
+        round 16 rework: both withdrawn — sign-in read races the first snapshot through one sign-in merge;
+        round 17 rework: unsynced household fields survive a newer snapshot, no writes or deletion records
+        while sign-in awaits photos, cached SDK snapshots never stand in for the sign-in read; round 18 rework:
+        unsynced edits replayed three-way onto newer snapshots, photos load after the sign-in merge, cached
+        getDoc replies never open writes, records cached by another tab kept; round 19 rework: newer copy
+        wins per record on both paths, legacy inline photos kept until migrated, cross-tab records and
+        deletions uploaded; round 20 rework: recipe form edits stamped, cross-tab records adopted during a
+        save stay unsynced until uploaded, inline photos kept until the photo write is confirmed; round 21
+        rework: snapshot deletions merged into the live map, pending photos tied to their recipe copy,
+        favorites stamped; round 22 rework: field-level merge of records changed on both sides, unconfirmed
+        photos stay inline until confirmed or settled by another device; round 23 rework: sign-in merge field
+        by field against the cached household baseline, origin-aware pending photos, stale photo lists ignored;
+        round 24 REWORK (7 findings: 4 new on the branch in recipe/photo sync, 3 also on main) — loop paused
+        2026-12-17 for an owner decision on scope; see the round 24 Codex review)
+  - [ ] Production verification after deploy
+design brief (ui-design tier 2): goal — the owner sees which item differs and picks a copy in one tap.
+  Global banner under the freshness banner, reusing `.freshness-banner` tokens; per item: name, "This device"
+  vs "Saved" summary (quantity, stock, storage, use-by), two 44 px buttons; heading states that the saved copy
+  is shown. States: hidden when empty; "choose" and "replaced" entries labelled. 360 px: no horizontal
+  scroll; 200% text: wraps, no overflow. Copy has no jargon. Rendered: banner-light/zoom200 screenshots.
+verification: npx playwright test tests/pantry-sync-incident-20261213.spec.js tests/pantry-sync-tabs-20261213.spec.js tests/pantry-sync-coldopen-20261213.spec.js tests/pantry-sync-recheck5-20261216.spec.js tests/concurrent-pantry-save.spec.js --project=local; npm test; npm run test:bridge

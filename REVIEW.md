@@ -5448,3 +5448,7 @@ no separate namespace listing is claimed. MemoryKV/CPU/memory qualifications rem
 Technical release candidateGO. Final owner approval, fresh canonical backup, inspected compatible
 rollback checkpoint and production authenticated acceptance remain held. D102 unchanged. No
 main merge, production deployment/household changes or further feature development authorized.
+
+
+## Option A independent Standards — coverage REWORK at faa600f
+No new application data-loss defect established. Reviewer verified seven production function bodies, archival source identity and twenty-six deferred cases; four mixed original cases also contained pantry assertions and must remain active. Root split four active pantry-only counterparts with original setups and passing focused4/4. Application code unchanged; full regression and fresh independent coverage re-check pending. Independent Spec qualification continues in its separate checkout after a usage-interrupted attempt.
