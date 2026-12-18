@@ -8448,13 +8448,12 @@ verification: node tools/perf/profile.mjs --runs 3 --idle-ms 20000 --hotspots
 
 ### P0-20261213-PANTRY-SYNC · Chat inventory change shows as a pantry sync conflict on the phone
 owner: Codex builder in isolated worktree; fresh independent Codex reviewer
-status: blocked
-blocker 2026-12-18: Option A shared-goal qualification reveals reconnect-first calorie goal loss:
-  cloud2101 becomes2000 after an offline recipe save reconnects. Same test fails identically with
-  production dcb164a app source. Pantry-only four mixed checks pass and fresh Standards APPROVE;
-  restored shared-goal checks pass2/fail1. Do not weaken the failing assertion or broaden household
-  synchronization. Owner must decide whether pre-existing nutrition-goal sync is deferred alongside
-  recipe/photo issues or authorize a separately bounded shared-goal repair. No production changes.
+status: codex
+owner decision 2026-12-18: explicitly defer existing nutrition-goal sync alongside recipe/photo defects.
+  Preserve exact failing reproduction and production comparison; resume qualification. Conditional
+  authorization to proceed with established merge/deploy protocol ONLY after qualification, secured
+  backups and applicable real-data/mobile checks. No further scope expansion except introduced
+  regressions or direct pantry/cooked compromise.
 scope decision 2026-12-18 (owner Option A): resume strictly for pantry/cooked-meal synchronization.
   Restore recipe/photo synchronization to verified production behavior, including removing the
   branch's household-wide merge/photo machinery where separable. Preserve pantry/ready-food
@@ -8468,6 +8467,9 @@ scope decision 2026-12-18 (owner Option A): resume strictly for pantry/cooked-me
   fresh independent Codex approval required. Today's actual MCP changes need read-only evidence;
   synthetic replay alone must never be called live/mobile acceptance. No production writes, merge,
   deployment or push; secure backups and obtain final approval after qualification.
+deferred backlog: BACKLOG-RECIPE-SYNC (P1), BACKLOG-PHOTO-SYNC (P1),
+  BACKLOG-NUTRITION-GOAL-SYNC (P2); severity/acceptance in planning/P0-DEFERRED-BACKLOG.md.
+  No implementation authorized by the incident release; preserve production-baseline comparisons.
 deferred work: DEFERRED-RECIPE-PHOTO-SYNC; full round-24 findings and original recipe/photo
   improvement assertions preserved in planning/P0-DEFERRED-RECIPE-PHOTO-ROUND24.md and
   planning/pantry-sync-recheck5.recipe-photo-original.js. Historical rounds 18–23 improvements below

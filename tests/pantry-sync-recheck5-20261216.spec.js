@@ -1776,7 +1776,8 @@ test('Option A shared round 18 #1: newer goal survives failed upload and snapsho
   expect(await a.evaluate(() => AppState.nutritionGoals.calories)).toBe(2101);
 });
 
-test('Option A shared round 19 #5: reconnect preserves the newer nutrition goal', async ({ context }) => {
+// Owner2026-12-18 explicitly defers existing nutrition-goal loss; exact failing evidence archived.
+test.skip('Option A shared round 19 #5: reconnect preserves the newer nutrition goal', async ({ context }) => {
   const a = await openLocal(context, sinCloud(), true);
   await signIn(a);
   await a.evaluate(r => { window.syncOffline = true; AppState.recipes.push(r); return saveData(); }, recipe('r-offline', 'Offline soup'));

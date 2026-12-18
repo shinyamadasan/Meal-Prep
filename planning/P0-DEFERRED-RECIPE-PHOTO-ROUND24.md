@@ -78,6 +78,12 @@ The bridge suite ran from the clean checkout at the identical commit because the
 
 ### Shared-goal qualification requiring scope decision (2026-12-18)
 
+Owner decision received: explicitly defer nutrition-goal synchronization alongside recipes/photos.
+The original failing counterpart is preserved unchanged in P0-NUTRITION-GOAL-REPRODUCTION.js;
+the same active-suite declaration is now visibly skipped with that authorization. It is not a
+passing data-integrity check. Other shared-goal and all restored pantry counterparts remain active.
+Separate backlog severities and acceptance criteria: P0-DEFERRED-BACKLOG.md.
+
 Spec requested active nutrition-goal assertions from rounds18#1,19#5,20#2. Separate active tests
 retain those setups without deferred recipe expectations. Rounds18#1 and20#2 pass. Round19#5
 fails: begin at calorie goal2000; save an offline recipe; another device sets2101; reconnect before
