@@ -19,8 +19,15 @@ identical to production dcb164a; this is an app-only release, retaining all twen
 - [x] Full canonical root-document preflight backup saved privately and checksum verified. Stock
       fields compare equal semantically to narrow capture; revision stable between these reads.
       Wire object-key order differs and is not treated as changed data.
-- [ ] Private current-stock mobile replay and MCP provenance qualification completed.
-- [ ] Exact source/artifact freeze, compatible code rollback and legacy-cache proof recorded.
+- [x] Private current-stock mobile replay passed: captured fields survive cold start, realtime,
+      repeated saves, reopening and historical MCP recovery. Rendered390x844 checks pass.
+      Mocked Firebase/auth; not physical-phone or MCP RPC. Bounded ledger has no December18 writes.
+- [x] Ten canonical assets frozen in manifest; reverse code patch to dcb164a checks clean.
+      Private legacy-source replay preserves stock/facts plus nonempty recovery backup/parked keys.
+      Actual SW activation and conflict-choice UI not exercised in this probe; shell suites separate.
+- [ ] Existing owner ChatGPT connection: get_inventory and get_ready_food once each, confirm
+      returned revisions/counts and intended latest values. Owner-only: root exposes no MCP tool.
+      No reconnection or stock mutation; authenticated owner readback gates publication.
 
 ## Approved execution gates
 

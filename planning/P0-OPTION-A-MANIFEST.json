@@ -1,0 +1,60 @@
+{
+  "sourceRef": "0041df72aee6dfb775da65704eec41fe7edd119f",
+  "applicationSourceReviewed": "faa600f1d964432f983d9d846074f18e4ef60e74",
+  "rollbackRef": "dcb164a1e9664ab9b4842d4d26feda86d1033263",
+  "assets": {
+    "index.html": {
+      "bytes": 95329,
+      "sha256": "e2bfff5b3f79a44a48fe9a3d4d6a5389921a99931bb4403adb8c843f09c1bccf"
+    },
+    "app.js": {
+      "bytes": 882791,
+      "sha256": "0987fde8ac104b26b44ef65868164bbf00c09b71628b32474b6076b77b057589"
+    },
+    "style.css": {
+      "bytes": 201550,
+      "sha256": "fe5ec4efafa9dec019915aeed3737aed1bd8ed757ea77eb969bc6187e67fdbb6"
+    },
+    "sw.js": {
+      "bytes": 5562,
+      "sha256": "7452c1bf862997a1036a70843a43e70cb8a2f8a6977704d6ea239b57697ea220"
+    },
+    "chart.min.js": {
+      "bytes": 205889,
+      "sha256": "9653a0813db743bbe78332a3896e28c7bc7546e4fff51e7e979e908d1f0471d1"
+    },
+    "icon.svg": {
+      "bytes": 419,
+      "sha256": "e4f62edd71b3db60ee0d4293ecb10256533191576c83648019b11cda924f56aa"
+    },
+    "manifest.json": {
+      "bytes": 473,
+      "sha256": "d863a5c268b4f1c7fd4bce9d885167fd75a6b316aec252b9f0ccdfbc6035e904"
+    },
+    "shared/foodSafety.js": {
+      "bytes": 101999,
+      "sha256": "2b91264901262564788605fceb44d9083b936ed40dac478d21a047ebb17aa75b"
+    },
+    "shared/readyFoodContract.js": {
+      "bytes": 266,
+      "sha256": "832706a6e70da71e43e137eb43ab0f93a307384abd5d620caed9a9c0a1461226"
+    },
+    "shared/shoppingRead.js": {
+      "bytes": 8323,
+      "sha256": "3f48f60c03d68aa1ad068a95e59dddbc838c03da890e84b657eb5cd3adb67f1f"
+    }
+  },
+  "qualification": {
+    "appPassed": 1158,
+    "ownerDeferred": 27,
+    "bridgePassed": 796,
+    "ledgerPassed": 13,
+    "importPassed": 9,
+    "independentApproved": true,
+    "actualCanonicalPrivateMobileReplay": true,
+    "actualOwnerMcpRpc": false,
+    "physicalPhone": false,
+    "rollbackPrivateStockAndRecoveryKeys": true
+  },
+  "releaseHeld": true
+}
