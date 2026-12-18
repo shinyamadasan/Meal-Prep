@@ -31,19 +31,19 @@ identical to production dcb164a; this is an app-only release, retaining all twen
 
 ## Approved execution gates
 
-- [ ] Check main has not changed, existing release/CI state and sufficient provider window. Take
+- [x] Check main has not changed, existing release/CI state and sufficient provider window. Take
       immutable save-progress checkpoint before production rollout; usage unknown requires one.
-- [ ] Confirm writer pause via read-only samples, refresh private canonical backup immediately
+- [x] Confirm writer pause via read-only samples, refresh private canonical backup immediately
       before merge, verify checksum and preserve existing photos/request ledgers. Never restore an
       older data snapshot over later MCP updates. Stop for owner action if clients keep writing.
-- [ ] Inspect rollback source dcb164a and upgraded cache/parked-copy preservation. Code-only rollback
+- [x] Inspect rollback source dcb164a and upgraded cache/parked-copy preservation. Code-only rollback
       uses the reviewed merge commit or inspected previous shell; preserve canonical data and
       device backups. If unsafe, contain and forward-repair rather than lose parked edits.
-- [ ] Create linked PR, verify checks/source identity and merge with a merge commit under the
+- [x] Create linked PR, verify checks/source identity and merge with a merge commit under the
       owner's conditional release approval only after all prerequisites pass.
-- [ ] Verify GitHub Pages publication: ten shell assets match canonical Git bytes, new cache
+- [x] Verify GitHub Pages publication: ten shell assets match canonical Git bytes, new cache
       generation, initialization/mobile navigation, no new data-loss/safety errors.
-- [ ] Read current canonical stock after publication, compare against sealed preflight snapshot
+- [x] Read current canonical stock after publication, compare against sealed preflight snapshot
       allowing only explained legitimate client activity. No synthetic production inventory writes.
 - [ ] Existing ChatGPT connection and physical-phone readback: open updated app twice and confirm
       actual pantry/cooked records. Distinguish owner physical acceptance from local mobile emulation.
@@ -51,3 +51,7 @@ identical to production dcb164a; this is an app-only release, retaining all twen
 
 Private evidence stays outside the repository under the task-specific release folder. No real stock,
 food names, household IDs, tokens, cookbook contents or raw request records belong in public logs.
+
+## Production verification2026-12-18
+
+PR17 merged as816c87be6c39e756bcbfef8b0ac71382caa6aaa5. All ten live asset hashes match the frozen manifest. GitHub Actions run50379896678 succeeded: local1158passed/27authorized skips; production155passed/4skips. Canonical pantry, cooked meals, immutable consumption facts, deletion records and revision compare unchanged against the sealed immediate premerge backup. No production data writes were performed. Physical-phone acceptance remains pending; no new feature work authorized.

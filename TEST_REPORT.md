@@ -2983,3 +2983,8 @@ Root npm test on standard47813:1158passed/27explicitauthorizeddeferrals/0failed 
 
 ## Option A private acceptance and rollback · 2026-12-18
 Private captured-current-stock localmobile390x844 acceptance PASS: canonicalfields, safety/date/source display, coldstart/realtime/repeatedsaves/reopen and historicalMCPledger stale-cache recovery. Bounded recentledger contains noDec18writes; today'sMCPwritesnotclaimed. No productionnetworkcalls in replay; mockedFirebase/auth, notphysicalphone oractualownerMCPRPC. Private rollbackprobe PASS withproductiondcb164a source reading upgradedactual-stock cache, immutablefacts and nonempty recoverybackup/parked-copy keys retained; code reversepatchcheck clean. Probe excludesactualSWactivation/conflict-choice UI; existingfullshellsuite separate. Fullrootbackup checksum/stocksemanticcomparison pass; refreshafterwriterpause beforepublication. Pendingowner get_inventory/get_ready_food readback viaexistingChatGPTconnection; root lacks exposedownerMCPtools. No additionalapprovalrequested; conditionalreleaseauthorization persists.
+
+## P0 Option A production verification ·2026-12-18
+suite: GitHub Actions run50379896678 and read-only live asset/canonical checks
+result: local1158passed/27authorized skips; production155passed/4skips; ten asset hashes match; canonical pantry/cooked/facts/deletions unchanged against immediate premerge backup
+untested: physical-phone readback pending; no production stock writes or OAuth reconnection
