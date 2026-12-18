@@ -76,6 +76,17 @@ The bridge suite ran from the clean checkout at the identical commit because the
 
 ## Explicitly withdrawn improvement assertions
 
+### Shared-goal qualification requiring scope decision (2026-12-18)
+
+Spec requested active nutrition-goal assertions from rounds18#1,19#5,20#2. Separate active tests
+retain those setups without deferred recipe expectations. Rounds18#1 and20#2 pass. Round19#5
+fails: begin at calorie goal2000; save an offline recipe; another device sets2101; reconnect before
+the realtime snapshot. The household transaction restores2000. An isolated comparison loading
+production dcb164a app.js through the same test fails identically (expected2101/actual2000).
+This is a pre-existing shared-field defect, not an established pantry/ready-food regression.
+The failing assertion remains active. Its deferral or repair needs the owner's scope decision;
+no general household baseline/replay machinery has been reintroduced.
+
 Independent Standards qualification found four mixed original declarations also contained pantry
 assertions. Their recipe/photo expectations remain deferred, but matching active `Option A pantry`
 cases now replay the complete original setup and assert stock independently: round17#1 (failed

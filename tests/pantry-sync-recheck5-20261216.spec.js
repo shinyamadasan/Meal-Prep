@@ -1756,3 +1756,55 @@ test('Option A pantry round 20 #3: refused photo migration does not block stock 
   await c.waitForTimeout(300);
   expect(await c.evaluate(() => window.syncCloud.pantry.find(x => x.id === 'rice-lot').quantity)).toBe(5);
 });
+
+
+// Shared goal assertions remain active independently of deferred recipe expectations.
+test('Option A shared round 18 #1: newer goal survives failed upload and snapshot', async ({ context }) => {
+  const start = Object.assign(baseCloud(), { recipes: [recipe('r-sin', 'Sinangag')],
+    nutritionGoals: { calories: 2000, protein: 150, carbs: 250, fat: 67, fiber: 25, sodium: 2300 } });
+  const a = await openLocal(context, start, true);
+  await signIn(a);
+  await a.evaluate(r => { window.syncOffline = true; AppState.recipes.push(r); return saveData(); }, recipe('r-offline', 'Offline soup'));
+  expect(await a.evaluate(() => AppState.syncStatus)).toBe('local');
+  await a.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+    const r = n.recipes.find(x => x.id === 'r-sin'); r.name = 'Garlic rice'; r.updatedAt = new Date().toISOString();
+    n.nutritionGoals = Object.assign({}, n.nutritionGoals, { calories: 2101 });
+    window.syncOffline = false; window.syncCloud = n; window.syncReceive(window.syncSnapshot()); });
+  await settle(a);
+  const cloud = await cloudOf(a);
+  expect(cloud.nutritionGoals.calories).toBe(2101);
+  expect(await a.evaluate(() => AppState.nutritionGoals.calories)).toBe(2101);
+});
+
+test('Option A shared round 19 #5: reconnect preserves the newer nutrition goal', async ({ context }) => {
+  const a = await openLocal(context, sinCloud(), true);
+  await signIn(a);
+  await a.evaluate(r => { window.syncOffline = true; AppState.recipes.push(r); return saveData(); }, recipe('r-offline', 'Offline soup'));
+  await cloudRenames(a, 'Garlic rice', 2101);
+  await a.evaluate(() => { window.syncOffline = false; window.dispatchEvent(new Event('online')); });
+  await settle(a);
+  expect(await a.evaluate(() => window.syncCloud.nutritionGoals.calories)).toBe(2101);
+});
+
+test('Option A shared round 20 #2: an in-flight goal save survives another tab', async ({ context }) => {
+  const a = await openLocal(context, sinCloud(), true);
+  await signIn(a);
+  const b = await openLocal(context, sinCloud());
+  await signIn(b);
+  await b.evaluate(() => { const real = window.firebase.runTransaction;
+    window.firebase.runTransaction = (db, cb) => new Promise((res, rej) => { window.releaseTx = () => real(db, cb).then(res, rej); });
+    window.realTx = real;
+    AppState.nutritionGoals = Object.assign({}, AppState.nutritionGoals, { calories: 2101 }); window.bSave = saveData(); });
+  await b.waitForFunction(() => typeof window.releaseTx === 'function');
+  await a.evaluate(() => { window.syncOffline = true; });
+  const newId = await formSaveRecipe(a, null, 'Offline stew');
+  expect(newId).not.toBeNull();
+  await a.close();
+  await b.evaluate(async () => { window.firebase.runTransaction = window.realTx; window.releaseTx(); await window.bSave; });
+  await b.waitForTimeout(50);
+  await b.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+    const r = n.pantry.find(x => x.id === 'rice-lot'); r.quantity = 6; r.updatedAt = new Date().toISOString();
+    window.syncCloud = n; window.syncReceive(window.syncSnapshot()); });
+  await settle(b);
+  expect(await b.evaluate(() => window.syncCloud.nutritionGoals.calories)).toBe(2101);
+});

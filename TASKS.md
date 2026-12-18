@@ -8448,7 +8448,13 @@ verification: node tools/perf/profile.mjs --runs 3 --idle-ms 20000 --hotspots
 
 ### P0-20261213-PANTRY-SYNC · Chat inventory change shows as a pantry sync conflict on the phone
 owner: Codex builder in isolated worktree; fresh independent Codex reviewer
-status: review
+status: blocked
+blocker 2026-12-18: Option A shared-goal qualification reveals reconnect-first calorie goal loss:
+  cloud2101 becomes2000 after an offline recipe save reconnects. Same test fails identically with
+  production dcb164a app source. Pantry-only four mixed checks pass and fresh Standards APPROVE;
+  restored shared-goal checks pass2/fail1. Do not weaken the failing assertion or broaden household
+  synchronization. Owner must decide whether pre-existing nutrition-goal sync is deferred alongside
+  recipe/photo issues or authorize a separately bounded shared-goal repair. No production changes.
 scope decision 2026-12-18 (owner Option A): resume strictly for pantry/cooked-meal synchronization.
   Restore recipe/photo synchronization to verified production behavior, including removing the
   branch's household-wide merge/photo machinery where separable. Preserve pantry/ready-food
