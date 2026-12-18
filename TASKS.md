@@ -8494,7 +8494,9 @@ acceptance:
         rework: snapshot deletions merged into the live map, pending photos tied to their recipe copy,
         favorites stamped; round 22 rework: field-level merge of records changed on both sides, unconfirmed
         photos stay inline until confirmed or settled by another device; round 23 rework: sign-in merge field
-        by field against the cached household baseline, origin-aware pending photos, stale photo lists ignored)
+        by field against the cached household baseline, origin-aware pending photos, stale photo lists ignored;
+        round 24 REWORK (7 findings: 4 new on the branch in recipe/photo sync, 3 also on main) — loop paused
+        2026-12-17 for an owner decision on scope; see the round 24 Codex review)
   - [ ] Production verification after deploy
 design brief (ui-design tier 2): goal — the owner sees which item differs and picks a copy in one tap.
   Global banner under the freshness banner, reusing `.freshness-banner` tokens; per item: name, "This device"
