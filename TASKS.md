@@ -8489,7 +8489,8 @@ acceptance:
         unsynced edits replayed three-way onto newer snapshots, photos load after the sign-in merge, cached
         getDoc replies never open writes, records cached by another tab kept; round 19 rework: newer copy
         wins per record on both paths, legacy inline photos kept until migrated, cross-tab records and
-        deletions uploaded)
+        deletions uploaded; round 20 rework: recipe form edits stamped, cross-tab records adopted during a
+        save stay unsynced until uploaded, inline photos kept until the photo write is confirmed)
   - [ ] Production verification after deploy
 design brief (ui-design tier 2): goal — the owner sees which item differs and picks a copy in one tap.
   Global banner under the freshness banner, reusing `.freshness-banner` tokens; per item: name, "This device"

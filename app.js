@@ -4585,6 +4585,8 @@ function formatStorageLife(days) {
 }
 
 function persistRecipe(recipe) {
+  stampUpdated(recipe); // D-106: a real user edit must beat an older copy elsewhere (and an older removal)
+  delete pendingInlinePhotos[String(recipe.id)]; // the editor now owns this recipe's photo
   const index = AppState.recipes.findIndex(r => String(r.id) === String(recipe.id));
   if (index >= 0) AppState.recipes[index] = recipe;
   else AppState.recipes.push(recipe);
@@ -10053,6 +10055,7 @@ var seenCachedCloudBaseline = null; // the cloudBaseline the cache carried when 
 // device cache. A cached copy that differs was saved by another tab (e.g. an offline recipe).
 var CACHE_ADOPT_KEYS = ['recipes', 'customIngredients', 'customHacks', 'flavors', 'preparedFlavors', 'userIngredients'];
 var cacheSeenRows = null;
+var cacheAdoptSerial = 0; // advances whenever records from another tab are taken in
 function cacheRowStamps(data) {
   var out = { deletions: {} };
   var dels = normalizeDeletions(data.deletions);
@@ -10112,6 +10115,7 @@ function adoptCachedRowsFromOtherTabs(cached) {
     AppState[key] = key === 'flavors' ? normalizeFlavors(rows) : key === 'preparedFlavors' ? normalizePreparedFlavors(rows) : rows;
     if (key === 'recipes') { patchMissingNutrition(AppState.recipes); attachPhotosFromCache(); }
   });
+  if (changed) cacheAdoptSerial++;
   if (changed && AppState.currentUser) {
     // These records are not in the cloud yet as far as this tab knows: upload them, and until then
     // a newer snapshot replays them instead of replacing them.
@@ -11111,6 +11115,7 @@ async function saveToFirestore() {
   // Household fields kept through a newer snapshot were accepted at an older version: merge from there.
   const loadedVersion = heldHouseholdVersion ? Math.min(AppState.dataVersion || 0, heldHouseholdVersion) : (AppState.dataVersion || 0);
   const heldAtSave = heldHouseholdVersion;
+  const adoptAtSave = cacheAdoptSerial;
   const savingUserId = AppState.currentUser.uid;
   const pantryBaseline = pantrySyncCopy(pantryReadBaseline());
   const pantryDeletionBaseline = pantrySyncCopy(pantryReadDeletions());
@@ -11247,10 +11252,13 @@ async function saveToFirestore() {
     }
     if (heldHouseholdVersion === heldAtSave) heldHouseholdVersion = 0; // the held fields are merged now
     console.log('Data saved to Firestore (v' + AppState.dataVersion + ')');
-    AppState.syncStatus = pantrySyncEqual(AppState.pantry, committed.pantry) &&
+    // Records another tab cached were taken in while this save was in flight: not uploaded yet.
+    var adoptedDuringSave = cacheAdoptSerial !== adoptAtSave;
+    AppState.syncStatus = !adoptedDuringSave && pantrySyncEqual(AppState.pantry, committed.pantry) &&
       pantrySyncEqual(AppState.deletions.pantry, committed.deletions.pantry) &&
       pantrySyncEqual(readySyncData(AppState), readySyncData(committed)) ? 'synced' : 'local';
     updateSyncIndicator();
+    if (adoptedDuringSave) setTimeout(function() { if (AppState.syncStatus === 'local' && AppState.cloudReady && AppState.isOnline) saveData(); }, 0);
     return true;
   } catch (error) {
     if (!AppState.currentUser || AppState.currentUser.uid !== savingUserId) return false;
@@ -11453,16 +11461,22 @@ async function loadFromFirestore(mergeLocalPantry, providedDoc) {
       // offline edits were not merged back yet (a save or a close then lost them).
       loadPhotoDocsIntoCache().then(function(foundPhotoDocs) {
         if (!AppState.currentUser || AppState.currentUser.uid !== readingUserId) return;
-        var migratedAnyPhoto = false;
+        var migrations = [];
         inlinePhotoIds.forEach(function(id) {
-          if (!foundPhotoDocs[id]) { savePhotoDoc(id, recipePhotoCache[id]); migratedAnyPhoto = true; } // migrate
-          delete pendingInlinePhotos[id];
+          if (foundPhotoDocs[id]) { delete pendingInlinePhotos[id]; return; } // already migrated
+          // Migrate; the inline copy stays in the household doc until the photo doc write is confirmed.
+          migrations.push(savePhotoDoc(id, recipePhotoCache[id]).then(function(saved) {
+            if (saved) delete pendingInlinePhotos[id];
+            return saved;
+          }));
         });
         attachPhotosFromCache();
         var recipesTab = document.getElementById('recipes');
         if (recipesTab && recipesTab.classList.contains('active')) renderRecipes();
-        // Migrated inline photos: re-save the main doc (now photo-stripped).
-        if (migratedAnyPhoto) setTimeout(saveToFirestore, 800);
+        // Migrated inline photos: re-save the main doc (photo-stripped only for confirmed migrations).
+        if (migrations.length) Promise.all(migrations).then(function(results) {
+          if (results.some(Boolean) && AppState.currentUser && AppState.currentUser.uid === readingUserId) setTimeout(saveToFirestore, 800);
+        });
       }).catch(function(error) { reportError(error, 'loadPhotoDocsIntoCache'); });
 
       console.log('Data loaded from Firestore');
@@ -12167,13 +12181,15 @@ function cacheInlinePhotos() {
   });
 }
 
+// Resolves true once the photo doc is written, false if it was not (offline, no SDK, refused).
 function savePhotoDoc(recipeId, dataUrl) {
   recipePhotoCache[String(recipeId)] = dataUrl;
-  if (!AppState.currentUser || !AppState.isOnline || !window.firebase) return;
+  if (!AppState.currentUser || !AppState.isOnline || !window.firebase) return Promise.resolve(false);
   try {
     var ref = window.firebase.doc(window.firebase.db, 'users', AppState.currentUser.uid, 'photos', String(recipeId));
-    window.firebase.setDoc(ref, { data: dataUrl }).catch(function(e) { console.error('Photo save failed:', e); });
-  } catch (e) { console.error('Photo save failed:', e); }
+    return Promise.resolve(window.firebase.setDoc(ref, { data: dataUrl })).then(function() { return true; },
+      function(e) { console.error('Photo save failed:', e); return false; });
+  } catch (e) { console.error('Photo save failed:', e); return Promise.resolve(false); }
 }
 
 function deletePhotoDoc(recipeId) {

@@ -4417,6 +4417,12 @@ Decision:
   their migration to the photos collection has run (`pendingInlinePhotos`). Records and deletions another
   tab cached are taken in and the device marked unsynced, so they are uploaded rather than replaced by a
   later snapshot.
+- Round 20: a recipe saved from the editor or an import is stamped as a real user edit (`persistRecipe`
+  calls `stampUpdated`); before, an edit kept its old `updatedAt`, so newest-copy-wins and tombstone LWW
+  could not see it (the recipe-edit-preservation test now expects the stamp to move forward, not stay).
+  Records another tab cached that are taken in while a save is in flight keep the device unsynced and
+  are uploaded next (`cacheAdoptSerial`). A legacy inline photo leaves the household doc only after its
+  photo doc write is confirmed (`savePhotoDoc` resolves true/false).
 - A cold-open reply that is older than rows another tab cached while the read was in flight may be shown
   until the current snapshot arrives. It is never written over the cloud (those rows differ from the
   baseline on both sides, so they are parked, never merged as edits).
