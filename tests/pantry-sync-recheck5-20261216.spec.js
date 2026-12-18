@@ -1,6 +1,8 @@
 // P0 2026-12-13 (D-106) independent re-check round 5 (2026-12-16) regressions: durable "Keep saved",
 // stale snapshot replay, recreated cloud documents, listener-first cold starts, storage failure while
 // parking, stale banners across tabs, and the offline (no SDK) fallback keeping the baseline.
+// Owner Option A: skipped recipe/photo improvements are explicitly deferred in
+// planning/P0-DEFERRED-RECIPE-PHOTO-ROUND24.md, with the original source preserved beside it.
 const { test, expect } = require('@playwright/test');
 const KIMCHI_ID = 1784006524102.678;
 const UID = 'incident-uid';
@@ -75,6 +77,30 @@ const cachedK = page => page.evaluate(id => JSON.parse(localStorage.getItem('mea
   .find(x => String(x.id) === String(id)).quantity, KIMCHI_ID);
 const parked = page => page.evaluate(() => loadPantryConflicts().map(e => [e.id, e.phone && e.phone.quantity]));
 const settle = page => page.waitForTimeout(1200);
+
+test('Option A: pantry edits while the photo list is pending survive repeated saves and reopening', async ({ context }) => {
+  const a = await openLocal(context, baseCloud(), true);
+  await signIn(a);
+  await a.close();
+  const c = await openSignedIn(context, baseCloud(), baseCloud(), true);
+  await c.setViewportSize({ width: 390, height: 844 });
+  await c.waitForFunction(() => typeof window.releaseRead === 'function');
+  await c.evaluate(() => {
+    window.firebase.getDocs = () => new Promise(resolve => { window.releasePhotos = () => resolve({ forEach() {} }); });
+    window.releaseRead();
+  });
+  await c.waitForFunction(() => typeof window.releasePhotos === 'function');
+  await c.evaluate(async id => {
+    AppState.isOnline = false;
+    AppState.pantry.find(r => String(r.id) === String(id)).quantity = 8;
+    await saveData();
+    await saveData();
+  }, KIMCHI_ID);
+  expect(await cachedK(c)).toBe(8);
+  await c.close();
+  const d = await openLocal(context, baseCloud(), false);
+  expect(await k(d)).toBe(8);
+});
 
 // Device holds an offline edit (3) against baseline 1, then closes.
 async function offlineEditThenClose(context) {
@@ -1148,7 +1174,7 @@ for (const keepSaved of [false, true]) {
 }
 
 // ── Re-check round 17 (2026-12-17) ──────────────────────────────────────────
-test('round 17 #1: a newer snapshot after a failed upload never replaces an unsynced offline recipe', async ({ context }) => {
+test.skip('round 17 #1: a newer snapshot after a failed upload never replaces an unsynced offline recipe', async ({ context }) => {
   const chat = await offlineKimchi3WithRecipe(context);
   const c = await openSignedIn(context, chat, chat, true);
   await c.waitForFunction(() => typeof window.releaseRead === 'function' && typeof window.syncReceive === 'function');
@@ -1207,7 +1233,7 @@ test('round 17 #3: a snapshot from the SDK cache never stands in for the sign-in
   expect(await cloudK(c)).toBe(3);
 });
 
-test('round 18 #1: a newer snapshot after a failed upload keeps both sides: edits from the other device and the offline recipe', async ({ context }) => {
+test.skip('round 18 #1: a newer snapshot after a failed upload keeps both sides: edits from the other device and the offline recipe', async ({ context }) => {
   const start = Object.assign(baseCloud(), { recipes: [recipe('r-sin', 'Sinangag')],
     nutritionGoals: { calories: 2000, protein: 150, carbs: 250, fat: 67, fiber: 25, sodium: 2300 } });
   const a = await openLocal(context, start, true);
@@ -1273,7 +1299,7 @@ test('round 18 #3: a sign-in read served from the SDK cache never opens cloud wr
   expect(await cloudK(c)).toBe(3);
 });
 
-test('round 18 #4: a realtime update in another tab never erases an offline recipe this device cached', async ({ context }) => {
+test.skip('round 18 #4: a realtime update in another tab never erases an offline recipe this device cached', async ({ context }) => {
   const a = await openLocal(context, baseCloud(), true);
   await signIn(a);
   const b = await openLocal(context, baseCloud());
@@ -1316,7 +1342,7 @@ for (const reconnectFirst of [false, true]) {
     expect(await a.evaluate(() => AppState.recipes.some(r => r.id === 'r-sin'))).toBe(true);
   });
 
-  test(`round 19 #2: an older offline rename never overwrites a newer rename made elsewhere (${reconnectFirst ? 'reconnect first' : 'snapshot first'})`, async ({ context }) => {
+  test.skip(`round 19 #2: an older offline rename never overwrites a newer rename made elsewhere (${reconnectFirst ? 'reconnect first' : 'snapshot first'})`, async ({ context }) => {
     const a = await openLocal(context, sinCloud(), true);
     await signIn(a);
     await a.evaluate(() => { window.syncOffline = true; const r = AppState.recipes.find(x => x.id === 'r-sin');
@@ -1329,7 +1355,7 @@ for (const reconnectFirst of [false, true]) {
   });
 }
 
-test('round 19 #3: a save while sign-in photos load keeps a legacy inline photo in the cloud', async ({ context }) => {
+test.skip('round 19 #3: a save while sign-in photos load keeps a legacy inline photo in the cloud', async ({ context }) => {
   const cloud = Object.assign(baseCloud(), { recipes: [Object.assign(recipe('r-photo', 'Adobo'), { photo: 'data:image/png;base64,AAAA' })] });
   const c = await openSignedIn(context, cloud, cloud, true);
   await c.waitForFunction(() => typeof window.releaseRead === 'function');
@@ -1342,7 +1368,7 @@ test('round 19 #3: a save while sign-in photos load keeps a legacy inline photo 
   expect(await c.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-photo').photo)).toBe('data:image/png;base64,AAAA');
 });
 
-test('round 19 #4: records another tab cached survive several later snapshots, and its removals stay removed', async ({ context }) => {
+test.skip('round 19 #4: records another tab cached survive several later snapshots, and its removals stay removed', async ({ context }) => {
   const a = await openLocal(context, sinCloud(), true);
   await signIn(a);
   const b = await openLocal(context, sinCloud());
@@ -1361,7 +1387,7 @@ test('round 19 #4: records another tab cached survive several later snapshots, a
   expect(await b.evaluate(() => window.syncCloud.pantry.find(x => x.id === 'rice-lot').quantity)).toBe(7);
 });
 
-test('round 19 #5: reconnecting before the realtime update keeps edits made elsewhere and the offline recipe', async ({ context }) => {
+test.skip('round 19 #5: reconnecting before the realtime update keeps edits made elsewhere and the offline recipe', async ({ context }) => {
   const a = await openLocal(context, sinCloud(), true);
   await signIn(a);
   await a.evaluate(r => { window.syncOffline = true; AppState.recipes.push(r); return saveData(); }, recipe('r-offline', 'Offline soup'));
@@ -1399,7 +1425,7 @@ async function otherDevice(browser, cloud) {
 }
 for (const reconnectFirst of [false, true]) {
   for (const removal of [false, true]) {
-    test(`round 20 #1: a rename saved in the recipe form on another device beats an older offline ${removal ? 'removal' : 'rename'} (${reconnectFirst ? 'reconnect first' : 'snapshot first'})`, async ({ context, browser }) => {
+    test.skip(`round 20 #1: a rename saved in the recipe form on another device beats an older offline ${removal ? 'removal' : 'rename'} (${reconnectFirst ? 'reconnect first' : 'snapshot first'})`, async ({ context, browser }) => {
       const a = await openLocal(context, sinCloud(), true);
       await signIn(a);
       const b = await otherDevice(browser, await cloudOf(a));
@@ -1420,7 +1446,7 @@ for (const reconnectFirst of [false, true]) {
   }
 }
 
-test('round 20 #2: a recipe another tab added offline during this tab\'s save in flight still reaches the cloud', async ({ context }) => {
+test.skip('round 20 #2: a recipe another tab added offline during this tab\'s save in flight still reaches the cloud', async ({ context }) => {
   const a = await openLocal(context, sinCloud(), true);
   await signIn(a);
   const b = await openLocal(context, sinCloud());
@@ -1446,7 +1472,7 @@ test('round 20 #2: a recipe another tab added offline during this tab\'s save in
   expect(await b.evaluate(() => window.syncCloud.nutritionGoals.calories)).toBe(2101);
 });
 
-test('round 20 #3: a refused photo migration keeps the legacy inline photo in the cloud', async ({ context }) => {
+test.skip('round 20 #3: a refused photo migration keeps the legacy inline photo in the cloud', async ({ context }) => {
   const cloud = Object.assign(baseCloud(), { recipes: [Object.assign(recipe('r-photo', 'Adobo'), { photo: 'data:image/png;base64,AAAA' })] });
   const c = await openSignedIn(context, cloud, cloud, false);
   await c.waitForTimeout(2000);
@@ -1456,7 +1482,7 @@ test('round 20 #3: a refused photo migration keeps the legacy inline photo in th
   expect(await c.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-photo').photo)).toBe('data:image/png;base64,AAAA');
 });
 
-test('round 20 #3b: a confirmed photo migration takes the inline photo out of the household doc', async ({ context }) => {
+test.skip('round 20 #3b: a confirmed photo migration takes the inline photo out of the household doc', async ({ context }) => {
   const cloud = Object.assign(baseCloud(), { recipes: [Object.assign(recipe('r-photo', 'Adobo'), { photo: 'data:image/png;base64,AAAA' })] });
   const c = await openSignedIn(context, cloud, cloud, true);
   await c.waitForFunction(() => typeof window.releaseRead === 'function');
@@ -1501,7 +1527,7 @@ test('round 21 #2: a photo another device removed stays removed while this devic
   expect(await c.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-photo').photo)).toBeUndefined();
 });
 
-test('round 21 #3: renaming a recipe in the form while its photo migration is refused keeps the cloud photo', async ({ context }) => {
+test.skip('round 21 #3: renaming a recipe in the form while its photo migration is refused keeps the cloud photo', async ({ context }) => {
   const c = await openSignedIn(context, photoCloud(), photoCloud(), false);
   await c.waitForTimeout(2000);
   await formSaveRecipe(c, 'r-photo', 'Adobo 2');
@@ -1510,7 +1536,7 @@ test('round 21 #3: renaming a recipe in the form while its photo migration is re
   expect(await c.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-photo').photo)).toBe('data:image/png;base64,AAAA');
 });
 
-test('round 21 #4: a favorite set offline in another tab during this tab\'s save in flight reaches the cloud', async ({ context }) => {
+test.skip('round 21 #4: a favorite set offline in another tab during this tab\'s save in flight reaches the cloud', async ({ context }) => {
   const a = await openLocal(context, sinCloud(), true);
   await signIn(a);
   const b = await openLocal(context, sinCloud());
@@ -1534,7 +1560,7 @@ test('round 21 #4: a favorite set offline in another tab during this tab\'s save
 });
 
 for (const reconnectFirst of [false, true]) {
-  test(`round 22 #1: an offline favorite never takes back a rename made on another device (${reconnectFirst ? 'reconnect first' : 'snapshot first'})`, async ({ context, browser }) => {
+  test.skip(`round 22 #1: an offline favorite never takes back a rename made on another device (${reconnectFirst ? 'reconnect first' : 'snapshot first'})`, async ({ context, browser }) => {
     const a = await openLocal(context, sinCloud(), true);
     await signIn(a);
     const b = await otherDevice(browser, await cloudOf(a));
@@ -1553,7 +1579,7 @@ for (const reconnectFirst of [false, true]) {
   });
 }
 
-test('round 22 #2: a favorite set on another device never strips the only cloud copy of a pending photo', async ({ context }) => {
+test.skip('round 22 #2: a favorite set on another device never strips the only cloud copy of a pending photo', async ({ context }) => {
   const c = await openSignedIn(context, photoCloud(), photoCloud(), false);
   await c.waitForTimeout(2000);
   await c.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
@@ -1565,7 +1591,7 @@ test('round 22 #2: a favorite set on another device never strips the only cloud 
   expect([r.favorite, r.photo]).toEqual([true, 'data:image/png;base64,AAAA']);
 });
 
-test('round 22 #3: a photo removed elsewhere while the photo list loads is never written back', async ({ context }) => {
+test.skip('round 22 #3: a photo removed elsewhere while the photo list loads is never written back', async ({ context }) => {
   const c = await openSignedIn(context, photoCloud(), photoCloud(), true);
   await c.waitForFunction(() => typeof window.releaseRead === 'function');
   await c.evaluate(() => { window.photoWrites = []; window.photoWrite = d => { window.photoWrites.push(d.data); return Promise.resolve(); };
@@ -1584,7 +1610,7 @@ test('round 22 #3: a photo removed elsewhere while the photo list loads is never
   expect(await c.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-photo').photo || null)).toBeNull();
 });
 
-test('round 22 #4: replacing a photo while photo writes are refused keeps a photo in the cloud', async ({ context }) => {
+test.skip('round 22 #4: replacing a photo while photo writes are refused keeps a photo in the cloud', async ({ context }) => {
   const c = await openSignedIn(context, photoCloud(), photoCloud(), false);
   await c.waitForTimeout(2000);
   await formSaveRecipe(c, 'r-photo', 'Adobo', 'data:image/png;base64,BBBB');
@@ -1599,7 +1625,7 @@ test('round 22 #4: replacing a photo while photo writes are refused keeps a phot
 const cloudPhotoOf = page => page.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-photo').photo || null);
 const ricePantrySave = page => page.evaluate(() => { const r = AppState.pantry.find(x => x.id === 'rice-lot'); r.quantity = 5; stampUpdated(r); return saveData(); });
 
-test('round 23 #1: an offline favorite never takes back a rename made elsewhere after reopening', async ({ context, browser }) => {
+test.skip('round 23 #1: an offline favorite never takes back a rename made elsewhere after reopening', async ({ context, browser }) => {
   const a = await openLocal(context, sinCloud(), true);
   await signIn(a);
   const b = await otherDevice(browser, await cloudOf(a));
@@ -1630,7 +1656,7 @@ test('round 23 #2: a save that finds a photo removal in the cloud never writes t
   expect(await cloudPhotoOf(c)).toBeNull();
 });
 
-test('round 23 #3: a replacement photo another device holds inline is never stripped here', async ({ context }) => {
+test.skip('round 23 #3: a replacement photo another device holds inline is never stripped here', async ({ context }) => {
   const c = await openSignedIn(context, photoCloud(), photoCloud(), false);
   await c.waitForTimeout(2000);
   await c.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
@@ -1642,7 +1668,7 @@ test('round 23 #3: a replacement photo another device holds inline is never stri
   expect(await cloudPhotoOf(c)).toBe('data:image/png;base64,BBBB');
 });
 
-test('round 23 #4: a photo list read before a removal never restores the removed image', async ({ context }) => {
+test.skip('round 23 #4: a photo list read before a removal never restores the removed image', async ({ context }) => {
   const c = await openSignedIn(context, photoCloud(), photoCloud(), true);
   await c.waitForFunction(() => typeof window.releaseRead === 'function');
   await c.evaluate(() => { window.photoWrites = []; window.photoWrite = d => { window.photoWrites.push(d.data); return Promise.reject(new Error('refused')); };
@@ -1663,7 +1689,7 @@ test('round 23 #4: a photo list read before a removal never restores the removed
   expect(await cloudPhotoOf(c)).toBeNull();
 });
 
-test('round 23 #5: an older photo doc never replaces a newer inline photo awaiting its upload', async ({ context }) => {
+test.skip('round 23 #5: an older photo doc never replaces a newer inline photo awaiting its upload', async ({ context }) => {
   await context.addInitScript(() => { window.photoDocList = [{ id: 'r-photo', data: 'data:image/png;base64,ZZZZ' }]; });
   const c = await openSignedIn(context, photoCloud(), photoCloud(), false);
   await c.waitForTimeout(2000);

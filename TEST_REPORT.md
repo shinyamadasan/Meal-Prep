@@ -2949,3 +2949,17 @@ Design-only rework; no app code changed, so no test suite applies and none was r
 - `app.js` grepped for `hasPendingWrites|fromCache|includeMetadataChanges`: no matches, as §14.1 states.
 - `git diff --name-only main...HEAD`: only `.autopilot/*`, `TASKS.md`, `CHANGELOG.md`, `TEST_REPORT.md`,
   `planning/TASK-122-ARCHITECTURE.md`. `git diff --check`: clean.
+
+
+## P0-20261213-PANTRY-SYNC Option A · 2026-12-18
+suite: npm test
+result: 1152 passed, 0 failed, 26 explicitly deferred recipe/photo cases; coverage not collected.
+log: option-a-full-qualified.log (final app bytes and regenerated shell manifest).
+focused evidence within that complete run: concurrent-pantry-save 46; incident 16; tabs 5; cold-open 4; recheck 73; new production compatibility 1 = 145 passing sync/compatibility cases. Shell update 10 and recipe edit preservation 5 also pass. Mobile regression uses 390 x 844; existing conflict-banner checks cover 320/360 px at 200% text.
+additional suites: npm run test:bridge 796/796 (option-a-bridge.log); npm run test:ledger-contract 13/13 (option-a-ledger.log); npm run test:worker 9/9 (option-a-import.log). All 20 MCP tools retained; Worker/shared source identical to production.
+regression-first evidence: recipe save/favorite on fe64a03 moved the original timestamp (expected 2026-12-01, received current time). Restoring production's photo await independently failed the new pantry regression (expected cached quantity 8 after two saves, received 1); option-a-photo-await-red.log. Retaining photo IO after sign-in reconciliation fixes it; option-a-compat-green.log 2/2 and final full suite.
+prior failures retained: option-a-full.log has 1137 passed, 34 deferred, 7 failed (6 stale shell-manifest checks and the withdrawn round-20 timestamp expectation). Manifest regenerated and original production timestamp assertion restored; final suite passes. option-a-focused.log and option-a-full-final.log are interrupted exploratory runs, not qualification. Initial dependency failures resolved with npm ci --ignore-scripts in root and bridge; no package/lockfile changes.
+withdrawn assertions: 26 expanded recipe/photo improvement cases explicitly skipped and listed in planning/P0-DEFERRED-RECIPE-PHOTO-ROUND24.md; original full source retained. No pantry, food-safety, immutable-fact or SDK read-before-write regression withdrawn. Mixed pantry/sign-in cases and production-compatible recipe deletion/removal cases remain active.
+self-review: SELF_REVIEW.md Code Health checked; no framework/module/new persisted schema; removed machinery has no dangling callers. Ship question: yes for this locally qualified candidate, subject to independent and real-world acceptance gates.
+AI QA: authorized criteria traced, syntax/diff checks pass, load patchMissingNutrition and cloudReady gates retained; no new handlers/DOM/CSS, safety or MCP contracts. Seven recipe/photo function bodies exactly match production; detailed source mapping in planning/P0-OPTION-A-COMPATIBILITY.md. app.js versus production: 820 additions / 79 deletions (includes retained D-106 pantry work).
+untested: actual today's MCP inventory changes and real iOS Safari/Android Chrome behavior; root must perform authorized read-only real-world acceptance. Synthetic Firestore replay is not live MCP/mobile evidence. No production services or inventories written. Independent review remains required. Only this initially clean checkout's own test-generated tracked PNGs restored.

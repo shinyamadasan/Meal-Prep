@@ -4299,6 +4299,23 @@ solo (Hard Rule 10); Release A and Release B are owner-gated releases with upgra
 
 ## D-106 — Pantry sync baseline survives app restarts; one conflicting lot never blocks a sync (P0 2026-12-13)
 
+Owner Option A implementation, 2026-12-18 (supersedes the recipe/photo improvements described in
+rounds 18–23 below; those paragraphs remain historical evidence): recipe editing/favorites no longer
+receive new timestamps; household payloads strip photos; photo writes, deletes and list loading use
+production dcb164a behavior. Production `reconcileCommittedFields` and duplicate-record sign-in LWW
+replace the branch's field-level recipe replay. Cross-tab household adoption, held household versions,
+persisted household baselines and pending-photo migration/origin machinery are removed.
+
+Shared pantry safeguards remain: one sign-in reconciliation races the server read and first server
+snapshot, defers subsequent snapshots, refuses SDK-cached sign-in reads, scopes continuations by account,
+and prevents partial sign-in state from replacing the cache. Photo IO remains outside sign-in
+reconciliation. Restoring production's await at that point was tested and lost a pantry quantity edit
+across two saves/reopen; the retained ordering is a shared pantry invariant, not a recipe/photo merge
+improvement. Pantry/cooked-meal baseline pairing, atomic cache writes, parking, deletion stamps and
+immutable consumption merging remain unchanged. Deferred evidence and original reviewer classifications:
+`planning/P0-DEFERRED-RECIPE-PHOTO-ROUND24.md`. This is local qualification only; actual MCP/mobile
+readback, independent review and production authorization remain outstanding.
+
 Incident: after inventory changes made through ChatGPT (MCP bridge, cloud revision 39011), the phone
 showed stale stock and "Pantry sync conflict for 1784006524102.678. Local and cloud copies retained."
 
