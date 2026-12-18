@@ -4590,7 +4590,7 @@ function persistRecipe(recipe) {
   var pendingEntry = null;
   if (recipe.photo) {
     var current = pendingInlinePhotos[String(recipe.id)];
-    pendingEntry = current && current.photo === recipe.photo ? current : { photo: recipe.photo };
+    pendingEntry = current && current.photo === recipe.photo ? current : { photo: recipe.photo, origin: 'local' };
     pendingInlinePhotos[String(recipe.id)] = pendingEntry;
   } else delete pendingInlinePhotos[String(recipe.id)];
   const index = AppState.recipes.findIndex(r => String(r.id) === String(recipe.id));
@@ -9846,21 +9846,52 @@ function pendingInlinePhoto(recipe) {
 }
 // Another device's household copy arrived. A recipe it holds without an inline photo had its photo
 // migrated or removed there: drop ours (and the stale cached image) so it is never written back.
+// Removal serial per recipe id: a photo list read that started before a removal is stale for that id.
+var photoSerial = 0;
+var photoRemovedAt = Object.create(null);
+function markPhotoRemoved(id) { photoRemovedAt[String(id)] = ++photoSerial; }
+// Another device's household copy was accepted. Pending photos that came from the cloud ('cloud') follow
+// it: a recipe it holds without that inline photo had the photo migrated, replaced or removed there.
+// A photo saved in the editor here ('local') stays until its own write is confirmed. An inline photo the
+// other device holds (its write was refused too) becomes pending here, so no save strips the only copy.
 function reconcilePendingPhotos(remoteRecipes) {
   var byId = Object.create(null);
   (remoteRecipes || []).forEach(function(r) { if (r && r.id != null) byId[String(r.id)] = r; });
   var dropped = false;
   Object.keys(pendingInlinePhotos).forEach(function(id) {
+    var pending = pendingInlinePhotos[id];
     var remote = byId[id];
-    if (remote && remote.photo === pendingInlinePhotos[id].photo) return; // still inline there too
-    if (recipePhotoCache[id] === pendingInlinePhotos[id].photo) delete recipePhotoCache[id];
+    if (pending.origin === 'local') return;
+    if (remote && remote.photo === pending.photo) return; // still inline there too
+    if (recipePhotoCache[id] === pending.photo) delete recipePhotoCache[id];
     (AppState.recipes || []).forEach(function(r) {
-      if (r && String(r.id) === id && r.photo === pendingInlinePhotos[id].photo) delete r.photo;
+      if (r && String(r.id) === id && r.photo === pending.photo) delete r.photo;
     });
     delete pendingInlinePhotos[id];
+    markPhotoRemoved(id);
     dropped = true;
   });
+  Object.keys(byId).forEach(function(id) {
+    var photo = byId[id].photo;
+    if (!photo || typeof photo !== 'string' || pendingInlinePhotos[id]) return;
+    pendingInlinePhotos[id] = { photo: photo, origin: 'cloud' };
+    recipePhotoCache[id] = photo;
+    migratePendingPhoto(id);
+  });
   if (dropped) loadPhotoDocsIntoCache().then(function() { attachPhotosFromCache(); }).catch(function() {});
+  attachPhotosFromCache();
+}
+// Try to move a pending inline photo to the photos collection; on a confirmed write the next household
+// save may strip it. Never runs for an entry replaced or dropped meanwhile.
+function migratePendingPhoto(id) {
+  var pending = pendingInlinePhotos[id];
+  if (!pending) return Promise.resolve(false);
+  return Promise.resolve(savePhotoDoc(id, pending.photo)).then(function(saved) {
+    if (!saved || pendingInlinePhotos[id] !== pending) return false;
+    delete pendingInlinePhotos[id];
+    if (AppState.currentUser && AppState.cloudReady && AppState.isOnline) setTimeout(saveToFirestore, 800);
+    return true;
+  });
 }
 function buildFirestorePayload() {
   return {
@@ -10402,9 +10433,17 @@ var parkedOnLoad = false;
 function cloudBaselineForCache() {
   var uid = AppState.currentUser && AppState.currentUser.uid;
   if (!uid || !pantryCloudBaseline || pantryCloudBaseline.uid !== uid) return null;
+  var household = null;
+  if (lastCloudHousehold && lastCloudHousehold.uid === uid) {
+    household = {};
+    ['recipes', 'customIngredients', 'customHacks', 'flavors', 'preparedFlavors', 'userIngredients', 'groceryList'].forEach(function(key) {
+      if (Array.isArray(lastCloudHousehold.data[key])) household[key] = lastCloudHousehold.data[key];
+    });
+  }
   return { uid: uid, version: pantryCloudBaseline.confirmedVersion || 0,
     pantry: pantryCloudBaseline.rows, deletions: pantryCloudBaseline.deletions,
-    ready: readyCloudBaseline && readyCloudBaseline.uid === uid ? readyCloudBaseline.data : null };
+    ready: readyCloudBaseline && readyCloudBaseline.uid === uid ? readyCloudBaseline.data : null,
+    household: household };
 }
 // Cold start: adopt the baseline saved with this device's cache, for the same account only.
 // Its version is not restored, so a confirmed cloud read is never mistaken for a stale one.
@@ -11218,6 +11257,13 @@ async function saveToFirestore() {
         consumptionResult.conflicts
       );
 
+      // Every attempt: a photo from the cloud still awaiting migration is written back only while the cloud holds it.
+      (payload.recipes || []).forEach(function(row) {
+        var pending = row && row.photo && pendingInlinePhotos[String(row.id)];
+        if (!pending || pending.origin === 'local' || pending.photo !== row.photo) return;
+        var there = (remote.recipes || []).find(function(r) { return r && String(r.id) === String(row.id); });
+        if (!there || there.photo !== row.photo) delete row.photo;
+      });
       if (snap.exists()) {
         if (remoteVersion > loadedVersion) {
           mergeDeletions(remote.deletions, payload); // retries never mutate local state
@@ -11284,6 +11330,7 @@ async function saveToFirestore() {
     AppState.pantry = pantryAfterCommit;
     acceptReady(readyAfterCommit);
     reconcileCommittedFields(committed, pendingPayload); // a transaction-merged remote change reaches live state
+    reconcilePendingPhotos(committed.recipes); // photos the committed copy no longer holds were settled elsewhere
     applyTombstones();
     snapshotIdBaseline();
     reconcileMealConsumptions(committed.mealConsumptions || [], true);
@@ -11500,7 +11547,7 @@ async function loadFromFirestore(mergeLocalPantry, providedDoc) {
         if (r.photo && typeof r.photo === 'string') {
           recipePhotoCache[String(r.id)] = r.photo;
           inlinePhotoIds.push(String(r.id));
-          pendingInlinePhotos[String(r.id)] = { photo: r.photo };
+          pendingInlinePhotos[String(r.id)] = { photo: r.photo, origin: 'cloud' };
         }
       });
       attachPhotosFromCache();
@@ -11515,7 +11562,9 @@ async function loadFromFirestore(mergeLocalPantry, providedDoc) {
         inlinePhotoIds.forEach(function(id) {
           var pending = pendingInlinePhotos[id];
           if (!pending) return; // removed or migrated elsewhere meanwhile: never write it back
-          if (foundPhotoDocs[id]) { delete pendingInlinePhotos[id]; return; } // already migrated
+          if (foundPhotoDocs[id] === pending.photo) { delete pendingInlinePhotos[id]; return; } // already migrated
+          // An inline photo is only kept while its write is unconfirmed, so it is newer than any photo doc.
+          recipePhotoCache[id] = pending.photo;
           // Migrate; the inline copy stays in the household doc until the photo doc write is confirmed.
           migrations.push(savePhotoDoc(id, pending.photo).then(function(saved) {
             if (saved && pendingInlinePhotos[id] === pending) delete pendingInlinePhotos[id];
@@ -11557,6 +11606,12 @@ async function initializeUserData() {
 // union last-write-wins, append-only logs merge, deletions merge with pantry/cooked meals kept as
 // already reconciled. Used by loadUserData and, while that merge is still pending, by every device
 // write, so no write replaces cached offline edits (recipes, deletions, ...) before they are merged.
+// The household rows this device last accepted from the cloud, saved with its cache (D-106).
+function cachedHouseholdBaseline(local, key) {
+  var base = local && local.cloudBaseline;
+  if (!base || !base.household || !AppState.currentUser || base.uid !== AppState.currentUser.uid) return null;
+  return Array.isArray(base.household[key]) ? base.household[key] : null;
+}
 function mergeCachedHouseholdEdits(local) {
   var UKEYS = ['recipes', 'pantry', 'customIngredients', 'customHacks', 'flavors', 'preparedFlavors', 'cookedMeals', 'userIngredients', 'groceryList'];
   var before = 0;
@@ -11568,7 +11623,30 @@ function mergeCachedHouseholdEdits(local) {
     // fresh local edit made offline / signed out (newer updatedAt) survives sign-in
     // instead of being overwritten by the older cloud copy. Do this BEFORE the stamp
     // below, so the synthetic localNow can't fake an edit and win the union.
-    if (key !== 'pantry' && key !== 'cookedMeals') AppState[key] = unionByIdLWW(AppState[key] || [], local[key] || [], mergeStats);
+    if (key !== 'pantry' && key !== 'cookedMeals') {
+      var acceptedRows = cachedHouseholdBaseline(local, key);
+      var cloudRows = AppState[key] || [];
+      var cachedRows = local[key] || [];
+      if (acceptedRows) { // D-106: both changed since the accepted copy → field-level merge
+        var cloudById = Object.create(null), baseById = Object.create(null);
+        cloudRows.forEach(function(r) { if (r && r.id != null) cloudById[String(r.id)] = r; });
+        acceptedRows.forEach(function(r) { if (r && r.id != null) baseById[String(r.id)] = r; });
+        cachedRows = cachedRows.map(function(row) {
+          if (!row || row.id == null) return row;
+          var id = String(row.id), base = baseById[id], cloud = cloudById[id];
+          if (!base || !cloud) return row;
+          var merged = replayHouseholdRow(withoutRecipePhoto(cloud), withoutRecipePhoto(row), base);
+          if (row.photo && merged) merged = Object.assign({}, merged, { photo: row.photo });
+          if (merged && !pantrySyncEqual(withoutRecipePhoto(merged), withoutRecipePhoto(cloud))) {
+            cloudById[id] = merged;
+            mergeStats.localWins++;
+          }
+          return merged || row;
+        });
+        AppState[key] = cloudRows.map(function(r) { return r && r.id != null && cloudById[String(r.id)] ? cloudById[String(r.id)] : r; });
+      }
+      AppState[key] = unionByIdLWW(AppState[key] || [], cachedRows, mergeStats);
+    }
     // Stamp any still-untimestamped survivors (legacy local-only items) so LWW can
     // compare them against tombstones. Firestore items already carry updatedAt from
     // the firestoreSavedAt patch in loadFromFirestore(); the union keeps those.
@@ -12249,6 +12327,7 @@ function savePhotoDoc(recipeId, dataUrl) {
 
 function deletePhotoDoc(recipeId) {
   delete recipePhotoCache[String(recipeId)];
+  markPhotoRemoved(recipeId);
   if (!AppState.currentUser || !AppState.isOnline || !window.firebase) return;
   try {
     var ref = window.firebase.doc(window.firebase.db, 'users', AppState.currentUser.uid, 'photos', String(recipeId));
@@ -12260,13 +12339,18 @@ function deletePhotoDoc(recipeId) {
 async function loadPhotoDocsIntoCache() {
   var found = {};
   if (!AppState.currentUser || !AppState.isOnline || !window.firebase) return found;
+  var startedAt = photoSerial;
   try {
     var snap = await window.firebase.getDocs(
       window.firebase.collection(window.firebase.db, 'users', AppState.currentUser.uid, 'photos')
     );
     snap.forEach(function(d) {
       var data = d.data();
-      if (data && data.data) { recipePhotoCache[d.id] = data.data; found[d.id] = true; }
+      if (!data || !data.data) return;
+      if ((photoRemovedAt[d.id] || 0) > startedAt) return; // removed after this list was read: stale
+      found[d.id] = data.data;
+      var pending = pendingInlinePhotos[d.id];
+      if (!pending || pending.photo === data.data) recipePhotoCache[d.id] = data.data; // an unconfirmed inline photo is newer
     });
   } catch (e) { console.error('Photo load failed:', e); }
   return found;

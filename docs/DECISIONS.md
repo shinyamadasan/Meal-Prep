@@ -4437,6 +4437,14 @@ Decision:
   household doc, and is dropped only when confirmed, replaced or removed here, or when another device's
   copy of the recipe arrives without that inline photo (`reconcilePendingPhotos`, which also clears the
   stale cached image so a delayed migration or a later edit never writes it back).
+- Round 23: the cache's cloud baseline also carries the household rows this device last accepted
+  (`cloudBaseline.household`), so the sign-in merge of a record changed both offline here and elsewhere
+  merges field by field (`cachedHouseholdBaseline`) instead of the whole newer record winning. Pending
+  photos record their origin: one from the cloud is written back by any transaction only while the cloud
+  still holds it inline; an inline photo another device holds (its upload was refused too) becomes
+  pending here and is migrated when possible (`migratePendingPhoto`). A photo list read that started
+  before a removal is stale for that recipe (`photoRemovedAt`), and an existing photo doc confirms a
+  pending inline photo only when it is the same image (an unconfirmed inline photo is newer).
 - A cold-open reply that is older than rows another tab cached while the read was in flight may be shown
   until the current snapshot arrives. It is never written over the cloud (those rows differ from the
   baseline on both sides, so they are parked, never merged as edits).

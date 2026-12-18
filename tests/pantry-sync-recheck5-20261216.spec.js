@@ -54,7 +54,7 @@ async function openSignedIn(context, cloudAtRead, cloudNow, holdRead) {
       // Only the first read (the household sign-in read) is held; later reads (profile) answer at once.
       getDoc: () => hold && !window.readHeld ? (window.readHeld = true, new Promise(res => { window.releaseRead = () => res(Object.assign(snapOf(readCloud), window.readMeta ? { metadata: window.readMeta } : {})); }))
         : Promise.resolve(snapOf(window.syncCloud)),
-      getDocs: async () => ({ forEach() {} }),
+      getDocs: async () => ({ forEach(cb) { (window.photoDocList || []).forEach(d => cb({ id: d.id, data: () => ({ data: d.data }) })); } }),
       onSnapshot: (_r, cb) => { window.syncReceive = cb; },
       runTransaction: async (_db, cb) => cb({ get: async () => window.syncSnapshot(),
         set: (_r, d) => { window.syncCloud = copy(d); window.wrote++; } }),
@@ -1594,4 +1594,81 @@ test('round 22 #4: replacing a photo while photo writes are refused keeps a phot
   await formSaveRecipe(c, 'r-photo', 'Adobo', 'data:image/png;base64,CCCC');
   await c.waitForTimeout(1500);
   expect(await c.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-photo').photo)).toBeUndefined(); // confirmed: stripped
+});
+
+const cloudPhotoOf = page => page.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-photo').photo || null);
+const ricePantrySave = page => page.evaluate(() => { const r = AppState.pantry.find(x => x.id === 'rice-lot'); r.quantity = 5; stampUpdated(r); return saveData(); });
+
+test('round 23 #1: an offline favorite never takes back a rename made elsewhere after reopening', async ({ context, browser }) => {
+  const a = await openLocal(context, sinCloud(), true);
+  await signIn(a);
+  const b = await otherDevice(browser, await cloudOf(a));
+  await a.evaluate(() => { window.syncOffline = true; AppState.isOnline = false; });
+  await formSaveRecipe(b, 'r-sin', 'Garlic rice');
+  await settle(b);
+  await a.waitForTimeout(50);
+  await a.evaluate(() => toggleFavorite('r-sin'));
+  await a.close();
+  const cloud = await cloudOf(b);
+  const c = await openSignedIn(context, cloud, cloud, false);
+  await settle(c);
+  await c.evaluate(() => saveData());
+  const r = await c.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-sin'));
+  expect([r.name, r.favorite]).toEqual(['Garlic rice', true]);
+});
+
+test('round 23 #2: a save that finds a photo removal in the cloud never writes the photo back', async ({ context }) => {
+  const c = await openSignedIn(context, photoCloud(), photoCloud(), false);
+  await c.waitForTimeout(2000);
+  await c.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+    const r = n.recipes.find(x => x.id === 'r-photo'); delete r.photo; r.updatedAt = new Date(Date.now() + 1000).toISOString();
+    window.syncCloud = n; }); // not delivered yet
+  await ricePantrySave(c);
+  await settle(c);
+  expect(await cloudPhotoOf(c)).toBeNull();
+  await c.evaluate(() => saveData());
+  expect(await cloudPhotoOf(c)).toBeNull();
+});
+
+test('round 23 #3: a replacement photo another device holds inline is never stripped here', async ({ context }) => {
+  const c = await openSignedIn(context, photoCloud(), photoCloud(), false);
+  await c.waitForTimeout(2000);
+  await c.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+    const r = n.recipes.find(x => x.id === 'r-photo'); r.photo = 'data:image/png;base64,BBBB'; r.updatedAt = new Date(Date.now() + 1000).toISOString();
+    window.syncCloud = n; window.syncReceive(window.syncSnapshot()); });
+  await settle(c);
+  await ricePantrySave(c);
+  await settle(c);
+  expect(await cloudPhotoOf(c)).toBe('data:image/png;base64,BBBB');
+});
+
+test('round 23 #4: a photo list read before a removal never restores the removed image', async ({ context }) => {
+  const c = await openSignedIn(context, photoCloud(), photoCloud(), true);
+  await c.waitForFunction(() => typeof window.releaseRead === 'function');
+  await c.evaluate(() => { window.photoWrites = []; window.photoWrite = d => { window.photoWrites.push(d.data); return Promise.reject(new Error('refused')); };
+    window.firebase.getDocs = () => new Promise(res => { window.releasePhotos = () => res({ forEach(cb) {
+      cb({ id: 'r-photo', data: () => ({ data: 'data:image/png;base64,AAAA' }) }); } }); });
+    window.releaseRead(); });
+  await c.waitForFunction(() => typeof window.releasePhotos === 'function');
+  await c.evaluate(() => { window.firebase.getDocs = async () => ({ forEach() {} });
+    const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
+    const r = n.recipes.find(x => x.id === 'r-photo'); delete r.photo; r.updatedAt = new Date(Date.now() + 1000).toISOString();
+    window.syncCloud = n; window.syncReceive(window.syncSnapshot()); });
+  await settle(c);
+  await c.evaluate(() => { window.photoWrites = []; window.releasePhotos(); });
+  await settle(c);
+  await formSaveRecipe(c, 'r-photo', 'Adobo 2');
+  await settle(c);
+  expect(await c.evaluate(() => window.photoWrites)).toEqual([]);
+  expect(await cloudPhotoOf(c)).toBeNull();
+});
+
+test('round 23 #5: an older photo doc never replaces a newer inline photo awaiting its upload', async ({ context }) => {
+  await context.addInitScript(() => { window.photoDocList = [{ id: 'r-photo', data: 'data:image/png;base64,ZZZZ' }]; });
+  const c = await openSignedIn(context, photoCloud(), photoCloud(), false);
+  await c.waitForTimeout(2000);
+  await ricePantrySave(c);
+  await settle(c);
+  expect(await cloudPhotoOf(c)).toBe('data:image/png;base64,AAAA');
+  expect(await c.evaluate(() => AppState.recipes.find(x => x.id === 'r-photo').photo)).toBe('data:image/png;base64,AAAA');
 });

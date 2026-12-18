@@ -8493,7 +8493,8 @@ acceptance:
         save stay unsynced until uploaded, inline photos kept until the photo write is confirmed; round 21
         rework: snapshot deletions merged into the live map, pending photos tied to their recipe copy,
         favorites stamped; round 22 rework: field-level merge of records changed on both sides, unconfirmed
-        photos stay inline until confirmed or settled by another device)
+        photos stay inline until confirmed or settled by another device; round 23 rework: sign-in merge field
+        by field against the cached household baseline, origin-aware pending photos, stale photo lists ignored)
   - [ ] Production verification after deploy
 design brief (ui-design tier 2): goal — the owner sees which item differs and picks a copy in one tap.
   Global banner under the freshness banner, reusing `.freshness-banner` tokens; per item: name, "This device"
