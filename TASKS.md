@@ -8447,8 +8447,21 @@ constraints: research only; no app code changes; separate from TASK-122-ARCH sta
 verification: node tools/perf/profile.mjs --runs 3 --idle-ms 20000 --hotspots
 
 ### P0-20261213-PANTRY-SYNC · Chat inventory change shows as a pantry sync conflict on the phone
-owner: claude2 (implementer; Codex unavailable until 2026-12-14) · reviewer: independent Claude session
-status: review
+owner: Codex builder in isolated worktree; fresh independent Codex reviewer
+status: codex
+scope decision 2026-12-18 (owner Option A): resume strictly for pantry/cooked-meal synchronization.
+  Restore recipe/photo synchronization to verified production behavior, including removing the
+  branch's household-wide merge/photo machinery where separable. Preserve pantry/ready-food
+  baselines, account scoping, cache pairing, tombstones, consumption facts, read-before-write and
+  conflict parking/resolution. A shared defect that cannot be separated safely requires owner escalation.
+  Preserve all round-24 findings and prior recipe/photo issues in a separate deferred task, with
+  baseline-vs-branch classification; do not repair deferred issues in this incident fix.
+  Verification seams: existing MCP-to-mobile incident and real app load/listener/save/cache/resolution
+  paths, cold restart/offline/reconnect, two devices/tabs, pantry and cooked-meal field/fact readback;
+  recipe/photo compatibility versus production through those same paths. Full regression suites and
+  fresh independent Codex approval required. Today's actual MCP changes need read-only evidence;
+  synthetic replay alone must never be called live/mobile acceptance. No production writes, merge,
+  deployment or push; secure backups and obtain final approval after qualification.
 source: owner P0 report 2026-12-13
 risk: High (sync / storage red zone) — solo, owner-visible merge
 depends-on: none
