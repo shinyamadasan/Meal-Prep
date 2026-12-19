@@ -7995,12 +7995,11 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 #home-secondary summary,
 #home-secondary button,
 .home-command-grid .dash-inline-btn {
-  display: inline-flex;
-  align-items: center;
   min-height: 44px;
   min-width: 44px;
 }
-#home-secondary summary { display: flex; }
+.home-command-grid .dash-inline-btn { display: inline-flex; align-items: center; }
+#home-secondary summary { display: flex; align-items: center; }
 
 .home-food-row .dash-ready-name, .home-food-row .dash-ready-meta { overflow: visible; text-overflow: clip; }
 .home-command-grid .dash-sugg-name, .home-command-grid .dash-sugg-why { white-space: normal; overflow: visible; overflow-wrap: anywhere; }

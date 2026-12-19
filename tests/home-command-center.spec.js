@@ -45,6 +45,31 @@ test('Home supporting controls and secondary disclosures have full touch targets
   }
 });
 
+for (const scale of [1, 2]) test('expanded Home long meal names stay contained at text scale ' + scale, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await boot(page);
+  await page.evaluate(() => {
+    AppState.cookedMeals[0].name = 'Independent long favorite recipe with vegetables and a generously descriptive name';
+    renderDashboard();
+    document.querySelectorAll('#dashboard details').forEach(d => { d.open = true; });
+  });
+  if (scale === 2) await page.evaluate(() => {
+    const elements = [...document.querySelectorAll('#dashboard, #dashboard *')];
+    const sizes = elements.map(e => parseFloat(getComputedStyle(e).fontSize));
+    elements.forEach((e, i) => { e.style.fontSize = sizes[i] * 2 + 'px'; });
+  });
+  const names = page.locator('#home-secondary .wse-name');
+  expect(await names.count()).toBeGreaterThan(0);
+  for (const name of await names.all()) {
+    if (!(await name.isVisible())) continue;
+    const text = await name.boundingBox();
+    const button = await name.locator('..').boundingBox();
+    expect(text.x).toBeGreaterThanOrEqual(button.x - 1);
+    expect(text.x + text.width).toBeLessThanOrEqual(button.x + button.width + 1);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
 test('Home shows every meal and preserves search and storage selection on refresh', async ({ page }) => {
   await boot(page);
   await expect(page.locator('#home-food-list .home-food-row')).toHaveCount(5);
