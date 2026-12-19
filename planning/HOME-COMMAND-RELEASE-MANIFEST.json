@@ -1,0 +1,58 @@
+{
+  "sourceRef": "79d74e925ef4c6e7191c5f040136f350523d9611",
+  "rollbackRef": "816c87be6c39e756bcbfef8b0ac71382caa6aaa5",
+  "assets": {
+    "index.html": {
+      "bytes": 95329,
+      "sha256": "e2bfff5b3f79a44a48fe9a3d4d6a5389921a99931bb4403adb8c843f09c1bccf"
+    },
+    "app.js": {
+      "bytes": 913466,
+      "sha256": "7b8e06fae17aee7693017ca85759c9cb44e1038ee885885b8e4b9fce82f458ea"
+    },
+    "style.css": {
+      "bytes": 204301,
+      "sha256": "fd9e63380f2926e0b447653c9d6745037c1d1fc56b364deee0ff2f463fb302be"
+    },
+    "sw.js": {
+      "bytes": 5562,
+      "sha256": "53c79e47257fa98d94ab68bb7a4480ab1d15e517413054685351ac71acec0254"
+    },
+    "shared/foodSafety.js": {
+      "bytes": 101999,
+      "sha256": "2b91264901262564788605fceb44d9083b936ed40dac478d21a047ebb17aa75b"
+    },
+    "shared/readyFoodContract.js": {
+      "bytes": 266,
+      "sha256": "832706a6e70da71e43e137eb43ab0f93a307384abd5d620caed9a9c0a1461226"
+    },
+    "shared/shoppingRead.js": {
+      "bytes": 8323,
+      "sha256": "3f48f60c03d68aa1ad068a95e59dddbc838c03da890e84b657eb5cd3adb67f1f"
+    },
+    "chart.min.js": {
+      "bytes": 205889,
+      "sha256": "9653a0813db743bbe78332a3896e28c7bc7546e4fff51e7e979e908d1f0471d1"
+    },
+    "icon.svg": {
+      "bytes": 419,
+      "sha256": "e4f62edd71b3db60ee0d4293ecb10256533191576c83648019b11cda924f56aa"
+    },
+    "manifest.json": {
+      "bytes": 473,
+      "sha256": "d863a5c268b4f1c7fd4bce9d885167fd75a6b316aec252b9f0ccdfbc6035e904"
+    }
+  },
+  "qualification": {
+    "independentSpec": "2066980",
+    "independentStandards": "79d74e9",
+    "fullAppPassed": 1189,
+    "unchangedDeferred": 27,
+    "finalFocusedPassed": 51,
+    "bridge": 796,
+    "ledger": 13,
+    "import": 9
+  },
+  "rollbackCodeCheck": true,
+  "productionHeld": true
+}
