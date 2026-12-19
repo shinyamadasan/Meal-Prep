@@ -7993,6 +7993,7 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 .home-food-row { padding-block: var(--space-8); }
 #home-secondary { margin-top: var(--space-16); }
 #home-secondary summary,
+#home-secondary button,
 .home-command-grid .dash-inline-btn {
   display: inline-flex;
   align-items: center;

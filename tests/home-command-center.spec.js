@@ -34,9 +34,14 @@ test('Home supporting controls and secondary disclosures have full touch targets
     expect(box.width, await target.textContent()).toBeGreaterThanOrEqual(44);
   }
   await page.locator('#home-secondary > summary').click();
-  for (const summary of await page.locator('#home-secondary summary').all()) {
-    if (!(await summary.isVisible())) continue;
-    expect((await summary.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  for (const summary of await page.locator('#home-secondary details > summary').all()) {
+    if (await summary.isVisible()) await summary.click();
+  }
+  for (const target of await page.locator('#home-secondary summary, #home-secondary button').all()) {
+    if (!(await target.isVisible())) continue;
+    const box = await target.boundingBox();
+    expect(box.height, await target.textContent()).toBeGreaterThanOrEqual(44);
+    expect(box.width, await target.textContent()).toBeGreaterThanOrEqual(44);
   }
 });
 

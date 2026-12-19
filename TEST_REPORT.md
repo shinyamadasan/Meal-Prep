@@ -3024,3 +3024,5 @@ untested: physical iOS/Android, screen-reader and exhaustive contrast certificat
 
 ## Home scoped touch-target repair ·2026-12-18
 Independent Standards2066980 REWORK: summary21px and supporting links13px high fail explicit44px requirement. Root added scoped inline-flex/min44px sizing to Home supporting buttons and secondary summaries; no domain/sync changes. New browser geometry regression fails before CSS (first measured target32px) and passes afterward, checking width/height of visible supporting links and nested summaries at360px. Focused Home31/31PASS on isolated47829 (Temp/home-target-red.log,home-target-green.log); shell manifest regenerated. Prior full Spec/safety review of2066980 still running separately. Fresh Standards recheck required; no production changes.
+## Home expanded secondary touch repair
+Regression red31.375px before selector, green31/31Home after selector including expanded nested controls. Logs Temp/home-secondary-target-red.log and home-secondary-target-green.log. Syntax/diff clean; shell regenerated. No domain/schema/sync changes; final independent rendered recheck pending.
