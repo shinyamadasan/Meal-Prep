@@ -3545,3 +3545,8 @@ tests: full browser 1188 passed / 27 existing owner-deferred skips; bridge796, l
 blockers: none for builder handoff; independent review and production approval remain root-owned.
 deviations: no Worker/shared/schema/sync pipeline changes. General cooked consumption Undo remains unsupported by immutable schema. No push/merge/deploy or household access.
 → status set to `review` in TASKS.md
+
+## HOME touch targets — scoped review repair
+changed: style.css Home supporting/disclosure44px targets; regenerated sw.js manifest; browser geometry regression.
+tests: Home31passed; red reproduced undersized control before CSS.
+blockers: independent recheck and final Spec approval pending; no deployment.

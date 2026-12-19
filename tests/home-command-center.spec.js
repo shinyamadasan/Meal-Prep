@@ -22,6 +22,24 @@ async function boot(page) {
   });
 }
 
+test('Home supporting controls and secondary disclosures have full touch targets', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await boot(page);
+  const targets = page.locator('.home-command-grid .dash-inline-btn, #home-secondary summary');
+  expect(await targets.count()).toBeGreaterThan(2);
+  for (const target of await targets.all()) {
+    if (!(await target.isVisible())) continue;
+    const box = await target.boundingBox();
+    expect(box.height, await target.textContent()).toBeGreaterThanOrEqual(44);
+    expect(box.width, await target.textContent()).toBeGreaterThanOrEqual(44);
+  }
+  await page.locator('#home-secondary > summary').click();
+  for (const summary of await page.locator('#home-secondary summary').all()) {
+    if (!(await summary.isVisible())) continue;
+    expect((await summary.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
+});
+
 test('Home shows every meal and preserves search and storage selection on refresh', async ({ page }) => {
   await boot(page);
   await expect(page.locator('#home-food-list .home-food-row')).toHaveCount(5);

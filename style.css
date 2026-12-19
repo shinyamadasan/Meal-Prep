@@ -7992,6 +7992,14 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 .home-food-row strong, .home-food-row > div > div { white-space: normal; overflow-wrap: anywhere; }
 .home-food-row { padding-block: var(--space-8); }
 #home-secondary { margin-top: var(--space-16); }
+#home-secondary summary,
+.home-command-grid .dash-inline-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+}
+#home-secondary summary { display: flex; }
 
 .home-food-row .dash-ready-name, .home-food-row .dash-ready-meta { overflow: visible; text-overflow: clip; }
 .home-command-grid .dash-sugg-name, .home-command-grid .dash-sugg-why { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
