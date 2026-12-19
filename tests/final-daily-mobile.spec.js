@@ -88,7 +88,7 @@ test('6. Kitchen exposes ready, prepared and ingredient logging without copies',
   await expect(page.locator('#cooked-meals-section')).toBeVisible();
 });
 test('7. Home logs leftovers and ingredients directly', async ({ page }) => {
-  await page.locator('#dashboard .routine-log-actions').getByRole('button',{name:'+ Ready food',exact:true}).click();
+  await page.locator('#dashboard .routine-log-actions').getByRole('button',{name:'Made food',exact:true}).click();
   await expect(page.locator('#manual-cooked-modal')).toBeVisible();
   await expect(page.locator('#manual-cooked-name')).toBeFocused(); // Existing modal focuses after its opening transition.
   await page.locator('#manual-cooked-name').fill('Dinner leftovers');
@@ -96,9 +96,10 @@ test('7. Home logs leftovers and ingredients directly', async ({ page }) => {
   await page.locator('#manual-cooked-modal').getByRole('button',{name:'Add meal',exact:true}).click();
   expect(await page.evaluate(() => AppState.cookedMeals.some(m => m.name === 'Dinner leftovers' && m.portionsRemaining === 2))).toBe(true);
   await expect(page.locator('#dashboard .dash-card--ready')).toContainText('Dinner leftovers');
-  await page.locator('#dashboard .routine-log-actions').getByRole('button',{name:'+ Ingredients / used stock',exact:true}).click();
-  await expect(page.locator('#pantry-input')).toBeFocused();
-  await expect(page.locator('#fridge')).toHaveClass(/active/);
+  await page.locator('#dashboard .routine-log-actions').getByRole('button',{name:'Bought groceries',exact:true}).click();
+  await expect(page.locator('#bulk-add-modal')).toBeVisible();
+  await expect(page.locator('#bulk-add-textarea')).toBeFocused();
+  await expect(page.locator('#dashboard')).toHaveClass(/active/);
 });
 test('8. Mandatory expiry resists legacy acknowledgement and direct handler calls', async ({ page }) => {
   const result = await page.evaluate(() => {

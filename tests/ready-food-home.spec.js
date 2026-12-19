@@ -190,7 +190,7 @@ test('the ready card is omitted entirely when there is no ready food', async ({ 
   expect(result.cards).toBe(0);
 });
 
-test('the ready card caps at 3 items rather than listing the whole fridge', async ({ page }) => {
+test('Home exposes every available batch without truncating the fridge', async ({ page }) => {
   await loadLocalApp(page);
 
   const result = await page.evaluate((dayFnSrc) => {
@@ -213,7 +213,7 @@ test('the ready card caps at 3 items rather than listing the whole fridge', asyn
 
   expect(result.stored).toBe(8);
   expect(result.allAvailable).toBe(8);
-  expect(result.rows).toBe(3);
+  expect(result.rows).toBe(8);
 });
 
 test('ready food reuses the recipe mealBalance as a side-dish hint', async ({ page }) => {

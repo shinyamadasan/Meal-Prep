@@ -165,7 +165,7 @@ test.describe('Home hierarchy and secondary surfaces', () => {
     }, LOCAL_DAY_FN);
 
     const order = await page.evaluate(() => {
-      const nodes = Array.from(document.querySelectorAll('#dashboard .dashboard > *'));
+      const nodes = Array.from(document.querySelectorAll('#dashboard .dash-card--ready, #dashboard .dash-card--warn'));
       return nodes.map((n) => n.className);
     });
     const readyIdx = order.findIndex((c) => c.includes('dash-card--ready'));

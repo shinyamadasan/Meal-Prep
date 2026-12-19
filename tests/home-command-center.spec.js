@@ -1,0 +1,233 @@
+const { test, expect } = require('@playwright/test');
+const { waitForAppReady } = require('./app-ready');
+
+async function boot(page) {
+  await page.route('**/firebasejs/**', r => r.abort());
+  await page.addInitScript(() => {
+    localStorage.setItem('mealPrepHelpSeen', '1');
+    localStorage.setItem('mealPrepStartDone', '1');
+    localStorage.setItem('pantryOnboardingDone', '1');
+  });
+  await page.goto('/index.html');
+  await waitForAppReady(page);
+  await page.evaluate(() => {
+    AppState.cookedMeals = Array.from({ length: 5 }, (_, i) => ({
+      id: 'home-' + i, name: 'Home meal ' + i, cookedDate: todayISO(),
+      storage: i === 4 ? 'freezer' : 'fridge', portionsRemaining: 4, portions: 4,
+      shelfLife: 4, freezerLife: 90
+    }));
+    AppState.pantry = [{ id: 'beans', name: 'Chickpeas', quantity: 2, unit: 'cans', storage: 'pantry' }];
+    AppState.preparedFlavors = [];
+    renderDashboard();
+  });
+}
+
+test('Home shows every meal and preserves search and storage selection on refresh', async ({ page }) => {
+  await boot(page);
+  await expect(page.locator('#home-food-list .home-food-row')).toHaveCount(5);
+  await page.getByRole('button', { name: 'Freezer 1', exact: true }).click();
+  await expect(page.locator('#home-food-list .home-food-row')).toHaveCount(1);
+  await page.getByLabel('Search your food').fill('meal 4');
+  await page.evaluate(() => renderDashboard());
+  await expect(page.getByLabel('Search your food')).toHaveValue('meal 4');
+  await expect(page.locator('#home-food-list')).toContainText('Home meal 4');
+  await page.getByLabel('Search your food').fill('nothing');
+  await expect(page.locator('#home-food-list')).toContainText('No food matches');
+});
+
+test('Home amount confirmation records one durable fact, rejects fractions and stale food', async ({ page }) => {
+  await boot(page);
+  await page.getByRole('button', { name: 'Actions for Home meal 0', exact: true }).click();
+  await page.getByLabel('Portions used').fill('1.5');
+  await page.getByRole('button', { name: 'Confirm use', exact: true }).click();
+  await expect(page.locator('#home-food-error')).toContainText('whole number');
+  await page.getByLabel('Portions used').fill('2');
+  await page.getByRole('button', { name: 'Confirm use', exact: true }).click();
+  await expect(page.locator('#home-food-dialog')).not.toBeVisible();
+  expect(await page.evaluate(() => ({ remaining: findCookedMeal('home-0').portionsRemaining, facts: AppState.mealConsumptions.filter(f => f.cookedMealId === 'home-0').map(f => f.portionsConsumed) }))).toEqual({ remaining: 2, facts: [2] });
+  expect(await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    return { remaining: saved.cookedMeals.find(m => m.id === 'home-0').portionsRemaining, facts: saved.mealConsumptions.filter(f => f.cookedMealId === 'home-0').map(f => f.portionsConsumed) };
+  })).toEqual({ remaining: 2, facts: [2] });
+  await page.getByRole('button', { name: 'Actions for Home meal 0', exact: true }).click();
+  await page.evaluate(() => { findCookedMeal('home-0').portionsRemaining = 1; });
+  await page.getByRole('button', { name: 'Confirm use', exact: true }).click();
+  await expect(page.locator('#home-food-error')).toContainText('changed');
+});
+
+test('ingredients amount controls stay on Home and persist the remaining quantity', async ({ page }) => {
+  await boot(page);
+  await page.getByRole('button', { name: 'Ingredients & prep', exact: true }).click();
+  await page.getByRole('button', { name: 'Actions for Chickpeas', exact: true }).click();
+  await page.getByLabel('Amount used').fill('0.5');
+  await page.getByRole('button', { name: 'Confirm use', exact: true }).click();
+  await expect(page.locator('#dashboard')).toBeVisible();
+  await expect(page.locator('#home-food-list')).toContainText('1.5 cans');
+});
+
+test('pantry storage preserves bought date and counts a thawed stint on refreezing', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    AppState.pantry = [{ id: 'chicken', name: 'Chicken Breast', category: 'Protein', storage: 'fridge', purchaseDate: todayISO(), quantity: 1, unit: 'kg', shelfLifeDays: 2 }]; renderDashboard();
+  });
+  await page.getByRole('button', { name: 'Ingredients & prep', exact: true }).click();
+  async function move() {
+    await page.getByRole('button', { name: 'Actions for Chicken Breast', exact: true }).click();
+    await page.getByRole('button', { name: 'Move storage', exact: true }).click();
+  }
+  await move();
+  await page.getByRole('button', { name: 'Confirm move', exact: true }).click();
+  expect(await page.evaluate(() => AppState.pantry[0].storage)).toBe('freezer');
+  await move();
+  await page.getByRole('button', { name: 'Confirm move', exact: true }).click();
+  await expect(page.locator('#home-food-error')).toContainText('actual thaw day');
+  await page.getByLabel('Actual thaw day').fill(await page.evaluate(() => todayISO()));
+  await page.getByLabel('Thaw method', { exact: true }).selectOption('fridge');
+  await page.getByRole('button', { name: 'Confirm move', exact: true }).click();
+  await expect(page.locator('#home-food-dialog')).not.toBeVisible();
+  await move();
+  await page.getByRole('button', { name: 'Confirm move', exact: true }).click();
+  expect(await page.evaluate(() => ({ storage: AppState.pantry[0].storage, used: AppState.pantry[0].fridgeDaysUsed, sameBought: AppState.pantry[0].purchaseDate === todayISO(), current: AppState.pantry[0].historyAt === AppState.pantry[0].updatedAt }))).toEqual({ storage: 'freezer', used: 1, sameBought: true, current: true });
+});
+
+for (const scenario of ['missing-history', 'stale-history', 'printed-date', 'quick-thaw', 'expired', 'stale-modal', 'account-switch']) {
+  test('storage refuses unsafe or incomplete input: ' + scenario, async ({ page }) => {
+    await boot(page);
+    const before = await page.evaluate(scenario => {
+      const frozen = !['expired', 'stale-modal', 'account-switch'].includes(scenario);
+      const item = { id: 'guard', name: 'Chicken Breast', category: 'Protein', storage: frozen ? 'freezer' : 'fridge', quantity: 1, unit: 'kg', purchaseDate: todayISO(), shelfLifeDays: 2 };
+      if (scenario === 'stale-history') Object.assign(item, { fridgeDaysUsed: 0, frozenOn: todayISO(), historyAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-02T00:00:00.000Z' });
+      if (scenario === 'printed-date') Object.assign(item, { dateMode: 'expiry', expiryDate: todayISO() });
+      if (scenario === 'quick-thaw') Object.assign(item, { thawMethod: 'cold-water', fridgeSince: todayISO(), fridgeDaysUsed: 0 });
+      if (scenario === 'expired') item.purchaseDate = '2020-01-01';
+      AppState.pantry = [item]; renderDashboard();
+      return JSON.stringify(item);
+    }, scenario);
+    await page.getByRole('button', { name: 'Ingredients & prep', exact: true }).click();
+    await page.getByRole('button', { name: 'Actions for Chicken Breast', exact: true }).click();
+    await page.getByRole('button', { name: 'Move storage', exact: true }).click();
+    if (await page.locator('#home-thaw-day').count()) {
+      await page.getByLabel('Actual thaw day').fill(await page.evaluate(() => todayISO()));
+      await page.getByLabel('Thaw method', { exact: true }).selectOption('fridge');
+    }
+    if (scenario === 'stale-modal') await page.evaluate(() => { AppState.pantry[0].quantity = 0.5; });
+    if (scenario === 'account-switch') await page.evaluate(() => { AppState.currentUser = { uid: 'different-test-account' }; });
+    await page.getByRole('button', { name: 'Confirm move', exact: true }).click();
+    await expect(page.locator('#home-food-error')).not.toBeEmpty();
+    const after = await page.evaluate(() => JSON.stringify(AppState.pantry[0]));
+    if (scenario !== 'stale-modal') expect(after).toBe(before);
+    else expect(JSON.parse(after).quantity).toBe(0.5);
+  });
+}
+
+test('unclassified raw food asks for its canonical type before freezing', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    AppState.pantry = [{ id: 'unknown', name: 'Unlisted poultry cut', storage: 'fridge', purchaseDate: todayISO(), quantity: 1, shelfLifeDays: 2 }]; renderDashboard();
+  });
+  await page.getByRole('button', { name: 'Ingredients & prep', exact: true }).click();
+  await page.getByRole('button', { name: 'Actions for Unlisted poultry cut', exact: true }).click();
+  await page.getByRole('button', { name: 'Move storage', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm move', exact: true }).click();
+  await expect(page.locator('#home-food-error')).toContainText('Choose the food type');
+  await page.getByLabel('Food type', { exact: true }).selectOption('raw-poultry');
+  await page.getByRole('button', { name: 'Confirm move', exact: true }).click();
+  await expect(page.locator('#home-food-dialog')).not.toBeVisible();
+  expect(await page.evaluate(() => ({ storage: AppState.pantry[0].storage, type: AppState.pantry[0].foodType, category: AppState.pantry[0].category }))).toEqual({ storage: 'freezer', type: 'raw-poultry', category: 'Protein' });
+});
+
+test('Everything labels unsafe meals and refuses consumption without changing facts', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => { findCookedMeal('home-0').cookedDate = '2020-01-01'; renderDashboard(); });
+  await page.getByRole('button', { name: 'Everything', exact: true }).click();
+  await expect(page.locator('#home-food-list')).toContainText('Do not use · past safe fridge time');
+  await page.getByRole('button', { name: 'Actions for Home meal 0', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm use', exact: true }).click();
+  await expect(page.locator('#home-food-error')).not.toBeEmpty();
+  expect(await page.evaluate(() => findCookedMeal('home-0').portionsRemaining)).toBe(4);
+  expect(await page.evaluate(() => AppState.mealConsumptions.filter(f => f.cookedMealId === 'home-0'))).toEqual([]);
+});
+
+test('a failed durable amount save restores both stock and consumption facts', async ({ page }) => {
+  await boot(page);
+  await page.getByRole('button', { name: 'Actions for Home meal 0', exact: true }).click();
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) { if (key === STORAGE_KEY) throw new DOMException('Synthetic quota failure', 'QuotaExceededError'); return original.call(this, key, value); };
+  });
+  await page.getByLabel('Portions used').fill('2');
+  await page.getByRole('button', { name: 'Confirm use', exact: true }).click();
+  await expect(page.locator('#home-food-dialog')).toBeVisible();
+  expect(await page.evaluate(() => ({ remaining: findCookedMeal('home-0').portionsRemaining, facts: AppState.mealConsumptions.filter(f => f.cookedMealId === 'home-0') }))).toEqual({ remaining: 4, facts: [] });
+});
+
+test('ready-food thaw refuses a destination unsafe under the original cooked date', async ({ page }) => {
+  await boot(page);
+  const before = await page.evaluate(() => {
+    const meal = findCookedMeal('home-0');
+    const day = new Date(todayISO() + 'T12:00:00Z'); day.setUTCDate(day.getUTCDate() - 10);
+    Object.assign(meal, { storage: 'freezer', cookedDate: day.toISOString().slice(0, 10), fridgeLife: 4, freezerLife: 90 });
+    renderDashboard(); return JSON.stringify(meal);
+  });
+  await page.getByRole('button', { name: 'Actions for Home meal 0', exact: true }).click();
+  await page.getByRole('button', { name: 'Move storage', exact: true }).click();
+  await expect(page.locator('#home-food-error')).toContainText('unsafe');
+  expect(await page.evaluate(() => JSON.stringify(findCookedMeal('home-0')))).toBe(before);
+});
+
+test('prepared stock uses and corrects amounts directly, and thaw requires a nonextended fridge expiry', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    AppState.flavors = [{ id: 'flv-home', name: 'Home sauce' }];
+    AppState.preparedFlavors = [{ id: 'pf-home', flavorId: 'flv-home', portionsInitial: 4, portionsRemaining: 4, storage: 'fridge', preparedAt: todayISO(), expiresAt: todayISO() }]; renderDashboard();
+  });
+  await page.getByRole('button', { name: 'Ingredients & prep', exact: true }).click();
+  async function open() { await page.getByRole('button', { name: 'Actions for Home sauce', exact: true }).click(); }
+  await open();
+  await page.getByLabel('Amount used').fill('2');
+  await page.getByRole('button', { name: 'Confirm use', exact: true }).click();
+  expect(await page.evaluate(() => findPreparedFlavor('pf-home').portionsRemaining)).toBe(2);
+  await open();
+  await page.getByRole('button', { name: 'Correct quantity', exact: true }).click();
+  await page.getByLabel('Correct amount').fill('3');
+  await page.getByRole('button', { name: 'Confirm correction', exact: true }).click();
+  expect(await page.evaluate(() => findPreparedFlavor('pf-home').portionsRemaining)).toBe(3);
+  await open();
+  await page.getByRole('button', { name: 'Move storage', exact: true }).click();
+  expect(await page.evaluate(() => findPreparedFlavor('pf-home').storage)).toBe('freezer');
+  await open();
+  await page.getByRole('button', { name: 'Move storage', exact: true }).click();
+  await expect(page.locator('#home-food-error')).not.toBeEmpty();
+  await page.getByLabel('Confirmed fridge expiry (cannot extend recorded expiry)').fill(await page.evaluate(() => todayISO()));
+  await page.getByRole('button', { name: 'Move storage', exact: true }).click();
+  expect(await page.evaluate(() => ({ storage: findPreparedFlavor('pf-home').storage, preparedAt: findPreparedFlavor('pf-home').preparedAt, expiry: findPreparedFlavor('pf-home').expiresAt }))).toEqual({ storage: 'fridge', preparedAt: await page.evaluate(() => todayISO()), expiry: await page.evaluate(() => todayISO()) });
+});
+
+test('Home reflows on desktop, 360px and doubled text', async ({ page }) => {
+  await boot(page);
+  const path = require('node:path');
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: path.join(process.env.TEMP, 'home-command-final-' + width + '.png'), fullPage: true });
+  }
+  await page.evaluate(() => {
+    const sizes = [...document.body.querySelectorAll('*')].filter(e => !['SCRIPT', 'STYLE'].includes(e.tagName)).map(e => [e, parseFloat(getComputedStyle(e).fontSize)]);
+    sizes.forEach(([e, size]) => { if (size) e.style.fontSize = size * 2 + 'px'; });
+  });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: path.join(process.env.TEMP, 'home-command-final-360-text200.png'), fullPage: true });
+});
+
+test('keyboard can confirm an amount and returns to the food search', async ({ page }) => {
+  await boot(page);
+  await page.getByRole('button', { name: 'Actions for Home meal 0', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Portions used')).toBeFocused();
+  await page.getByLabel('Portions used').fill('2');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#home-food-dialog')).not.toBeVisible();
+  await expect(page.getByLabel('Search your food')).toBeFocused();
+  expect(await page.evaluate(() => findCookedMeal('home-0').portionsRemaining)).toBe(2);
+});
