@@ -19,6 +19,8 @@ const { waitForRestored } = require('./app-ready');
 test.use({ viewport: { width: 1200, height: 1500 } });
 
 async function loadLocalApp(page) {
+  // Keep fixed August fixture meals safe while exercising real consumption.
+  await page.clock.setFixedTime(new Date(2026, 7, 28, 12));
   await page.route('**/firebasejs/**', (r) => r.abort());
   await page.addInitScript(() => {
     try {

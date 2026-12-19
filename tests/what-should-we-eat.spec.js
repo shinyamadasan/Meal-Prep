@@ -640,6 +640,7 @@ test('Used 1 works straight from the recommendation card', async ({ page }) => {
     }];
     renderDashboard();
   });
+  await page.locator('#home-secondary > summary').click();
   await page.locator('#dash-ideas > summary').click(); // the card lives in "Need ideas?" now
 
   await expect(page.locator('.dash-card--eat .wse-chip')).toContainText(['3 portions']);
@@ -969,6 +970,7 @@ test('the card stays compact on a phone with no horizontal overflow', async ({ p
     renderDashboard();
   });
 
+  await page.locator('#home-secondary > summary').click();
   await page.locator('#dash-ideas > summary').click(); // the card lives in "Need ideas?" now
   const card = page.locator('.dash-card--eat');
   await expect(card).toBeVisible();

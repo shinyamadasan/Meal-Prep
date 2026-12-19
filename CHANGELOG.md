@@ -3533,3 +3533,15 @@ tests: npm test 1170 passed / 27 unchanged existing skips; final focused Home su
 blockers: no implementation blocker. General cooked-portion Undo is unavailable under the existing immutable ledger contract; confirmed amount use and durable readback are provided, with no deleted facts or invented compensation schema. Existing one-tap Use 1 behavior remains available.
 deviations: storage and amount controls deliberately refuse unreadable/untracked stock and unresolved safety history instead of guessing; non-safety declared pantry types without a supported fridge bound require the existing inventory workflow. No Worker/shared/schema/sync changes, push, merge or deployment. Parent owns independent review and integration; human real-device checks remain pending.
 -> status set to review in TASKS.md
+
+## HOME-20261218-COMMAND-CENTER — rework complete (branch: t3/home-command-center-rework)
+changed:
+  - app.js: common useCookedPortion safety/readiness/unique-id/tombstone guards; rendered legacy handlers carry food/account snapshots to refuse stale/repeated callbacks. Existing fact generation, last-portion removal and durable rollback remain intact.
+  - app.js: refuse blank/missing pantry units; guarded unit correction, cooked quantity correction and canonical full/low/empty staple editor. Corrections preserve immutable consumption facts and restore collection/deletions on quota failure; no consumption Undo invented.
+  - app.js/style.css: routine logging above food, compact single Actions rows, full wrapping names/cooked dates, visible existing cooking/shopping support, grouped secondary plan/favorites/history; pantry storage replacement explicitly focuses its first field.
+  - sw.js: regenerated nine-asset shell manifest.
+  - tests: twelve new Home regressions; narrow entry-point/layout assertions updated for approved hierarchy. Fixed August consumption fixtures to run on their safe fixture days; reconciliation/fact/tombstone expectations retained. Protein UI comparison uses visible text because guarded handlers now include the record snapshot.
+tests: full browser 1188 passed / 27 existing owner-deferred skips; bridge796, ledger13, import9 all pass sequentially. Home focused30 pass.
+blockers: none for builder handoff; independent review and production approval remain root-owned.
+deviations: no Worker/shared/schema/sync pipeline changes. General cooked consumption Undo remains unsupported by immutable schema. No push/merge/deploy or household access.
+→ status set to `review` in TASKS.md

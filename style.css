@@ -7985,3 +7985,14 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 .home-food-dialog { width: min(90vw, 32rem); max-height: 85vh; overflow: auto; color: var(--color-text); background: var(--color-surface); }
 .home-food-dialog button { margin: var(--space-4); }
 @media (max-width: 768px) { .home-command-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.dashboard > .routine-log-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-bottom: var(--space-16); }
+.dashboard > .routine-log-actions button { min-height: 44px; }
+.home-food-row > div { flex: 1; }
+.home-food-row strong, .home-food-row > div > div { white-space: normal; overflow-wrap: anywhere; }
+.home-food-row { padding-block: var(--space-8); }
+#home-secondary { margin-top: var(--space-16); }
+
+.home-food-row .dash-ready-name, .home-food-row .dash-ready-meta { overflow: visible; text-overflow: clip; }
+.home-command-grid .dash-sugg-name, .home-command-grid .dash-sugg-why { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.home-food-dialog select { font-size: var(--font-size-lg); }

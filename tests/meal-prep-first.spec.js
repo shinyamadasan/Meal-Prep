@@ -357,7 +357,7 @@ test('Copy AI Prep Brief copies exactly the deterministic brief', async ({ page 
 
 // ── Home: meal-prep first ───────────────────────────────────────────────────
 
-test('Home leads with the Plan -> Shop -> Prep -> Fridge flow; "what to cook" is demoted, not deleted', async ({ page }) => {
+test('Home groups the Plan -> Shop -> Prep -> Fridge flow and keeps cooking support visible', async ({ page }) => {
   await loadWithRecipes(page);
   const r = await page.evaluate(() => {
     addPlannedBatch('r_curry');
@@ -369,7 +369,7 @@ test('Home leads with the Plan -> Shop -> Prep -> Fridge flow; "what to cook" is
       planValue: document.querySelector('.dash-flow-value').textContent,
       flowFirst: html.indexOf('dash-card--prepflow') < html.indexOf('dash-ideas'),
       ideasOpen: ideas.open,
-      suggestInsideIdeas: !!ideas.querySelector('.dash-card--suggest'),
+      suggestInsideIdeas: !!document.querySelector('.home-command-grid .dash-card--suggest'),
       nav: Array.from(document.querySelectorAll('.tab-nav > .tab-btn')).map((b) => b.textContent.trim())
     };
   });
@@ -517,7 +517,7 @@ test('Home empty state points to the Fridge, not a tab named Inventory', async (
   const text = await page.evaluate(() => {
     AppState.pantry = [];
     showTab('dashboard');
-    return document.getElementById('dash-ideas').textContent;
+    return document.querySelector('.home-command-grid').textContent;
   });
   expect(text).toContain('Add items to Fridge to see what you can make.');
   expect(text).not.toMatch(/\bInventory\b/);

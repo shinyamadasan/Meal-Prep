@@ -231,6 +231,8 @@ test('13. mobile Fridge has no horizontal overflow', async ({ page }) => {
 // ───────────────────────────────────────────────────────────────────────────
 
 test('14. existing cookedMeal Used 1 remains unchanged', async ({ page }) => {
+  // Test safe consumption on the fixture's original day, not months later.
+  await page.clock.setFixedTime(new Date(2026, 7, 26, 12));
   await loadOffline(page, {
     cookedMeals: [{ id: 'cm_1', name: 'Cooked Chicken', cookedDate: '2026-08-25', storage: 'fridge', portionsRemaining: 4, initialPortions: 4 }],
     version: 1

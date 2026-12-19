@@ -179,9 +179,9 @@ test.describe('Home hierarchy and secondary surfaces', () => {
     await loadLocalApp(page);
     await page.evaluate(() => { showTab('dashboard'); renderDashboard(); });
 
-    const btn = page.locator('.dash-leftover-compact');
+    const btn = page.getByRole('button', { name: 'Made food', exact: true });
     await expect(btn).toBeVisible();
-    await expect(btn).toContainText('Record leftovers');
+    await expect(btn).toContainText('Made food');
 
     await page.evaluate(() => {
       window.__openedManualCooked = false;

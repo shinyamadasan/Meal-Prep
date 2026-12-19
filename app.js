@@ -5881,7 +5881,7 @@ function renderWhatShouldWeEatCard(cookable, expiry) {
       ? 'goToFreshnessTab()'
       : 'openRecipeFromHome(\'' + escJAttr(p.id) + '\')';
     var act = p.action;
-    var onAction = act.type === 'use-portion' ? 'useCookedPortion(\'' + escJAttr(p.id) + '\')'
+    var onAction = act.type === 'use-portion' ? cookedPortionAction(findCookedMeal(p.id))
       : act.type === 'finish' ? 'finishCookedMeal(\'' + escJAttr(p.id) + '\')'
       : 'openRecipeFromHome(\'' + escJAttr(p.id) + '\')';
 
@@ -5915,7 +5915,7 @@ function renderReadyFoodCard(limit, selectedMeals) {
     var id = escJAttr(m.id);
     var hint = readyFoodBalanceHint(m);
     var action = cookedMealTracksPortions(m)
-      ? '<button class="dash-inline-btn dash-ready-use" onclick="useCookedPortion(\'' + id + '\')">Use 1</button>'
+      ? '<button class="dash-inline-btn dash-ready-use" onclick="' + cookedPortionAction(m) + '">Use 1</button>'
       : '<button class="dash-inline-btn dash-ready-use" onclick="finishCookedMeal(\'' + id + '\')">Done</button>';
     return '<div class="dash-ready-row home-food-row">' +
       '<button class="dash-ready-item" onclick="goToFreshnessTab()">' +
@@ -6776,7 +6776,7 @@ function homeFoodRecords() {
   return (AppState.cookedMeals || []).map(function(m) {
     var signal = MealPrepFoodSafety.cookedDateSignal(m, todayISO());
     var meta = signal.daysLeft == null ? 'Check cooked date before use' : signal.daysLeft < 0 ? (m.storage === 'freezer' ? 'Check before use · freezer quality window passed' : 'Do not use · past safe fridge time') : readyFoodMetaLine(m);
-    return { kind: 'meal', id: String(m.id), name: m.name, storage: m.storage || 'fridge', meta: meta };
+    return { kind: 'meal', id: String(m.id), name: m.name, storage: m.storage || 'fridge', meta: meta + (m.cookedDate ? ' · cooked ' + m.cookedDate : '') };
   }).concat((AppState.preparedFlavors || []).map(function(p) {
     var f = findFlavor(p.flavorId);
     return { kind: 'prep', id: String(p.id), name: f ? f.name : 'Prepared flavor (library entry missing)', storage: p.storage || 'fridge', meta: formatPortions(p.portionsRemaining) + (MealPrepFoodSafety.stockCalendarDay(p.expiresAt) == null ? ' · Check expiry before use' : p.expiresAt < todayISO() ? ' · Do not use · recorded expiry passed' : ' · expires ' + p.expiresAt) };
@@ -6812,8 +6812,10 @@ function renderHomeFoodContents() {
   });
   var rows = base.filter(function(row) { return (homeFoodView.storage === 'all' || row.storage === homeFoodView.storage) && String(row.name || '').toLowerCase().includes(homeFoodView.search.toLowerCase()); });
   document.getElementById('home-food-count').textContent = rows.length + ' items';
-  list.innerHTML = homeFoodView.type === 'ready' && rows.length ? renderReadyFoodCard(null, getReadyFoodSuggestions(Number.MAX_SAFE_INTEGER).filter(function(m) { return rows.some(function(r) { return r.id === String(m.id); }); })) : rows.map(function(row) {
-    return '<div class="home-food-row"><div><strong>' + escapeHtml(row.name || 'Unnamed food') + '</strong><div>' + escapeHtml(row.meta + ' · ' + row.storage) + '</div></div><button class="btn btn--outline" onclick="openHomeFoodActions(\'' + row.kind + '\',\'' + escJAttr(row.id) + '\')" aria-label="Actions for ' + escapeHtml(row.name || 'Unnamed food') + '">Actions</button></div>';
+  list.classList.toggle('dash-card--ready', homeFoodView.type === 'ready' && rows.length > 0);
+  list.innerHTML = rows.map(function(row) {
+    var hint = row.kind === 'meal' ? readyFoodBalanceHint(findCookedMeal(row.id)) : '';
+    return '<div class="home-food-row dash-ready-row"><div><strong class="dash-ready-name">' + escapeHtml(row.name || 'Unnamed food') + '</strong><div class="dash-ready-meta">' + escapeHtml(row.meta + (row.kind === 'meal' ? '' : ' · ' + row.storage)) + '</div>' + (hint ? '<span class="dash-ready-hint balanced-plate-hint">' + escapeHtml(hint) + '</span>' : '') + '</div><button class="btn btn--outline" onclick="openHomeFoodActions(\'' + row.kind + '\',\'' + escJAttr(row.id) + '\')" aria-label="Actions for ' + escapeHtml(row.name || 'Unnamed food') + '">Actions</button></div>';
   }).join('') || '<p>No food matches. Choose another filter or clear your search.</p>';
 }
 
@@ -6845,6 +6847,12 @@ function openHomeFoodActions(kind, id) {
     move.className = 'btn btn--outline'; move.textContent = 'Move storage';
     move.onclick = function() { openHomePantryStorage(id); };
     dialog.querySelector('form').before(move);
+  }
+  if (kind === 'pantry') {
+    var unitButton = document.createElement('button');
+    unitButton.className = 'btn btn--outline'; unitButton.textContent = 'Correct unit';
+    unitButton.onclick = function() { openHomeStockCorrection(kind, id, 'unit'); };
+    dialog.querySelector('form').before(unitButton);
   }
   if (kind === 'prep') {
     var movePrep = document.createElement('button');
@@ -6922,7 +6930,7 @@ function openHomeFoodActions(kind, id) {
       var amount = Number(document.getElementById('home-use-amount').value);
       var signal = kind === 'pantry' && item ? pantryDateSignal(item) : null;
       var count = item && (kind === 'prep' ? item.portionsRemaining : item.quantity);
-      var safe = kind === 'prep' ? item && MealPrepFoodSafety.stockCalendarDay(item.expiresAt) != null && item.expiresAt >= todayISO() && Number.isInteger(item.portionsInitial) && item.portionsInitial >= count : item && pantryLotAvailable(item) && !signal.safety && signal.kind !== 'check' && !(signal.daysLeft != null && signal.daysLeft < 0) && !isStaple(item) && (item.storage || inferStorage(item.name, item.category)) !== 'freezer';
+      var safe = kind === 'prep' ? item && MealPrepFoodSafety.stockCalendarDay(item.expiresAt) != null && item.expiresAt >= todayISO() && Number.isInteger(item.portionsInitial) && item.portionsInitial >= count : item && pantryLotAvailable(item) && !signal.safety && signal.kind !== 'check' && !(signal.daysLeft != null && signal.daysLeft < 0) && !isStaple(item) && typeof item.unit === 'string' && item.unit.trim().length > 0 && (item.storage || inferStorage(item.name, item.category)) !== 'freezer';
       if ((AppState.currentUser && AppState.currentUser.uid) !== user || (AppState.currentUser && !AppState.cloudReady) || ownTombstone(ensureDeletions()[collection], id) || JSON.stringify(matches) !== before || matches.length !== 1 || !safe || !Number.isFinite(count) || !Number.isFinite(amount) || (correcting ? amount < 0 : amount <= 0 || amount > count) || (kind === 'prep' && (!Number.isInteger(amount) || amount > PORTION_COUNT_MAX))) {
         document.getElementById('home-food-error').textContent = 'Use refused: check the current amount, unit, dates and storage. Frozen ingredients need their thaw history checked in Kitchen first.'; return;
       }
@@ -6950,10 +6958,63 @@ function openHomeFoodActions(kind, id) {
     };
   }
   dialog.showModal();
+  if (kind === 'pantry' && isStaple(AppState.pantry.find(function(p) { return String(p.id) === id; }))) {
+    openHomeStockCorrection(kind, id, 'stockLevel');
+  } else if (kind === 'meal') {
+    var correction = document.createElement('button');
+    correction.className = 'btn btn--outline'; correction.textContent = 'Correct quantity';
+    correction.onclick = function() { openHomeStockCorrection(kind, id, 'portionsRemaining'); };
+    dialog.querySelector('form').before(correction);
+  }
+}
+
+// Corrections change inventory counts, never append or rewrite consumption facts.
+function openHomeStockCorrection(kind, id, field) {
+  var collection = kind === 'meal' ? 'cookedMeals' : 'pantry';
+  var matches = function() { return AppState[collection].filter(function(p) { return String(p.id) === id; }); };
+  var rows = matches();
+  if (rows.length !== 1) return;
+  var item = rows[0];
+  var before = JSON.stringify(item);
+  var uid = AppState.currentUser && AppState.currentUser.uid;
+  var dialog = document.getElementById('home-food-dialog');
+  var label = field === 'unit' ? 'Recorded unit' : field === 'stockLevel' ? 'Stock level' : 'Correct portions';
+  var control = field === 'stockLevel' ? '<select id="home-correction" class="form-control"><option value="full">Full</option><option value="low">Low</option><option value="empty">Out</option></select>' : '<input id="home-correction" class="form-control" type="' + (field === 'unit' ? 'text' : 'number') + '" min="0" step="1">';
+  dialog.innerHTML = '<h2>Correct ' + escapeHtml(item.name) + '</h2><label>' + label + control + '</label><p>Inventory correction only. Recorded consumption stays unchanged.</p><p role="alert" id="home-food-error"></p><button class="btn btn--primary" id="home-save-correction">Confirm ' + (field === 'unit' ? 'unit' : 'correction') + '</button><form method="dialog"><button class="btn btn--outline">Cancel</button></form>';
+  var input = dialog.querySelector('#home-correction');
+  input.setAttribute('aria-label', label);
+  input.value = item[field] == null ? '' : item[field];
+  input.focus();
+  dialog.querySelector('#home-save-correction').onclick = function() {
+    var value = field === 'portionsRemaining' ? Number(input.value) : input.value.trim();
+    var current = matches();
+    if ((AppState.currentUser && AppState.currentUser.uid) !== uid || (AppState.currentUser && !AppState.cloudReady) || current.length !== 1 || JSON.stringify(current[0]) !== before || ownTombstone(ensureDeletions()[collection], id) ||
+        (field === 'unit' && (!value || value.length > 40)) ||
+        (field === 'stockLevel' && (!isStaple(item) || !['full', 'low', 'empty'].includes(value))) ||
+        (field === 'portionsRemaining' && (!input.value.trim() || !Number.isInteger(value) || value < 0 || value > PORTION_COUNT_MAX || !cookedMealTracksPortions(item)))) {
+      dialog.querySelector('#home-food-error').textContent = 'Correction refused: check the value and reopen if food or account changed.'; return;
+    }
+    var previous = Object.assign({}, item);
+    var previousRows = pantrySyncCopy(AppState[collection]);
+    var previousDeletions = pantrySyncCopy(normalizeDeletions(AppState.deletions));
+    var historyWasCurrent = item.historyAt && item.historyAt === item.updatedAt;
+    item[field] = value;
+    // The initial total must still include every immutable consumed portion.
+    if (field === 'portionsRemaining') {
+      var consumed = (AppState.mealConsumptions || []).filter(function(f) { return f.cookedMealId === id; }).reduce(function(n, f) { return n + f.portionsConsumed; }, 0);
+      if (value + consumed > PORTION_COUNT_MAX) { Object.assign(item, previous); dialog.querySelector('#home-food-error').textContent = 'Correction exceeds the supported portion total.'; return; }
+      item.initialPortions = Math.max(1, value + consumed);
+    }
+    stampUpdated(item);
+    if (historyWasCurrent) item.historyAt = item.updatedAt;
+    saveData();
+    if (!AppState.lastLocalSaveSucceeded) { AppState[collection] = previousRows; AppState.deletions = previousDeletions; dialog.querySelector('#home-food-error').textContent = 'Could not save. Nothing was changed.'; return; }
+    dialog.close(); renderDashboard(); renderCookedMeals(); renderPantry(); refreshFreshnessAlerts();
+  };
 }
 
 function homeMealUsable(meal) {
-  if (!meal || !['fridge', 'freezer'].includes(meal.storage || 'fridge') || !/^\d{4}-\d{2}-\d{2}$/.test(meal.cookedDate || '') || meal.cookedDate > todayISO()) return false;
+  if (!meal || MealPrepFoodSafety.stockCalendarDay(meal.cookedDate) == null || !['fridge', 'freezer'].includes(meal.storage || 'fridge') || !/^\d{4}-\d{2}-\d{2}$/.test(meal.cookedDate || '') || meal.cookedDate > todayISO()) return false;
   var signal = MealPrepFoodSafety.cookedDateSignal(meal, todayISO());
   return signal.daysLeft != null && signal.daysLeft >= 0 && MealPrepFoodSafety.cookedMealAvailable(meal, todayISO());
 }
@@ -7053,6 +7114,7 @@ function openHomePantryStorage(id) {
     typeLabel.innerHTML = 'Food type<select class="form-control" id="home-food-type" aria-label="Food type"><option value="">Choose type</option><option value="raw-poultry">Raw poultry</option><option value="raw-seafood">Raw seafood</option><option value="raw-meat">Raw meat</option><option value="cured-meat">Cured meat</option><option value="cooked">Cooked food</option></select>';
     dialog.querySelector('#home-food-error').before(typeLabel);
   }
+  dialog.querySelector('input, select').focus();
   dialog.querySelector('#home-confirm-storage').onclick = function() {
     try {
       var current = AppState.pantry.filter(function(p) { return String(p.id) === id; });
@@ -7317,13 +7379,6 @@ function renderDashboardContent() {
     '</div>' +
     '</div>';
 
-  var leftoverPromptCard = '<button type="button" class="dash-leftover-compact" onclick="openManualCookedModal()">' +
-      icon('utensils') + ' <span>+ Record leftovers / takeout</span>' +
-    '</button>';
-
-  // ══════════════════════════════════════════════════════════════
-  // Cook History
-  // ══════════════════════════════════════════════════════════════
   var history = AppState.cookHistory || [];
   var historyCard = '';
   if (history.length > 0) {
@@ -7346,35 +7401,25 @@ function renderDashboardContent() {
       '</details>';
   }
 
-  // Meal-prep first: the week's Plan -> Shop -> Prep -> Fridge flow and the food that
-  // is ready now lead. The "what should I cook/eat today?" cards are still here, one
-  // tap away, but no longer the primary path.
-  // Keep it open across re-renders (e.g. after Used 1 inside it). View state only.
   var prevFavorites = document.getElementById('home-favorites-details');
   var favoritesOpen = !!(prevFavorites && prevFavorites.open);
-  var prevIdeas = document.getElementById('dash-ideas');
-  var ideasOpen = !!(prevIdeas && prevIdeas.open);
-  var ideasCard = '<details class="dash-card dash-ideas" id="dash-ideas"' + (ideasOpen ? ' open' : '') + '>' +
-    '<summary class="dash-level-header">' + icon('lightbulb') + ' Need ideas? What to cook or eat</summary>' +
-    renderWhatShouldWeEatCard(cookable, allExpirySuggestions) +
-    renderCookSuggestionCard(cookable, allExpirySuggestions) +
-    level2Card +
-    '</details>';
-
-  // Order answers, in one pass: where am I (flow) -> what can I eat right now
-  // (ready food) -> what needs my attention -> everything else, secondary.
+  var ideasOpen = !!document.getElementById('dash-ideas')?.open;
+  var secondaryOpen = !!document.getElementById('home-secondary')?.open;
   el.innerHTML = '<div class="dashboard">' +
     '<div class="dash-greeting-block"><div class="dash-greeting">Good ' + timeOfDay + (name ? ', ' + name : '') + '&nbsp;👋</div></div>' +
-    '<div class="home-command-grid"><div>' + renderHomeFoodCard() + '</div><div>' +
-    renderCookChoices() +
     '<div class="routine-log-actions"><button class="btn btn--outline btn--sm" onclick="openBulkAddModal()">Bought groceries</button><button class="btn btn--outline btn--sm" onclick="openManualCookedModal()">Made food</button><button class="btn btn--outline btn--sm" onclick="openHomeUsedFood()">Used something</button></div>' +
+    '<div class="home-command-grid"><div>' + renderHomeFoodCard() + '</div><div>' +
     level1Card +
-    '<details class="dash-card" id="home-meal-prep"><summary>This week’s meal prep</summary>' + renderMealPrepFlowCard() + '</details>' +
-    leftoverPromptCard +
+    renderCookSuggestionCard(cookable, allExpirySuggestions) +
+    level2Card +
+    renderCookChoices() +
+    '</div></div>' +
+    '<details class="dash-card" id="home-secondary"' + (secondaryOpen ? ' open' : '') + '><summary>Meal prep, favorites &amp; recent cooking</summary>' +
+    '<section id="home-meal-prep"><h2>This week’s meal prep</h2>' + renderMealPrepFlowCard() + '</section>' +
     '<details class="dash-card" id="home-favorites-details"' + (favoritesOpen ? ' open' : '') + '><summary>My Favorites</summary><section id="home-favorites" aria-labelledby="home-favorites-title"></section></details>' +
-    ideasCard +
+    '<details id="dash-ideas"' + (ideasOpen ? ' open' : '') + '><summary>More meal ideas</summary>' + renderWhatShouldWeEatCard(cookable, allExpirySuggestions) + '</details>' +
     historyCard +
-    '</div></div></div>';
+    '</details></div>';
   renderHomeFoodContents();
   renderHomeFavorites();
   refreshActiveCookHub();
@@ -16167,9 +16212,21 @@ function recordMealConsumption(meal, portionsConsumed) {
 // One tap = one portion gone. No modal, no fields, no per-person logging.
 // The last portion finishes the batch through the SAME removal path the existing
 // "Done" button uses, so there is no second deletion concept to keep in sync.
-function useCookedPortion(id, amount) {
+function cookedPortionAction(meal) {
+  return 'useCookedPortion(\'' + escJAttr(meal.id) + '\',1,\'' + escJAttr(JSON.stringify(meal)) + '\',\'' + escJAttr(AppState.currentUser ? AppState.currentUser.uid : '') + '\')';
+}
+
+function useCookedPortion(id, amount, expectedMeal, expectedUid) {
   var meal = findCookedMeal(id);
-  if (!meal) return;
+  if (!meal || !homeMealUsable(meal) ||
+      (meal.portionsRemaining != null && (!Number.isInteger(meal.portionsRemaining) || meal.portionsRemaining < 1 || meal.portionsRemaining > PORTION_COUNT_MAX)) ||
+      (expectedMeal !== undefined && (JSON.stringify(meal) !== expectedMeal || (AppState.currentUser ? AppState.currentUser.uid : '') !== expectedUid)) ||
+      (AppState.currentUser && !AppState.cloudReady) ||
+      (AppState.cookedMeals || []).filter(function(m) { return String(m.id) === String(id); }).length !== 1 ||
+      ownTombstone(ensureDeletions().cookedMeals, String(id))) {
+    showErrorMessage('Use refused: check the current food, cooked date, storage and account readiness.');
+    return;
+  }
   amount = amount === undefined ? 1 : amount;
   if (!Number.isInteger(amount) || amount < 1 || amount > PORTION_COUNT_MAX ||
       (cookedMealTracksPortions(meal) && amount > meal.portionsRemaining)) return;
@@ -16484,7 +16541,7 @@ function renderCookedMeals() {
          cookedProteinOptionsHtml(cookedProteinAutoLabel(m), isCookedProteinChoice(m.proteinType) ? m.proteinType : '') +
          '</select></label>';
     if (cookedMealTracksPortions(m)) {
-      h += '<button class="cooked-use-one" onclick="useCookedPortion(\'' + escJ(m.id) + '\')" title="Ate one portion">' + icon('utensils') + ' Used 1</button>';
+      h += '<button class="cooked-use-one" onclick="' + cookedPortionAction(m) + '" title="Ate one portion">' + icon('utensils') + ' Used 1</button>';
     }
     h += '<button class="cooked-remove" onclick="removeCookedMeal(\'' + escJ(m.id) + '\')" title="Ate it all / remove">' + icon('check') + ' Done</button>';
     h += '</div>';

@@ -8537,7 +8537,7 @@ verification: npx playwright test tests/pantry-sync-incident-20261213.spec.js te
 
 ### HOME-20261218-COMMAND-CENTER · Approved Home command center
 owner: Codex builder; fresh independent Codex reviewer
-status: codex
+status: review
 objective: Implement owner-approved Home prototype for common household tasks, preserving existing safety and synchronization protections.
 source: Owner approval2026-12-18; standalone sample prototype C:/Users/DevLabs-Test/Desktop/Meal-Prep-home-command-prototype.html (reference only; do not ship sample data or demo handlers).
 files: app.js, style.css, index.html, sw.js, tests/home-command-center.spec.js; narrow existing UI assertion updates when justified; CHANGELOG.md, TEST_REPORT.md. Root owns task/release records.
