@@ -2993,3 +2993,10 @@ untested: physical-phone readback pending; no production stock writes or OAuth r
 suite: owner physical-phone readback
 result: PASS — pantry and ready food correct; no unexpected conflicts. Authenticated MCP acceptance, independent qualification, live asset verification and production smoke results recorded above.
 untested: deferred recipe/photo/nutrition-goal defects remain outside scope; feature development frozen.
+
+
+## HOME-20261218-COMMAND-CENTER · 2026-12-18
+suite: static pre-implementation workflow inspection
+result: blocked; no browser or full-suite test run, no app code changed
+evidence: `useCookedPortion` records one immutable consumption immediately; `setCookedStorage` directly assigns storage; `updateCookedDate` directly assigns date. Existing browser amount/undo/thaw seams required by the Home contract are absent. PR17 merge is present in origin/main; prepared base is 280c782.
+untested: all requested Home behavior and rendered desktop/mobile verification; implementation stopped under the explicit UI-only constraint. Existing tests/skips/screenshots unchanged.

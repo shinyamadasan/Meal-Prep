@@ -3512,3 +3512,11 @@ tests: npm test 1152 passed / 26 deferred / 0 failed; focused sync/compatibility
 blockers: independent review, today's actual MCP/mobile readback, secured backups and final release approval remain root/owner gates; no production acceptance claimed.
 deviations: no whole-commit revert; photo IO ordering and shared sign-in guards retained for pantry safety. No push, merge, deployment or production writes.
 → status set to `review` in TASKS.md
+
+
+## HOME-20261218-COMMAND-CENTER — blocked before implementation
+changed:
+  - TASKS.md: assigned Home task status set to blocked. No application code changed.
+blockers: Required existing browser amount/use/undo/thaw workflows are absent from prepared base 280c782 (which includes released PR17 runtime). `useCookedPortion` immediately records one immutable consumption fact without an amount prompt or undo; `setCookedStorage` directly assigns storage without a thaw prompt; `updateCookedDate` directly changes the date. Wiring these handlers into the proposed Home actions cannot satisfy the required safety behavior. The UI-only contract forbids implementing a replacement mutation engine or changing shared safety. Root notified; domain workflow scope or revised acceptance is required before implementation.
+tests: none — stopped at Definition of Ready / domain-workflow constraint; no runtime changes to verify.
+deviations: no Home implementation, screenshots or completion claim; independent review and production gates remain pending.
