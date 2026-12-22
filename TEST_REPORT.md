@@ -3049,3 +3049,48 @@ fixtures (no category unless stated; old app -> new app | bridge, days):
 UI: "Chicken wings" added through the real Kitchen form (stored with no category and a 7-day estimate) shows "2d left / Use by Dec 24" on Kitchen and "Use by Dec 24" on Home. Screenshots: feature-evidence/safety-20261222-meat/kitchen-390.png and home-390.png.
 static: `node --check` on app.js and sw.js; `git diff --check`; shell manifest regenerated.
 untested: physical phones, 200% text for the new label, production.
+## PERF-20261222-RENDER · 2026-12-22
+suite: npm test; npm run test:bridge; npm run test:ledger-contract; npm run test:worker
+result: browser 1207 passed, 0 failed, 27 existing skips (recorded 1189, plus 2 Home cases added after that count in 79d74e9, plus 16 new); bridge 796 passed; ledger 13 passed; import 9 passed. No existing test changed.
+untested: physical phones, iOS Safari, screen readers. Coverage not collected. Synthetic household only; no production or private data used.
+
+**Profile.** `node tools/perf/profile.mjs`, synthetic household, 5 runs per profile, 65 s idle. Median ms [max].
+
+| interaction | mobile 751accc | mobile new | desktop 751accc | desktop new |
+|---|---:|---:|---:|---:|
+| tab Recipes | 679 [2046] | **60** [434] | 178 [328] | 29 [89] |
+| tab Kitchen | 290 [748] | **86** [316] | 94 [249] | 25 [53] |
+| tab Home | 88 [180] | 59 [164] | 28 [117] | 20 [24] |
+| tab Cook | 53 [81] | 37 [59] | 21 [68] | 19 [22] |
+| tab Shop | 144 [442] | 80 [235] | 46 [104] | 24 [54] |
+| recipe search keystroke | 107 [852] | 21 [58] | 33 [209] | 18 [23] |
+| pantry search keystroke | 51 [576] | 55 [151] | 32 [83] | 19 [25] |
+| staple stock tap | 181 [758] | 210 [258] | 105 [305] | 37 [49] |
+| cold usable | 3084 [3145] | 2731 [2743] | 1296 [1706] | 1007 [1018] |
+| warm usable | 2752 [3777] | 2470 [2527] | 1359 [1590] | 905 [932] |
+
+Idle writes: 0 for both refs.
+
+**Limit of the target.** The profile visits each tab three times per run, so its median mostly reflects returning to a tab. Split out:
+
+| mobile, median ms [min–max] | 751accc | new |
+|---|---:|---:|
+| Recipes, first entry after launch | 1292 [302–2046] | 390 [381–434] |
+| Recipes, re-entry | 653 [129–980] | 56 [54–69] |
+| Kitchen, first entry after launch | 625 [227–667] | 297 [276–316] |
+| Kitchen, re-entry | 252 [68–748] | 68 [61–97] |
+
+First entry builds all 77 cards or 97 rows once and does not reach 100 ms.
+
+**Noise.** Another build shared this PC, and 751accc measured about twice its TASK-121 figures. A first run of this change (50d41d5) gave mobile Recipes 110 ms, over target, and Kitchen 87 ms; it is kept as perf-working-first-attempt.json. A later run aborted on a loopback connection reset in the harness and was repeated, one profile at a time. Because of the noise, both refs were also run alternately (mobile, 3 rounds of 2 runs, no idle phase); medians per round:
+- Recipes: 751accc 766/489/570, new 90/72/68. Kitchen: 350/254/247, new 98/84/75.
+- Pantry search: 751accc 67/78/98, new 66/62/67. Stock tap: 326/272/291, new 253/265/201. The higher stock-tap median in the table is within run noise.
+- Cold usable: 2836/2755/2798, new 2855/2981/2747. Warm: 2710/2492/2563, new 2583/2707/2467. No measurable startup change.
+
+**Red/green.** Against the 751accc app.js and style.css, 5 of the first 12 cases failed: list reuse (2), off-screen skipping (2) and the 200% overflow. The equivalence and refresh cases pass on baseline by design, so they were checked by breaking the change: ignoring edits to the list failed 4 cases, and comparing only the row count failed 4. The scroll-position cases were added after a page jump of up to 2080 px was measured in an intermediate version; it is now 0, as on 751accc.
+
+**Direct comparison with 751accc** at 390x844, 1280x800 and 360x800, each at normal and 200% text: identical list and section markup, identical row geometry, and the same `openRecipeFromHome` landing position. The 12 top-of-tab screenshots are byte-identical; the 12 scrolled ones differ in at most 1.7% of pixels with no offset, consistent with text antialiasing.
+
+**Seen in both versions, not changed.** At 390 px with 200% text, Kitchen row badges push the item name out of view and are clipped at the card edge. Worth its own task. The "undefined" stock badges in the screenshots come from the fixture's "plenty" level, which the app does not define.
+
+Evidence (profile JSON, 16 screenshots): feature-evidence/PERF-20261222-RENDER/

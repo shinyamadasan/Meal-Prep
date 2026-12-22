@@ -5493,3 +5493,18 @@ Reviewer: claude1 (builder: claude2). Diff read in full: `shared/foodSafety.js`,
 - Not verified: physical phone; label at 200% text.
 Gate: `approved` (held) — shared food-safety rules are red zone (D-032); owner approved the fix 2026-12-22, merge with
 owner go.
+
+## PERF-20261222-RENDER — APPROVED at d775e34
+Reviewer: claude1 (builder: claude2). Diff read: `replaceListIfChanged` / `measureListRows` in app.js, Recipes and Kitchen
+list writes, `content-visibility` rules and 200%-text overflow fixes in style.css, `sw.js` manifest.
+- Correctness: a list is kept only when the new markup (pantry HTML string; recipe templates, rebuilt when markup changes)
+  equals what is shown and no DOM mutation or input occurred since; otherwise the original full rebuild runs. Dates and
+  safety labels are still computed every render. No data, sync, storage, shared/ or Worker change; recipe handlers quoted.
+- Performance (builder, noisy PC, alternating comparison): mobile tab-return medians Recipes 68-90 ms, Kitchen 75-98 ms
+  (baseline 679 / 290). Startup unchanged.
+- Unmet / residual: first visit after launch still Recipes 390 ms, Kitchen 297 ms on the mobile profile (was 1292 / 625).
+  Pre-existing: Kitchen badges crowd names at 390 px + 200% text (separate task).
+- Reviewer verification: perf equivalence, Home, recipe and pantry UI specs 130/130. Builder full local 1,207 passed / 27 skipped;
+  bridge 796, ledger 13, import 9.
+- Not verified: physical phones, iOS Safari, screen readers.
+Gate: `done` (reversible UI rendering, D-032); released together with SAFETY-20261222-MEAT under the owner's 2026-12-22 approval.

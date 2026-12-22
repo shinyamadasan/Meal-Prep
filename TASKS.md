@@ -8560,7 +8560,7 @@ Root clarification2026-12-18: base280c782 runtime is byte-identical to deployed 
 
 ### PERF-20261222-RENDER · Faster Recipes and Kitchen tab rendering on phones
 owner: Codex builder; independent Claude reviewer
-status: codex
+status: done
 source: Owner approval 2026-12-22 of audit item 2a (rendering only). Baseline is the approved Home candidate 751accc (runtime 79d74e9).
 objective: Switching to Recipes and Kitchen on the mobile profile is usable in under 100 ms (TASK-121 measured 357 ms and 175 ms). Rendering-only change; no data behaviour changes.
 files: app.js (render path for Recipes: renderRecipes and helpers; Kitchen: renderPantry, renderFridgePreparedFlavors and helpers), style.css only if needed (e.g. content-visibility), tests under tests/ for regression; CHANGELOG.md, TEST_REPORT.md.
