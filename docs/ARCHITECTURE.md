@@ -406,7 +406,10 @@ scan keeps ground evidence even when a stricter class wins. Existing broad groun
 descriptors supply evidence only alongside an accepted raw rule, preserving minced vegetables.
 Unknown ground pantry names use the
 shortest accepted clock before the dry-goods shortcut, preserving every original stricter result.
-Non-ground defaults and cooked ready food remain unchanged. Ingredient-derived rules initialize
+D-107 (SAFETY-20261222-MEAT) widens this on the app path only: with the app's `inferStorage` hook,
+every unknown raw meat, poultry, fish or cured name uses the same name engine, and a name-only limit
+shortens the displayed countdown (`fromName`). Cooked dishes keep the D-091 cooked limit unless the name
+says raw. The no-hook (Worker) path is unchanged. Cooked ready food remains unchanged. Ingredient-derived rules initialize
 after `INGREDIENT_DB` using the original `pantryRegistrationFridgeSafety`, avoiding recursion.
 `pantryRegistrationGuardAvailable` reuses the private signal/availability algorithm with that
 original default rule solely for bridge write eligibility. These registration guard APIs never

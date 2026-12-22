@@ -4511,3 +4511,20 @@ Decision:
 
 Interaction with TASK-122 (unmerged T1/T2): their owner-slot storage must carry the blob's `cloudBaseline`
 and `mealPrepPantryConflicts` per account slot when rebased.
+
+## D-107 — App applies the bridge name clock to all unknown raw meat names (SAFETY-20261222-MEAT, 2026-12-22)
+
+**Decision.** On the app's storage path, `pantryFridgeSafety` uses the existing bridge name engine for every
+unknown raw meat, poultry, fish or cured-meat name, not only ground meat (D-096). Uncategorised "Chicken wings",
+"Beef short ribs" and sauced/marinated raw meat now get the same fridge limit as chat, and a name-only limit
+shortens the displayed countdown. Cooked dishes keep the D-091 cooked limit unless the name says raw (`NAMED_RAW`).
+The Worker (no `inferStorage` hook) path is unchanged, so bridge `cooked_input` / `unsafe_conversion` guards and
+all bridge outputs stay identical.
+
+**Why.** A raw-meat lot showing no fridge limit, or a different limit from chat, undermines trust in safety labels
+(owner audit 2026-12-22, item 3). Limits only become stricter or appear where none existed; monotonicity was
+checked across every `INGREDIENT_DB` name and alias and all existing fixtures.
+
+**Accepted residuals.** Some ready-to-eat names kept as pantry lots ("Chicken nuggets", "Tuna salad", "Chicken pasta")
+get chat's 2-day limit (over-strict, matches chat). "Mince pie" stays classified as ground (over-strict, pre-existing).
+Cooked dishes kept as ingredients stay at 4 days in the app vs 2-3 in chat (D-091).

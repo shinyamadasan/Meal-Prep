@@ -8575,7 +8575,7 @@ gate: done-eligible (UI rendering, reversible), but the owner-held release proce
 
 ### SAFETY-20261222-MEAT · App fridge limits for mince, uncategorised and sauced raw meat
 owner: Codex builder; independent Claude reviewer
-status: review
+status: approved
 source: Owner approval 2026-12-22 of audit item 3; ROADMAP Known Issues (raw meat with no category; "mince"; marinated or sauced raw meat). Baseline 751accc.
 objective: The app gives raw meat the same strict fridge limit the chat bridge already applies, so app and chat never disagree and a raw-meat lot never shows as having no fridge limit.
 files: shared/foodSafety.js (FRIDGE_SAFETY_LIMITS ground rule, nameWordEvidence / pantryFridgeSafety unknown-name path), app.js only if a call site must pass data; tests (shared/app unit tests and a browser test); CHANGELOG.md, TEST_REPORT.md; ROADMAP Known Issues entries removed by root after review.

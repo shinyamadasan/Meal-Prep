@@ -5477,3 +5477,19 @@ OneP2 broad alignment regression: #home-secondary button align-items:center brea
 
 ## Home final Standards/UI APPROVE79d74e9
 Independent51/51(Home33/shell10/upgrade8), all42controls across4renders>=44x44, no overflow/column containment regression; keyboard/focus/six navigation links pass,9LFhashes/cacheexact. Report Temp/home-79-standards-review.md. No remaining material findings. Spec/safety2066980 approval applies unchanged domainJS; lastcomplete1189/27deferred,bridge796/ledger13/import9. TechnicalGO, productionhold ownerapproval; release checklist and canonical manifest prepared. No physicaldevice/productionqualification claimed.
+
+## SAFETY-20261222-MEAT — APPROVED (held, red zone) at 893b5ac
+Reviewer: claude1 (builder: claude2). Diff read in full: `shared/foodSafety.js`, `app.js` (`pantryUseByInfo`,
+`homeFoodRecords`, `buildPantryItem`), `sw.js` manifest, `tests/support/hard-expiry-expected.js`, new spec and fixture.
+- Acceptance: uncategorised and sauced/marinated raw meat now get the bridge's limit; mince already 2 days (regression
+  tests added); condiments unchanged; app equals or is stricter than bridge for every fixture except the documented D-091
+  cooked-dish residual. Monotonic per builder's 166,848 comparisons; tightened expectations guarded by a throwing check.
+- Hard rules: no storage/schema/sync/`saveData` change; no Worker source change; bridge outputs unchanged.
+- Deletion paths: `getExpiredPantryItems` still requires a non-safety printed expiry, so no new bulk-removal reach;
+  `canMergePurchase` now refuses merging into a safety-expired lot (stricter).
+- Reviewer verification: bridge 796/796; local raw-meat, hard-expiry, food-safety, fridge and Home specs 85/85.
+  Builder full local 1,220 passed / 27 skipped (run in two port groups).
+- Follow-up (nit, not blocking): Home appends "Use by" even when a shorter shelf estimate exists; Kitchen suppresses it.
+- Not verified: physical phone; label at 200% text.
+Gate: `approved` (held) — shared food-safety rules are red zone (D-032); owner approved the fix 2026-12-22, merge with
+owner go.
