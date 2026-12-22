@@ -3550,3 +3550,18 @@ deviations: no Worker/shared/schema/sync pipeline changes. General cooked consum
 changed: style.css Home supporting/disclosure44px targets; regenerated sw.js manifest; browser geometry regression.
 tests: Home31passed; red reproduced undersized control before CSS.
 blockers: independent recheck and final Spec approval pending; no deployment.
+
+## PERF-20261222-RENDER — ready for review (branch: task-PERF-20261222-RENDER-c2)
+changed:
+  - app.js: `replaceListIfChanged` leaves `#recipes-grid` and `#pantry-list` in place when a render produces the same templates/markup and nothing has touched the list since. A MutationObserver plus `input` events force the usual full rebuild after any DOM edit or typed value, so opened panels and uncommitted values still reset. Nothing is cached across changed state: the markup, including dates and safety labels, is recomputed on every render and compared.
+  - app.js: `renderRecipeList` also reuses the template of a recipe with fallback nutrition when its freshly computed markup is identical.
+  - app.js: `measureListRows` gives every row its real height, holding the visible row still, before a rebuild while scrolled into the list and before the `openRecipeFromHome` scroll. `showTab` ends that state on the next visit.
+  - style.css: `content-visibility: auto` for off-screen `#recipes-grid > .recipe-card` and `#pantry-list .pi-item`.
+  - style.css: removes the 29 px horizontal overflow that 751accc already had in Kitchen at 360 px with 200% text (name and printed-date fields, protein select, ready-food name). No geometry change at normal text size.
+  - sw.js: regenerated shell manifest hashes only; no caching change.
+tests: tests/render-perf-equivalence.spec.js (16 cases, all pass)
+blockers: none
+deviations:
+  - Branch is `task-PERF-20261222-RENDER-c2`. `task-PERF-20261222-RENDER` is checked out, with no commits, in the worktree of the failed Codex attempt; it was left untouched.
+  - First entry to each tab after a launch is faster but still over 100 ms on the mobile profile; see TEST_REPORT.md.
+→ status set to `review` in TASKS.md
