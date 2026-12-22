@@ -18,22 +18,23 @@ async function openApp(page) {
   await page.waitForFunction(() => typeof AppState !== 'undefined' && typeof pantryLotAvailable === 'function');
 }
 
+const AGES = [['2026-12-22', 0], ['2026-12-20', 2], ['2026-12-19', 3], ['2026-12-18', 4], ['2026-12-14', 8]];
+let chat;
+test.beforeAll(async () => { chat = await importAcceptedBridge('inventory'); });
+
 for (const c of fixture.cases) {
   test(`${c.name} (${c.category || 'no category'}): app limit ${c.limit}, never looser than chat`, async ({ page }) => {
     await openApp(page);
-    const row = { ...fixture.base, ...c };
-    const { listInventoryWithSafety } = await importAcceptedBridge('inventory');
-    for (const [bought, age] of [['2026-12-22', 0], ['2026-12-20', 2], ['2026-12-19', 3], ['2026-12-18', 4]]) {
-      const lot = { ...row, purchaseDate: bought };
-      const app = await page.evaluate((p) => ({ rule: pantryFridgeSafety(p), signal: pantryDateSignal(p), usable: pantryLotAvailable(p),
-        useBy: pantryUseByInfo(p, pantryDateSignal(p)) }), lot);
+    const lots = AGES.map(([purchaseDate]) => ({ ...fixture.base, ...c, purchaseDate }));
+    const results = await page.evaluate((rows) => rows.map((p) => ({ rule: pantryFridgeSafety(p),
+      usable: pantryLotAvailable(p), useBy: pantryUseByInfo(p, pantryDateSignal(p)) })), lots);
+    AGES.forEach(([bought, age], i) => {
+      const app = results[i];
       expect(app.rule?.limitDays ?? null).toBe(c.limit);
       expect(app.usable, 'bought ' + bought).toBe(c.limit == null || age <= c.limit);
-      if (c.limit != null && age <= c.limit) {
-        expect(app.useBy.daysLeft).toBe(c.limit - age);
-      }
-      expect(listInventoryWithSafety([lot], fixture.today)[0].safety.usable, 'chat, bought ' + bought).toBe(app.usable);
-    }
+      if (c.limit != null && age <= c.limit) expect(app.useBy.daysLeft).toBe(c.limit - age);
+      expect(chat.listInventoryWithSafety([lots[i]], fixture.today)[0].safety.usable, 'chat, bought ' + bought).toBe(app.usable);
+    });
   });
 }
 

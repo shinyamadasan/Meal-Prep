@@ -3029,3 +3029,23 @@ Regression red31.375px before selector, green31/31Home after selector including 
 
 ## Home expanded long-name containment repair
 New populated More meal ideas regression: normal passed,200%text failed child containment before CSS; both pass after restricting alignment overrides. Complete focusedHome33/33pass on isolated47829, logs Temp/home-long-target-red.log and home-long-target-green.log. Min44px sizing retained, shell regenerated, syntax/diffcheck clean. Latest independent full1189/27existing skips on domain-identical a20add2; final rendered Standards recheck pending. No production operations.
+
+## SAFETY-20261222-MEAT · 2026-12-22
+suite: every local-project browser spec, bridge, ledger contract and recipe-import. The browser suite ran as two file groups on separate ports (47813 with the repo config; 48217 with the same config and only the port changed) instead of one `npm test`, because a parallel build was using 47813.
+result: browser 1247 tests: 1220 passed, 27 existing skips, 0 failed; bridge 796/796; ledger 13/13; import 9/9. Coverage percentage not measured.
+red first: before the change 15 of the then 23 new cases failed.
+failure found and fixed: the first full run had one 30 s timeout in the new spec's first test, which loaded the accepted bridge inside the test on a loaded machine. The load moved to `beforeAll` and the dates to one page call; that whole group (638) then passed. An earlier draft also failed three existing tests by shortening cooked dishes; that change was withdrawn.
+before/after comparison against 419ebf3 (869 names: every INGREDIENT_DB name and alias, all fixture names, 36 extra names; by category, storage, history and bought date):
+  - app path, 166848 rows: 0 with a longer or removed limit, a later countdown, or newly usable.
+  - bridge, 500544 rows (inventory read, fridge clock, registration guard, no-limit guard, cooked-lot check, staple conversion): 0 changed.
+fixtures (no category unless stated; old app -> new app | bridge, days):
+  - Pork mince, beef mince, mince: 2 -> 2 | 2. Mince pie: 2 -> 2 | 2.
+  - Chicken wings: none -> 2 | 2. Pork belly: 3 -> 3 | 3. Beef short ribs: none -> 3 | 3. Tilapia fillet: none -> 2 | 2. Shrimp: 2 -> 2 | 2.
+  - Chicken wings in BBQ sauce: none -> 2 | 2. Pork belly with seasoning: none -> 3 | 3. Marinated chicken thighs: none -> 2 | 2.
+  - Marinated pork adobo: 4 -> 3 | 3. Chicken curry cut: 4 -> 2 | 2.
+  - Protein category: Beef tapa 3 -> 2 | 2. Smoked sausage none -> 7 | 7. Turkey ham 3 -> 2 | 2.
+  - Chicken adobo, Cooked chicken curry: 4 -> 4 | 2. Leftover pork stew, Beef soup: 4 -> 4 | 3.
+  - Minced garlic, Chicken BBQ sauce, Oyster sauce, Chicken stock: none -> none | none.
+UI: "Chicken wings" added through the real Kitchen form (stored with no category and a 7-day estimate) shows "2d left / Use by Dec 24" on Kitchen and "Use by Dec 24" on Home. Screenshots: feature-evidence/safety-20261222-meat/kitchen-390.png and home-390.png.
+static: `node --check` on app.js and sw.js; `git diff --check`; shell manifest regenerated.
+untested: physical phones, 200% text for the new label, production.
