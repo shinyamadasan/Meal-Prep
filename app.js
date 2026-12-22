@@ -186,6 +186,41 @@ function withHouseholdRender(render) {
   finally { householdRender = null; }
 }
 
+// Leave a list's DOM in place when `parts` equal what it already shows and nothing has
+// changed it since: any DOM edit (an opened panel, another writer) or typed value forces
+// the usual full rebuild, so a render still resets the list exactly as before.
+const renderedLists = new WeakMap();
+function replaceListIfChanged(list, parts, write) {
+  let shown = renderedLists.get(list);
+  if (!shown) {
+    shown = { parts: null, touched: true };
+    const touch = () => { shown.touched = true; };
+    shown.observer = new MutationObserver(touch);
+    shown.observer.observe(list, { childList: true, subtree: true, attributes: true, characterData: true });
+    list.addEventListener('input', touch);
+    renderedLists.set(list, shown);
+  }
+  // takeRecords() first: it also reports edits made earlier in this same task.
+  if (!shown.observer.takeRecords().length && !shown.touched && parts.length === shown.parts.length &&
+      parts.every((part, i) => part === shown.parts[i])) return;
+  if (list.getBoundingClientRect().top < 0) measureListRows(list);
+  write();
+  shown.observer.takeRecords(); // drop the records of our own write
+  shown.parts = parts;
+  shown.touched = false;
+}
+
+// Off-screen rows hold a guessed height until first shown (style.css, content-visibility).
+// Give them all their real height, keeping the row at the top of the screen where it is, before
+// anything that depends on scroll position. showTab() goes back to skipping on the next visit.
+function measureListRows(list) {
+  if (list.parentElement.classList.contains('rows-measured')) return;
+  const row = Array.from(list.querySelectorAll('.recipe-card, .pi-item'))
+    .find(el => el.getBoundingClientRect().bottom > 0);
+  const top = row?.getBoundingClientRect().top;
+  list.parentElement.classList.add('rows-measured');
+  if (row) window.scrollBy({ top: row.getBoundingClientRect().top - top, behavior: 'instant' });
+}
 
 // The calendar date pantryDaysLeft() is actually counting down to, and whether
 // that date is the user's own (a printed expiry off the pack) or an estimate the
@@ -4397,6 +4432,7 @@ function cancelCopyDay() {
 // Tab management
 function showTab(tabId) {
   window.scrollTo(0, 0);
+  document.querySelectorAll('.rows-measured').forEach(el => el.classList.remove('rows-measured'));
   var cookFamily = ['cook', 'planner', 'prep', 'recipes', 'flavors'].includes(tabId);
   document.getElementById('cook-navigation').classList.toggle('hidden', !cookFamily);
   // Update tab buttons
@@ -4973,6 +5009,7 @@ function openRecipeFromHome(recipeId) {
   });
   if (!card) return;
 
+  measureListRows(document.getElementById('recipes-grid'));
   card.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 window.openRecipeFromHome = openRecipeFromHome;
@@ -6015,8 +6052,7 @@ function renderRecipeList(filterOnly) {
     return;
   }
 
-  const cards = document.createDocumentFragment();
-  for (const recipe of filteredRecipes) {
+  const templates = filteredRecipes.map(recipe => {
     let template;
     if (recipe.nutritionPerServing?.calories > 0) {
       const { photo, ...fields } = recipe;
@@ -6030,12 +6066,22 @@ function renderRecipeList(filterOnly) {
       }
     } else {
       // Fallback nutrition can depend on today's user ingredient catalog.
-      template = document.createElement('template');
-      template.innerHTML = recipeCardMarkup(recipe);
+      const markup = recipeCardMarkup(recipe);
+      const cached = recipeCardTemplates.get(recipe);
+      if (cached?.markup === markup) template = cached.template;
+      else {
+        template = document.createElement('template');
+        template.innerHTML = markup;
+        recipeCardTemplates.set(recipe, { markup, template });
+      }
     }
-    cards.appendChild(template.content.cloneNode(true));
-  }
-  recipesGrid.replaceChildren(cards);
+    return template;
+  });
+  replaceListIfChanged(recipesGrid, templates, () => {
+    const cards = document.createDocumentFragment();
+    templates.forEach(template => cards.appendChild(template.content.cloneNode(true)));
+    recipesGrid.replaceChildren(cards);
+  });
 }
 
 function recipeCardMarkup(recipe) {
@@ -14782,7 +14828,7 @@ function renderPantryContent() {
       '”. Try another word, or add it with <b>+ Add</b> above.');
     return;
   }
-  list.innerHTML = html;
+  replaceListIfChanged(list, [html], () => { list.innerHTML = html; });
 }
 
 function setPantryStorage(id, storage) {

@@ -3053,6 +3053,19 @@ select.form-control {
   display: none !important;
 }
 
+/* Off-screen recipe cards and pantry rows skip style, layout and paint until they near the
+   viewport. They stay in the DOM, tab order and find-in-page; the size is only a first guess. */
+#recipes-grid > .recipe-card {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 1100px;
+}
+#pantry-list .pi-item {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 62px;
+}
+.rows-measured > #recipes-grid > .recipe-card,
+.rows-measured > #pantry-list .pi-item { content-visibility: visible; }
+
 /* Enhanced mobile recipe card */
 .recipe-card {
   background: var(--color-surface);
@@ -4038,7 +4051,7 @@ select.form-control {
    and pushes the surplus buttons onto a second line instead of squeezing it. Scoped to
    this row: the same wrapper is reused by the custom-item modal, which must not change. */
 .pantry-add-row .ing-name-wrap {
-  min-width: 12rem;
+  min-width: min(12rem, 100%);
 }
 
 /* Second line of the add form: the fields that used to have nowhere to go and
@@ -4070,7 +4083,8 @@ select.form-control {
 }
 
 .pad-field .form-control { width: 5.5rem; }
-.pad-field--date .form-control { width: 10rem; }
+.pad-field--date { max-width: 100%; }
+.pad-field--date .form-control { width: 10rem; min-width: 0; }
 .pantry-add-detail #pantry-expiry,
 .pantry-add-detail #pantry-printed-date-kind { font-size: 1rem; }
 .pantry-add-detail #pantry-printed-date-kind { width: auto; }
@@ -4833,6 +4847,7 @@ select.form-control {
   align-items: center;
   gap: 0.25rem;
   color: var(--color-text-secondary);
+  max-width: 100%;
 }
 .pantry-fresh-field input,
 .cooked-field input,
@@ -4892,7 +4907,7 @@ select.form-control {
 }
 .cooked-card.fresh-check .cooked-card-main { flex-wrap: wrap; }
 .cooked-card.fresh-check .cooked-badge { white-space: normal; }
-.cooked-name { font-weight: 600; }
+.cooked-name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .cooked-source {
   display: inline-block;
   margin-left: 0.35rem;
