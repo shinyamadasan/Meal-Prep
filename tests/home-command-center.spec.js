@@ -257,7 +257,7 @@ test('Home reflows on desktop, 360px and doubled text', async ({ page }) => {
   for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({ path: path.join(process.env.TEMP, 'home-command-final-' + width + '.png'), fullPage: true });
+    await page.screenshot({ path: path.join(require('node:os').tmpdir(), 'home-command-final-' + width + '.png'), fullPage: true });
   }
   await page.evaluate(() => {
     findCookedMeal('home-0').name = 'Roasted chicken with vegetables and long grain rice';
@@ -276,8 +276,8 @@ test('Home reflows on desktop, 360px and doubled text', async ({ page }) => {
   expect(geometry.meta).toContain('cooked ');
   expect(geometry.nameClipped).toBe(false);
   expect(geometry.metaClipped).toBe(false);
-  require('node:fs').writeFileSync(path.join(process.env.TEMP, 'home-rework-geometry.json'), JSON.stringify(geometry,null,2));
-  await page.screenshot({ path: path.join(process.env.TEMP, 'home-command-final-360-text200.png'), fullPage: true });
+  require('node:fs').writeFileSync(path.join(require('node:os').tmpdir(), 'home-rework-geometry.json'), JSON.stringify(geometry,null,2));
+  await page.screenshot({ path: path.join(require('node:os').tmpdir(), 'home-command-final-360-text200.png'), fullPage: true });
 });
 
 test('keyboard can confirm an amount and returns to the food search', async ({ page }) => {
