@@ -115,6 +115,8 @@ function assertFixtureShape(fixture) {
 }
 
 test('capture real cookedMeal + mealConsumption output shapes for the ChronaSense adapter cross-repo suite', async ({ page }, testInfo) => {
+  // The fixed fixture batches must be safe on their capture day.
+  await page.clock.setFixedTime(new Date(2026, 7, 28, 12));
   await loadLocalApp(page);
 
   const captured = await page.evaluate((tombstoneMealId) => {

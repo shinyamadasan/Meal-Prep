@@ -296,6 +296,7 @@ for (const width of [1280, 390]) {
     expect(state.after).toEqual(state.before);
     expect(state.suggestions).toBeGreaterThan(0);
 
+    await page.locator('#home-secondary > summary').click();
     await page.locator('#dash-ideas > summary').click();
     const cook = page.locator('.dash-l2-pane').filter({ hasText: 'Cook this' });
     await expect(cook.locator('.dash-cook-tier-label')).toHaveText([

@@ -876,7 +876,7 @@ test('Home still renders Ready to eat above the cook suggestions', async ({ page
     renderDashboard();
   }, LOCAL_DAY_FN);
 
-  await expect(page.locator('.dash-card--ready')).toContainText('Ready to eat');
+  await expect(page.locator('.home-food h2')).toHaveText('Your food');
   await expect(page.locator('.dash-card--ready')).toContainText('Ready Lechon Manok');
 });
 

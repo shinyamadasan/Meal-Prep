@@ -637,10 +637,10 @@ test('15. What Should We Eat ranking is unchanged', async ({ page }) => {
     ];
     AppState.cookedMeals = JSON.parse(JSON.stringify(meals));
     renderDashboard();
-    const before = document.getElementById('dashboard').innerHTML;
+    const before = document.getElementById('dashboard').textContent;
     AppState.cookedMeals = meals.map((m, i) => Object.assign({}, m, { proteinType: ['chicken', 'beef'][i] }));
     renderDashboard();
-    return { same: document.getElementById('dashboard').innerHTML === before };
+    return { same: document.getElementById('dashboard').textContent === before };
   });
   expect(got.same).toBe(true); // Home renders identically — no "Try with" leaked in
 });

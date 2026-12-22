@@ -58,6 +58,7 @@ test('fridge safety blocks Cook Now before and after Keep, including for a stapl
     pantry: [chicken, carrot],
     recipes: [recipe('skillet', 'Carrot skillet', ingredient(chicken.name), ingredient(carrot.name))]
   });
+  await page.locator('#home-secondary > summary').click();
   await page.locator('#dash-ideas > summary').click();
   const cookRow = page.locator('.dash-cook-row').filter({ hasText: 'Carrot skillet' });
   await expect(cookRow).toContainText('Missing 1');
@@ -303,6 +304,7 @@ test('different units stay separate with visible notes and checked custom rows s
 
 test('Cook Now and Fill the gaps consolidate with plans and retain ingredient identity guards', async ({ page }) => {
   await seed(page, { pantry: [carrot], recipes: [recipe('soup', 'Carrot soup', ingredient('Bay Leaves'), ingredient('Carrot'))] });
+  await page.locator('#home-secondary > summary').click();
   await page.locator('#dash-ideas > summary').click();
   await page.getByRole('button', { name: 'Buy Bay Leaves' }).click();
   await page.evaluate(() => addPlannedBatch('soup'));

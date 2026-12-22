@@ -5881,7 +5881,7 @@ function renderWhatShouldWeEatCard(cookable, expiry) {
       ? 'goToFreshnessTab()'
       : 'openRecipeFromHome(\'' + escJAttr(p.id) + '\')';
     var act = p.action;
-    var onAction = act.type === 'use-portion' ? 'useCookedPortion(\'' + escJAttr(p.id) + '\')'
+    var onAction = act.type === 'use-portion' ? cookedPortionAction(findCookedMeal(p.id))
       : act.type === 'finish' ? 'finishCookedMeal(\'' + escJAttr(p.id) + '\')'
       : 'openRecipeFromHome(\'' + escJAttr(p.id) + '\')';
 
@@ -5907,22 +5907,22 @@ function renderWhatShouldWeEatCard(cookable, expiry) {
 
 // Home card: "do we already have something we can eat?" answered before the app
 // suggests cooking anything new. Compact by design — 3 items, not an inventory.
-function renderReadyFoodCard() {
-  var ready = getReadyFoodSuggestions(3);
+function renderReadyFoodCard(limit, selectedMeals) {
+  var ready = selectedMeals || getReadyFoodSuggestions(limit === undefined ? 3 : limit);
   if (!ready.length) return '';
 
   var rows = ready.map(function(m) {
     var id = escJAttr(m.id);
     var hint = readyFoodBalanceHint(m);
     var action = cookedMealTracksPortions(m)
-      ? '<button class="dash-inline-btn dash-ready-use" onclick="useCookedPortion(\'' + id + '\')">Use 1</button>'
+      ? '<button class="dash-inline-btn dash-ready-use" onclick="' + cookedPortionAction(m) + '">Use 1</button>'
       : '<button class="dash-inline-btn dash-ready-use" onclick="finishCookedMeal(\'' + id + '\')">Done</button>';
-    return '<div class="dash-ready-row">' +
+    return '<div class="dash-ready-row home-food-row">' +
       '<button class="dash-ready-item" onclick="goToFreshnessTab()">' +
         '<span class="dash-ready-name">' + icon('utensils') + ' ' + escapeHtml(m.name) + '</span>' +
         '<span class="dash-ready-meta">' + escapeHtml(readyFoodMetaLine(m)) + '</span>' +
         (hint ? '<span class="dash-ready-hint balanced-plate-hint">' + escapeHtml(hint) + '</span>' : '') +
-      '</button>' + action +
+      '</button>' + action + (selectedMeals ? '<button class="btn btn--outline" onclick="openHomeFoodActions(\'meal\',\'' + id + '\')" aria-label="Actions for ' + escapeHtml(m.name) + '">Actions</button>' : '') +
       '</div>';
   }).join('');
 
@@ -6769,6 +6769,367 @@ function renderDashboard() {
   return withHouseholdRender(renderDashboardContent);
 }
 
+// Home controls are view state only; cloud/local refreshes never reset them.
+var homeFoodView = { type: 'ready', storage: 'all', search: '' };
+
+function homeFoodRecords() {
+  return (AppState.cookedMeals || []).map(function(m) {
+    var signal = MealPrepFoodSafety.cookedDateSignal(m, todayISO());
+    var meta = signal.daysLeft == null ? 'Check cooked date before use' : signal.daysLeft < 0 ? (m.storage === 'freezer' ? 'Check before use · freezer quality window passed' : 'Do not use · past safe fridge time') : readyFoodMetaLine(m);
+    return { kind: 'meal', id: String(m.id), name: m.name, storage: m.storage || 'fridge', meta: meta + (m.cookedDate ? ' · cooked ' + m.cookedDate : '') };
+  }).concat((AppState.preparedFlavors || []).map(function(p) {
+    var f = findFlavor(p.flavorId);
+    return { kind: 'prep', id: String(p.id), name: f ? f.name : 'Prepared flavor (library entry missing)', storage: p.storage || 'fridge', meta: formatPortions(p.portionsRemaining) + (MealPrepFoodSafety.stockCalendarDay(p.expiresAt) == null ? ' · Check expiry before use' : p.expiresAt < todayISO() ? ' · Do not use · recorded expiry passed' : ' · expires ' + p.expiresAt) };
+  }), (AppState.pantry || []).map(function(p) {
+    var signal = pantryDateSignal(p);
+    var storage = p.storage || inferStorage(p.name, p.category);
+    return { kind: 'pantry', id: String(p.id), name: p.name, storage: storage === 'counter' ? 'pantry' : storage, meta: (isStaple(p) ? p.stockLevel || 'empty' : (p.quantity == null ? 'Amount unknown' : p.quantity + ' ' + (p.unit || ''))) + (signal.safety ? ' · ' + pantrySafetyLabel(signal) : signal.kind === 'check' ? ' · Check before use' : '') };
+  }));
+}
+
+function setHomeFoodFilter(key, value) {
+  homeFoodView[key] = value;
+  renderHomeFoodContents();
+}
+
+function openHomeUsedFood() {
+  homeFoodView = { type: 'everything', storage: 'all', search: '' };
+  renderDashboard();
+  document.getElementById('home-food-search').focus();
+}
+
+function renderHomeFoodContents() {
+  var list = document.getElementById('home-food-list');
+  if (!list) return;
+  var base = homeFoodRecords().filter(function(row) {
+    return homeFoodView.type === 'everything' || (homeFoodView.type === 'ready' ? row.kind === 'meal' && MealPrepFoodSafety.cookedMealAvailable(findCookedMeal(row.id), todayISO()) : row.kind !== 'meal');
+  });
+  document.querySelectorAll('[data-home-type]').forEach(function(b) { b.setAttribute('aria-pressed', b.dataset.homeType === homeFoodView.type); });
+  document.querySelectorAll('[data-home-storage]').forEach(function(b) {
+    var key = b.dataset.homeStorage;
+    b.setAttribute('aria-pressed', key === homeFoodView.storage);
+    b.textContent = (key === 'all' ? 'All' : key.charAt(0).toUpperCase() + key.slice(1)) + ' ' + base.filter(function(r) { return key === 'all' || r.storage === key; }).length;
+  });
+  var rows = base.filter(function(row) { return (homeFoodView.storage === 'all' || row.storage === homeFoodView.storage) && String(row.name || '').toLowerCase().includes(homeFoodView.search.toLowerCase()); });
+  document.getElementById('home-food-count').textContent = rows.length + ' items';
+  list.classList.toggle('dash-card--ready', homeFoodView.type === 'ready' && rows.length > 0);
+  list.innerHTML = rows.map(function(row) {
+    var hint = row.kind === 'meal' ? readyFoodBalanceHint(findCookedMeal(row.id)) : '';
+    return '<div class="home-food-row dash-ready-row"><div><strong class="dash-ready-name">' + escapeHtml(row.name || 'Unnamed food') + '</strong><div class="dash-ready-meta">' + escapeHtml(row.meta + (row.kind === 'meal' ? '' : ' · ' + row.storage)) + '</div>' + (hint ? '<span class="dash-ready-hint balanced-plate-hint">' + escapeHtml(hint) + '</span>' : '') + '</div><button class="btn btn--outline" onclick="openHomeFoodActions(\'' + row.kind + '\',\'' + escJAttr(row.id) + '\')" aria-label="Actions for ' + escapeHtml(row.name || 'Unnamed food') + '">Actions</button></div>';
+  }).join('') || '<p>No food matches. Choose another filter or clear your search.</p>';
+}
+
+function renderHomeFoodCard() {
+  return '<section class="dash-card home-food"><h2>Your food</h2><div class="home-food-controls">' +
+    [['ready', 'Ready meals'], ['ingredients', 'Ingredients & prep'], ['everything', 'Everything']].map(function(pair) { return '<button class="btn btn--outline" data-home-type="' + pair[0] + '" onclick="setHomeFoodFilter(\'type\',\'' + pair[0] + '\')">' + pair[1] + '</button>'; }).join('') +
+    '</div><div class="home-food-controls">' + ['all', 'fridge', 'freezer', 'pantry'].map(function(key) { return '<button class="btn btn--outline" data-home-storage="' + key + '" onclick="setHomeFoodFilter(\'storage\',\'' + key + '\')"></button>'; }).join('') +
+    '</div><label for="home-food-search">Search your food</label><input class="form-control" id="home-food-search" type="search" value="' + escapeHtml(homeFoodView.search) + '" oninput="setHomeFoodFilter(\'search\',this.value)"><p id="home-food-count" role="status"></p><div id="home-food-list"></div></section>';
+}
+
+function openHomeFoodActions(kind, id) {
+  var dialog = document.getElementById('home-food-dialog');
+  if (!dialog) {
+    dialog = document.createElement('dialog');
+    dialog.id = 'home-food-dialog';
+    dialog.className = 'dash-card home-food-dialog';
+    document.body.appendChild(dialog);
+    dialog.addEventListener('close', function() { setTimeout(function() { document.getElementById('home-food-search')?.focus(); }, 0); });
+  }
+  var row = homeFoodRecords().find(function(r) { return r.kind === kind && r.id === id; });
+  if (!row) return;
+  dialog.setAttribute('aria-label', row.name);
+  var actions = '<label>' + (kind === 'meal' ? 'Portions used' : 'Amount used') + '<input class="form-control" id="home-use-amount" type="number" min="0" step="' + (kind === 'pantry' ? 'any' : '1') + '" value="1"></label><p>' + (kind === 'pantry' ? 'Use the recorded unit. Unknown stock and food needing a safety check cannot be used here.' : 'Whole portions only. Consumption cannot be undone.') + '</p><button class="btn btn--primary" id="home-confirm-use">Confirm use</button>' + (kind === 'meal' ? '<button class="btn btn--outline" id="home-move-food">Move storage</button>' : '');
+  dialog.innerHTML = '<h2>' + escapeHtml(row.name) + '</h2><p>' + escapeHtml(row.meta + ' · ' + row.storage) + '</p>' + actions + '<p role="alert" id="home-food-error"></p><form method="dialog"><button class="btn btn--outline">Close</button></form>';
+  var user = AppState.currentUser && AppState.currentUser.uid;
+  var snapshot = JSON.stringify(findCookedMeal(id));
+  if (kind === 'pantry') {
+    var move = document.createElement('button');
+    move.className = 'btn btn--outline'; move.textContent = 'Move storage';
+    move.onclick = function() { openHomePantryStorage(id); };
+    dialog.querySelector('form').before(move);
+  }
+  if (kind === 'pantry') {
+    var unitButton = document.createElement('button');
+    unitButton.className = 'btn btn--outline'; unitButton.textContent = 'Correct unit';
+    unitButton.onclick = function() { openHomeStockCorrection(kind, id, 'unit'); };
+    dialog.querySelector('form').before(unitButton);
+  }
+  if (kind === 'prep') {
+    var movePrep = document.createElement('button');
+    movePrep.className = 'btn btn--outline'; movePrep.textContent = 'Move storage';
+    var prepBefore = JSON.stringify(findPreparedFlavor(id));
+    var frozenPrep = findPreparedFlavor(id)?.storage === 'freezer';
+    if (frozenPrep) {
+      var expiryLabel = document.createElement('label');
+      expiryLabel.innerHTML = 'Confirmed fridge expiry (cannot extend recorded expiry)<input class="form-control" id="home-prep-fridge-expiry" type="date">';
+      dialog.querySelector('form').before(expiryLabel);
+    }
+    movePrep.onclick = function() {
+      var pf = findPreparedFlavor(id);
+      var fridgeExpiry = dialog.querySelector('#home-prep-fridge-expiry')?.value;
+      if (!pf || AppState.preparedFlavors.filter(function(p) { return String(p.id) === id; }).length !== 1 || ownTombstone(ensureDeletions().preparedFlavors, id) || JSON.stringify(pf) !== prepBefore || (AppState.currentUser && AppState.currentUser.uid) !== user || (AppState.currentUser && !AppState.cloudReady) || MealPrepFoodSafety.stockCalendarDay(pf.expiresAt) == null || pf.expiresAt < todayISO() || (frozenPrep && (MealPrepFoodSafety.stockCalendarDay(fridgeExpiry) == null || fridgeExpiry < todayISO() || fridgeExpiry > pf.expiresAt))) {
+        document.getElementById('home-food-error').textContent = 'Move refused: check current stock and its recorded expiry first.'; return;
+      }
+      // Prepared flavors have an explicit expiry, no thaw clock. Never extend it.
+      var previous = Object.assign({}, pf);
+      if (frozenPrep) pf.expiresAt = fridgeExpiry;
+      pf.storage = pf.storage === 'freezer' ? 'fridge' : 'freezer'; stampUpdated(pf); saveData();
+      if (!AppState.lastLocalSaveSucceeded) { Object.assign(pf, previous); document.getElementById('home-food-error').textContent = 'Could not save. Nothing was changed.'; return; }
+      dialog.close(); renderPreparedFlavors(); renderDashboard(); refreshFreshnessAlerts();
+      showSuccessMessage('Moved ' + escapeHtml(row.name) + ' to ' + pf.storage + '. Recorded expiry remains ' + pf.expiresAt + '.');
+    };
+    dialog.querySelector('form').before(movePrep);
+  }
+  if (kind === 'meal') {
+    dialog.querySelector('#home-confirm-use').onclick = function() {
+      var meal = findCookedMeal(id);
+      var amount = Number(document.getElementById('home-use-amount').value);
+      if ((AppState.currentUser && AppState.currentUser.uid) !== user || (AppState.currentUser && !AppState.cloudReady) || (AppState.cookedMeals || []).filter(function(m) { return String(m.id) === id; }).length !== 1 || ownTombstone(ensureDeletions().cookedMeals, id) || JSON.stringify(meal) !== snapshot) {
+        document.getElementById('home-food-error').textContent = 'Food or account changed. Close and reopen to check the current amount.'; return;
+      }
+      if (!homeMealUsable(meal) || !Number.isInteger(amount) || amount < 1 || amount > meal.portionsRemaining || !Number.isInteger(meal.portionsRemaining)) {
+        document.getElementById('home-food-error').textContent = 'Use a whole number within the remaining portions. Food needs a valid safe cooked date and storage.'; return;
+      }
+      useCookedPortion(id, amount);
+      if (AppState.lastLocalSaveSucceeded) dialog.close();
+    };
+    dialog.querySelector('#home-move-food').onclick = function() {
+      var meal = findCookedMeal(id);
+      var destination = meal && meal.storage === 'freezer' ? 'fridge' : 'freezer';
+      var next = Object.assign({}, meal, { storage: destination });
+      if ((AppState.currentUser && AppState.currentUser.uid) !== user || (AppState.currentUser && !AppState.cloudReady) || AppState.cookedMeals.filter(function(m) { return String(m.id) === id; }).length !== 1 || ownTombstone(ensureDeletions().cookedMeals, id) || JSON.stringify(meal) !== snapshot || !homeMealUsable(meal) || !homeMealUsable(next)) {
+        document.getElementById('home-food-error').textContent = 'Move refused: food changed or is unsafe in its current or destination storage. The original cooked date must remain valid.'; return;
+      }
+      var previous = Object.assign({}, meal);
+      meal.storage = destination; stampUpdated(meal); saveData();
+      if (!AppState.lastLocalSaveSucceeded) { Object.assign(meal, previous); document.getElementById('home-food-error').textContent = 'Could not save. Nothing was changed.'; return; }
+      renderCookedMeals(); refreshFreshnessAlerts();
+      renderDashboard();
+      dialog.close();
+    };
+  } else {
+    var collection = kind === 'prep' ? 'preparedFlavors' : 'pantry';
+    var current = function() { return (AppState[collection] || []).filter(function(p) { return String(p.id) === id; }); };
+    var before = JSON.stringify(current());
+    var correcting = false;
+    var correctButton = document.createElement('button');
+    correctButton.className = 'btn btn--outline'; correctButton.textContent = 'Correct quantity';
+    correctButton.onclick = function() {
+      correcting = true;
+      var amountInput = dialog.querySelector('#home-use-amount');
+      amountInput.parentElement.firstChild.textContent = 'Correct amount';
+      var item = current()[0];
+      amountInput.value = item ? (kind === 'prep' ? item.portionsRemaining : item.quantity) : '';
+      dialog.querySelector('#home-confirm-use').textContent = 'Confirm correction';
+      amountInput.focus();
+    };
+    dialog.querySelector('form').before(correctButton);
+    dialog.querySelector('#home-confirm-use').onclick = function() {
+      var matches = current();
+      var item = matches[0];
+      var amount = Number(document.getElementById('home-use-amount').value);
+      var signal = kind === 'pantry' && item ? pantryDateSignal(item) : null;
+      var count = item && (kind === 'prep' ? item.portionsRemaining : item.quantity);
+      var safe = kind === 'prep' ? item && MealPrepFoodSafety.stockCalendarDay(item.expiresAt) != null && item.expiresAt >= todayISO() && Number.isInteger(item.portionsInitial) && item.portionsInitial >= count : item && pantryLotAvailable(item) && !signal.safety && signal.kind !== 'check' && !(signal.daysLeft != null && signal.daysLeft < 0) && !isStaple(item) && typeof item.unit === 'string' && item.unit.trim().length > 0 && (item.storage || inferStorage(item.name, item.category)) !== 'freezer';
+      if ((AppState.currentUser && AppState.currentUser.uid) !== user || (AppState.currentUser && !AppState.cloudReady) || ownTombstone(ensureDeletions()[collection], id) || JSON.stringify(matches) !== before || matches.length !== 1 || !safe || !Number.isFinite(count) || !Number.isFinite(amount) || (correcting ? amount < 0 : amount <= 0 || amount > count) || (kind === 'prep' && (!Number.isInteger(amount) || amount > PORTION_COUNT_MAX))) {
+        document.getElementById('home-food-error').textContent = 'Use refused: check the current amount, unit, dates and storage. Frozen ingredients need their thaw history checked in Kitchen first.'; return;
+      }
+      var previous = pantrySyncCopy(AppState[collection]);
+      var previousDeletions = pantrySyncCopy(normalizeDeletions(AppState.deletions));
+      var remaining = correcting ? amount : count - amount;
+      if (kind === 'prep' && remaining === 0) AppState[collection] = AppState[collection].filter(function(p) { return p !== item; });
+      else {
+        var historyWasCurrent = typeof item.historyAt === 'string' && item.historyAt.length > 0 && item.historyAt === item.updatedAt;
+        item[kind === 'prep' ? 'portionsRemaining' : 'quantity'] = remaining;
+        if (kind === 'prep') item.portionsInitial = Math.max(item.portionsInitial, remaining);
+        stampUpdated(item);
+        if (kind === 'pantry' && historyWasCurrent) item.historyAt = item.updatedAt;
+      }
+      saveData();
+      if (!AppState.lastLocalSaveSucceeded) {
+        AppState[collection] = previous;
+        AppState.deletions = previousDeletions;
+        document.getElementById('home-food-error').textContent = 'Could not save. Nothing was changed.';
+        return;
+      }
+      dialog.close();
+      renderDashboard(); renderPantry(); renderPreparedFlavors(); refreshFreshnessAlerts();
+      showSuccessMessage((correcting ? 'Corrected ' : 'Recorded use of ') + escapeHtml(row.name) + ' — ' + remaining + ' remaining.');
+    };
+  }
+  dialog.showModal();
+  if (kind === 'pantry' && isStaple(AppState.pantry.find(function(p) { return String(p.id) === id; }))) {
+    openHomeStockCorrection(kind, id, 'stockLevel');
+  } else if (kind === 'meal') {
+    var correction = document.createElement('button');
+    correction.className = 'btn btn--outline'; correction.textContent = 'Correct quantity';
+    correction.onclick = function() { openHomeStockCorrection(kind, id, 'portionsRemaining'); };
+    dialog.querySelector('form').before(correction);
+  }
+}
+
+// Corrections change inventory counts, never append or rewrite consumption facts.
+function openHomeStockCorrection(kind, id, field) {
+  var collection = kind === 'meal' ? 'cookedMeals' : 'pantry';
+  var matches = function() { return AppState[collection].filter(function(p) { return String(p.id) === id; }); };
+  var rows = matches();
+  if (rows.length !== 1) return;
+  var item = rows[0];
+  var before = JSON.stringify(item);
+  var uid = AppState.currentUser && AppState.currentUser.uid;
+  var dialog = document.getElementById('home-food-dialog');
+  var label = field === 'unit' ? 'Recorded unit' : field === 'stockLevel' ? 'Stock level' : 'Correct portions';
+  var control = field === 'stockLevel' ? '<select id="home-correction" class="form-control"><option value="full">Full</option><option value="low">Low</option><option value="empty">Out</option></select>' : '<input id="home-correction" class="form-control" type="' + (field === 'unit' ? 'text' : 'number') + '" min="0" step="1">';
+  dialog.innerHTML = '<h2>Correct ' + escapeHtml(item.name) + '</h2><label>' + label + control + '</label><p>Inventory correction only. Recorded consumption stays unchanged.</p><p role="alert" id="home-food-error"></p><button class="btn btn--primary" id="home-save-correction">Confirm ' + (field === 'unit' ? 'unit' : 'correction') + '</button><form method="dialog"><button class="btn btn--outline">Cancel</button></form>';
+  var input = dialog.querySelector('#home-correction');
+  input.setAttribute('aria-label', label);
+  input.value = item[field] == null ? '' : item[field];
+  input.focus();
+  dialog.querySelector('#home-save-correction').onclick = function() {
+    var value = field === 'portionsRemaining' ? Number(input.value) : input.value.trim();
+    var current = matches();
+    if ((AppState.currentUser && AppState.currentUser.uid) !== uid || (AppState.currentUser && !AppState.cloudReady) || current.length !== 1 || JSON.stringify(current[0]) !== before || ownTombstone(ensureDeletions()[collection], id) ||
+        (field === 'unit' && (!value || value.length > 40)) ||
+        (field === 'stockLevel' && (!isStaple(item) || !['full', 'low', 'empty'].includes(value))) ||
+        (field === 'portionsRemaining' && (!input.value.trim() || !Number.isInteger(value) || value < 0 || value > PORTION_COUNT_MAX || !cookedMealTracksPortions(item)))) {
+      dialog.querySelector('#home-food-error').textContent = 'Correction refused: check the value and reopen if food or account changed.'; return;
+    }
+    var previous = Object.assign({}, item);
+    var previousRows = pantrySyncCopy(AppState[collection]);
+    var previousDeletions = pantrySyncCopy(normalizeDeletions(AppState.deletions));
+    var historyWasCurrent = item.historyAt && item.historyAt === item.updatedAt;
+    item[field] = value;
+    // The initial total must still include every immutable consumed portion.
+    if (field === 'portionsRemaining') {
+      var consumed = (AppState.mealConsumptions || []).filter(function(f) { return f.cookedMealId === id; }).reduce(function(n, f) { return n + f.portionsConsumed; }, 0);
+      if (value + consumed > PORTION_COUNT_MAX) { Object.assign(item, previous); dialog.querySelector('#home-food-error').textContent = 'Correction exceeds the supported portion total.'; return; }
+      item.initialPortions = Math.max(1, value + consumed);
+    }
+    stampUpdated(item);
+    if (historyWasCurrent) item.historyAt = item.updatedAt;
+    saveData();
+    if (!AppState.lastLocalSaveSucceeded) { AppState[collection] = previousRows; AppState.deletions = previousDeletions; dialog.querySelector('#home-food-error').textContent = 'Could not save. Nothing was changed.'; return; }
+    dialog.close(); renderDashboard(); renderCookedMeals(); renderPantry(); refreshFreshnessAlerts();
+  };
+}
+
+function homeMealUsable(meal) {
+  if (!meal || MealPrepFoodSafety.stockCalendarDay(meal.cookedDate) == null || !['fridge', 'freezer'].includes(meal.storage || 'fridge') || !/^\d{4}-\d{2}-\d{2}$/.test(meal.cookedDate || '') || meal.cookedDate > todayISO()) return false;
+  var signal = MealPrepFoodSafety.cookedDateSignal(meal, todayISO());
+  return signal.daysLeft != null && signal.daysLeft >= 0 && MealPrepFoodSafety.cookedMealAvailable(meal, todayISO());
+}
+
+// Bounded Home storage adapter. Canonical history fields and partial-day counting
+// match pantryItems.updatePantryItem/historyStamp; no purchase or printed date is reset.
+function homePantryStorageCopy(item, destination, thawDay, method, extraRaw, foodTypeChoice) {
+  var fs = MealPrepFoodSafety;
+  var today = todayISO();
+  function day(value) { return /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? fs.stockCalendarDay(value) : null; }
+  function refuse(message) { throw new Error(message + ' Nothing was changed.'); }
+  var from = item.storage;
+  if (!['fridge', 'freezer'].includes(from) || !['fridge', 'freezer'].includes(destination)) refuse('Record an explicit fridge or freezer location first.');
+  var known = fs.stockIngredientEntry(String(item.name).trim().toLowerCase());
+  // Existing canonical bridge types, with the same conservative fridge bounds.
+  var typeDays = { 'raw-poultry': 2, 'raw-seafood': 2, 'raw-meat': 3, 'cured-meat': 3, cooked: 4 };
+  var declared = item.foodType || foodTypeChoice;
+  if (!known && !Object.prototype.hasOwnProperty.call(typeDays, declared)) refuse('Choose the food type; an unclassified food cannot be moved safely.');
+  if (item.foodType && !Object.prototype.hasOwnProperty.call(typeDays, item.foodType)) refuse('This stored food type needs its shelf life checked before moving.');
+  if (day(item.purchaseDate) == null || item.purchaseDate > today) refuse('A valid original bought date is required.');
+  if (fs.historyUncountedDays(item) > 0) refuse('The bought date changed after history was recorded. Reconcile that history before moving.');
+  var next = Object.assign({}, item, { storage: destination });
+  var nameRule = fs.unrecognizedSafetyRule(item.name);
+  if (declared && Object.prototype.hasOwnProperty.call(typeDays, declared)) {
+    if (nameRule && typeDays[declared] > nameRule.days) refuse('That food type would loosen the safety rule for this name. Choose its actual type.');
+    next.foodType = declared;
+    next.category = declared === 'cooked' ? '' : 'Protein';
+  }
+  var fridge = Object.assign({}, item, { storage: 'fridge' });
+  var safety = fs.pantryFridgeSafety(fridge, today, inferStorage);
+  var limit = safety ? safety.limitDays : known?.fridgeDays;
+  if (typeDays[declared]) limit = Number.isFinite(limit) ? Math.min(limit, typeDays[declared]) : typeDays[declared];
+  if (nameRule && Number.isFinite(nameRule.days)) limit = Math.min(limit, nameRule.days);
+  if (!Number.isFinite(limit) || limit <= 0) refuse('A known fridge shelf life is required.');
+  if (fs.pantryRefrozenAfterQuickThaw(item, today) || ['cold-water', 'microwave'].includes(item.thawMethod)) refuse('Quick-thawed raw food must be cooked before refreezing or thawing again.');
+  var recorded = Number.isSafeInteger(item.fridgeDaysUsed) && item.fridgeDaysUsed >= 0;
+  if (Object.prototype.hasOwnProperty.call(item, 'fridgeDaysUsed') && !recorded) refuse('Recorded fridge days are unreadable; correct the history before moving.');
+  var hasHistory = fs.pantryHasStorageHistory(item);
+  var stale = hasHistory && (!item.historyAt || item.historyAt !== item.updatedAt);
+  var extra = extraRaw === '' ? null : Number(extraRaw);
+  if (extra !== null && (!Number.isSafeInteger(extra) || extra < 0 || extra > 3650)) refuse('Enter whole fridge days from 0 to 3650.');
+  var base = recorded ? item.fridgeDaysUsed : 0;
+  var used;
+  if (from === 'fridge') {
+    if (!pantryLotAvailable(item)) refuse('The food is not currently usable.');
+    var sourceClock = fs.pantryFridgeClock(item, limit, today);
+    if (sourceClock.daysLeft == null || sourceClock.daysLeft < 0 || sourceClock.unsafeBeforeFreeze) refuse('Food past its fridge safety limit cannot be frozen.');
+    var history = fs.pantryFridgeHistory(item, today);
+    used = history ? (history.sinceDay === day(today) ? Math.max(history.daysUsed, history.fridgeDaysUsed + 1) : history.daysUsed) : base + day(today) - day(item.purchaseDate);
+    if (stale) {
+      var since = day(item.fridgeSince) != null ? item.fridgeSince : item.frozenOn;
+      if (day(since) == null || extra === null || extra > day(today) - day(since) + 1) refuse('History changed: enter the fridge days since the last recorded thaw or freeze.');
+      used = Math.max(used, base + Math.max(1, extra));
+    }
+    if (!Number.isSafeInteger(used) || used < 0 || used > limit) refuse('Fridge history is unsafe or unreadable.');
+    next.fridgeDaysUsed = used;
+    next.frozenOn = today;
+    delete next.fridgeSince;
+  } else {
+    if (item.dateMode === 'expiry' || item.expiryDate) refuse('A printed freezer date cannot establish fridge life after thawing. Check the printed date in Kitchen.');
+    if (!pantryLotAvailable(item)) refuse('The frozen food needs a safety check before moving.');
+    if (day(thawDay) == null || thawDay > today || thawDay < item.purchaseDate || (day(item.frozenOn) != null && thawDay < item.frozenOn) || (day(item.fridgeSince) != null && thawDay < item.fridgeSince)) refuse('Enter the actual thaw day, no earlier than the bought, frozen or previous thaw day and no later than today.');
+    if (!fs.THAW_METHODS.includes(method)) refuse('Choose the actual thaw method.');
+    var recordedFreeze = recorded && day(item.frozenOn) != null;
+    var since = recordedFreeze ? item.frozenOn : day(item.fridgeSince) != null ? item.fridgeSince : item.purchaseDate;
+    if ((!recordedFreeze || stale) && extra === null) refuse('Enter the fridge days used before freezing, or additional days since the recorded thaw/freeze if history changed.');
+    if (extra !== null && extra > day(thawDay) - day(since) + 1) refuse('Fridge days exceed the calendar span.');
+    used = recordedFreeze && !stale ? Math.max(base, extra || 0) : base + (day(item.fridgeSince) != null && !recordedFreeze ? Math.max(1, extra) : extra);
+    next.fridgeDaysUsed = used;
+    next.fridgeSince = thawDay;
+    next.thawMethod = method;
+    delete next.frozenOn;
+    next.shelfLifeDays = Math.min(Number.isFinite(item.shelfLifeDays) ? item.shelfLifeDays : limit, limit);
+    var after = fs.pantryFridgeClock(next, limit, today);
+    if ((after && (after.daysLeft == null || after.daysLeft < 0 || after.unsafeBeforeFreeze)) || !pantryLotAvailable(next)) refuse('The food would not be usable after this thaw.');
+  }
+  var stamp = new Date().toISOString();
+  next.updatedAt = stamp; next.historyAt = stamp;
+  next.historyPurchaseDate = recorded && day(item.historyPurchaseDate) != null && item.historyPurchaseDate < item.purchaseDate ? item.historyPurchaseDate : item.purchaseDate;
+  return next;
+}
+
+function openHomePantryStorage(id) {
+  var dialog = document.getElementById('home-food-dialog');
+  var matches = AppState.pantry.filter(function(p) { return String(p.id) === id; });
+  if (matches.length !== 1) return;
+  var item = matches[0];
+  dialog.setAttribute('aria-label', 'Move ' + item.name);
+  var before = JSON.stringify(item);
+  var uid = AppState.currentUser && AppState.currentUser.uid;
+  var destination = item.storage === 'freezer' ? 'fridge' : 'freezer';
+  dialog.innerHTML = '<h2>Move ' + escapeHtml(item.name) + ' to ' + destination + '</h2><p>The bought date and previous fridge days stay recorded.</p>' + (destination === 'fridge' ? '<label>Actual thaw day<input class="form-control" id="home-thaw-day" type="date"></label><label>Thaw method<select class="form-control" id="home-thaw-method"><option value="">Choose method</option><option value="fridge">Fridge</option><option value="cold-water">Cold water</option><option value="microwave">Microwave</option></select></label>' : '') + '<label>Fridge days before freezing / additional days if history changed<input class="form-control" id="home-fridge-days" type="number" min="0" step="1"></label><p>Leave blank only when the existing storage history is complete. A day partly in the fridge counts as a whole day.</p><p role="alert" id="home-food-error"></p><button class="btn btn--primary" id="home-confirm-storage">Confirm move</button><form method="dialog"><button class="btn btn--outline">Cancel</button></form>';
+  var methodSelect = dialog.querySelector('#home-thaw-method');
+  if (methodSelect) methodSelect.setAttribute('aria-label', 'Thaw method');
+  if (!item.foodType && !MealPrepFoodSafety.stockIngredientEntry(String(item.name).trim().toLowerCase())) {
+    var typeLabel = document.createElement('label');
+    typeLabel.innerHTML = 'Food type<select class="form-control" id="home-food-type" aria-label="Food type"><option value="">Choose type</option><option value="raw-poultry">Raw poultry</option><option value="raw-seafood">Raw seafood</option><option value="raw-meat">Raw meat</option><option value="cured-meat">Cured meat</option><option value="cooked">Cooked food</option></select>';
+    dialog.querySelector('#home-food-error').before(typeLabel);
+  }
+  dialog.querySelector('input, select').focus();
+  dialog.querySelector('#home-confirm-storage').onclick = function() {
+    try {
+      var current = AppState.pantry.filter(function(p) { return String(p.id) === id; });
+      if ((AppState.currentUser && AppState.currentUser.uid) !== uid || current.length !== 1 || JSON.stringify(current[0]) !== before || (AppState.currentUser && !AppState.cloudReady) || ownTombstone(ensureDeletions().pantry, id)) throw new Error('Food or account changed. Close and reopen.');
+      var updated = homePantryStorageCopy(current[0], destination, document.getElementById('home-thaw-day')?.value, document.getElementById('home-thaw-method')?.value, document.getElementById('home-fridge-days').value, document.getElementById('home-food-type')?.value);
+      var index = AppState.pantry.indexOf(current[0]);
+      AppState.pantry[index] = updated;
+      saveData();
+      if (!AppState.lastLocalSaveSucceeded) { AppState.pantry[index] = current[0]; throw new Error('Could not save. Nothing was changed.'); }
+      dialog.close(); renderPantry(); renderDashboard(); refreshFreshnessAlerts();
+      showSuccessMessage(escapeHtml(item.name) + ' moved to ' + destination + '; bought ' + item.purchaseDate + ', ' + updated.fridgeDaysUsed + ' fridge days already used.');
+    } catch (error) { document.getElementById('home-food-error').textContent = error.message; }
+  };
+}
+
 function renderDashboardContent() {
   var el = document.getElementById('dashboard');
   if (!el) return;
@@ -7018,13 +7379,6 @@ function renderDashboardContent() {
     '</div>' +
     '</div>';
 
-  var leftoverPromptCard = '<button type="button" class="dash-leftover-compact" onclick="openManualCookedModal()">' +
-      icon('utensils') + ' <span>+ Record leftovers / takeout</span>' +
-    '</button>';
-
-  // ══════════════════════════════════════════════════════════════
-  // Cook History
-  // ══════════════════════════════════════════════════════════════
   var history = AppState.cookHistory || [];
   var historyCard = '';
   if (history.length > 0) {
@@ -7047,35 +7401,26 @@ function renderDashboardContent() {
       '</details>';
   }
 
-  // Meal-prep first: the week's Plan -> Shop -> Prep -> Fridge flow and the food that
-  // is ready now lead. The "what should I cook/eat today?" cards are still here, one
-  // tap away, but no longer the primary path.
-  // Keep it open across re-renders (e.g. after Used 1 inside it). View state only.
   var prevFavorites = document.getElementById('home-favorites-details');
   var favoritesOpen = !!(prevFavorites && prevFavorites.open);
-  var prevIdeas = document.getElementById('dash-ideas');
-  var ideasOpen = !!(prevIdeas && prevIdeas.open);
-  var ideasCard = '<details class="dash-card dash-ideas" id="dash-ideas"' + (ideasOpen ? ' open' : '') + '>' +
-    '<summary class="dash-level-header">' + icon('lightbulb') + ' Need ideas? What to cook or eat</summary>' +
-    renderWhatShouldWeEatCard(cookable, allExpirySuggestions) +
-    renderCookSuggestionCard(cookable, allExpirySuggestions) +
-    level2Card +
-    '</details>';
-
-  // Order answers, in one pass: where am I (flow) -> what can I eat right now
-  // (ready food) -> what needs my attention -> everything else, secondary.
+  var ideasOpen = !!document.getElementById('dash-ideas')?.open;
+  var secondaryOpen = !!document.getElementById('home-secondary')?.open;
   el.innerHTML = '<div class="dashboard">' +
     '<div class="dash-greeting-block"><div class="dash-greeting">Good ' + timeOfDay + (name ? ', ' + name : '') + '&nbsp;👋</div></div>' +
-    (renderReadyFoodCard() || '<div class="dash-card"><h2>Ready to eat</h2><p>No ready food logged yet.</p><button class="btn btn--secondary btn--sm" onclick="openManualCookedModal()">+ Log ready food</button></div>') +
-    renderCookChoices() +
-    '<div class="routine-log-actions"><button class="btn btn--outline btn--sm" onclick="openManualCookedModal()">+ Ready food</button><button class="btn btn--outline btn--sm" onclick="openInventoryLogging()">+ Ingredients / used stock</button><button class="btn btn--outline btn--sm" onclick="showTab(\'grocery\')">Shop list</button></div>' +
+    '<div class="routine-log-actions"><button class="btn btn--outline btn--sm" onclick="openBulkAddModal()">Bought groceries</button><button class="btn btn--outline btn--sm" onclick="openManualCookedModal()">Made food</button><button class="btn btn--outline btn--sm" onclick="openHomeUsedFood()">Used something</button></div>' +
+    '<div class="home-command-grid"><div>' + renderHomeFoodCard() + '</div><div>' +
     level1Card +
-    '<details class="dash-card" id="home-meal-prep"><summary>This week’s meal prep</summary>' + renderMealPrepFlowCard() + '</details>' +
-    leftoverPromptCard +
+    renderCookSuggestionCard(cookable, allExpirySuggestions) +
+    level2Card +
+    renderCookChoices() +
+    '</div></div>' +
+    '<details class="dash-card" id="home-secondary"' + (secondaryOpen ? ' open' : '') + '><summary>Meal prep, favorites &amp; recent cooking</summary>' +
+    '<section id="home-meal-prep"><h2>This week’s meal prep</h2>' + renderMealPrepFlowCard() + '</section>' +
     '<details class="dash-card" id="home-favorites-details"' + (favoritesOpen ? ' open' : '') + '><summary>My Favorites</summary><section id="home-favorites" aria-labelledby="home-favorites-title"></section></details>' +
-    ideasCard +
+    '<details id="dash-ideas"' + (ideasOpen ? ' open' : '') + '><summary>More meal ideas</summary>' + renderWhatShouldWeEatCard(cookable, allExpirySuggestions) + '</details>' +
     historyCard +
-    '</div>';
+    '</details></div>';
+  renderHomeFoodContents();
   renderHomeFavorites();
   refreshActiveCookHub();
 }
@@ -15867,9 +16212,24 @@ function recordMealConsumption(meal, portionsConsumed) {
 // One tap = one portion gone. No modal, no fields, no per-person logging.
 // The last portion finishes the batch through the SAME removal path the existing
 // "Done" button uses, so there is no second deletion concept to keep in sync.
-function useCookedPortion(id) {
+function cookedPortionAction(meal) {
+  return 'useCookedPortion(\'' + escJAttr(meal.id) + '\',1,\'' + escJAttr(JSON.stringify(meal)) + '\',\'' + escJAttr(AppState.currentUser ? AppState.currentUser.uid : '') + '\')';
+}
+
+function useCookedPortion(id, amount, expectedMeal, expectedUid) {
   var meal = findCookedMeal(id);
-  if (!meal) return;
+  if (!meal || !homeMealUsable(meal) ||
+      (meal.portionsRemaining != null && (!Number.isInteger(meal.portionsRemaining) || meal.portionsRemaining < 1 || meal.portionsRemaining > PORTION_COUNT_MAX)) ||
+      (expectedMeal !== undefined && (JSON.stringify(meal) !== expectedMeal || (AppState.currentUser ? AppState.currentUser.uid : '') !== expectedUid)) ||
+      (AppState.currentUser && !AppState.cloudReady) ||
+      (AppState.cookedMeals || []).filter(function(m) { return String(m.id) === String(id); }).length !== 1 ||
+      ownTombstone(ensureDeletions().cookedMeals, String(id))) {
+    showErrorMessage('Use refused: check the current food, cooked date, storage and account readiness.');
+    return;
+  }
+  amount = amount === undefined ? 1 : amount;
+  if (!Number.isInteger(amount) || amount < 1 || amount > PORTION_COUNT_MAX ||
+      (cookedMealTracksPortions(meal) && amount > meal.portionsRemaining)) return;
 
   if (!cookedMealTracksPortions(meal)) {
     // Untracked batch — nothing to count down. Treat it as finished, which is
@@ -15888,8 +16248,8 @@ function useCookedPortion(id) {
   var beforeFacts = AppState.mealConsumptions.slice();
   var next;
   try {
-    recordMealConsumption(meal, 1);
-    next = meal.portionsRemaining - 1;
+    recordMealConsumption(meal, amount);
+    next = meal.portionsRemaining - amount;
     if (next <= 0) AppState.cookedMeals.splice(mealIndex, 1);
     else {
       meal.portionsRemaining = next;
@@ -16181,7 +16541,7 @@ function renderCookedMeals() {
          cookedProteinOptionsHtml(cookedProteinAutoLabel(m), isCookedProteinChoice(m.proteinType) ? m.proteinType : '') +
          '</select></label>';
     if (cookedMealTracksPortions(m)) {
-      h += '<button class="cooked-use-one" onclick="useCookedPortion(\'' + escJ(m.id) + '\')" title="Ate one portion">' + icon('utensils') + ' Used 1</button>';
+      h += '<button class="cooked-use-one" onclick="' + cookedPortionAction(m) + '" title="Ate one portion">' + icon('utensils') + ' Used 1</button>';
     }
     h += '<button class="cooked-remove" onclick="removeCookedMeal(\'' + escJ(m.id) + '\')" title="Ate it all / remove">' + icon('check') + ' Done</button>';
     h += '</div>';

@@ -38,6 +38,7 @@ async function seed(page, pantry, recipe = mealRecipe, sides = []) {
 }
 
 async function openDetails(page) {
+  await page.locator('#home-secondary').evaluate(el => { el.open = true; });
   await page.locator('#home-favorites').evaluate(el => { el.parentElement.open = true; });
   await page.getByRole('button', { name: `View ${mealRecipe.name} recipe details` }).click();
   return page.getByRole('dialog', { name: 'Recipe Details' });
@@ -92,7 +93,7 @@ for (const [label, width, height] of [['desktop', 1366, 1000], ['390px', 390, 84
     const readyHint = ready.getByText(suggestion, { exact: true });
     await expect(readyHint).toBeVisible();
     await expectSingleLine(readyHint);
-    await expect(ready.getByRole('button', { name: 'Use 1' })).toBeEnabled();
+    await expect(ready.getByRole('button', { name: 'Actions for Chicken Adobo Leftovers', exact: true })).toBeEnabled();
 
     const evidence = path.join(__dirname, '..', 'feature-evidence', 'task-083');
     await ready.screenshot({ path: path.join(evidence, `ready-to-eat-${label}.png`), animations: 'disabled' });

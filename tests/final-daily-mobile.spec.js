@@ -24,7 +24,8 @@ test.beforeEach(async ({ page, baseURL }) => {
 test('1. Home ready food can be consumed and survives reload', async ({ page }) => {
   await page.evaluate(() => { AppState.cookedMeals = normalizeCookedMeals([{ id:'ready',name:'Ready rice',cookedDate:todayISO(),storage:'fridge',fridgeLife:3,freezerLife:30,initialPortions:3,portionsRemaining:3 }]); saveData(); renderDashboard(); });
   await expect(page.locator('.dash-card--ready')).toBeVisible();
-  await page.locator('.dash-ready-use').click();
+  await page.locator('#home-food-list .home-food-row > button').first().click();
+  await page.getByRole('button', { name: 'Confirm use', exact: true }).click();
   expect(await page.evaluate(() => AppState.cookedMeals[0].portionsRemaining)).toBe(2);
   await page.reload(); await waitForAppReady(page);
   expect(await page.evaluate(() => AppState.cookedMeals[0].portionsRemaining)).toBe(2);
@@ -88,7 +89,7 @@ test('6. Kitchen exposes ready, prepared and ingredient logging without copies',
   await expect(page.locator('#cooked-meals-section')).toBeVisible();
 });
 test('7. Home logs leftovers and ingredients directly', async ({ page }) => {
-  await page.locator('#dashboard .routine-log-actions').getByRole('button',{name:'+ Ready food',exact:true}).click();
+  await page.locator('#dashboard .routine-log-actions').getByRole('button',{name:'Made food',exact:true}).click();
   await expect(page.locator('#manual-cooked-modal')).toBeVisible();
   await expect(page.locator('#manual-cooked-name')).toBeFocused(); // Existing modal focuses after its opening transition.
   await page.locator('#manual-cooked-name').fill('Dinner leftovers');
@@ -96,9 +97,10 @@ test('7. Home logs leftovers and ingredients directly', async ({ page }) => {
   await page.locator('#manual-cooked-modal').getByRole('button',{name:'Add meal',exact:true}).click();
   expect(await page.evaluate(() => AppState.cookedMeals.some(m => m.name === 'Dinner leftovers' && m.portionsRemaining === 2))).toBe(true);
   await expect(page.locator('#dashboard .dash-card--ready')).toContainText('Dinner leftovers');
-  await page.locator('#dashboard .routine-log-actions').getByRole('button',{name:'+ Ingredients / used stock',exact:true}).click();
-  await expect(page.locator('#pantry-input')).toBeFocused();
-  await expect(page.locator('#fridge')).toHaveClass(/active/);
+  await page.locator('#dashboard .routine-log-actions').getByRole('button',{name:'Bought groceries',exact:true}).click();
+  await expect(page.locator('#bulk-add-modal')).toBeVisible();
+  await expect(page.locator('#bulk-add-textarea')).toBeFocused();
+  await expect(page.locator('#dashboard')).toHaveClass(/active/);
 });
 test('8. Mandatory expiry resists legacy acknowledgement and direct handler calls', async ({ page }) => {
   const result = await page.evaluate(() => {
@@ -145,16 +147,16 @@ test('Cook preserves substitution detail and live Instant servings/search', asyn
   expect(await page.evaluate(() => AppState.cookedMeals.length)).toBe(0);
 });
 
-test('Home ready-food jump opens Ready after an Ingredients visit', async ({ page }) => {
+test('Home food Actions stays available after an Ingredients visit', async ({ page }) => {
   await page.evaluate(() => { AppState.cookedMeals=normalizeCookedMeals([{id:'jump',name:'Ready rice',cookedDate:todayISO(),storage:'fridge',fridgeLife:3,freezerLife:30,initialPortions:2,portionsRemaining:2}]); saveData(); renderDashboard(); });
   await page.locator('.tab-nav [data-tab="fridge"]').click();
   await page.getByRole('button',{name:'Ingredients',exact:true}).click();
   await expect(page.locator('#cooked-meals-section')).toBeHidden();
   await page.locator('.tab-nav [data-tab="dashboard"]').click();
-  await page.locator('#dashboard .dash-ready-item').click();
-  await expect(page.locator('#cooked-meals-section')).toBeVisible();
-  await expect(page.locator('#cooked-meals-list')).toContainText('Ready rice');
-  await expect(page.getByRole('button',{name:'Ready',exact:true})).toHaveAttribute('aria-pressed','true');
+  await page.locator('#home-food-list .home-food-row > button').first().click();
+  await expect(page.locator('#home-food-dialog')).toBeVisible();
+  await expect(page.locator('#home-food-dialog')).toContainText('Ready rice');
+  await expect(page.locator('#dashboard')).toBeVisible();
 });
 
 
@@ -168,7 +170,8 @@ test('Quick Cook records cooked portions, deducts inventory and supports eating 
   expect(await page.evaluate(() => AppState.cookedMeals[0].portionsRemaining)).toBe(2);
   await page.locator('.tab-nav [data-tab="dashboard"]').click();
   await expect(page.locator('.dash-card--ready')).toContainText('Carrot skillet');
-  await page.locator('.dash-ready-use').click();
+  await page.locator('#home-food-list .home-food-row > button').first().click();
+  await page.getByRole('button', { name: 'Confirm use', exact: true }).click();
   expect(await page.evaluate(() => ({left:AppState.cookedMeals[0].portionsRemaining,facts:AppState.mealConsumptions.length}))).toEqual({left:1,facts:1});
 });
 

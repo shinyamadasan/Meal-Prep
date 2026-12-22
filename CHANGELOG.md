@@ -3512,3 +3512,41 @@ tests: npm test 1152 passed / 26 deferred / 0 failed; focused sync/compatibility
 blockers: independent review, today's actual MCP/mobile readback, secured backups and final release approval remain root/owner gates; no production acceptance claimed.
 deviations: no whole-commit revert; photo IO ordering and shared sign-in guards retained for pantry safety. No push, merge, deployment or production writes.
 → status set to `review` in TASKS.md
+
+
+## HOME-20261218-COMMAND-CENTER — blocked before implementation
+changed:
+  - TASKS.md: assigned Home task status set to blocked. No application code changed.
+blockers: Required existing browser amount/use/undo/thaw workflows are absent from prepared base 280c782 (which includes released PR17 runtime). `useCookedPortion` immediately records one immutable consumption fact without an amount prompt or undo; `setCookedStorage` directly assigns storage without a thaw prompt; `updateCookedDate` directly changes the date. Wiring these handlers into the proposed Home actions cannot satisfy the required safety behavior. The UI-only contract forbids implementing a replacement mutation engine or changing shared safety. Root notified; domain workflow scope or revised acceptance is required before implementation.
+tests: none — stopped at Definition of Ready / domain-workflow constraint; no runtime changes to verify.
+deviations: no Home implementation, screenshots or completion claim; independent review and production gates remain pending.
+
+## HOME-20261218-COMMAND-CENTER - implementation ready for review (branch: t3/home-command-center-1)
+changed:
+  - app.js: Home Your food exposes complete ready-food results plus canonical pantry and prepared stock; retained ready-food ranking, balance hints, existing one-tap controls, safety attention, library/navigation and secondary content. Added view-only type/location/search controls and counts, routine logging entry points, native action dialogs, whole-portion amount use, pantry/prepared amount corrections and bounded storage adapters.
+  - useCookedPortion: one confirmed amount appends one immutable consumption fact and persists stock plus fact through one existing saveData call, with existing durable-save rollback.
+  - homePantryStorageCopy / openHomePantryStorage: preserve bought date and canonical history fields; ask for thaw day/method, missing or stale fridge days and unknown raw-food type; deny unsafe destination, printed freezer date, quick-thawed refreeze, invalid history, stale modal/account and unresolved history corrections. Ready-food moves retain their original cooked date and require usable source and destination.
+  - Prepared stock moves preserve preparedAt and never extend expiresAt; a freezer-to-fridge move requires explicit fridge expiry confirmation.
+  - style.css: token-based responsive two-column Home, mobile single column, 44px controls and improved retained Use 1 contrast. sw.js: regenerated coordinated shell hashes.
+  - tests/home-command-center.spec.js: 18 workflow, durability, refusal, prepared-stock, keyboard and rendered-layout cases. Three existing specs updated only for approved complete-list count, nested layout and routine entry points.
+tests: npm test 1170 passed / 27 unchanged existing skips; final focused Home suite 18 passed; bridge 796 passed; ledger contract 13 passed; recipe-import worker 9 passed. Syntax, shell manifest and diff whitespace checks pass.
+blockers: no implementation blocker. General cooked-portion Undo is unavailable under the existing immutable ledger contract; confirmed amount use and durable readback are provided, with no deleted facts or invented compensation schema. Existing one-tap Use 1 behavior remains available.
+deviations: storage and amount controls deliberately refuse unreadable/untracked stock and unresolved safety history instead of guessing; non-safety declared pantry types without a supported fridge bound require the existing inventory workflow. No Worker/shared/schema/sync changes, push, merge or deployment. Parent owns independent review and integration; human real-device checks remain pending.
+-> status set to review in TASKS.md
+
+## HOME-20261218-COMMAND-CENTER — rework complete (branch: t3/home-command-center-rework)
+changed:
+  - app.js: common useCookedPortion safety/readiness/unique-id/tombstone guards; rendered legacy handlers carry food/account snapshots to refuse stale/repeated callbacks. Existing fact generation, last-portion removal and durable rollback remain intact.
+  - app.js: refuse blank/missing pantry units; guarded unit correction, cooked quantity correction and canonical full/low/empty staple editor. Corrections preserve immutable consumption facts and restore collection/deletions on quota failure; no consumption Undo invented.
+  - app.js/style.css: routine logging above food, compact single Actions rows, full wrapping names/cooked dates, visible existing cooking/shopping support, grouped secondary plan/favorites/history; pantry storage replacement explicitly focuses its first field.
+  - sw.js: regenerated nine-asset shell manifest.
+  - tests: twelve new Home regressions; narrow entry-point/layout assertions updated for approved hierarchy. Fixed August consumption fixtures to run on their safe fixture days; reconciliation/fact/tombstone expectations retained. Protein UI comparison uses visible text because guarded handlers now include the record snapshot.
+tests: full browser 1188 passed / 27 existing owner-deferred skips; bridge796, ledger13, import9 all pass sequentially. Home focused30 pass.
+blockers: none for builder handoff; independent review and production approval remain root-owned.
+deviations: no Worker/shared/schema/sync pipeline changes. General cooked consumption Undo remains unsupported by immutable schema. No push/merge/deploy or household access.
+→ status set to `review` in TASKS.md
+
+## HOME touch targets — scoped review repair
+changed: style.css Home supporting/disclosure44px targets; regenerated sw.js manifest; browser geometry regression.
+tests: Home31passed; red reproduced undersized control before CSS.
+blockers: independent recheck and final Spec approval pending; no deployment.

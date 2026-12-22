@@ -53,8 +53,19 @@
     "independentApproved": true,
     "actualCanonicalPrivateMobileReplay": true,
     "actualOwnerMcpRpc": true,
-    "physicalPhone": false,
+    "physicalPhone": true,
     "rollbackPrivateStockAndRecoveryKeys": true
   },
-  "releaseHeld": true
+  "releaseHeld": false,
+  "production": {
+    "merge": "816c87be6c39e756bcbfef8b0ac71382caa6aaa5",
+    "assetHashesPassed": 10,
+    "ciRun": "50379896678",
+    "localPassed": 1158,
+    "localSkipped": 27,
+    "productionPassed": 155,
+    "productionSkipped": 4,
+    "canonicalUnchanged": true,
+    "phoneAcceptance": "owner-reported pass"
+  }
 }

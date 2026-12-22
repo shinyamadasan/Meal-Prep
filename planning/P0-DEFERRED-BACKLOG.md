@@ -43,3 +43,23 @@ Acceptance:
 - Cover snapshot-first/reconnect-first, restart, two tabs/devices, failed upload and repeated saves.
 - Do not reintroduce unqualified whole-household replay or alter pantry/cooked safety/fact invariants.
 - Regression-first proof, full suites and fresh independent review before separate release approval.
+
+## Late historical round20 evidence received2026-12-19
+Reviewed source34bc9da..7fde126 against historical maindcb164a, not the released narrowed
+Option A or Home79d74e9. Preserve original verdict REWORK and classifications:
+1. Older offline recipe removal erases newer form edit — ALSO MAIN; BACKLOG-RECIPE-SYNC(P1).
+2. Older offline recipe rename wins — historical NEW snapshot-first/ALSO MAIN reconnect-first;
+   BACKLOG-RECIPE-SYNC(P1). The broad historical machinery was subsequently withdrawn.
+3. Failed legacy inline-photo migration loses sole cloud image — ALSO MAIN;
+   BACKLOG-PHOTO-SYNC(P1).
+4. In-flight transaction loses another tab's offline addition — ALSO MAIN; the lost object is
+   a RECIPE, not pantry stock or cooked food. Exact archived round20#2 uses formSaveRecipe and
+   asserts cloud.recipes, with a pantry snapshot acting as trigger; BACKLOG-RECIPE-SYNC(P1).
+5. First nutrition goal defaults overwrite2101 — historical NEW snapshot-first/ALSO MAIN
+   reconnect-first; BACKLOG-NUTRITION-GOAL-SYNC(P2), explicitly owner-deferred.
+Original historical reported suites1154app/796bridge/7round19 passed did not cover these exact
+scenarios; do not reinterpret passing historical counts as evidence these defects were fixed.
+Original reproduction source remains in pantry-sync-recheck5.recipe-photo-original.js and active
+suite's explicit deferred cases. No current-production reproduction, new pantry/cooked incident,
+current regression or authority to expand scope established by this delayed report. Existing
+backlog acceptance/severity and Home deployment hold remain unchanged.

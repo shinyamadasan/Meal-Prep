@@ -156,9 +156,9 @@ test('Home shows ready food ABOVE the cook suggestions, and keeps both', async (
       suggestCards: document.querySelectorAll('.dash-card--suggest').length,
       readyIndex: html.indexOf('dash-card--ready'),
       suggestIndex: html.indexOf('dash-card--suggest'),
-      readyHeader: (document.querySelector('.dash-card--ready .dash-level-header') || {}).textContent || '',
+      readyHeader: document.querySelector('.home-food h2').textContent,
       readyRows: document.querySelectorAll('.dash-card--ready .dash-ready-row').length,
-      useButtons: document.querySelectorAll('.dash-card--ready .dash-ready-use').length
+      useButtons: document.querySelectorAll('.dash-card--ready .home-food-row > button').length
     };
   }, LOCAL_DAY_FN);
 
@@ -168,7 +168,7 @@ test('Home shows ready food ABOVE the cook suggestions, and keeps both', async (
   // …but ready food is rendered first.
   expect(result.readyIndex).toBeGreaterThanOrEqual(0);
   expect(result.readyIndex).toBeLessThan(result.suggestIndex);
-  expect(result.readyHeader).toContain('Ready to eat');
+  expect(result.readyHeader).toContain('Your food');
   expect(result.readyRows).toBe(1);
   expect(result.useButtons).toBe(1);
 });
@@ -190,7 +190,7 @@ test('the ready card is omitted entirely when there is no ready food', async ({ 
   expect(result.cards).toBe(0);
 });
 
-test('the ready card caps at 3 items rather than listing the whole fridge', async ({ page }) => {
+test('Home exposes every available batch without truncating the fridge', async ({ page }) => {
   await loadLocalApp(page);
 
   const result = await page.evaluate((dayFnSrc) => {
@@ -213,7 +213,7 @@ test('the ready card caps at 3 items rather than listing the whole fridge', asyn
 
   expect(result.stored).toBe(8);
   expect(result.allAvailable).toBe(8);
-  expect(result.rows).toBe(3);
+  expect(result.rows).toBe(8);
 });
 
 test('ready food reuses the recipe mealBalance as a side-dish hint', async ({ page }) => {
@@ -253,7 +253,7 @@ test('ready food reuses the recipe mealBalance as a side-dish hint', async ({ pa
   expect(result.manual).toBe('');     // manual food has no recipe to read
 });
 
-test('one tap from Home consumes a portion without opening anything', async ({ page }) => {
+test('Home Actions confirmation consumes a portion', async ({ page }) => {
   await loadLocalApp(page);
 
   await page.evaluate((dayFnSrc) => {
@@ -268,7 +268,8 @@ test('one tap from Home consumes a portion without opening anything', async ({ p
   }, LOCAL_DAY_FN);
 
   await expect(page.locator('.dash-card--ready .dash-ready-meta')).toContainText('3 portions');
-  await page.locator('.dash-card--ready .dash-ready-use').click();
+  await page.getByRole('button', { name: 'Actions for Home Chicken', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm use', exact: true }).click();
   await page.waitForTimeout(500);
 
   const after = await page.evaluate(() => ({

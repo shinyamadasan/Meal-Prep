@@ -8448,10 +8448,12 @@ verification: node tools/perf/profile.mjs --runs 3 --idle-ms 20000 --hotspots
 
 ### P0-20261213-PANTRY-SYNC · Chat inventory change shows as a pantry sync conflict on the phone
 owner: Codex builder in isolated worktree; fresh independent Codex reviewer
-status: approved
-release: conditional owner authorization received; publication held until actual-data mobile
-  qualification, secured writer-pause backup and compatible rollback gates pass. Source and
-  explicit deferrals independently approved; full standard-port1158PASS/27authorizeddeferrals.
+status: done
+release: deployed via PR17 merge816c87b; production acceptance complete2026-12-18.
+  Ten live assets match; CI local1158passed/27authorized skips, production155passed/4skips.
+  Backup and compatible rollback verified; canonical stock unchanged; authenticated MCP and
+  owner physical-phone acceptance passed. No unexpected pantry/ready-food conflicts reported.
+  Feature development frozen; recipe/photo/nutrition-goal defects remain separately deferred.
 owner decision 2026-12-18: explicitly defer existing nutrition-goal sync alongside recipe/photo defects.
   Preserve exact failing reproduction and production comparison; resume qualification. Conditional
   authorization to proceed with established merge/deploy protocol ONLY after qualification, secured
@@ -8532,3 +8534,21 @@ design brief (ui-design tier 2): goal — the owner sees which item differs and 
   is shown. States: hidden when empty; "choose" and "replaced" entries labelled. 360 px: no horizontal
   scroll; 200% text: wraps, no overflow. Copy has no jargon. Rendered: banner-light/zoom200 screenshots.
 verification: npx playwright test tests/pantry-sync-incident-20261213.spec.js tests/pantry-sync-tabs-20261213.spec.js tests/pantry-sync-coldopen-20261213.spec.js tests/pantry-sync-recheck5-20261216.spec.js tests/concurrent-pantry-save.spec.js --project=local; npm test; npm run test:bridge
+
+### HOME-20261218-COMMAND-CENTER · Approved Home command center
+owner: Codex builder; fresh independent Codex reviewer
+status: approved
+objective: Implement owner-approved Home prototype for common household tasks, preserving existing safety and synchronization protections.
+source: Owner approval2026-12-18; standalone sample prototype C:/Users/DevLabs-Test/Desktop/Meal-Prep-home-command-prototype.html (reference only; do not ship sample data or demo handlers).
+files: app.js, style.css, index.html, sw.js, tests/home-command-center.spec.js; narrow existing UI assertion updates when justified; CHANGELOG.md, TEST_REPORT.md. Root owns task/release records.
+acceptance:
+  - Home Your food exposes all ready meals without silent three-item truncation; Ready meals / Ingredients & prep / Everything, All / Fridge / Freezer / Pantry filters with accurate counts, search and clear empty state. Include prepared flavors/ingredients from canonical existing records without duplication.
+  - Row actions directly open existing amount/use/edit/storage workflows without requiring tab navigation. Preserve mandatory thaw/date/type prompts, expired-food restrictions, immutable facts, duplicate protection, undo, concurrent saves and account guards. No new mutation engine, schema or persistence model.
+  - Compact routine Bought groceries / Made food / Used something entry points; retain existing logging and all Cook/Kitchen/Shop/library capabilities. Keep essential safety attention visible; cooking suggestions and shopping reuse existing logic and recorded metadata, never invented times or inferred availability that bypasses safety.
+  - Desktop two-column food/supporting content; mobile single column, 360px no horizontal scroll, 200% text and keyboard accessible, 44px targets. Existing app tokens/visual simplicity. Secondary meal prep/favorites/history remain accessible.
+  - Re-renders after local/cloud changes refresh counts/rows while preserving view filter/search where sensible; display-only state not synced.
+  - Prototype links that were placeholders become actual existing workflows. Do not copy demo safety/date text, sample data, in-memory mutation or fake undo.
+constraints: Home workflow scope. Necessary narrow browser amount/storage safety adapters are authorized supporting changes; this corrects the original overly restrictive root brief, not an owner scope rejection. Do not alter sync pipelines, shared safety, Worker/MCP, canonical schema, recipe/photo/goal sync defects or deployed data. If existing domain workflow cannot safely support an approved action, identify gap; do not silently bypass safeguards. Production merge/deployment held pending owner approval.
+verification: Red/green browser workflow tests for Home discovery, storage/filter/count changes, use amount and undo, unsafe gating and thaw prompts, cloud-driven refresh, mobile/keyboard; full npm test at standard47813, bridge, ledger, import, shell hashes. Existing safety/sync regression suites must pass with no new skips. Render desktop/mobile and inspect. Self-review/QA then fresh independent Codex approval.
+design: primary food visibility and routine actions; secondary safety/cooking/shopping; de-emphasized history/favorites/plan. States loading/sync problems use existing banners; empty/filter/no-match explicit; errors use existing domain errors and block unsafe commits. Screen/state tests are owner-approved existing application UI/safety/sync seams, not new architecture.
+Root clarification2026-12-18: base280c782 runtime is byte-identical to deployed PR17; no missing runtime commit. Browser amount/thaw/undo flows were assumed, not established. Implement approved layout plus necessary safe browser adapters using existing shared safety rules, canonical fields and consumption-fact APIs. Inspect bridge domain implementations as authoritative compatibility references without changing Worker. Never loop separate saves for one amount, reset dates to extend safety, delete/rewrite immutable consumption facts for undo, or overwrite concurrent updates. Preserve existing undo where supported; do not invent unsupported compensating ledger schema. If general consumption undo cannot be supported without schema changes, do not add fake Undo; retain durable readback/confirmation and report that specific limitation. No broad mutation engine, sync rewrite, schema extension or deferred feature repair. Regressions must exercise domain outcomes via browser flows; no weakening tests. Root owns final independent review and acceptance of any remaining gap.

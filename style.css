@@ -7964,3 +7964,43 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 
 .cook-recipe-row { display: flex; align-items: center; gap: 12px; }
 .cook-recipe-details { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--color-text); text-align: left; cursor: pointer; padding: 0; }
+/* Home command center uses the existing control and card tokens. */
+.home-command-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-16); align-items: start; }
+.home-command-grid > div { min-width: 0; }
+.dashboard:has(.home-command-grid) { max-width: var(--container-xl); }
+.home-command-grid .cook-choices { grid-template-columns: minmax(0, 1fr); }
+.home-command-grid .dash-l2-split { flex-direction: column; }
+.home-command-grid .routine-log-actions button { min-height: 44px; }
+.home-food .dash-card--ready { border: 0; padding: 0; box-shadow: none; }
+.home-food .dash-ready-row { flex-wrap: wrap; }
+.home-food .dash-ready-item { flex: 1 1 60%; min-width: 0; }
+.home-food .dash-ready-use { color: var(--color-text); }
+.home-food-controls { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-bottom: var(--space-12); }
+.home-food-controls button, .home-food-row button, .home-food-dialog button { min-height: 44px; }
+.home-food-controls [aria-pressed="true"] { background: var(--color-primary); color: var(--color-btn-primary-text); }
+.home-food-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); padding-block: var(--space-12); border-bottom: 1px solid var(--color-border); }
+.home-food-row > div { min-width: 0; overflow-wrap: anywhere; }
+.home-food-row button { flex-shrink: 0; }
+.home-food input, .home-food-dialog input { font-size: var(--font-size-lg); }
+.home-food-dialog { width: min(90vw, 32rem); max-height: 85vh; overflow: auto; color: var(--color-text); background: var(--color-surface); }
+.home-food-dialog button { margin: var(--space-4); }
+@media (max-width: 768px) { .home-command-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.dashboard > .routine-log-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-bottom: var(--space-16); }
+.dashboard > .routine-log-actions button { min-height: 44px; }
+.home-food-row > div { flex: 1; }
+.home-food-row strong, .home-food-row > div > div { white-space: normal; overflow-wrap: anywhere; }
+.home-food-row { padding-block: var(--space-8); }
+#home-secondary { margin-top: var(--space-16); }
+#home-secondary summary,
+#home-secondary button,
+.home-command-grid .dash-inline-btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+.home-command-grid .dash-inline-btn { display: inline-flex; align-items: center; }
+#home-secondary summary { display: flex; align-items: center; }
+
+.home-food-row .dash-ready-name, .home-food-row .dash-ready-meta { overflow: visible; text-overflow: clip; }
+.home-command-grid .dash-sugg-name, .home-command-grid .dash-sugg-why { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.home-food-dialog select { font-size: var(--font-size-lg); }
