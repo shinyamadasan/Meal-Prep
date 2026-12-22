@@ -209,6 +209,18 @@ function pantryExpiryInfo(p) {
   return { date: d.getFullYear() + '-' + m + '-' + day, printed: false, shelfLifeDays: Number(shelf) };
 }
 
+// The last safe day of a fridge lot under its food-safety limit, or null. A lot past
+// its limit has its own warning, and a printed date keeps its own label.
+function pantryUseByInfo(p, signal) {
+  if (signal.safety || signal.printed || signal.limitDays == null) return null;
+  var safety = pantryFridgeSafety(p);
+  if (!safety || safety.daysLeft == null) return null;
+  var d = new Date(todayISO() + 'T00:00:00');
+  d.setDate(d.getDate() + safety.daysLeft);
+  var date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  return { date: date, daysLeft: safety.daysLeft, limitDays: safety.limitDays };
+}
+
 // Stock health (D-087). The first matching rule wins. Food class is separate
 // from the pantry staple flag, which controls how the app tracks quantity.
 const STOCK_CLASS_RULES = MealPrepFoodSafety.STOCK_CLASS_RULES;
@@ -6782,8 +6794,9 @@ function homeFoodRecords() {
     return { kind: 'prep', id: String(p.id), name: f ? f.name : 'Prepared flavor (library entry missing)', storage: p.storage || 'fridge', meta: formatPortions(p.portionsRemaining) + (MealPrepFoodSafety.stockCalendarDay(p.expiresAt) == null ? ' · Check expiry before use' : p.expiresAt < todayISO() ? ' · Do not use · recorded expiry passed' : ' · expires ' + p.expiresAt) };
   }), (AppState.pantry || []).map(function(p) {
     var signal = pantryDateSignal(p);
+    var useBy = pantryUseByInfo(p, signal);
     var storage = p.storage || inferStorage(p.name, p.category);
-    return { kind: 'pantry', id: String(p.id), name: p.name, storage: storage === 'counter' ? 'pantry' : storage, meta: (isStaple(p) ? p.stockLevel || 'empty' : (p.quantity == null ? 'Amount unknown' : p.quantity + ' ' + (p.unit || ''))) + (signal.safety ? ' · ' + pantrySafetyLabel(signal) : signal.kind === 'check' ? ' · Check before use' : '') };
+    return { kind: 'pantry', id: String(p.id), name: p.name, storage: storage === 'counter' ? 'pantry' : storage, meta: (isStaple(p) ? p.stockLevel || 'empty' : (p.quantity == null ? 'Amount unknown' : p.quantity + ' ' + (p.unit || ''))) + (signal.safety ? ' · ' + pantrySafetyLabel(signal) : signal.kind === 'check' ? ' · Check before use' : '') + (useBy ? ' · Use by ' + formatShortDate(useBy.date) : '') };
   }));
 }
 
@@ -14647,7 +14660,10 @@ function renderPantryContent() {
   // Build a compact row + collapsible edit panel per item.
   function buildPantryItem(p) {
     var signal = pantryDateSignal(p);
-    var fs = freshnessStatus(signal.daysLeft);
+    var useBy = pantryUseByInfo(p, signal);
+    // The safety limit is shown when it ends no later than the shelf-life estimate.
+    if (useBy && signal.daysLeft != null && useBy.daysLeft > signal.daysLeft) useBy = null;
+    var fs = freshnessStatus(useBy ? useBy.daysLeft : signal.daysLeft);
     if (signal.safety) fs = { cls: 'fresh-expired fresh-safety', icon: '<span class="fresh-dot"></span>', label: pantrySafetyLabel(signal) };
     else if (signal.kind === 'check') fs = checkFreshnessStatus(pantryCheckLabel(signal));
     else if (signal.daysLeft < 0 && !signal.printed) fs = checkFreshnessStatus('Estimated window passed');
@@ -14679,7 +14695,9 @@ function renderPantryContent() {
     // estimate an expiry date would claim a certainty this app does not have.
     var exp = pantryExpiryInfo(p);
     var dateChip = '';
-    if (exp) {
+    if (useBy) {
+      dateChip = '<span class="pi-date" title="Safe fridge limit: ' + useBy.limitDays + ' days">Use by ' + escapeHtml(formatShortDate(useBy.date)) + '</span>';
+    } else if (exp) {
       var dateLabel = (signal.bestBefore ? 'Best before ' : exp.printed ? 'Expires ' : 'Best by ') + formatShortDate(exp.date);
       var dateTitle = exp.printed
         ? (signal.bestBefore ? 'Printed best-before date you entered' : 'Printed expiry date you entered')
