@@ -5,6 +5,17 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-22 — Home command center released and accepted; audit fixes approved and combined
+
+Owner day-to-day audit (top-5). Approved: Home release, PERF-20261222-RENDER, SAFETY-20261222-MEAT. Home released
+(PR #18, plus test-only PRs #19 and #20); live assets match the manifest, household data unchanged, final CI local
+1191/27 skip and production 155/4 skip; owner phone check passed. Both fixes were built by claude2 while Codex was at
+its limit, independently reviewed by claude1 (REVIEW.md) and combined on integrate/safety-20261222: local 1236/27
+skip, bridge 796, import 9, ledger 13. Deferred: recipe/photo/nutrition-goal sync, consumption undo, local-first
+startup (TASK-122). Next: controlled release of the combined fixes, then owner phone check of labels and tab speed.
+
+---
+
 ## 2026-12-09 — TASK-121 performance release deployed; real-device acceptance pending
 
 Owner approved release subject to gates. Final candidate independently re-reviewed (APPROVE, no

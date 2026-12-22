@@ -48,3 +48,15 @@ valid current/destination safety and complete history; unsafe moves remain block
 Physical-device release acceptance, screen-reader and exhaustive AA certification unclaimed.
 Existing recipe/photo/nutrition-goal defects and27owner-deferred tests remain separate; no repairs
 or additional feature development authorized here. Private cookbook content stays outside repo.
+
+## Production evidence (2026-12-22)
+
+Owner approved release 2026-12-22 and confirmed apps closed. Candidate 751accc: ten committed asset hashes matched
+the manifest before merge. Fresh private canonical backup (users/* root documents, readback checksums verified);
+household revision 39076 stable across two reads 20 s apart. PR #18 merged as d158c96 (tree identical to candidate).
+Pages serves all ten assets matching the manifest. Post-deploy read-only comparison: revision, update time and
+counts unchanged. First CI run failed on a test-harness bug (process.env.TEMP undefined on Linux; layout assertion
+had passed) and stopped before production smokes: fixed in PR #19 (test-only). Second run: local 1191 passed / 27
+skipped; production 149 passed / 6 failed, all six asserting the removed old Home DOM: rewritten for the new Home
+in PR #20 (test-only, independently reviewed). Final run on 1016634: local 1191 passed / 27 skipped, production
+155 passed / 4 skipped. Owner phone check passed 2026-12-22. Release complete.

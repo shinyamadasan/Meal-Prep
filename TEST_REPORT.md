@@ -3094,3 +3094,10 @@ First entry builds all 77 cards or 97 rows once and does not reach 100 ms.
 **Seen in both versions, not changed.** At 390 px with 200% text, Kitchen row badges push the item name out of view and are clipped at the card edge. Worth its own task. The "undefined" stock badges in the screenshots come from the fixture's "plenty" level, which the app does not define.
 
 Evidence (profile JSON, 16 screenshots): feature-evidence/PERF-20261222-RENDER/
+## HOME-20261218-COMMAND-CENTER post-deploy smoke alignment · 2026-12-22 (claude2, implementer; tests only)
+suite: production-smoke-cook-method, production-smoke-ready-food and production-smoke-what-should-we-eat (`--project=prod`, live site); home-command-center + suite-classification (`--project=local`)
+result: before 37 passed / 6 failed (the six old-Home-DOM tests). After: prod run 1 43/43, prod run 2 43/43, no retries or skips; local 39/39. The two prod runs were concurrent. Full `npm test` not run.
+changed: only those six tests plus one `openMealIdeas` helper. Portion test now proves: opening or closing the confirmation consumes nothing; confirming drops remaining by exactly 1, keeps initialPortions and records one fact, in memory and localStorage; the last portion finishes the batch; other batches untouched.
+target: live app.js, index.html and style.css hashes equal 1e7a257. Signed out, isolated contexts, seeded local state only.
+config: port 47813 was held by another run, and playwright.config.js starts its webServer for `--project=prod` too, so a temporary config copy with other ports was used and deleted.
+observations for review (app unchanged): (1) "Used 1" in More meal ideas still consumes one portion in a single tap, without the confirmed-amount dialog. (2) "Your food" lists ready meals in stored order, not soonest-to-spoil first; urgency shows only in the attention summary and "Eat this first".
