@@ -1,0 +1,17 @@
+{
+  "today": "2026-12-22",
+  "base": { "id": "raw-meat-test", "category": "", "quantity": 1, "unit": "kg", "storage": "fridge", "purchaseDate": "2026-12-22", "shelfLifeDays": 7 },
+  "cases": [
+    { "name": "Pork mince", "limit": 2 }, { "name": "beef mince", "limit": 2 }, { "name": "mince", "limit": 2 },
+    { "name": "Chicken wings", "limit": 2 }, { "name": "Pork belly", "limit": 3 }, { "name": "Beef short ribs", "limit": 3 },
+    { "name": "Tilapia fillet", "limit": 2 }, { "name": "Shrimp", "limit": 2 },
+    { "name": "Chicken wings in BBQ sauce", "limit": 2 }, { "name": "Pork belly with seasoning", "limit": 3 },
+    { "name": "Marinated chicken thighs", "limit": 2 },
+    { "name": "Chicken wings in BBQ sauce", "category": "Pantry", "limit": 2 },
+    { "name": "Marinated pork adobo", "limit": 3 }, { "name": "Chicken curry cut", "limit": 2 },
+    { "name": "Beef tapa", "category": "Protein", "limit": 2 }, { "name": "Smoked sausage", "category": "Protein", "limit": 7 },
+    { "name": "Minced garlic", "limit": null }, { "name": "Chicken BBQ sauce", "limit": null },
+    { "name": "Oyster sauce", "limit": null }, { "name": "Chicken stock", "limit": null },
+    { "name": "Fish sauce", "limit": null }, { "name": "Vegan chicken", "limit": null }
+  ]
+}
