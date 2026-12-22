@@ -213,8 +213,10 @@ function replaceListIfChanged(list, parts, write) {
 // Off-screen rows hold a guessed height until first shown (style.css, content-visibility).
 // Give them all their real height, keeping the row at the top of the screen where it is, before
 // anything that depends on scroll position. showTab() goes back to skipping on the next visit.
+const measuredLists = new Set();
 function measureListRows(list) {
-  if (list.parentElement.classList.contains('rows-measured')) return;
+  if (measuredLists.has(list)) return;
+  measuredLists.add(list);
   const row = Array.from(list.querySelectorAll('.recipe-card, .pi-item'))
     .find(el => el.getBoundingClientRect().bottom > 0);
   const top = row?.getBoundingClientRect().top;
@@ -4432,7 +4434,8 @@ function cancelCopyDay() {
 // Tab management
 function showTab(tabId) {
   window.scrollTo(0, 0);
-  document.querySelectorAll('.rows-measured').forEach(el => el.classList.remove('rows-measured'));
+  measuredLists.forEach(list => list.parentElement.classList.remove('rows-measured'));
+  measuredLists.clear();
   var cookFamily = ['cook', 'planner', 'prep', 'recipes', 'flavors'].includes(tabId);
   document.getElementById('cook-navigation').classList.toggle('hidden', !cookFamily);
   // Update tab buttons
