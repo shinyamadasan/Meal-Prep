@@ -304,11 +304,14 @@ test('Home produces a meaningful Easiest recommendation with reason chips', asyn
   expect(pick.reasons.join(' · ')).toMatch(/Rice cooker|Oven|Instant Pot|Pressure cooker|Pan|No cook/);
   expect(pick.reasons.join(' · ')).toMatch(/min active/);
 
-  // It renders, with chips, and is honestly easy. Since TASK-060 / D-076 the card lives
-  // in the collapsed "Need ideas?" section, so open it the way a user does.
+  // It renders, with chips, and is honestly easy. The Home command center keeps the card
+  // in "More meal ideas" inside the collapsed secondary section, so open both the way a
+  // user does.
+  await page.locator('#home-secondary > summary').click();
   await page.locator('#dash-ideas > summary').click();
-  const row = page.locator('.wse-row', { hasText: 'Easiest' });
+  const row = page.locator('#dash-ideas .wse-row', { hasText: 'Easiest' });
   await expect(row).toBeVisible();
+  await expect(row.locator('.wse-name')).toHaveText(pick.name);
   expect((await row.locator('.wse-chip').allInnerTexts()).length).toBeGreaterThan(0);
   expect(await page.evaluate((n) =>
     recipeEffortScore(AppState.recipes.find((r) => r.name === n)) <= 2, pick.name)).toBe(true);
