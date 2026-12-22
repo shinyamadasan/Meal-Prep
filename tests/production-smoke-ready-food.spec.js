@@ -127,34 +127,56 @@ test('a pre-wave cooked meal still loads and renders on the deployed site', asyn
   expect(result.done).toBe(1); // the pre-existing action is untouched
 });
 
-test('Home ranks ready food and renders it above the cook suggestions', async ({ page }) => {
+test('Home lists every ready meal ahead of the cook suggestions and ranks what to eat first', async ({ page }) => {
   await loadLiveApp(page);
   await seedStoredFood(page);
+  // Make the seeded recipe easy enough to be suggested, so the ordering check below
+  // always compares two cards that are really on the page.
+  await page.evaluate(() => { AppState.recipes[0].effort = 'very-low'; renderDashboard(); });
 
-  const result = await page.evaluate(() => {
-    const html = document.getElementById('dashboard').innerHTML;
-    return {
-      order: getReadyFoodSuggestions().map((m) => m.id),
-      buckets: getReadyFoodSuggestions().map((m) => readyFoodBucket(m)),
-      rows: document.querySelectorAll('.dash-card--ready .dash-ready-row').length,
-      header: (document.querySelector('.dash-card--ready .dash-level-header') || {}).textContent || '',
-      firstName: (document.querySelector('.dash-card--ready .dash-ready-name') || {}).textContent || '',
-      firstMeta: (document.querySelector('.dash-card--ready .dash-ready-meta') || {}).textContent || '',
-      readyBeforeCook: html.indexOf('dash-card--ready') >= 0 &&
-        (html.indexOf('dash-card--suggest') < 0 || html.indexOf('dash-card--ready') < html.indexOf('dash-card--suggest'))
-    };
-  });
-
+  const engine = await page.evaluate(() => ({
+    order: getReadyFoodSuggestions().map((m) => m.id),
+    buckets: getReadyFoodSuggestions().map((m) => readyFoodBucket(m))
+  }));
   // Expiring fridge → fridge → freezer, with the untracked fridge item in bucket 1.
-  expect(result.order[0]).toBe('ps_soon');
-  expect(result.buckets[0]).toBe(0);
-  expect(result.buckets[result.buckets.length - 1]).toBe(2);
-  expect(result.header).toContain('Ready to eat');
-  expect(result.rows).toBe(3); // capped, not a whole inventory listing
-  expect(result.firstName).toContain('PS Use Soon Sisig');
-  expect(result.firstMeta).toContain('2 portions');
-  expect(result.firstMeta).toContain('fridge');
-  expect(result.readyBeforeCook).toBe(true);
+  expect(engine.order[0]).toBe('ps_soon');
+  expect(engine.buckets[0]).toBe(0);
+  expect(engine.buckets[engine.buckets.length - 1]).toBe(2);
+
+  // "Your food" opens on Ready meals and shows all four, not a silent top three.
+  await expect(page.getByRole('heading', { name: 'Your food', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ready meals', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#home-food-count')).toHaveText('4 items');
+  const rowNames = await page.locator('#home-food-list .dash-ready-name').allInnerTexts();
+  expect(rowNames.sort()).toEqual(
+    ['PS Freezer Chicken', 'PS Fridge Pork', 'PS Untracked Adobo', 'PS Use Soon Sisig']);
+  const soonMeta = page.locator('#home-food-list .home-food-row', { hasText: 'PS Use Soon Sisig' })
+    .locator('.dash-ready-meta');
+  await expect(soonMeta).toBeVisible();
+  await expect(soonMeta).toContainText('2 portions');
+  await expect(soonMeta).toContainText('fridge');
+
+  // Ready food comes first: leading column on a desktop, fully above on a phone.
+  const food = page.locator('.home-food');
+  const suggest = page.locator('.dash-card--suggest');
+  await expect(suggest).toBeVisible();
+  const deskFood = await food.boundingBox();
+  const deskSuggest = await suggest.boundingBox();
+  expect(deskFood.x + deskFood.width).toBeLessThanOrEqual(deskSuggest.x);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const phoneFood = await food.boundingBox();
+  const phoneSuggest = await suggest.boundingBox();
+  expect(phoneFood.y + phoneFood.height).toBeLessThanOrEqual(phoneSuggest.y);
+
+  // The list keeps stored order, so the urgency ranking reaches the user through the
+  // attention summary and the "Eat this first" pick.
+  await expect(page.locator('#dash-attention .dash-attn-summary')).toContainText('1 use soon');
+  await page.locator('#home-secondary > summary').click();
+  await page.locator('#dash-ideas > summary').click();
+  const first = page.locator('#dash-ideas .wse-row').first();
+  await expect(first).toBeVisible();
+  await expect(first.locator('.wse-label')).toContainText('Eat this first');
+  await expect(first.locator('.wse-name')).toHaveText('PS Use Soon Sisig');
 });
 
 test('expired food is never offered as something to eat on the deployed site', async ({ page }) => {
@@ -181,32 +203,60 @@ test('expired food is never offered as something to eat on the deployed site', a
   expect(result.expiredAlerts).toBe(1);
 });
 
-test('one tap consumes a portion on the deployed site, with no modal', async ({ page }) => {
+test('consuming a portion on the deployed site requires a confirmed amount, then records it', async ({ page }) => {
   await loadLiveApp(page);
   await seedStoredFood(page);
 
-  await expect(page.locator('.dash-card--ready .dash-ready-meta').first()).toContainText('2 portions');
-  await page.locator('.dash-card--ready .dash-ready-use').first().click();
-  await page.waitForTimeout(600);
+  const dialog = page.locator('#home-food-dialog');
+  const openActions = () =>
+    page.getByRole('button', { name: 'Actions for PS Use Soon Sisig', exact: true }).click();
+  // Read memory and durable storage together: a portion only counts once both agree.
+  const read = () => page.evaluate(() => {
+    const pick = (doc) => {
+      const m = (doc.cookedMeals || []).find((x) => x.id === 'ps_soon');
+      return {
+        remaining: m ? m.portionsRemaining : null,
+        initial: m ? m.initialPortions : null,
+        facts: (doc.mealConsumptions || []).filter((f) => f.cookedMealId === 'ps_soon').map((f) => f.portionsConsumed)
+      };
+    };
+    return { live: pick(AppState), saved: pick(JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}) };
+  });
+  const others = () => page.evaluate(() =>
+    AppState.cookedMeals.filter((m) => m.id !== 'ps_soon').map((m) => [m.id, m.portionsRemaining]));
 
-  const after = await page.evaluate(() => ({
-    remaining: AppState.cookedMeals.find((m) => m.id === 'ps_soon').portionsRemaining,
-    initial: AppState.cookedMeals.find((m) => m.id === 'ps_soon').initialPortions,
-    overlays: document.querySelectorAll('.modal:not(.hidden), .confirm-overlay').length
-  }));
-  expect(after.remaining).toBe(1);
-  expect(after.initial).toBe(2); // original count preserved
-  expect(after.overlays).toBe(0); // one tap really is one tap
+  await page.evaluate(() => saveData());
+  const before = { remaining: 2, initial: 2, facts: [] };
+  expect(await read()).toEqual({ live: before, saved: before });
+  const othersBefore = await others();
 
-  // The last portion finishes the batch through the existing removal path.
-  await page.locator('.dash-card--ready .dash-ready-use').first().click();
-  await page.waitForTimeout(600);
-  const finished = await page.evaluate(() => ({
-    stillThere: AppState.cookedMeals.some((m) => m.id === 'ps_soon'),
-    anyNegative: AppState.cookedMeals.some((m) => m.portionsRemaining < 0)
-  }));
-  expect(finished.stillThere).toBe(false);
-  expect(finished.anyNegative).toBe(false);
+  // Opening the confirmation consumes nothing, and neither does backing out of it.
+  await openActions();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'PS Use Soon Sisig', exact: true })).toBeVisible();
+  await expect(dialog.getByLabel('Portions used')).toHaveValue('1');
+  expect(await read()).toEqual({ live: before, saved: before });
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(await read()).toEqual({ live: before, saved: before });
+
+  // Confirming takes exactly one, keeps the original count, and records the fact.
+  await openActions();
+  await dialog.getByRole('button', { name: 'Confirm use', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  const afterOne = { remaining: 1, initial: 2, facts: [1] };
+  expect(await read()).toEqual({ live: afterOne, saved: afterOne });
+  await expect(page.locator('#home-food-list .home-food-row', { hasText: 'PS Use Soon Sisig' })
+    .locator('.dash-ready-meta')).toContainText('1 portion');
+
+  // The last portion finishes the batch: the row goes, both facts stay.
+  await openActions();
+  await dialog.getByRole('button', { name: 'Confirm use', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  const finished = { remaining: null, initial: null, facts: [1, 1] };
+  expect(await read()).toEqual({ live: finished, saved: finished });
+  await expect(page.locator('#home-food-list')).not.toContainText('PS Use Soon Sisig');
+  expect(await others()).toEqual(othersBefore); // no other batch was touched
 });
 
 test('the Landers workflow works on the deployed site with no special-case code', async ({ page }) => {

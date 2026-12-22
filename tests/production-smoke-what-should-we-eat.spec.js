@@ -66,6 +66,13 @@ async function live(page, fn) {
   }, { src: fn.toString(), daysSrc: DAYS_AGO, makeSrc: MAKE_RECIPE });
 }
 
+// The card lives in "More meal ideas" inside Home's collapsed secondary section.
+async function openMealIdeas(page) {
+  await page.locator('#home-secondary > summary').click();
+  await page.locator('#dash-ideas > summary').click();
+  await expect(page.locator('#dash-ideas .dash-card--eat')).toBeVisible();
+}
+
 // ── 1. The shipped bundle actually has the wave in it ───────────────────────
 
 test('the deployed build ships the recommendation engine and renders the card', async ({ page }) => {
@@ -305,17 +312,21 @@ test('Used 1 still works from the live recommendation card', async ({ page }) =>
       storage: 'fridge', fridgeLife: 4, freezerLife: 60, portionsRemaining: 3 }];
     renderDashboard();
   });
-  await page.locator('#dash-ideas > summary').click(); // the card lives in "Need ideas?" (TASK-060 / D-076)
+  await openMealIdeas(page);
 
   await expect(page.locator('.dash-card--eat .wse-chip')).toContainText(['3 portions']);
-  await page.locator('.dash-card--eat .wse-action').first().click();
-  await page.waitForTimeout(600);
+  const useOne = page.locator('.dash-card--eat .wse-action').first();
+  await expect(useOne).toHaveText('Used 1');
+  await useOne.click();
+  await expect(page.locator('.dash-card--eat .wse-chip')).toContainText(['2 portions']);
 
   const after = await page.evaluate(() => ({
     portions: AppState.cookedMeals[0].portionsRemaining,
+    facts: AppState.mealConsumptions.filter((f) => f.cookedMealId === 'smkuse').map((f) => f.portionsConsumed),
     chips: Array.from(document.querySelectorAll('.dash-card--eat .wse-chip')).map((e) => e.textContent.trim())
   }));
   expect(after.portions).toBe(2);
+  expect(after.facts).toEqual([1]); // the label's one portion is what gets recorded
   expect(after.chips).toContain('2 portions');
 });
 
@@ -347,12 +358,11 @@ test('Ready Food and cook-suggestion surfaces remain intact below the new card',
       eatCard: document.querySelectorAll('.dash-card--eat').length,
       readyCard: document.querySelectorAll('.dash-card--ready').length,
       readyRows: document.querySelectorAll('.dash-card--ready .dash-ready-row').length,
-      readyUseBtns: document.querySelectorAll('.dash-card--ready .dash-ready-use').length,
       suggestCard: document.querySelectorAll('.dash-card--suggest').length,
-      // TASK-060 / D-076: ready food leads; the recommendation card moved into the
-      // collapsed "Need ideas?" section below it. Demoted, not deleted.
+      // Ready food leads; the recommendation card sits in "More meal ideas" inside the
+      // collapsed secondary section below it. Demoted, not deleted.
       readyBeforeEat: html.indexOf('dash-card--ready') < html.indexOf('dash-card--eat'),
-      eatInsideIdeas: !!document.querySelector('#dash-ideas .dash-card--eat'),
+      eatInsideIdeas: !!document.querySelector('#home-secondary #dash-ideas .dash-card--eat'),
       readyBeforeSuggest: html.indexOf('dash-card--ready') < html.indexOf('dash-card--suggest'),
       quickChips: document.querySelectorAll('#recipe-quick-filters .rq-chip').length
     };
@@ -361,12 +371,21 @@ test('Ready Food and cook-suggestion surfaces remain intact below the new card',
   expect(result.eatCard).toBe(1);
   expect(result.readyCard).toBe(1);
   expect(result.readyRows).toBeGreaterThan(0);
-  expect(result.readyUseBtns).toBeGreaterThan(0);
   expect(result.suggestCard).toBe(1);
   expect(result.readyBeforeEat).toBe(true);
   expect(result.eatInsideIdeas).toBe(true);
   expect(result.readyBeforeSuggest).toBe(true);   // pre-existing order preserved
   expect(result.quickChips).toBeGreaterThan(0);   // equipment filters still there
+
+  // Each surface is really usable, not just present: ready food offers its use action…
+  await expect(page.locator('.dash-card--suggest')).toBeVisible();
+  await page.getByRole('button', { name: 'Actions for Smoke Ready Batch', exact: true }).click();
+  const dialog = page.locator('#home-food-dialog');
+  await expect(dialog.getByRole('button', { name: 'Confirm use', exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  // …and the recommendation card is reachable below it.
+  await openMealIdeas(page);
 });
 
 test('Food Attention behaviour is untouched by the recommendation card', async ({ page }) => {
@@ -453,7 +472,18 @@ test('mobile Home has no horizontal overflow and no console errors', async ({ pa
     renderDashboard();
   });
 
-  await page.locator('#dash-ideas > summary').click(); // the card lives in "Need ideas?" (TASK-060 / D-076)
+  // The primary food list fits before anything is expanded.
+  const foodAction = page.getByRole('button', { name: 'Actions for Smoke Lechon Manok', exact: true });
+  for (const target of [page.locator('.home-food'), foodAction]) {
+    await expect(target).toBeVisible();
+    const b = await target.boundingBox();
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(390);
+  }
+  expect(await page.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+
+  await openMealIdeas(page);
   const card = page.locator('.dash-card--eat');
   await expect(card).toBeVisible();
   const box = await card.boundingBox();
