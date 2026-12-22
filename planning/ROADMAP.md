@@ -111,24 +111,11 @@ Bugs, gaps, and dead code. Fixing one = delete it here (note it in the git commi
   merge unions it into the account that signs in. After signing out of A (or with A's save in flight
   during an account switch), A's recipes can reach B's cloud household. TASK-121 kept this behaviour
   on purpose (D-104); a fix needs its own task with an upgrade path for existing device copies.
-- **App gives free-typed raw meat with no category no fridge limit (found in prototype re-review 6,
-  2026-11-29)** — `pantryFridgeSafety()` applies the poultry, seafood and whole-cut rules only when the lot's
-  category is `protein`. A name the ingredient list does not know (e.g. "Chicken wings") added in the app with
-  no category gets no fridge safety limit and reads only a quality estimate. Chat requires a declared food type
-  for such names (D-093), so the gap is app-only. Fixing it changes app safety behaviour (red zone, D-090 freeze).
 - **App save-merge can overwrite a newer chat change to a pantry item (found in TASK-103 strict review 2,
   2026-11-29)** — `mergeCloudConflict()` keeps the app's own copy of every pantry record when it saves after
   another writer changed the cloud, even when the cloud copy is newer. A device holding an older copy can
   undo a later chat write (any chat write; for TASK-103, a chat thaw can be replaced by the older freezer
   record). Pre-existing; fixing it changes the app's sync write path (red zone, blocked by the D-090 freeze).
-- **Shared fridge-safety rule misses "mince" (found in TASK-099 review 5, 2026-11-28)** — the `ground`
-  rule in `FRIDGE_SAFETY_LIMITS` (`shared/foodSafety.js` on `prop041-p1`) matches "minced" but not
-  "mince", so "Pork mince" falls to the 3-day whole-cut rule in the app (FDA: 1-2 days for ground). The
-  chat bridge applies the stricter 2-day limit itself. Fixing the shared rule changes app behaviour, so
-  it waits for a lift of the D-090 scope freeze.
-- **Shared rules read marinated or sauced raw meat as a condiment** — e.g. "Chicken wings in BBQ sauce",
-  "Pork belly with seasoning": no fridge limit in the app. The chat bridge treats them as raw protein
-  and only accepts them in the freezer. Same D-090 constraint.
 - **Family sharing acceptance flow** — invitations write to `familyInvitations` but there's no UI to
   accept; `status` stays `pending` forever. (Feature is Hidden anyway.)
 - **Sentry inactive** — code loads only when `SENTRY_DSN` is set; it's empty.

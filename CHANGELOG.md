@@ -3550,3 +3550,35 @@ deviations: no Worker/shared/schema/sync pipeline changes. General cooked consum
 changed: style.css Home supporting/disclosure44px targets; regenerated sw.js manifest; browser geometry regression.
 tests: Home31passed; red reproduced undersized control before CSS.
 blockers: independent recheck and final Spec approval pending; no deployment.
+
+## SAFETY-20261222-MEAT — ready for review (branch: task-SAFETY-20261222-MEAT-claude2)
+Builder: Claude (claude2) standing in for Codex. The branch name carries a suffix because `task-SAFETY-20261222-MEAT` is still checked out, with no commits, in the stopped Codex run's worktree.
+changed:
+  - shared/foodSafety.js `pantryFridgeSafety`: when the app's `inferStorage` hook is passed, every name the ingredient list does not know uses the existing name engine (`nameWordEvidence`), not only ground meat. The shorter of that and the default rule wins. No meat words added. New `NAMED_RAW` only decides when a cooked-sounding name is raw ("Marinated pork adobo", "Chicken curry cut").
+  - shared/foodSafety.js `pantryDateSignalWithRule`: a lot limited by its name counts down to that limit instead of the 7-day no-category estimate. Printed dates keep their countdown.
+  - app.js `pantryUseByInfo` (new), `homeFoodRecords`, `buildPantryItem`: Home and Kitchen show "Use by <date>" for a fridge lot with a safety limit; the Kitchen badge follows the limit when it is sooner than the estimate. This also applies to known food such as Chicken Breast ("3d left" becomes "2d left").
+  - sw.js: regenerated shell manifest.
+  - tests/raw-meat-fridge-limits.spec.js + tests/fixtures/raw-meat-fridge-limits.json (29 cases); tests/support/hard-expiry-expected.js: two explicit, shorten-only corrections on the app path (Beef Tapa 3 -> 2 days, Smoked Sausage none -> 7). The frozen fixture is unchanged.
+design: the Worker passes no hook, so it keeps the previous result. The bridge already applies the name clock itself, and its `cooked_input` and `unsafe_conversion` guards read this function's original class and limit; widening the rule for the Worker would have loosened both.
+tests: see TEST_REPORT.md.
+blockers: none.
+deviations:
+  - Cooked dishes kept as ingredients ("Chicken adobo", "Beef soup") stay at the app's 4 days while chat uses 2-3. Existing tests and D-091 pin this. With category Pantry, Vegetable, Fruit, Dairy or Grain, where the app had no limit, they now get chat's limit.
+  - Ready-to-eat names chat reads as meat ("Tuna salad", "Chicken pasta", "Chicken nuggets", "Spam" in the fridge) now get chat's 2-3 day limit in the app too.
+  - "Mince pie" stays over-strict at 2 days, unchanged as instructed.
+  - A lot with a printed date still shows that date until the fridge limit passes, as before.
+for the reviewer: D-096 and docs/ARCHITECTURE.md still say non-ground defaults are unchanged in the app; docs/ is not builder-owned.
+## PERF-20261222-RENDER — ready for review (branch: task-PERF-20261222-RENDER-c2)
+changed:
+  - app.js: `replaceListIfChanged` leaves `#recipes-grid` and `#pantry-list` in place when a render produces the same templates/markup and nothing has touched the list since. A MutationObserver plus `input` events force the usual full rebuild after any DOM edit or typed value, so opened panels and uncommitted values still reset. Nothing is cached across changed state: the markup, including dates and safety labels, is recomputed on every render and compared.
+  - app.js: `renderRecipeList` also reuses the template of a recipe with fallback nutrition when its freshly computed markup is identical.
+  - app.js: `measureListRows` gives every row its real height, holding the visible row still, before a rebuild while scrolled into the list and before the `openRecipeFromHome` scroll. `showTab` ends that state on the next visit.
+  - style.css: `content-visibility: auto` for off-screen `#recipes-grid > .recipe-card` and `#pantry-list .pi-item`.
+  - style.css: removes the 29 px horizontal overflow that 751accc already had in Kitchen at 360 px with 200% text (name and printed-date fields, protein select, ready-food name). No geometry change at normal text size.
+  - sw.js: regenerated shell manifest hashes only; no caching change.
+tests: tests/render-perf-equivalence.spec.js (16 cases, all pass)
+blockers: none
+deviations:
+  - Branch is `task-PERF-20261222-RENDER-c2`. `task-PERF-20261222-RENDER` is checked out, with no commits, in the worktree of the failed Codex attempt; it was left untouched.
+  - First entry to each tab after a launch is faster but still over 100 ms on the mobile profile; see TEST_REPORT.md.
+→ status set to `review` in TASKS.md

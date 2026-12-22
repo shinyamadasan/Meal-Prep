@@ -8552,3 +8552,39 @@ constraints: Home workflow scope. Necessary narrow browser amount/storage safety
 verification: Red/green browser workflow tests for Home discovery, storage/filter/count changes, use amount and undo, unsafe gating and thaw prompts, cloud-driven refresh, mobile/keyboard; full npm test at standard47813, bridge, ledger, import, shell hashes. Existing safety/sync regression suites must pass with no new skips. Render desktop/mobile and inspect. Self-review/QA then fresh independent Codex approval.
 design: primary food visibility and routine actions; secondary safety/cooking/shopping; de-emphasized history/favorites/plan. States loading/sync problems use existing banners; empty/filter/no-match explicit; errors use existing domain errors and block unsafe commits. Screen/state tests are owner-approved existing application UI/safety/sync seams, not new architecture.
 Root clarification2026-12-18: base280c782 runtime is byte-identical to deployed PR17; no missing runtime commit. Browser amount/thaw/undo flows were assumed, not established. Implement approved layout plus necessary safe browser adapters using existing shared safety rules, canonical fields and consumption-fact APIs. Inspect bridge domain implementations as authoritative compatibility references without changing Worker. Never loop separate saves for one amount, reset dates to extend safety, delete/rewrite immutable consumption facts for undo, or overwrite concurrent updates. Preserve existing undo where supported; do not invent unsupported compensating ledger schema. If general consumption undo cannot be supported without schema changes, do not add fake Undo; retain durable readback/confirmation and report that specific limitation. No broad mutation engine, sync rewrite, schema extension or deferred feature repair. Regressions must exercise domain outcomes via browser flows; no weakening tests. Root owns final independent review and acceptance of any remaining gap.
+
+<!-- ═══════════════════════════════════════════════════════
+     Day-to-day audit 2026-12-22 · owner approved items 2a and 3
+     Risk: High (SAFETY task) · Execution: Solo (each task separate)
+     ═══════════════════════════════════════════════════════ -->
+
+### PERF-20261222-RENDER · Faster Recipes and Kitchen tab rendering on phones
+owner: Codex builder; independent Claude reviewer
+status: done
+source: Owner approval 2026-12-22 of audit item 2a (rendering only). Baseline is the approved Home candidate 751accc (runtime 79d74e9).
+objective: Switching to Recipes and Kitchen on the mobile profile is usable in under 100 ms (TASK-121 measured 357 ms and 175 ms). Rendering-only change; no data behaviour changes.
+files: app.js (render path for Recipes: renderRecipes and helpers; Kitchen: renderPantry, renderFridgePreparedFlavors and helpers), style.css only if needed (e.g. content-visibility), tests under tests/ for regression; CHANGELOG.md, TEST_REPORT.md.
+acceptance:
+  - `node tools/perf/profile.mjs --ref working --runs 5 --profiles mobile,desktop` vs `--ref 751accc`: mobile Recipes and Kitchen tab switch medians < 100 ms; Home, Cook, Shop, recipe search keystroke and startup no worse than baseline (within run noise; report medians and spread for both refs).
+  - Rendered output is equivalent: same recipes, order, filters, search results, badges, pantry rows, safety/date labels, counts and actions as baseline. Deferred or incremental rendering must still render everything reachable (scrolling, search, filters, Home row actions that open Kitchen items, deep links) with no missing or stale rows after local or cloud changes.
+  - Recipe id handlers stay quoted (Hard Rule 3). No new framework, module or build step (Hard Rule 9).
+  - 360 px and 200% text: no horizontal overflow, no layout regression; keyboard focus order preserved.
+constraints: Do NOT touch saveData, saveToFirestore, cloudReady guard, sync/merge/tombstone code, storage keys, shared/, workers/, startup/auth order or service-worker caching strategy (local-first startup is out of scope, TASK-122). No change to safety or date calculations: memoising them is allowed only per render pass via existing withHouseholdRender. Do not weaken or delete existing tests.
+verification: Red/green regression tests for render equivalence and post-change refresh; full `npm test` (report pass/skip counts vs 1189/27), bridge, ledger and import suites unchanged; perf profile JSON for both refs attached to TEST_REPORT.md; rendered screenshots Recipes/Kitchen at 390x844 and 1280x800, normal and 200% text.
+gate: done-eligible (UI rendering, reversible), but the owner-held release process applies; root merges.
+
+### SAFETY-20261222-MEAT · App fridge limits for mince, uncategorised and sauced raw meat
+owner: Codex builder; independent Claude reviewer
+status: approved
+source: Owner approval 2026-12-22 of audit item 3; ROADMAP Known Issues (raw meat with no category; "mince"; marinated or sauced raw meat). Baseline 751accc.
+objective: The app gives raw meat the same strict fridge limit the chat bridge already applies, so app and chat never disagree and a raw-meat lot never shows as having no fridge limit.
+files: shared/foodSafety.js (FRIDGE_SAFETY_LIMITS ground rule, nameWordEvidence / pantryFridgeSafety unknown-name path), app.js only if a call site must pass data; tests (shared/app unit tests and a browser test); CHANGELOG.md, TEST_REPORT.md; ROADMAP Known Issues entries removed by root after review.
+acceptance:
+  - "Pork mince", "beef mince", "mince" (raw lot in fridge) get the ground 2-day limit. "Minced garlic", "mince pie" and other non-meat names do not become raw meat.
+  - An unknown-name raw meat lot with no category in the fridge (fixtures at least: "Chicken wings", "Pork belly", "Beef short ribs", "Tilapia fillet", "Shrimp") gets the poultry/seafood/whole-cut limit the bridge's nameSafety.js classifier assigns, not quality-only.
+  - Sauced or marinated raw meat ("Chicken wings in BBQ sauce", "Pork belly with seasoning", "Marinated chicken thighs") gets the raw-protein limit, while true condiments ("Chicken BBQ sauce", "Oyster sauce", "Chicken stock") keep today's result.
+  - Fixture table compares app result with the bridge classifier for every case above; they agree, or the app is stricter.
+  - Monotonic: for every existing test fixture and every INGREDIENT_DB entry, the new limit is never longer and never removed versus baseline. Cooked ready-food rules (cookedDateSignal) and printed-date handling unchanged.
+constraints: Red zone (shared safety rules used by app and Worker). Reuse the bridge's existing word lists / logic where possible rather than inventing new rules; do not change Worker source unless a shared-module change forces it, and report any change to bridge outputs. No storage, schema, sync or saveData changes. Existing stored lots are not rewritten; only computed labels change. Do not weaken tests.
+verification: Red-first unit tests for each fixture; full `npm test`, bridge (796), ledger, import suites; browser test that a new uncategorised "Chicken wings" fridge lot shows a use-by limit on Kitchen and Home; screenshot of the label.
+gate: approved (held, red zone); root merges after independent review under the owner's 2026-12-22 approval.

@@ -253,6 +253,7 @@ const FRIDGE_SAFETY_LIMITS = [
   { safetyClass: 'whole-cut', days: 3, match: /\b(?:beef|pork|lamb|veal|goat|steak|chop|roast|rib|brisket|sirloin|liempo|kasim)s?\b/i }
 ];
 const COOKED_FRIDGE_LIMIT = FRIDGE_SAFETY_LIMITS[0].days;
+const NAMED_RAW = /\b(?:raw|uncooked|fresh|marinated|(?:curry|adobo|stew)[ -]+cuts?)\b/i;
 const FRIDGE_SAFETY_EXCLUSIONS = /\b(?:eggs?|itlog|tofu|tokwa|tempeh|beans?|lentils?|canned|tinned|dried|powder)\b/i;
 
 // Unchanged pre-R2 default rules: bridge registration/move eligibility uses
@@ -293,6 +294,12 @@ function pantryRegistrationFridgeSafety(p, today, inferStorage) {
 // ground evidence when another accepted class (e.g. variety meat) is stricter.
 // Use this before stockFoodClass's dry-goods shortcut: pasta in a raw lot's name
 // must not bypass its safety clock. Cooked ready-food records use cookedDateSignal.
+//
+// SAFETY-20261222-MEAT: with the app's inferStorage hook, every raw meat, poultry, fish or cured
+// meat name uses that engine, not only ground meat ("Chicken wings" with no category, "Pork belly
+// with seasoning"). Without the hook (the Worker) the result is unchanged: the bridge already
+// applies the same name clock itself (stricterNameClock), and its cooked_input and
+// unsafe_conversion guards read this function's original class and limit.
 function pantryFridgeSafety(p, today, inferStorage) {
   var legacy = pantryRegistrationFridgeSafety(p, today, inferStorage);
   var infer = storageHook(inferStorage);
@@ -302,11 +309,15 @@ function pantryFridgeSafety(p, today, inferStorage) {
   // existing shared rules; only unknown names use the contextual name engine.
   if (!name || stockIngredientEntry(name)) return legacy;
   var evidence = nameWordEvidence(p.name);
-  var rule = evidence.ground ? evidence.rule : null;
+  var appReader = typeof inferStorage === 'function' && inferStorage !== defaultInferStorage;
+  // A cooked dish ("Chicken adobo") keeps the app's cooked limit (D-091) unless its name says it is raw.
+  var cookedDish = legacy && legacy.safetyClass === 'cooked-leftover' && !NAMED_RAW.test(name);
+  var rule = evidence.ground || (appReader && !cookedDish) ? evidence.rule : null;
   if (!rule || (legacy && legacy.limitDays <= rule.days)) return legacy;
   var clock = pantryFridgeClock(p, rule.days, today);
   var result = { daysLeft: clock.daysLeft, limitDays: rule.days, safetyClass: rule.safetyClass };
   if (clock.unsafeBeforeFreeze) result.unsafeBeforeFreeze = true;
+  if (appReader) result.fromName = true;
   return result;
 }
 
@@ -360,6 +371,9 @@ function pantryDateSignalWithRule(p, today, inferStorage, fridgeSafety) {
     return { kind: 'expired', daysLeft, printed, bestBefore, safety,
       limitDays: fridge.limitDays, safetyClass: fridge.safetyClass };
   }
+  // A name-only limit is sooner than the generic estimate of a lot with no category (7 days): count
+  // down to the limit, so the lot is flagged before it expires. Printed dates keep their countdown.
+  if (fridge && fridge.fromName && !printed && (daysLeft == null || fridge.daysLeft < daysLeft)) daysLeft = fridge.daysLeft;
   var kind = null;
   if (daysLeft != null) {
     if (daysLeft < 0) {

@@ -186,6 +186,43 @@ function withHouseholdRender(render) {
   finally { householdRender = null; }
 }
 
+// Leave a list's DOM in place when `parts` equal what it already shows and nothing has
+// changed it since: any DOM edit (an opened panel, another writer) or typed value forces
+// the usual full rebuild, so a render still resets the list exactly as before.
+const renderedLists = new WeakMap();
+function replaceListIfChanged(list, parts, write) {
+  let shown = renderedLists.get(list);
+  if (!shown) {
+    shown = { parts: null, touched: true };
+    const touch = () => { shown.touched = true; };
+    shown.observer = new MutationObserver(touch);
+    shown.observer.observe(list, { childList: true, subtree: true, attributes: true, characterData: true });
+    list.addEventListener('input', touch);
+    renderedLists.set(list, shown);
+  }
+  // takeRecords() first: it also reports edits made earlier in this same task.
+  if (!shown.observer.takeRecords().length && !shown.touched && parts.length === shown.parts.length &&
+      parts.every((part, i) => part === shown.parts[i])) return;
+  if (list.getBoundingClientRect().top < 0) measureListRows(list);
+  write();
+  shown.observer.takeRecords(); // drop the records of our own write
+  shown.parts = parts;
+  shown.touched = false;
+}
+
+// Off-screen rows hold a guessed height until first shown (style.css, content-visibility).
+// Give them all their real height, keeping the row at the top of the screen where it is, before
+// anything that depends on scroll position. showTab() goes back to skipping on the next visit.
+const measuredLists = new Set();
+function measureListRows(list) {
+  if (measuredLists.has(list)) return;
+  measuredLists.add(list);
+  const row = Array.from(list.querySelectorAll('.recipe-card, .pi-item'))
+    .find(el => el.getBoundingClientRect().bottom > 0);
+  const top = row?.getBoundingClientRect().top;
+  list.parentElement.classList.add('rows-measured');
+  if (row) window.scrollBy({ top: row.getBoundingClientRect().top - top, behavior: 'instant' });
+}
 
 // The calendar date pantryDaysLeft() is actually counting down to, and whether
 // that date is the user's own (a printed expiry off the pack) or an estimate the
@@ -207,6 +244,18 @@ function pantryExpiryInfo(p) {
   var m = String(d.getMonth() + 1).padStart(2, '0');
   var day = String(d.getDate()).padStart(2, '0');
   return { date: d.getFullYear() + '-' + m + '-' + day, printed: false, shelfLifeDays: Number(shelf) };
+}
+
+// The last safe day of a fridge lot under its food-safety limit, or null. A lot past
+// its limit has its own warning, and a printed date keeps its own label.
+function pantryUseByInfo(p, signal) {
+  if (signal.safety || signal.printed || signal.limitDays == null) return null;
+  var safety = pantryFridgeSafety(p);
+  if (!safety || safety.daysLeft == null) return null;
+  var d = new Date(todayISO() + 'T00:00:00');
+  d.setDate(d.getDate() + safety.daysLeft);
+  var date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  return { date: date, daysLeft: safety.daysLeft, limitDays: safety.limitDays };
 }
 
 // Stock health (D-087). The first matching rule wins. Food class is separate
@@ -4397,6 +4446,8 @@ function cancelCopyDay() {
 // Tab management
 function showTab(tabId) {
   window.scrollTo(0, 0);
+  measuredLists.forEach(list => list.parentElement.classList.remove('rows-measured'));
+  measuredLists.clear();
   var cookFamily = ['cook', 'planner', 'prep', 'recipes', 'flavors'].includes(tabId);
   document.getElementById('cook-navigation').classList.toggle('hidden', !cookFamily);
   // Update tab buttons
@@ -4973,6 +5024,7 @@ function openRecipeFromHome(recipeId) {
   });
   if (!card) return;
 
+  measureListRows(document.getElementById('recipes-grid'));
   card.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 window.openRecipeFromHome = openRecipeFromHome;
@@ -6015,8 +6067,7 @@ function renderRecipeList(filterOnly) {
     return;
   }
 
-  const cards = document.createDocumentFragment();
-  for (const recipe of filteredRecipes) {
+  const templates = filteredRecipes.map(recipe => {
     let template;
     if (recipe.nutritionPerServing?.calories > 0) {
       const { photo, ...fields } = recipe;
@@ -6030,12 +6081,22 @@ function renderRecipeList(filterOnly) {
       }
     } else {
       // Fallback nutrition can depend on today's user ingredient catalog.
-      template = document.createElement('template');
-      template.innerHTML = recipeCardMarkup(recipe);
+      const markup = recipeCardMarkup(recipe);
+      const cached = recipeCardTemplates.get(recipe);
+      if (cached?.markup === markup) template = cached.template;
+      else {
+        template = document.createElement('template');
+        template.innerHTML = markup;
+        recipeCardTemplates.set(recipe, { markup, template });
+      }
     }
-    cards.appendChild(template.content.cloneNode(true));
-  }
-  recipesGrid.replaceChildren(cards);
+    return template;
+  });
+  replaceListIfChanged(recipesGrid, templates, () => {
+    const cards = document.createDocumentFragment();
+    templates.forEach(template => cards.appendChild(template.content.cloneNode(true)));
+    recipesGrid.replaceChildren(cards);
+  });
 }
 
 function recipeCardMarkup(recipe) {
@@ -6782,8 +6843,9 @@ function homeFoodRecords() {
     return { kind: 'prep', id: String(p.id), name: f ? f.name : 'Prepared flavor (library entry missing)', storage: p.storage || 'fridge', meta: formatPortions(p.portionsRemaining) + (MealPrepFoodSafety.stockCalendarDay(p.expiresAt) == null ? ' · Check expiry before use' : p.expiresAt < todayISO() ? ' · Do not use · recorded expiry passed' : ' · expires ' + p.expiresAt) };
   }), (AppState.pantry || []).map(function(p) {
     var signal = pantryDateSignal(p);
+    var useBy = pantryUseByInfo(p, signal);
     var storage = p.storage || inferStorage(p.name, p.category);
-    return { kind: 'pantry', id: String(p.id), name: p.name, storage: storage === 'counter' ? 'pantry' : storage, meta: (isStaple(p) ? p.stockLevel || 'empty' : (p.quantity == null ? 'Amount unknown' : p.quantity + ' ' + (p.unit || ''))) + (signal.safety ? ' · ' + pantrySafetyLabel(signal) : signal.kind === 'check' ? ' · Check before use' : '') };
+    return { kind: 'pantry', id: String(p.id), name: p.name, storage: storage === 'counter' ? 'pantry' : storage, meta: (isStaple(p) ? p.stockLevel || 'empty' : (p.quantity == null ? 'Amount unknown' : p.quantity + ' ' + (p.unit || ''))) + (signal.safety ? ' · ' + pantrySafetyLabel(signal) : signal.kind === 'check' ? ' · Check before use' : '') + (useBy ? ' · Use by ' + formatShortDate(useBy.date) : '') };
   }));
 }
 
@@ -14647,7 +14709,10 @@ function renderPantryContent() {
   // Build a compact row + collapsible edit panel per item.
   function buildPantryItem(p) {
     var signal = pantryDateSignal(p);
-    var fs = freshnessStatus(signal.daysLeft);
+    var useBy = pantryUseByInfo(p, signal);
+    // The safety limit is shown when it ends no later than the shelf-life estimate.
+    if (useBy && signal.daysLeft != null && useBy.daysLeft > signal.daysLeft) useBy = null;
+    var fs = freshnessStatus(useBy ? useBy.daysLeft : signal.daysLeft);
     if (signal.safety) fs = { cls: 'fresh-expired fresh-safety', icon: '<span class="fresh-dot"></span>', label: pantrySafetyLabel(signal) };
     else if (signal.kind === 'check') fs = checkFreshnessStatus(pantryCheckLabel(signal));
     else if (signal.daysLeft < 0 && !signal.printed) fs = checkFreshnessStatus('Estimated window passed');
@@ -14679,7 +14744,9 @@ function renderPantryContent() {
     // estimate an expiry date would claim a certainty this app does not have.
     var exp = pantryExpiryInfo(p);
     var dateChip = '';
-    if (exp) {
+    if (useBy) {
+      dateChip = '<span class="pi-date" title="Safe fridge limit: ' + useBy.limitDays + ' days">Use by ' + escapeHtml(formatShortDate(useBy.date)) + '</span>';
+    } else if (exp) {
       var dateLabel = (signal.bestBefore ? 'Best before ' : exp.printed ? 'Expires ' : 'Best by ') + formatShortDate(exp.date);
       var dateTitle = exp.printed
         ? (signal.bestBefore ? 'Printed best-before date you entered' : 'Printed expiry date you entered')
@@ -14782,7 +14849,7 @@ function renderPantryContent() {
       '”. Try another word, or add it with <b>+ Add</b> above.');
     return;
   }
-  list.innerHTML = html;
+  replaceListIfChanged(list, [html], () => { list.innerHTML = html; });
 }
 
 function setPantryStorage(id, storage) {
