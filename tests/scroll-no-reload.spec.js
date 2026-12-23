@@ -96,6 +96,7 @@ test('scrolling back up inside an open modal does not reload the app', async ({ 
     window.__noReloadSentinel = 'alive';
     openManualCookedModal();
   });
+  await expect(page.locator('#manual-cooked-name')).toBeFocused(); // the form focuses its name field after 50 ms; let it settle before typing
   await page.fill('#manual-cooked-name', 'Leftover curry');
 
   await swipe(page, '#manual-cooked-modal .modal-content', 150, 600);

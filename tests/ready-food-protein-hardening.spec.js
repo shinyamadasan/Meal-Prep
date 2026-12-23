@@ -1027,6 +1027,7 @@ test('26. correcting, clearing and re-correcting raises no page or console error
   await selects.first().selectOption('');
   await selects.nth(1).selectOption('tuna');
   await page.evaluate(() => openManualCookedModal());
+  await expect(page.locator('#manual-cooked-name')).toBeFocused(); // the form focuses its name field after 50 ms; let it settle before typing
   await page.selectOption('#manual-cooked-protein', 'tofu');
   await page.evaluate(() => closeManualCookedModal());
 

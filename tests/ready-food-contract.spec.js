@@ -12,6 +12,7 @@ test('manual ready-food entry reads source and freshness defaults from the share
   await page.waitForFunction(() => typeof AppState !== 'undefined' && typeof saveData === 'function');
 
   await page.evaluate(() => openManualCookedModal());
+  await expect(page.locator('#manual-cooked-name')).toBeFocused(); // the form focuses its name field after 50 ms; let it settle before typing
   const contract = await page.evaluate(() => ({
     shared: MealPrepReadyFoodContract,
     options: Array.from(document.querySelector('#manual-cooked-source').options, (option) => ({ value: option.value, label: option.textContent })),
