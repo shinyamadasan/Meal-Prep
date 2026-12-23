@@ -120,23 +120,32 @@ test('an explicit expiry renders as Expires <date> alongside the relative freshn
   await expect(row.locator('.pantry-fresh-badge')).toContainText('2d left');  // relative kept
 });
 
-// ── 3. Derived records say "Best by", not a fabricated "Expires" ────────────
+// ── 3. Derived records never show a fabricated "Expires" ─────────────────────
+// A shelf-life estimate says "Best by". Raw meat whose fridge safety limit ends sooner shows that
+// limit as "Use by" (D-107). Neither is a printed date, so neither may say "Expires".
 
-test('a derived shelf-life record says Best by, never a fabricated Expires', async ({ page }) => {
+test('a derived shelf-life record says Best by or its safety Use by, never a fabricated Expires', async ({ page }) => {
   await loadLiveApp(page);
   await page.evaluate(() => { AppState.pantry = []; showTab('fridge'); });
   await addViaForm(page, { name: 'Chicken Breast', qty: 500, unit: 'g', expiry: '' });
+  await addViaForm(page, { name: 'Carrots', qty: 500, unit: 'g', expiry: '' });
 
   const rec = await page.evaluate(() =>
     AppState.pantry.find((p) => p.name === 'Chicken Breast'));
   expect(rec.expiryDate).toBeNull();          // nothing invented
   expect(rec.dateMode).toBeUndefined();       // still bought-date mode
 
-  const date = page.locator('.pi-item', { has: page.locator('.pi-name', { hasText: 'Chicken Breast' }) })
+  const dateOf = (name) => page.locator('.pi-item', { has: page.locator('.pi-name', { hasText: name }) })
                    .locator('.pi-date');
-  await expect(date).toContainText('Best by');
-  await expect(date).not.toContainText('Expires');
-  await expect(date).not.toHaveClass(/pi-date--printed/);
+  const chicken = dateOf('Chicken Breast');
+  await expect(chicken).toContainText('Use by');
+  await expect(chicken).toHaveAttribute('title', /Safe fridge limit: 2 days/);
+  const carrots = dateOf('Carrots');
+  await expect(carrots).toContainText('Best by');
+  for (const date of [chicken, carrots]) {
+    await expect(date).not.toContainText('Expires');
+    await expect(date).not.toHaveClass(/pi-date--printed/);
+  }
 });
 
 // ── 4. An expired printed date shows the date AND the expired state ────────
