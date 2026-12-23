@@ -8445,3 +8445,17 @@ acceptance:
   - [x] Follow-up implementation tasks are proposed, not built
 constraints: research only; no app code changes; separate from TASK-122-ARCH startup work.
 verification: node tools/perf/profile.mjs --runs 3 --idle-ms 20000 --hotspots
+
+### AP-MP-20261211-015 · CI: run the local suite on pull requests and on sw.js / shared/** changes
+owner: autopilot
+status: review
+source: discovery (workflow) proposal; .github/workflows/test.yml has push-to-main only, while main only accepts PRs (D-100)
+depends-on: none
+files: .github/workflows/test.yml, TESTING.md
+acceptance:
+  - [x] test.yml has a pull_request trigger targeting main that runs npm run test:local
+  - [x] paths filters include sw.js, shared/** and tools/update-shell-manifest.mjs
+  - [x] prod project is not run on pull_request
+  - [x] YAML validated locally; real trigger behaviour is verified only after merge
+constraints: workflow file only; no app code; no push, PR or workflow run from the branch.
+verification: parse test.yml with PyYAML (temp dir, no project dependency) and assert triggers, paths and step conditions.

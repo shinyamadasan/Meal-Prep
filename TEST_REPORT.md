@@ -2949,3 +2949,15 @@ Design-only rework; no app code changed, so no test suite applies and none was r
 - `app.js` grepped for `hasPendingWrites|fromCache|includeMetadataChanges`: no matches, as §14.1 states.
 - `git diff --name-only main...HEAD`: only `.autopilot/*`, `TASKS.md`, `CHANGELOG.md`, `TEST_REPORT.md`,
   `planning/TASK-122-ARCHITECTURE.md`. `git diff --check`: clean.
+
+## AP-MP-20261211-015 — CI trigger change (autopilot, 2026-12-11)
+
+Workflow and docs only; no app code or test changed, so the Playwright suite was not run.
+- YAML validated with PyYAML 6.0.4 (installed with `pip --target` into a temp directory outside the repo; no
+  project dependency added). A check script asserted: triggers are `push`, `pull_request`, `workflow_dispatch`;
+  both `push` and `pull_request` target `[main]`; both path lists are identical and include `sw.js`, `shared/**`,
+  `tools/update-shell-manifest.mjs`; "Run local suite" runs `npm run test:local` unconditionally; the Pages wait and
+  the single `test:prod` step both carry `if: github.event_name != 'pull_request'`. Result: ALL CHECKS PASSED.
+- `sw.js`, `tools/update-shell-manifest.mjs` and `shared/` confirmed present, so the new filters match real files.
+- Not verified: actual GitHub trigger behaviour (PR run, prod steps skipped on PR, push-to-main still running prod).
+  That can only be confirmed on GitHub after merge, by opening a PR touching `sw.js` and checking the Actions tab.
