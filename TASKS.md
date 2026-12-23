@@ -8602,3 +8602,19 @@ acceptance:
   - [x] Full local suite passes
 constraints: security surface; hold at `approved` per D-032 (reviewer decides).
 verification: npx playwright test tests/xss-nutrition-suggestions.spec.js --project=local; npm test
+
+### AP-MP-20261223-048 · CSV import: keep multi-line quoted cells intact, with first parser tests
+owner: autopilot
+status: review
+source: discovery (test-gaps) proposal
+depends-on: none
+files: app.js, tests/csv-import.spec.js (sw.js regenerated manifest only)
+acceptance:
+  - [x] A quoted cell with LF or CRLF line breaks imports as one recipe with all lines; parseInstructionSteps() yields the same steps as for typed text
+  - [x] Quoted commas, doubled quotes, blank lines between rows and the downloadCSVTemplate() file parse as before
+  - [x] A leading UTF-8 byte-order mark does not stop the `name` header being recognised (fix only if reproduced)
+  - [x] An unterminated quote is rejected with a visible error and nothing is added to AppState.recipes, including when a later quoted cell on the same or a following row would close it (rework 1)
+  - [x] tests/csv-import.spec.js covers the above plus preview, confirm, reload persistence and cancel; multi-line case fails on the old code
+  - [x] npm run test:local passes (1,252 passed, 27 skipped in one rework run)
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test tests/csv-import.spec.js --project=local; npm test
