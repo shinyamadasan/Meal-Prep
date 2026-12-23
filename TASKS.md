@@ -8591,7 +8591,7 @@ gate: approved (held, red zone); root merges after independent review under the 
 
 ### AP-MP-20261211-022 · Escape USDA results and ingredient-suggestion dropdown text before innerHTML
 owner: autopilot
-status: review
+status: done
 source: discovery (security) proposal
 depends-on: none
 files: app.js, tests/xss-nutrition-suggestions.spec.js
