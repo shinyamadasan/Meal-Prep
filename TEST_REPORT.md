@@ -3101,3 +3101,18 @@ changed: only those six tests plus one `openMealIdeas` helper. Portion test now 
 target: live app.js, index.html and style.css hashes equal 1e7a257. Signed out, isolated contexts, seeded local state only.
 config: port 47813 was held by another run, and playwright.config.js starts its webServer for `--project=prod` too, so a temporary config copy with other ports was used and deleted.
 observations for review (app unchanged): (1) "Used 1" in More meal ideas still consumes one portion in a single tap, without the confirmed-amount dialog. (2) "Your food" lists ready meals in stored order, not soonest-to-spoil first; urgency shows only in the attention summary and "Eat this first".
+
+## AP-MP-20261211-022 (autopilot, 2026-12-11)
+
+- `npx playwright test tests/xss-nutrition-suggestions.spec.js --project=local`: 2 passed. Against the pre-fix `app.js` both tests failed, so they detect the bug.
+- `node tools/update-shell-manifest.mjs`, then `npm test`: 1055 passed.
+
+## AP-MP-20261211-022 rework 1 (autopilot, 2026-12-11)
+
+- `npx playwright test tests/xss-nutrition-suggestions.spec.js --project=local`: 2 passed.
+- `node tools/update-shell-manifest.mjs`, then `npm test`: 1055 passed. `feature-evidence` restored before commit.
+
+## AP-MP-20261211-022 on main 106622b (claude1, 2026-12-23)
+
+- Local browser suite: 1238 passed, 27 skipped, 0 failed. Bridge: 796 passed. The new spec fails (2 of 2) on the unfixed `app.js`.
+- Port 47813 was held by another run, so the suite ran in 3 shards with temporary config copies on other ports (deleted). The 98 tests in the 3 specs that hard-code 47813 failed there and passed (98) from temporary copies using the right port.

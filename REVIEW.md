@@ -1,5 +1,15 @@
 # Review
 
+## AP-MP-20261211-022 — APPROVED, owner release approved (2026-12-23)
+
+Autopilot security fix, independently reviewed by a separate claude1 session after one rework round: approve, no
+must-fix. Moved onto main 106622b with an identical code diff. Owner approved the release on 2026-12-23.
+
+- Nutrition results and ingredient suggestions escape names, brands, serving text, units, categories, stores and
+  storage text before `innerHTML`. No storage, sync, auth or safety-rule change.
+- Evidence: 1238 browser passed, 27 skipped; bridge 796 passed; the new spec fails on the old `app.js`.
+- Gate: `approved` (security surface, D-032); released on the owner's approval.
+
 ## TASK-122-ARCH — APPROVED, owner decisions O1-O6 recorded (2026-12-11)
 
 Autopilot design task, independently reviewed by a separate claude1 session after one rework round: approve,
