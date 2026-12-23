@@ -3101,3 +3101,9 @@ changed: only those six tests plus one `openMealIdeas` helper. Portion test now 
 target: live app.js, index.html and style.css hashes equal 1e7a257. Signed out, isolated contexts, seeded local state only.
 config: port 47813 was held by another run, and playwright.config.js starts its webServer for `--project=prod` too, so a temporary config copy with other ports was used and deleted.
 observations for review (app unchanged): (1) "Used 1" in More meal ideas still consumes one portion in a single tap, without the confirmed-amount dialog. (2) "Your food" lists ready meals in stored order, not soonest-to-spoil first; urgency shows only in the attention summary and "Eat this first".
+
+## AP-MP-20261211-039 · 2026-12-23 (autopilot)
+- `grocery-tap-targets.spec.js`: 3/3 pass (size, hit-testing at corners and centre, inside own row, no horizontal overflow at 360 and 390 px, taps do not toggle rows). Against the previous style.css the two size cases fail (width 11.7 px).
+- `npm test`: 1239 passed, 27 skipped (spec-level skips), 0 failed, 6.6 min.
+- Port: 47813 was held by another worktree's run (AP-MP-20261223-045), so for this run the port was temporarily 47913 in playwright.config.js, tests/static-server.js and the three specs that hardcode it; all restored afterwards, not committed.
+- Before/after screenshots of the Shop list at 390 px were compared visually (not committed). Not checked on a physical phone or at 200% text.

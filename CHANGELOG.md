@@ -3582,3 +3582,8 @@ deviations:
   - Branch is `task-PERF-20261222-RENDER-c2`. `task-PERF-20261222-RENDER` is checked out, with no commits, in the worktree of the failed Codex attempt; it was left untouched.
   - First entry to each tab after a launch is faster but still over 100 ms on the mobile profile; see TEST_REPORT.md.
 → status set to `review` in TASKS.md
+
+## AP-MP-20261211-039 · 2026-12-23 (autopilot)
+- style.css (max-width 768px): `.grocery-dismiss-btn` and `.grocery-not-have-btn` are at least 44x44; negative margins cancel the row padding so each hit area stays inside its own row. Glyphs, colors and type are unchanged; rows with a control are slightly taller.
+- tests/grocery-tap-targets.spec.js: new.
+- sw.js: regenerated shell manifest hashes only.
