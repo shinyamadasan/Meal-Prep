@@ -295,6 +295,7 @@ test('the Landers lechon manok workflow works with no special-case code', async 
     renderCookedMeals();
     openManualCookedModal();
   });
+  await expect(page.locator('#manual-cooked-name')).toBeFocused(); // the form focuses its name field after 50 ms; let it settle before typing
   await page.locator('#manual-cooked-name').fill('Landers Lechon Manok');
   await page.locator('#manual-cooked-source').selectOption('leftovers');
   await page.locator('#manual-cooked-portions').fill('6');

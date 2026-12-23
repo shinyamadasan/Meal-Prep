@@ -269,6 +269,7 @@ test('the Landers workflow works on the deployed site with no special-case code'
     renderCookedMeals();
     openManualCookedModal();
   });
+  await expect(page.locator('#manual-cooked-name')).toBeFocused(); // the form focuses its name field after 50 ms; let it settle before typing
   await page.locator('#manual-cooked-name').fill('Landers Lechon Manok');
   await page.locator('#manual-cooked-portions').fill('6');
   await page.locator('#manual-cooked-storage').selectOption('fridge');
@@ -747,6 +748,7 @@ test('live 10,12: mobile 390px has no horizontal overflow and no page or console
   await page.locator('#cooked-meals-list .cooked-card', { hasText: 'Landers Lechon Manok' })
     .locator('.cooked-protein-field select').selectOption('');
   await page.evaluate(() => openManualCookedModal());
+  await expect(page.locator('#manual-cooked-name')).toBeFocused(); // the form focuses its name field after 50 ms; let it settle before typing
   await page.selectOption('#manual-cooked-protein', 'tofu');
   await page.evaluate(() => closeManualCookedModal());
 

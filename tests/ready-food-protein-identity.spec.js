@@ -294,6 +294,7 @@ test('an explicit value survives the recipe being edited to a different protein'
 test('1. manual add can explicitly select Chicken, and it is stored', async ({ page }) => {
   await loadOffline(page);
   await page.evaluate(() => { AppState.cookedMeals = []; openManualCookedModal(); });
+  await expect(page.locator('#manual-cooked-name')).toBeFocused(); // the form focuses its name field after 50 ms; let it settle before typing
   await page.fill('#manual-cooked-name', 'Landers Lechon Manok');
   await page.selectOption('#manual-cooked-protein', 'chicken');
   await page.click('#manual-cooked-modal .btn--primary');
@@ -309,6 +310,7 @@ test('1. manual add can explicitly select Chicken, and it is stored', async ({ p
 test('2. manual add defaults to Unknown and stores no field at all', async ({ page }) => {
   await loadOffline(page);
   await page.evaluate(() => { AppState.cookedMeals = []; openManualCookedModal(); });
+  await expect(page.locator('#manual-cooked-name')).toBeFocused(); // the form focuses its name field after 50 ms; let it settle before typing
   const defaultValue = await page.inputValue('#manual-cooked-protein');
   await page.fill('#manual-cooked-name', 'Mystery tupperware');
   await page.click('#manual-cooked-modal .btn--primary');
@@ -324,16 +326,19 @@ test('2. manual add defaults to Unknown and stores no field at all', async ({ pa
 test('the selector resets to Unknown on every open — a previous choice never carries over', async ({ page }) => {
   await loadOffline(page);
   await page.evaluate(() => { AppState.cookedMeals = []; openManualCookedModal(); });
+  await expect(page.locator('#manual-cooked-name')).toBeFocused(); // the form focuses its name field after 50 ms; let it settle before typing
   await page.fill('#manual-cooked-name', 'First');
   await page.selectOption('#manual-cooked-protein', 'beef');
   await page.click('#manual-cooked-modal .btn--primary');
   await page.evaluate(() => openManualCookedModal());
+  await expect(page.locator('#manual-cooked-name')).toBeFocused(); // the form focuses its name field after 50 ms; let it settle before typing
   expect(await page.inputValue('#manual-cooked-protein')).toBe('');
 });
 
 test('"No protein (meatless)" is selectable and is distinct from unknown', async ({ page }) => {
   await loadOffline(page);
   await page.evaluate(() => { AppState.cookedMeals = []; openManualCookedModal(); });
+  await expect(page.locator('#manual-cooked-name')).toBeFocused(); // the form focuses its name field after 50 ms; let it settle before typing
   await page.fill('#manual-cooked-name', 'Veg curry');
   await page.selectOption('#manual-cooked-protein', 'none');
   await page.click('#manual-cooked-modal .btn--primary');
@@ -366,6 +371,7 @@ test('24. the manual add modal stays usable on a phone with no horizontal overfl
   await page.setViewportSize({ width: 390, height: 844 });
   await loadOffline(page);
   await page.evaluate(() => openManualCookedModal());
+  await expect(page.locator('#manual-cooked-name')).toBeFocused(); // the form focuses its name field after 50 ms; let it settle before typing
   const box = await page.evaluate(() => {
     const el = document.getElementById('manual-cooked-protein');
     const r = el.getBoundingClientRect();
@@ -686,6 +692,7 @@ test('25. the whole protein-identity flow raises no page or console errors', asy
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   await loadOffline(page);
   await page.evaluate(() => { AppState.cookedMeals = []; openManualCookedModal(); });
+  await expect(page.locator('#manual-cooked-name')).toBeFocused(); // the form focuses its name field after 50 ms; let it settle before typing
   await page.fill('#manual-cooked-name', 'Landers Lechon Manok');
   await page.selectOption('#manual-cooked-protein', 'chicken');
   await page.fill('#manual-cooked-portions', '6');
