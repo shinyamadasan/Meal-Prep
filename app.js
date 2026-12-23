@@ -18596,7 +18596,7 @@ function renderLocalNutritionResults(items, query) {
 
   items.forEach(function(item) {
     html += '<div class="nutrition-db-item" onclick="applyNutritionResult(' + item.calories + ',' + item.protein + ',' + item.carbs + ',' + item.fat + ')">';
-    html += '<div class="nutrition-db-item-name">' + item.name + '</div>';
+    html += '<div class="nutrition-db-item-name">' + escapeHtml(item.name) + '</div>';
     html += '<div class="nutrition-db-item-values">';
     html += '<span class="nv-cal">' + item.calories + ' kcal</span>';
     html += '<span>P ' + item.protein + 'g</span>';
@@ -18654,14 +18654,14 @@ function renderUSDANutritionResults(foods) {
     var fat  = getNutrientVal(food.foodNutrients, 1004);
 
     var per = food.servingSize
-      ? 'per ' + food.servingSize + (food.servingSizeUnit || 'g')
+      ? 'per ' + escapeHtml(String(food.servingSize)) + escapeHtml(String(food.servingSizeUnit || 'g'))
       : 'per 100g';
 
-    var name = food.description
+    var name = escapeHtml(String(food.description || '')
       .toLowerCase()
-      .replace(/\b\w/g, function(c) { return c.toUpperCase(); });
+      .replace(/\b\w/g, function(c) { return c.toUpperCase(); }));
 
-    var brand = food.brandOwner ? ' <span class="nutrition-db-brand">(' + food.brandOwner + ')</span>' : '';
+    var brand = food.brandOwner ? ' <span class="nutrition-db-brand">(' + escapeHtml(food.brandOwner) + ')</span>' : '';
 
     html += '<div class="nutrition-db-item" onclick="applyNutritionResult(' + cal + ',' + pro + ',' + carb + ',' + fat + ')">';
     html += '<div class="nutrition-db-item-name">' + name + brand + '</div>';
@@ -18741,17 +18741,17 @@ function attachIngredientAutocomplete(nameInput, onSelect) {
     if (matches.length === 0) { suggestBox.classList.add('hidden'); return; }
 
     suggestBox.innerHTML = matches.map(function(item) {
-      var priceStore = (item.price ? item.price : '') + (item.store ? ' &nbsp;📍 ' + item.store : '');
+      var priceStore = (item.price ? escapeHtml(item.price) : '') + (item.store ? ' &nbsp;📍 ' + escapeHtml(item.store) : '');
       // Surface the merged nutrition + storage so all three show at a glance.
       var info = getIngredientInfo(item.name);
       var extra = [];
       if (info.nutrition) extra.push('🔥 ' + Math.round(info.nutrition.calories) + ' cal/100g');
-      if (info.storage) extra.push(info.storage.locationIcon + ' ' + info.storage.location + (info.storage.lasts ? ' · ' + info.storage.lasts : ''));
-      return '<div class="ing-suggestion-item" data-name="' + item.name +
-        '" data-unit="' + item.unit + '" data-cat="' + item.category + '">' +
+      if (info.storage) extra.push(info.storage.locationIcon + ' ' + escapeHtml(info.storage.location) + (info.storage.lasts ? ' · ' + escapeHtml(info.storage.lasts) : ''));
+      return '<div class="ing-suggestion-item" data-name="' + escapeHtml(item.name) +
+        '" data-unit="' + escapeHtml(item.unit) + '" data-cat="' + escapeHtml(item.category) + '">' +
         '<div class="ing-sug-main">' +
-        '<span class="ing-sug-name">' + item.name + '</span>' +
-        '<span class="ing-sug-unit">' + item.unit + ' &bull; ' + item.category + '</span>' +
+        '<span class="ing-sug-name">' + escapeHtml(item.name) + '</span>' +
+        '<span class="ing-sug-unit">' + escapeHtml(item.unit) + ' &bull; ' + escapeHtml(item.category) + '</span>' +
         '</div>' +
         (priceStore ? '<div class="ing-sug-price">' + priceStore + '</div>' : '') +
         (extra.length ? '<div class="ing-sug-info">' + extra.join(' &nbsp; ') + '</div>' : '') +

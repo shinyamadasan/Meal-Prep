@@ -8588,3 +8588,17 @@ acceptance:
 constraints: Red zone (shared safety rules used by app and Worker). Reuse the bridge's existing word lists / logic where possible rather than inventing new rules; do not change Worker source unless a shared-module change forces it, and report any change to bridge outputs. No storage, schema, sync or saveData changes. Existing stored lots are not rewritten; only computed labels change. Do not weaken tests.
 verification: Red-first unit tests for each fixture; full `npm test`, bridge (796), ledger, import suites; browser test that a new uncategorised "Chicken wings" fridge lot shows a use-by limit on Kitchen and Home; screenshot of the label.
 gate: approved (held, red zone); root merges after independent review under the owner's 2026-12-22 approval.
+
+### AP-MP-20261211-022 · Escape USDA results and ingredient-suggestion dropdown text before innerHTML
+owner: autopilot
+status: review
+source: discovery (security) proposal
+depends-on: none
+files: app.js, tests/xss-nutrition-suggestions.spec.js
+acceptance:
+  - [x] renderUSDANutritionResults and renderLocalNutritionResults escape name, brandOwner and description with escapeHtml()
+  - [x] Ingredient suggestion dropdown escapes name/unit/category/store in text and data-name/data-unit/data-cat; click handler still reads the original value
+  - [x] Local Playwright test with synthetic payload asserts window.__xss undefined and literal text
+  - [x] Full local suite passes
+constraints: security surface; hold at `approved` per D-032 (reviewer decides).
+verification: npx playwright test tests/xss-nutrition-suggestions.spec.js --project=local; npm test
