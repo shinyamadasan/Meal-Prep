@@ -8646,3 +8646,16 @@ acceptance:
   - [x] npm run test:local passes (1,252 passed, 27 skipped in one rework run)
 constraints: branch only; no push, merge or deploy.
 verification: npx playwright test tests/csv-import.spec.js --project=local; npm test
+
+### AP-MP-20261224-053 · Match Home to Kitchen when a shelf estimate precedes the fridge use-by date
+owner: autopilot
+status: review
+source: discovery (backlog) proposal; REVIEW.md follow-up under SAFETY-20261222-MEAT
+depends-on: none
+files: app.js, tests/home-command-center.spec.js (sw.js regenerated manifest only)
+acceptance:
+  - [x] Home pantry results apply Kitchen's existing "Use by" display condition; safety warnings, date calculations and stored data are unchanged
+  - [x] With synthetic lots and a fixed clock, both views suppress Use by when the shelf estimate is earlier and keep it when the limit is earlier, equal, or the estimate is absent
+  - [x] npx playwright test --project=local tests/home-command-center.spec.js tests/kitchen-truth.spec.js passes
+constraints: branch only; no push, merge or deploy.
+verification: the command above; npm test

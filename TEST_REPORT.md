@@ -3150,3 +3150,9 @@ Node assertions confirmed the exact test title and no numeric JavaScript referen
 - `npm test`: 1239 passed, 27 skipped (spec-level skips), 0 failed, 6.6 min.
 - Port: 47813 was held by another worktree's run (AP-MP-20261223-045), so for this run the port was temporarily 47913 in playwright.config.js, tests/static-server.js and the three specs that hardcode it; all restored afterwards, not committed.
 - Before/after screenshots of the Shop list at 390 px were compared visually (not committed). Not checked on a physical phone or at 200% text.
+
+## AP-MP-20261224-053 · 2026-12-23 (autopilot)
+- `npx playwright test --project=local tests/home-command-center.spec.js tests/kitchen-truth.spec.js`: 61 passed.
+- The new case fails with the previous app.js (Home showed Use by for the estimate-earlier lot).
+- `npm test`: 1256 passed, 27 skipped (spec-level skips), 0 failed, 4.2 min.
+- Not checked on a physical phone; no visual check was made (the change only omits a text fragment). Coverage percentage unavailable.

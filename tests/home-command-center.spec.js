@@ -414,3 +414,33 @@ test('quantity correction preserves immutable facts and rolls back a refused sav
   expect(await page.evaluate(() => JSON.stringify(findCookedMeal('home-0')))).toBe(before);
   expect(await page.evaluate(() => JSON.stringify(AppState.mealConsumptions))).toBe(facts);
 });
+
+// AP-MP-20261224-053: Home shows "Use by" under the same condition as Kitchen.
+test('Home and Kitchen agree on when a pantry lot shows Use by', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-22T12:00:00'));
+  await boot(page);
+  // A null shelfLifeDays would fall back to the category default, so 'unknown' stands for no estimate.
+  // Chicken Breast has a 2-day fridge limit and was bought today, so the limit ends Dec 24.
+  await page.evaluate(() => {
+    const lot = (id, shelfLifeDays) => ({ id, name: 'Chicken Breast', category: 'Protein', storage: 'fridge',
+      quantity: 1, unit: 'kg', purchaseDate: '2026-12-22', shelfLifeDays });
+    AppState.pantry = [lot('estimate-earlier', 1), lot('limit-earlier', 5), lot('equal', 2), lot('no-estimate', 'unknown')];
+    homeFoodView = { type: 'everything', storage: 'all', search: 'chicken' };
+    renderDashboard();
+  });
+  const expected = { 'estimate-earlier': false, 'limit-earlier': true, equal: true, 'no-estimate': true };
+  const stored = await page.evaluate(() => JSON.stringify(AppState.pantry));
+  expect(await page.evaluate(() => AppState.pantry.map(p => pantryDateSignal(p).daysLeft))).toEqual([1, 5, 2, null]);
+  const home = await page.evaluate(() => Object.fromEntries(homeFoodRecords()
+    .filter(r => r.kind === 'pantry').map(r => [r.id, r.meta.includes('Use by Dec 24')])));
+  expect(home).toEqual(expected);
+  await expect(page.locator('#home-food-list .home-food-row')).toHaveCount(4);
+  await expect(page.locator('#home-food-list').getByText('Use by Dec 24')).toHaveCount(3);
+  await page.locator('[data-tab="fridge"]:visible').first().click();
+  await page.evaluate(() => renderPantry());
+  for (const [id, shown] of Object.entries(expected)) {
+    const chip = page.locator('.pi-item:has([onclick*="\'' + id + '\'"]) .pi-date', { hasText: 'Use by Dec 24' });
+    await expect(chip, id).toHaveCount(shown ? 1 : 0);
+  }
+  expect(await page.evaluate(() => JSON.stringify(AppState.pantry))).toBe(stored);
+});

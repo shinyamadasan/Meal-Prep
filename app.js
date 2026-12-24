@@ -6844,6 +6844,8 @@ function homeFoodRecords() {
   }), (AppState.pantry || []).map(function(p) {
     var signal = pantryDateSignal(p);
     var useBy = pantryUseByInfo(p, signal);
+    // Same display condition as Kitchen's buildPantryItem().
+    if (useBy && signal.daysLeft != null && useBy.daysLeft > signal.daysLeft) useBy = null;
     var storage = p.storage || inferStorage(p.name, p.category);
     return { kind: 'pantry', id: String(p.id), name: p.name, storage: storage === 'counter' ? 'pantry' : storage, meta: (isStaple(p) ? p.stockLevel || 'empty' : (p.quantity == null ? 'Amount unknown' : p.quantity + ' ' + (p.unit || ''))) + (signal.safety ? ' · ' + pantrySafetyLabel(signal) : signal.kind === 'check' ? ' · Check before use' : '') + (useBy ? ' · Use by ' + formatShortDate(useBy.date) : '') };
   }));

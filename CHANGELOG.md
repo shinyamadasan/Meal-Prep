@@ -3630,3 +3630,8 @@ Replaced the line number in TEST_REPORT.md with the exact quantity correction te
 - style.css (max-width 768px): `.grocery-dismiss-btn` and `.grocery-not-have-btn` are at least 44x44; negative margins cancel the row padding so each hit area stays inside its own row. Glyphs, colors and type are unchanged; rows with a control are slightly taller.
 - tests/grocery-tap-targets.spec.js: new.
 - sw.js: regenerated shell manifest hashes only.
+
+## AP-MP-20261224-053 · 2026-12-23 (autopilot)
+- `app.js` `homeFoodRecords()`: Home now drops "Use by" when the fridge limit ends later than the shelf-life estimate, the same condition Kitchen's `buildPantryItem()` uses. Display only: safety warnings, date calculations and stored data are unchanged.
+- `tests/home-command-center.spec.js`: one fixed-clock case comparing Home and Kitchen for estimate earlier, limit earlier, equal and absent.
+- `sw.js`: regenerated shell manifest hashes only.
