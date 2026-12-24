@@ -3206,3 +3206,8 @@ untested: two real git worktrees (the second checkout was a copy inside this one
 - `npm test`: 1277 passed, 27 skipped, 0 failed, exit 0. Coverage not measured.
 - Rendered check (temporary spec, removed): refusal message and unticked checkbox at 390px light and 360px with dark color scheme requested (the app stayed in its light theme).
 - Not checked: physical phone, screen reader, 200% text, app dark theme.
+## AP-MP-20261224-072 (2026-12-24, autopilot)
+
+- `npx playwright test --project=local tests/xss-cook-servings.spec.js`: before the app.js fix, 1 failed (injected script ran on first open) and 1 passed (numeric servings); after it, 2/2 pass.
+- `npm test`: 1267 passed, 27 skipped, 0 failed (4.6 min). Regenerated `feature-evidence/**` screenshots were restored.
+- Not checked: physical phone, rendered visual review (no layout or copy change). Coverage unavailable.

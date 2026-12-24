@@ -8757,3 +8757,16 @@ notes:
   - Ham loses the limit only under a category such as Other; with no category the ingredient list supplies Protein.
   - Frozen lots, and counter lots with storage history, are also refused. Counter lots without history can still be ticked; moving such a lot to the fridge afterwards gives no limit.
   - Not covered: other routes to the same result (changing storage or category of a lot already saved as a staple).
+### AP-MP-20261224-072 · Escape imported recipe servings in the Cook confirmation
+owner: autopilot
+status: review
+source: discovery (backlog) proposal; REVIEW.md TASK-036 follow-on; .autopilot/TASK.md
+depends-on: none
+files: app.js, tests/xss-cook-servings.spec.js, sw.js
+acceptance:
+  - [x] A recipe imported with markup in currentServings or baseServings creates no element and runs no script in the Cook confirmation, before and after reload
+  - [x] Numeric servings display as before and the suggested portion count is unchanged
+  - [x] A new local spec with synthetic data fails on the old app.js and passes after the fix
+  - [x] No stored data, sync or food-safety behaviour changes; sw.js shell manifest regenerated
+constraints: branch only; no push, merge or deploy. Security surface, so hold at `approved` per D-032 (reviewer decides).
+verification: npx playwright test --project=local tests/xss-cook-servings.spec.js; npm test

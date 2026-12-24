@@ -15734,7 +15734,7 @@ function markRecipeCooked(recipeId, btn) {
 
   showConfirmDialog(
     'How many portions cooked?',
-    '<p style="margin:0 0 0.5rem">Base recipe: <strong>' + recipe.currentServings + ' servings</strong></p>' +
+    '<p style="margin:0 0 0.5rem">Base recipe: <strong>' + escapeHtml(String(recipe.currentServings)) + ' servings</strong></p>' +
       '<div style="display:flex;align-items:center;gap:0.5rem">' +
         '<input id="cook-portion-multiplier" type="number" min="0.25" step="0.25" value="1" class="form-control" style="max-width:6rem">' +
         '<span>× the recipe</span>' +

@@ -3687,3 +3687,6 @@ usage: set the variable per run, e.g. `LOCAL_APP_PORT=47823 npm test` (PowerShel
 - `tests/staple-fridge-limit.spec.js`: new, synthetic records, fixed clock.
 - `sw.js`: shell manifest regenerated.
 - App-side change under the D-090 freeze: needs owner confirmation before merge.
+## AP-MP-20261224-072 · 2026-12-24 (autopilot)
+- `markRecipeCooked`: `recipe.currentServings` now goes through `escapeHtml` before it reaches the Cook confirmation. Stored data, import validation and the suggested portion count are unchanged.
+- `tests/xss-cook-servings.spec.js` (new, 2 cases). `sw.js` shell manifest regenerated.
