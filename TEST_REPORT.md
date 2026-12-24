@@ -3271,3 +3271,11 @@ untested: an actual GitHub Actions run, including the `workers/**` path trigger 
 - `npm test`: 1269 passed, 27 skipped, 0 failed (8.8 min). Regenerated feature-evidence screenshots were restored.
 - Rendered check: viewed the servings controls at 390px; five 44x44 pills on one row. At 320px they also stay on one row.
 - Not checked: physical phone. Coverage unavailable.
+
+## AP-MP-20261224-099 · 2026-12-24 (autopilot)
+suite: npx playwright test --project=local tests/signin-merge-household.spec.js (synthetic data, fake Firebase)
+result: 3 passed, 0 failed; with --repeat-each=5: 15 passed.
+mutation run (app.js edited temporarily, then restored with git checkout):
+- `if (local.plannedBatches) mergePlannedBatches(local.plannedBatches);` removed: 2 passed, 1 failed (sign-in planned-batch case: `pb-device` missing from AppState, localStorage and cloud).
+- `if (data.plannedBatches) mergePlannedBatches(data.plannedBatches, next);` removed: 2 passed, 1 failed (import case: `pb-file` missing).
+untested: full npm test (no app file changed), a real Firestore, the 30 s autosave timer itself (the spec calls its function), phone viewports.
