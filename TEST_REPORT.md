@@ -3150,3 +3150,11 @@ Node assertions confirmed the exact test title and no numeric JavaScript referen
 - `npm test`: 1239 passed, 27 skipped (spec-level skips), 0 failed, 6.6 min.
 - Port: 47813 was held by another worktree's run (AP-MP-20261223-045), so for this run the port was temporarily 47913 in playwright.config.js, tests/static-server.js and the three specs that hardcode it; all restored afterwards, not committed.
 - Before/after screenshots of the Shop list at 390 px were compared visually (not committed). Not checked on a physical phone or at 200% text.
+
+## OWN-MP-261224035836 (2026-12-23, autopilot)
+
+- `npx playwright test tests/xss-price-book-import.spec.js --project=local`: 3/3 pass. Before the app.js fix, all 3 failed (two ran injected script; the third could not add a My Ingredients item to the pantry).
+- `npm test`: 1258 passed, 27 skipped, 0 failed (9.7 min).
+- With AP-MP-20261224-056's app.js diff and spec applied temporarily (then removed): the diff applied cleanly and both XSS specs passed, 9/9.
+- The Price Book test clears the script marker just before opening the tab, so it measures the Price Book only, not Kitchen.
+- Not checked: physical phone, rendered visual review (no layout or copy change). Coverage unavailable.

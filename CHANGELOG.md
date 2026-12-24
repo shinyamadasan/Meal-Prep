@@ -3630,3 +3630,12 @@ Replaced the line number in TEST_REPORT.md with the exact quantity correction te
 - style.css (max-width 768px): `.grocery-dismiss-btn` and `.grocery-not-have-btn` are at least 44x44; negative margins cancel the row padding so each hit area stays inside its own row. Glyphs, colors and type are unchanged; rows with a control are slightly taller.
 - tests/grocery-tap-targets.spec.js: new.
 - sw.js: regenerated shell manifest hashes only.
+
+## OWN-MP-261224035836 (branch auto/OWN-MP-261224035836)
+
+- `renderIngredientsTab` (built-in and My Ingredients sections): store names, ingredient names and units, pantry ids and custom ingredient ids now go into inline handlers through `escJAttr`; the pantry quantity and unit text goes through `escapeHtml`.
+- `showPantryAddRow`: same escaping for the unit text and handler arguments. Stored data is not rewritten.
+- Also fixed, found by the new test: **+ Pantry -> Add** did nothing for My Ingredients, because the row index (`u0`) was passed to `confirmAddIngredientToPantry` unquoted.
+- `tests/xss-price-book-import.spec.js` (new, 3 cases). `sw.js` shell manifest regenerated.
+- Kitchen rendering is left to AP-MP-20261224-056, which is not in this branch's base. Until it merges, a hostile import can still run script through Kitchen.
+- Not changed: Edit and Delete still do nothing for an imported custom ingredient whose id is a number, as before (the app creates string ids).
