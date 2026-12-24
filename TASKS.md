@@ -1,5 +1,20 @@
 # Tasks
 
+### AP-MP-20261224-082 · Mobile Price Book: tappable store remove button and price fields
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md
+risk: Low (CSS only)
+objective: On phones, give the Price Book store-remove button a 44px hit area and make the price and unit fields at least 44px high with 16px text.
+files: style.css, tests/price-book-mobile-targets.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] At 390x844 each .ingcat-store-remove has a hit area of at least 44x44px that does not overlap a neighbouring chip's remove button or the + Add Store button
+  - [x] At phone width .ingcat-price-input and .ingcat-unit-select are at least 44px high with at least 16px text
+  - [x] Desktop layout of the Price Book is unchanged; no horizontal overflow at 390px
+  - [x] A local Playwright test asserts the sizes and fails on the old CSS; saving a price and removing a store still persist through saveData()
+constraints: CSS only for the app; no push, merge or deploy.
+verification: npx playwright test --project=local price-book-mobile-targets; npm test
+
 ### OWN-MP-TESTPORT-20261224 · Tests: let each worktree run the local Playwright suite on its own port
 status: done
 owner: autopilot

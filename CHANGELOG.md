@@ -3681,3 +3681,8 @@ usage: set the variable per run, e.g. `LOCAL_APP_PORT=47823 npm test` (PowerShel
 - `OPERATOR.md`, `GUIDE.md`: marked the `/go`, `/merge` and scheduled-dispatcher path as not landing on `main` (D-100) and added the pull-request flow.
 - `OPERATOR.md` review/revert section: replaced "runs commit straight to `main`" and "`git revert` then push" with a revert through a pull request.
 - Docs only. No change to `tools/*.ps1`, `run-claude.ps1` or n8n JSON.
+## AP-MP-20261224-082 · 2026-12-24 (autopilot)
+- `style.css`, `@media (max-width: 768px)` Price Book block: `.ingcat-store-remove` is at least 44x44px inside a taller `.ingcat-store-tag` chip; `.ingcat-price-input` and `.ingcat-unit-select` are at least 44px high with 16px text. Desktop rules unchanged.
+- `tests/price-book-mobile-targets.spec.js` (new, 6 cases). `sw.js` shell manifest regenerated.
+- Not changed: removing a store is still immediate, with no confirmation or undo. A larger button is also easier to hit, so a follow-up task for confirm or undo is worth deciding.
+- Phones wider than 768px in landscape still get the desktop table and its small controls.

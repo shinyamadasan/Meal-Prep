@@ -3200,3 +3200,8 @@ untested: two real git worktrees (the second checkout was a copy inside this one
 - Docs only; no tests run (the task lists none, and no file under `tests/`, `tools/` or `shared/` references OPERATOR.md or GUIDE.md).
 - Checked: text search of both files for `/go`, `/merge`, deploy and fast-forward; `git diff --name-only` lists only Markdown files.
 - Not run: the `gh pr` commands shown in the docs (push and PR are not allowed here).
+## AP-MP-20261224-082 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local price-book-mobile-targets`: 6/6 pass. On the old CSS, 5 failed: the four size tests on size (remove button 7.4px wide, fields 21px high) and the persistence test on an error in the test itself (`waitForRestored` had no predicate), since fixed. The desktop test passed both before and after.
+- `npm test`: 1271 passed, 27 skipped, 0 failed (7.3 min). `feature-evidence/**` restored afterwards.
+- Price Book screenshots before and after with synthetic stores: 1280px and 769px byte-identical; 390px and 360px viewed after the change.
+- Not checked: physical phone, dark theme. Coverage unavailable.
