@@ -8649,7 +8649,7 @@ verification: npx playwright test tests/csv-import.spec.js --project=local; npm 
 
 ### AP-MP-20261224-056 · Escape imported pantry and cooked-meal ids and dates before innerHTML
 owner: autopilot
-status: review
+status: done
 source: discovery (security) proposal
 depends-on: none
 files: app.js, tests/xss-kitchen-import.spec.js (sw.js regenerated manifest only)
@@ -8663,7 +8663,7 @@ verification: npx playwright test tests/xss-kitchen-import.spec.js --project=loc
 
 ### AP-MP-20261224-053 · Match Home to Kitchen when a shelf estimate precedes the fridge use-by date
 owner: autopilot
-status: review
+status: done
 source: discovery (backlog) proposal; REVIEW.md follow-up under SAFETY-20261222-MEAT
 depends-on: none
 files: app.js, tests/home-command-center.spec.js (sw.js regenerated manifest only)
@@ -8676,7 +8676,7 @@ verification: the command above; npm test
 
 ## AP-MP-20261211-040 - Mobile recipe card tap targets
 owner: autopilot
-status: review
+status: done
 objective: Enlarge servings and Instructions controls on mobile.
 files: style.css and generated shell manifest (sw.js)
 constraints: CSS only, preserve desktop sizing.
