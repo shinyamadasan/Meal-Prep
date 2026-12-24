@@ -4,7 +4,7 @@ const { waitForAppReady, waitForRestored } = require('./app-ready');
 // Synthetic household: a manual row, a plan-generated row and a checked (bought) row
 // whose purchase is already in the pantry.
 async function load(page) {
-  await page.route('**/*', route => route.request().url().startsWith('http://127.0.0.1:47813/')
+  await page.route('**/*', route => route.request().url().startsWith(test.info().project.use.baseURL + '/')
     ? route.continue() : route.abort());
   await page.addInitScript(() => {
     ['mealPrepHelpSeen', 'mealPrepStartDone', 'pantryOnboardingDone'].forEach(key => localStorage.setItem(key, '1'));

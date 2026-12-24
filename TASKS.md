@@ -1,7 +1,7 @@
 # Tasks
 
 ### AP-MP-20261224-079 · Test that Price Book, hack, ingredient and nutrition-goal edits survive an immediate reload
-status: review
+status: done
 owner: autopilot
 source: discovery (test-gaps) proposal; .autopilot/TASK.md
 depends-on: none
@@ -15,7 +15,7 @@ acceptance:
 constraints: branch only; no push, merge or deploy.
 verification: npx playwright test --project=local
 ### AP-MP-20261224-064 · Mobile Kitchen: 44px tap area on the tap-to-cycle staple level pill
-status: review
+status: done
 owner: autopilot
 source: discovery (usability) proposal; .autopilot/TASK.md
 risk: Low (CSS only)
@@ -29,7 +29,7 @@ acceptance:
 constraints: CSS only for the app; no push, merge or deploy.
 verification: npx playwright test --project=local mobile-tap-targets; npm test
 ### AP-MP-20261224-065 · Mobile Home: make the "Cook this" recipe rows real tap targets
-status: review
+status: done
 owner: autopilot
 source: discovery (usability) proposal; .autopilot/TASK.md
 depends-on: none
@@ -72,7 +72,7 @@ constraints: escape at render time only; stored data unchanged; no duplicate of 
 verification: npx playwright test tests/xss-price-book-import.spec.js --project=local; npm test
 ### AP-MP-20261224-062 · Persist Shop "Clear List"
 owner: autopilot
-status: review
+status: done
 source: discovery (test-gaps) proposal; .autopilot/TASK.md
 depends-on: none
 files: app.js, tests/grocery-clear-persistence.spec.js (sw.js regenerated manifest only)
@@ -86,7 +86,7 @@ acceptance:
 constraints: branch only; no push, merge or deploy.
 verification: npx playwright test tests/grocery-clear-persistence.spec.js --project=local; npm test
 ### AP-MP-20261224-061 · Delete recipe does nothing for recipes with numeric ids
-status: review
+status: done
 owner: autopilot
 source: discovery (test-gaps) proposal; .autopilot/TASK.md
 risk: High (recipe deletion feeds tombstones and saveData(); red zone under D-032, so approval lands as `approved`)
@@ -8812,7 +8812,7 @@ verification: text search of both files; git diff --name-only
 
 ### AP-MP-20261224-071 · Ticking Staple must not remove a lot's fridge safety limit
 owner: autopilot
-status: review
+status: done
 source: discovery (backlog) proposal; REVIEW.md TASK-098 follow-up; .autopilot/TASK.md
 depends-on: none
 risk: High (food safety, pantry write; hold for review, not auto-merge)
@@ -8833,7 +8833,7 @@ notes:
   - Not covered: other routes to the same result (changing storage or category of a lot already saved as a staple).
 ### AP-MP-20261224-072 · Escape imported recipe servings in the Cook confirmation
 owner: autopilot
-status: review
+status: done
 source: discovery (backlog) proposal; REVIEW.md TASK-036 follow-on; .autopilot/TASK.md
 depends-on: none
 files: app.js, tests/xss-cook-servings.spec.js, sw.js
@@ -8846,7 +8846,7 @@ constraints: branch only; no push, merge or deploy. Security surface, so hold at
 verification: npx playwright test --project=local tests/xss-cook-servings.spec.js; npm test
 ### AP-MP-20261224-076 · Flavors: escape imported flavor and prepared-flavor ids in card handlers
 owner: autopilot
-status: review
+status: done
 source: discovery (security) proposal; .autopilot/TASK.md
 depends-on: none
 files: app.js, tests/xss-flavor-ids-import.spec.js, sw.js (generated shell manifest)
@@ -8859,7 +8859,7 @@ constraints: escape at render time only; branch only; no push, merge or deploy. 
 verification: npx playwright test --project=local tests/xss-flavor-ids-import.spec.js; npm test
 ### AP-MP-20261224-078 · Test that sign-in keeps a device's weekly plan, stores and ingredient prices
 owner: autopilot
-status: review
+status: done
 source: discovery (test-gaps) proposal; .autopilot/TASK.md
 depends-on: none
 risk: Low (tests only)
@@ -8874,7 +8874,7 @@ constraints: tests and evidence only; branch only; no push, merge or deploy. Tes
 verification: npx playwright test --project=local
 
 ### AP-MP-20261224-068 · CI: run the Worker test suites on pull requests
-status: review
+status: done
 owner: autopilot
 source: discovery (workflow) proposal; .autopilot/TASK.md
 depends-on: none
@@ -8888,7 +8888,7 @@ acceptance:
 constraints: branch only; no push, merge or deploy.
 verification: run the workflow's test steps in a Linux container on the CI Node version; actionlint on test.yml.
 ### AP-MP-20261224-066 · Recipes cards: 44px quick-serving pills on phones
-status: review
+status: done
 owner: autopilot
 source: discovery (usability) proposal; .autopilot/TASK.md
 depends-on: none
