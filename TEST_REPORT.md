@@ -3175,3 +3175,11 @@ full-run failures (passed on rerun): pantry-sync-recheck5-20261216 (round 11 #4,
 Recipes specs (recipes-header-mobile, recipe-actions, recipe-card-empty-ingredients): 7 passed, run before .serving-btn was added; also part of the later full run.
 rendered check (temporary spec, removed; local Chromium, sample recipes): at 360, 390 and 768px .serving-btn 44x44, .detail-scaler-btn 44x44, .recipe-details-toggle 95.6x44; at 1280px unchanged (28x28, 24x24, 95.6x24.8). Document overflow 0 and no card wider than its box at all four widths. 390px card screenshot inspected.
 untested: physical touch device; dark mode; 200% text.
+
+## AP-MP-20261224-068 - 2026-12-23 (autopilot)
+suite: the workflow's test commands in a `node:22` Linux container (v22.24.0, CI=true), fresh clone of commit 7945349
+result: test:local 1262 passed, 27 skipped, 0 failed (5.3 min). Bridge `npm ci` ok; test:bridge 796 passed, 0 failed; test:worker 9 passed, 0 failed.
+failure check: with a throwing test added to each Worker folder (container copy only), test:bridge and test:worker both exited 1.
+Node 20 (v20.20.2): test:bridge 780 passed, 2 failed (durable-compute and oauth-provider-integration: `node:module` has no export `registerHooks`); test:worker 9 passed.
+actionlint on .github/workflows/test.yml: exit 0.
+untested: an actual GitHub Actions run, including the `workers/**` path trigger (nothing was pushed). Production smokes were not run.

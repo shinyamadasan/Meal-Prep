@@ -8682,3 +8682,18 @@ files: style.css and generated shell manifest (sw.js)
 constraints: CSS only, preserve desktop sizing.
 acceptance: At 390x844 both targets are at least 44px high and scalers at least 44px wide. No grid overflow. Recipes specs pass. Includes the top servings buttons (.serving-btn), which are the 28x28 controls discovery measured.
 verification: Measure rendered controls and grid, run local Recipes specs, regenerate manifest and run npm test.
+
+### AP-MP-20261224-068 · CI: run the Worker test suites on pull requests
+status: review
+owner: autopilot
+source: discovery (workflow) proposal; .autopilot/TASK.md
+depends-on: none
+files: .github/workflows/test.yml, TESTING.md
+acceptance:
+  - [x] A pull request that changes only files under workers/** triggers the workflow (pull_request and push path filters include workers/**)
+  - [x] CI runs npm ci in workers/conversational-bridge, then npm run test:bridge and npm run test:worker, and a failing Worker test fails the job
+  - [x] Both suites pass on the CI Node version
+  - [x] No deploy step, wrangler command or secret is added; production smokes keep their current conditions
+  - [x] TESTING.md says CI covers the Worker suites; AI-DEV-OS.md and SYSTEM-OVERVIEW.md are updated if Hard Rule 0 applies
+constraints: branch only; no push, merge or deploy.
+verification: run the workflow's test steps in a Linux container on the CI Node version; actionlint on test.yml.

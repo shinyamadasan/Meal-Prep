@@ -3655,3 +3655,17 @@ tests: full npm test, see TEST_REPORT.md; no new spec
 blockers: none
 deviations: .serving-btn is not named in the acceptance criteria. It is the 28x28 servings control discovery measured; .detail-scaler-btn already had the 44px minimum before this task. The .quick-serving-btn chips (1, 2, 4, 6, 8) are still below 44px and were left unchanged.
 -> status set to `review` in TASKS.md
+
+## AP-MP-20261224-068 - done (branch: auto/AP-MP-20261224-068)
+changed:
+  - .github/workflows/test.yml (`workers/**` in both path filters; `node-version` 20 -> 22; bridge `npm ci`, `test:bridge` and `test:worker` steps after the production smokes)
+  - TESTING.md (CI covers the Worker suites; Node 22)
+tests: no new spec; CI steps rehearsed in a container, see TEST_REPORT.md
+blockers: none
+deviations: none
+notes:
+- Node 22 is needed because two bridge test files import `registerHooks` from `node:module`, which Node 20 lacks. The Playwright suite runs on 22 too.
+- A push to `main` that changes only `workers/**` now also runs the existing production smokes; their `if:` conditions are unchanged.
+- Hard Rule 0 judged not to apply: no agent, workflow event, OS pipeline or hard rule changed, and earlier test.yml changes did not touch AI-DEV-OS.md or SYSTEM-OVERVIEW.md. SYSTEM-OVERVIEW.md's "CI pipeline | Not yet" row was already stale and is left as is.
+- Not covered by the path filters: `tools/perf/household-fixture.mjs`, which one bridge test imports.
+-> status set to `review` in TASKS.md

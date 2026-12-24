@@ -102,19 +102,26 @@ Then run `npm run test:functional` to check it.
 
 Tests run **automatically** on GitHub whenever a pull request into `main`, or a merge
 into `main`, changes `app.js`, `index.html`, `style.css`, `sw.js`, `shared/**`,
-`tools/update-shell-manifest.mjs`, the tests, or the test config. You don't have to
-do anything.
+`tools/update-shell-manifest.mjs`, `workers/**`, the tests, or the test config. You
+don't have to do anything.
 
 - **Where to watch it:** repo → **Actions** tab → "Button tests".
-- ✅ green check = all buttons still work. ❌ red X = something broke (click in to
-  see which test + why; a report is attached on failure).
+- ✅ green check = everything passed. ❌ red X = something broke (click in to
+  see which test + why; the Playwright report is attached on failure).
 - It runs `test:local` FIRST (fast, offline -- a real regression shows up in about a
   minute), then waits ~90s for GitHub Pages to redeploy your push, then runs
   `test:prod` against the freshly deployed site.
 - On a **pull request** it runs `test:local` only: the PR's code is not deployed yet,
   so the production smokes are skipped and run after the merge instead.
+- It also runs the **Worker suites**, on pull requests and merges: `npm ci` in
+  `workers/conversational-bridge`, then `npm run test:bridge` (conversational bridge)
+  and `npm run test:worker` (recipe import). A failing Worker test fails the job. CI
+  only tests the Workers; it never deploys them.
+- CI uses **Node 22**: the bridge tests need `registerHooks`, which Node 20 lacks. To
+  run the bridge suite yourself, use Node 22.15 or newer and run `npm ci` in
+  `workers/conversational-bridge` first.
 - **Cost:** free (public repo) — and **no AI tokens**, it's just GitHub running
-  `npm test` on its own servers.
+  the tests on its own servers.
 - You can also trigger it by hand: Actions tab → "Button tests" → "Run workflow".
 
 ---

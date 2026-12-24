@@ -1,7 +1,8 @@
 name: Button tests
 
-# Runs the Playwright button tests automatically. No AI/tokens involved — this is
-# just GitHub's servers running `npm test`. Free for public repos.
+# Runs the Playwright button tests and the Worker test suites automatically. No
+# AI/tokens involved — this is just GitHub's servers running the tests. Free for
+# public repos.
 on:
   push:
     branches: [main]
@@ -12,6 +13,7 @@ on:
       - 'style.css'
       - 'sw.js'                            # service worker: offline shell and cache
       - 'shared/**'                        # shared modules listed in the shell manifest
+      - 'workers/**'                       # Cloudflare Workers, tested below
       - 'tools/update-shell-manifest.mjs'  # generates the manifest the shell tests check
       - 'tests/**'
       - 'package.json'
@@ -29,6 +31,7 @@ on:
       - 'style.css'
       - 'sw.js'                            # service worker: offline shell and cache
       - 'shared/**'                        # shared modules listed in the shell manifest
+      - 'workers/**'                       # Cloudflare Workers, tested below
       - 'tools/update-shell-manifest.mjs'  # generates the manifest the shell tests check
       - 'tests/**'
       - 'package.json'
@@ -48,7 +51,9 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # The bridge tests import registerHooks from node:module, which Node 20
+          # does not have.
+          node-version: 22
 
       - name: Install dependencies
         run: npm ci
@@ -74,6 +79,19 @@ jobs:
       - name: Run production smokes (post-deploy gate)
         if: github.event_name != 'pull_request'
         run: npm run test:prod
+
+      # The Workers have their own suites (node --test). Test only: nothing here
+      # deploys. These run last so that a Worker failure never skips the
+      # production smokes above.
+      - name: Install conversational bridge dependencies
+        working-directory: workers/conversational-bridge
+        run: npm ci
+
+      - name: Run conversational bridge tests
+        run: npm run test:bridge
+
+      - name: Run recipe import Worker tests
+        run: npm run test:worker
 
       # If anything fails, keep the HTML report so you can see what broke.
       - name: Upload report on failure
