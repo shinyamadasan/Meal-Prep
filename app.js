@@ -8170,6 +8170,7 @@ function clearGroceryList() {
     'Cancel',
     function() {
       AppState.groceryList = [];
+      saveData();
       renderGroceryList();
     }
   );

@@ -3694,3 +3694,14 @@ usage: set the variable per run, e.g. `LOCAL_APP_PORT=47823 npm test` (PowerShel
 - `app.js`: `flavorCardHtml` and `preparedFlavorCardHtml` pass ids to inline handlers through `escJAttr` (was `escJ`, which leaves double quotes and HTML entities live). Render-time only; stored ids are unchanged.
 - `tests/xss-flavor-ids-import.spec.js` (new, 3 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed (from reading the code, not tested): `openFlavorFromReadyFood` builds a CSS selector with `escJ`, so a "Try with" chip for a flavor id containing a double quote would throw instead of opening the card. No script runs.
+
+## AP-MP-20261224-062 - done (branch: auto/AP-MP-20261224-062)
+changed:
+  - app.js (`clearGroceryList()` calls `saveData()` after emptying the list, 1 loc)
+  - tests/grocery-clear-persistence.spec.js (new)
+  - sw.js (regenerated shell manifest hashes only)
+tests: tests/grocery-clear-persistence.spec.js (3 cases, all pass); full npm test, see TEST_REPORT.md
+blockers: none
+deviations: none
+not changed (from reading the code, not tested): the grocery list still has no deletion record. `mergeCloudConflict()` and `mergeCachedHouseholdEdits()` union `groceryList` by id, so cleared rows can return if another device saved first, or if the clear never reached the cloud before a signed-in reload. Low-stock staple rows are still re-added by `checkAndReplenishLowStock()`.
+-> status set to `review` in TASKS.md

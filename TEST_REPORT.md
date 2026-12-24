@@ -3216,3 +3216,8 @@ untested: two real git worktrees (the second checkout was a copy inside this one
 - `npm test`, first run: 1263 passed, 27 skipped, 5 failed, all 30 s timeouts (home-command-center:419, low-effort-discovery:495, meal-consumption-durability:161, meal-consumption-events:139, meal-prep-first:35). Those five rerun alone: 5 passed.
 - `npm test`, second full run: 1268 passed, 27 skipped, 0 failed (6.0 min).
 - Not checked: cloud-synced delivery of a hostile id (same render functions, not exercised), physical phone, rendered visual review (no layout or copy change). Coverage unavailable.
+
+## AP-MP-20261224-062 - 2026-12-24
+suite: npx playwright test --project=local tests/grocery-clear-persistence.spec.js; npm test
+result: new spec on the previous app.js: 2 failed (reload, signed-in cloud), 1 passed (cancel). After the fix: 3 passed. npm test: 1265 passed, 27 skipped, 0 failed, 4.8 min.
+untested: two-device conflict and offline signed-in reload after a clear; live site; physical device; coverage percentage.
