@@ -3242,3 +3242,9 @@ untested: two-device conflict and offline signed-in reload after a clear; live s
 
 - probe: with the `autosaveChangedHousehold()` call removed from the spec, the `localStorage` and cloud assertions fail right after sign-in (the basis for the note in CHANGELOG.md).
 - untested: the 30 s timer itself (the spec calls its function), a real Firestore, `customStores`, `plannedBatches` and breakfast/snack slots.
+## AP-MP-20261224-079 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/user-edit-persistence.spec.js`: 11 passed; with `--repeat-each=5`: 55 passed.
+- `npx playwright test --project=local` (full): 1276 passed, 27 skipped, 0 failed (4.0 min).
+- Mutation run (`python .autopilot/runs/mut/mutate.py`): `saveData();` removed from one function at a time, spec run, `app.js` restored. Each of the 11 runs gave 1 failed, 10 passed, and the failing case was the one for that function: saveNutritionGoals, saveHack, deleteHack, saveIngredient, deleteIngredient, saveUserIngredient, deleteUserIngredient, confirmCustomGroceryItem, addMyStore, removeMyStore, saveIngredientStorePrice.
+- The ingredient cases open the `storage` section with `showTab('storage')`; no navigation button for it was found in `index.html`.
+- Untested: signed-in (Firestore) persistence (Firebase SDK blocked in this spec), phone viewports, physical device. Coverage percentage unavailable.

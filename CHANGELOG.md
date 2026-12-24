@@ -3716,3 +3716,6 @@ not changed (from reading the code, not tested): the grocery list still has no d
 - `tests/signin-merge-household.spec.js` (new, 1 case): with a synthetic account and fake Firestore, a device-only planned meal, store and ingredient price survive sign-in into `AppState`, `mealPrepAppData` and the cloud document; a filled cloud meal slot and a cloud price are not replaced. No app code changed.
 - Seen, not changed: when the device differs from the cloud only in `weeklyPlan`, `myStores` or `ingredientPrices`, `loadUserData` merges into memory but does not call `saveData()`. `autosaveChangedHousehold` (30 s timer) writes them; the spec calls it directly.
 → status set to `review` in TASKS.md
+## AP-MP-20261224-079 · 2026-12-24 (autopilot)
+- `tests/user-edit-persistence.spec.js` (new, 11 cases): nutrition goals, cooking hacks, ingredients, My Ingredients, the custom grocery item, stores and store prices are each changed through their real control, then checked after an immediate reload. The 30 s autosave is switched off inside this spec so it cannot save on an action's behalf.
+- Test only; no change to `app.js`.
