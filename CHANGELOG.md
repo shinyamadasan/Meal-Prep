@@ -3690,3 +3690,7 @@ usage: set the variable per run, e.g. `LOCAL_APP_PORT=47823 npm test` (PowerShel
 ## AP-MP-20261224-072 · 2026-12-24 (autopilot)
 - `markRecipeCooked`: `recipe.currentServings` now goes through `escapeHtml` before it reaches the Cook confirmation. Stored data, import validation and the suggested portion count are unchanged.
 - `tests/xss-cook-servings.spec.js` (new, 2 cases). `sw.js` shell manifest regenerated.
+## AP-MP-20261224-076 · 2026-12-24 (autopilot)
+- `app.js`: `flavorCardHtml` and `preparedFlavorCardHtml` pass ids to inline handlers through `escJAttr` (was `escJ`, which leaves double quotes and HTML entities live). Render-time only; stored ids are unchanged.
+- `tests/xss-flavor-ids-import.spec.js` (new, 3 cases). `sw.js` shell manifest regenerated.
+- Seen, not changed (from reading the code, not tested): `openFlavorFromReadyFood` builds a CSS selector with `escJ`, so a "Try with" chip for a flavor id containing a double quote would throw instead of opening the card. No script runs.
