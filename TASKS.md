@@ -8673,3 +8673,12 @@ acceptance:
   - [x] npx playwright test --project=local tests/home-command-center.spec.js tests/kitchen-truth.spec.js passes
 constraints: branch only; no push, merge or deploy.
 verification: the command above; npm test
+
+## AP-MP-20261211-040 - Mobile recipe card tap targets
+owner: autopilot
+status: review
+objective: Enlarge servings and Instructions controls on mobile.
+files: style.css and generated shell manifest (sw.js)
+constraints: CSS only, preserve desktop sizing.
+acceptance: At 390x844 both targets are at least 44px high and scalers at least 44px wide. No grid overflow. Recipes specs pass. Includes the top servings buttons (.serving-btn), which are the 28x28 controls discovery measured.
+verification: Measure rendered controls and grid, run local Recipes specs, regenerate manifest and run npm test.

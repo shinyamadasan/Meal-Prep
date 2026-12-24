@@ -3163,3 +3163,15 @@ Node assertions confirmed the exact test title and no numeric JavaScript referen
 - The new case fails with the previous app.js (Home showed Use by for the estimate-earlier lot).
 - `npm test`: 1256 passed, 27 skipped (spec-level skips), 0 failed, 4.2 min.
 - Not checked on a physical phone; no visual check was made (the change only omits a text fragment). Coverage percentage unavailable.
+
+## AP-MP-20261211-040 - 2026-12-23
+Attempted npx playwright test --project=local tests/recipes-header-mobile.spec.js tests/recipe-actions.spec.js tests/recipe-card-empty-ingredients.spec.js and npm test. Zero tests ran. Port 47813 occupied. Temporary port 48740 produced spawn EPERM starting the server. Direct Chromium launch also returned spawn EPERM. Config restored.
+Static inspection confirmed both selectors share the 44px minimums at max-width 768px. Repeated node tools/update-shell-manifest.mjs produced stable output. UI quick checks pending, including 360px and 390x844 dimensions, interaction and horizontal overflow. Discovery's 28px scaler measurement remains unexplained.
+
+## AP-MP-20261211-040 - 2026-12-23 (resumed run R20261224T032809Z-679144)
+suite: npm test, then the three failing spec files with --workers=1
+result: full run 1233 passed, 3 failed, 27 skipped. Rerun of the three files: 120 passed, 0 failed, 27 skipped.
+full-run failures (passed on rerun): pantry-sync-recheck5-20261216 (round 11 #4, older deletion); reliability-recovery-v1 (restore clears only restored ids, timeout); task-121-rollback (service worker not active within 5s).
+Recipes specs (recipes-header-mobile, recipe-actions, recipe-card-empty-ingredients): 7 passed, run before .serving-btn was added; also part of the later full run.
+rendered check (temporary spec, removed; local Chromium, sample recipes): at 360, 390 and 768px .serving-btn 44x44, .detail-scaler-btn 44x44, .recipe-details-toggle 95.6x44; at 1280px unchanged (28x28, 24x24, 95.6x24.8). Document overflow 0 and no card wider than its box at all four widths. 390px card screenshot inspected.
+untested: physical touch device; dark mode; 200% text.
