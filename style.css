@@ -4283,6 +4283,22 @@ select.form-control {
   opacity: 0.7;
 }
 .grocery-dismiss-btn:hover { opacity: 1; color: var(--color-danger, #dc2626); }
+/* Phones: 44px hit areas for the two small row controls. The negative margins
+   cancel the row padding, so only rows that have one grow, and each hit area
+   stays inside its own row instead of covering the neighbouring ones. */
+@media (max-width: 768px) {
+  .grocery-not-have-btn,
+  .grocery-dismiss-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin-top: -5px;
+    margin-bottom: -5px;
+  }
+  .grocery-dismiss-btn { margin-left: -4px; margin-right: -8px; }
+}
 
 
 

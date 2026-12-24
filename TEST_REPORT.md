@@ -3145,3 +3145,8 @@ Workflow and docs only; no app code or test changed, so the Playwright suite was
 ## AP-MP-20261223-048 rework 2 (2026-12-23)
 
 Node assertions confirmed the exact test title and no numeric JavaScript references in this task report. Playwright --list discovered 14 CSV cases and the quantity correction case. Both the focused run and npm run test:local stopped before execution because port 47813 was occupied. The focused retry on 47957 stopped with spawn EPERM. No new browser results or coverage. Runtime and tests unchanged.
+## AP-MP-20261211-039 · 2026-12-23 (autopilot)
+- `grocery-tap-targets.spec.js`: 3/3 pass (size, hit-testing at corners and centre, inside own row, no horizontal overflow at 360 and 390 px, taps do not toggle rows). Against the previous style.css the two size cases fail (width 11.7 px).
+- `npm test`: 1239 passed, 27 skipped (spec-level skips), 0 failed, 6.6 min.
+- Port: 47813 was held by another worktree's run (AP-MP-20261223-045), so for this run the port was temporarily 47913 in playwright.config.js, tests/static-server.js and the three specs that hardcode it; all restored afterwards, not committed.
+- Before/after screenshots of the Shop list at 390 px were compared visually (not committed). Not checked on a physical phone or at 200% text.

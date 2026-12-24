@@ -3626,3 +3626,7 @@ deviations:
 ## AP-MP-20261223-048 rework 2 (branch auto/AP-MP-20261223-048)
 
 Replaced the line number in TEST_REPORT.md with the exact quantity correction test title. Source comparison passed. Local browser reruns could not start due to port contention and spawn EPERM. Returned to review with no application or test changes.
+## AP-MP-20261211-039 · 2026-12-23 (autopilot)
+- style.css (max-width 768px): `.grocery-dismiss-btn` and `.grocery-not-have-btn` are at least 44x44; negative margins cancel the row padding so each hit area stays inside its own row. Glyphs, colors and type are unchanged; rows with a control are slightly taller.
+- tests/grocery-tap-targets.spec.js: new.
+- sw.js: regenerated shell manifest hashes only.

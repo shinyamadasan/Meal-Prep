@@ -1,5 +1,20 @@
 # Tasks
 
+### AP-MP-20261211-039 · Shop list: 44px tap targets for suggestion dismiss and "Not anymore?"
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md
+risk: Low (CSS only)
+objective: Give .grocery-dismiss-btn and .grocery-not-have-btn a 44px hit area on phones without changing their look much.
+files: style.css, tests/grocery-tap-targets.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] At 390x844 both controls measure at least 44x44 via getBoundingClientRect
+  - [x] Tapping either control does not toggle the row's checked state
+  - [x] No horizontal overflow on the Shop tab at 390px
+  - [x] Existing local Playwright specs still pass
+constraints: CSS only for the app; no push, merge or deploy.
+verification: npx playwright test --project=local grocery-tap-targets; npm test
+
 <!-- ═══════════════════════════════════════════════════════
      TASK-121 · Performance optimization (owner GOAL 2026-12-07)
      Risk: High (touches saveData autosave, realtime listener, startup load order, sw.js) · Execution: solo
