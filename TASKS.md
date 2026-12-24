@@ -28,6 +28,22 @@ acceptance:
   - [x] The generated shell manifest in sw.js is regenerated and npm test passes
 constraints: CSS only for the app; no push, merge or deploy.
 verification: npx playwright test --project=local mobile-tap-targets; npm test
+### AP-MP-20261224-065 · Mobile Home: make the "Cook this" recipe rows real tap targets
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (CSS only)
+objective: Give .dash-cook-item a 44px minimum height on phones, absorbing the row padding.
+files: style.css, tests/mobile-tap-targets.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] At 390x844 every .dash-cook-item is at least 44px high
+  - [x] The "Buy <item>" link stays separately tappable and does not overlap the recipe button
+  - [x] Spec measures the rendered controls at 390x844 with synthetic data using a local server only
+  - [x] Desktop (1280px) sizing is unchanged and there is no horizontal overflow at 390px
+  - [x] sw.js shell manifest regenerated and npm test passes
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/mobile-tap-targets.spec.js; npm test
 
 ### OWN-MP-TESTPORT-20261224 · Tests: let each worktree run the local Playwright suite on its own port
 status: done

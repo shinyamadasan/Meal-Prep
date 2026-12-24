@@ -3261,3 +3261,8 @@ untested: an actual GitHub Actions run, including the `workers/**` path trigger 
 - `npm test`: 1268 passed, 27 skipped, 0 failed, exit 0. Screenshots under feature-evidence restored.
 - Measured with six synthetic staples at 390x844: all four corners of a 44x44 square around each pill hit the pill; no horizontal overflow; at 1280px there is no `::after` and the pill is under 30px high.
 - Not checked: physical phone, rendered visual review. Coverage unavailable.
+## AP-MP-20261224-065 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/mobile-tap-targets.spec.js`: 3/3 pass. Before the CSS change the 390px case failed (rows measured 14px).
+- `npm test`: 1268 passed, 27 skipped, 0 failed (5.0 min). Regenerated `feature-evidence/**` restored, not committed.
+- Looked at a 390x844 render of the Cook this / Buy card: `.autopilot/runs/home-cook-after.png`.
+- Not checked: physical phone, dark mode, 200% text. Coverage unavailable.

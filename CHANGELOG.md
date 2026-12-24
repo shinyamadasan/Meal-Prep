@@ -3735,4 +3735,6 @@ notes:
 -> status set to `review` in TASKS.md
 ## AP-MP-20261224-064 · 2026-12-24 (autopilot)
 - `style.css`: at widths up to 768px, `button.pt-level` gets an invisible `::after` 44px-high hit area. The pill looks and behaves as before (`cycleStapleLevel`); desktop has no change.
+## AP-MP-20261224-065 · 2026-12-24 (autopilot)
+- `style.css`: at 768px and below, `.dash-cook-item` is at least 44px high (was 14px) and takes over the `.dash-cook-row` padding; `.dash-cook-note` keeps the bottom padding. Each row without a note or Buy link grows by about 19px. Desktop is unchanged.
 - `tests/mobile-tap-targets.spec.js` (new, 3 cases). `sw.js` shell manifest regenerated.

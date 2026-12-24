@@ -6732,6 +6732,13 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 }
 .dash-buy-row .lc-icon { width: 13px; height: 13px; color: var(--color-text-secondary); flex-shrink: 0; }
 
+/* Phones: the recipe button takes over the row padding, so it is a 44px target. */
+@media (max-width: 768px) {
+  .dash-cook-row { padding: 0; }
+  .dash-cook-item { min-height: 44px; }
+  .dash-cook-note { padding-bottom: 0.4rem; }
+}
+
 @media (max-width: 768px) {
   .dash-l2-split { flex-direction: column; gap: 0.9rem; }
   .dash-l2-divider { width: 100%; height: 1px; margin: 0; }
