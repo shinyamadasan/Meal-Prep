@@ -5985,11 +5985,20 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 /* ════════════════════════════════════════════════════════════════════════
    MOBILE PASS — phone-first refinements (≤768px)
    ════════════════════════════════════════════════════════════════════════ */
-@media (max-width: 768px) {
-  /* Stop iOS auto-zoom on focus (inputs must be ≥16px) */
-  input, select, textarea, .form-control,
-  .pi-expand input, .pi-expand select { font-size: 16px; }
+/* Stop iOS auto-zoom on focus: every field must be at least 16px, because the viewport
+   allows zoom. !important so a component's smaller size cannot win. The touch query
+   covers phones held sideways and tablets, which are wider than 768px. */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  input, select, textarea { font-size: 16px !important; }
 
+  /* Room for the larger text in the narrow fields */
+  .pad-field:not(.pad-field--date) .form-control { width: 6.75rem; }
+  .pantry-add-detail #pantry-printed-date-kind { padding-right: var(--space-32); }
+  .cooked-field.cooked-protein-field select { max-width: 12.5rem; }
+  .ib-chip .ib-qty { width: 64px; }
+}
+
+@media (max-width: 768px) {
   /* Roomier tap targets */
   .btn { min-height: 44px; }
   .grocery-item { padding: 12px 10px; }
@@ -7398,7 +7407,6 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 
 @media (max-width: 768px) {
   .cooked-use-one { padding: 0.35rem 0.7rem; font-size: 0.82rem; }
-  .cooked-protein-field select { max-width: 9rem; }
   .dash-ready-use { padding: 0.35rem 0.7rem; }
   .dash-ready-name { font-size: 0.9rem; }
   .meal-lego-chip { min-height: 34px; }

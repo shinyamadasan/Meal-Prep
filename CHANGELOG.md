@@ -3742,3 +3742,8 @@ notes:
 - `style.css` (768px tap-target rule): `.quick-serving-btn` is at least 44x44 and `.quick-servings` has an 8px gap. Desktop is unchanged.
 - `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.
+## AP-MP-20261224-083 · 2026-12-24 (autopilot)
+- `index.html`: the viewport meta no longer has `maximum-scale=1.0` or `user-scalable=no`, so pinch-zoom is allowed.
+- `style.css`: at 768px and below, and on any touch-only device (phones held sideways, tablets), every `input`, `select` and `textarea` is 16px. It uses `!important` because component classes were overriding the existing 16px rule.
+- `style.css`, same widths: wider Qty/Unit, cooked protein and browse-quantity fields so the larger text is not cut off; the date-type caret no longer overlaps its text. Desktop is unchanged.
+- `tests/mobile-zoom.spec.js` (new, 5 cases). `sw.js` shell manifest regenerated.
