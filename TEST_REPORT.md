@@ -3266,3 +3266,8 @@ untested: an actual GitHub Actions run, including the `workers/**` path trigger 
 - `npm test`: 1268 passed, 27 skipped, 0 failed (5.0 min). Regenerated `feature-evidence/**` restored, not committed.
 - Looked at a 390x844 render of the Cook this / Buy card: `.autopilot/runs/home-cook-after.png`.
 - Not checked: physical phone, dark mode, 200% text. Coverage unavailable.
+## AP-MP-20261224-066 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/mobile-tap-targets.spec.js`: before the style.css change 2 failed (360px and 390px, 4px gap), 2 passed; after it, 4 passed.
+- `npm test`: 1269 passed, 27 skipped, 0 failed (8.8 min). Regenerated feature-evidence screenshots were restored.
+- Rendered check: viewed the servings controls at 390px; five 44x44 pills on one row. At 320px they also stay on one row.
+- Not checked: physical phone. Coverage unavailable.

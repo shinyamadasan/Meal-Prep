@@ -3738,3 +3738,7 @@ notes:
 ## AP-MP-20261224-065 · 2026-12-24 (autopilot)
 - `style.css`: at 768px and below, `.dash-cook-item` is at least 44px high (was 14px) and takes over the `.dash-cook-row` padding; `.dash-cook-note` keeps the bottom padding. Each row without a note or Buy link grows by about 19px. Desktop is unchanged.
 - `tests/mobile-tap-targets.spec.js` (new, 3 cases). `sw.js` shell manifest regenerated.
+## AP-MP-20261224-066 · 2026-12-24 (autopilot)
+- `style.css` (768px tap-target rule): `.quick-serving-btn` is at least 44x44 and `.quick-servings` has an 8px gap. Desktop is unchanged.
+- `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
+- Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.

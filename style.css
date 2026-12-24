@@ -3445,10 +3445,16 @@ select.form-control {
   .cooked-remove,
   .day-action-btn,
   .serving-btn,
+  .quick-serving-btn,
   .recipe-details-toggle,
   .detail-scaler-btn {
     min-height: 44px;
     min-width: 44px;
+  }
+
+  /* A mis-tap on a serving pill rescales the recipe, so keep them apart */
+  .quick-servings {
+    gap: var(--space-8);
   }
 }
 
