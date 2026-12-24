@@ -4528,3 +4528,15 @@ checked across every `INGREDIENT_DB` name and alias and all existing fixtures.
 **Accepted residuals.** Some ready-to-eat names kept as pantry lots ("Chicken nuggets", "Tuna salad", "Chicken pasta")
 get chat's 2-day limit (over-strict, matches chat). "Mince pie" stays classified as ground (over-strict, pre-existing).
 Cooked dishes kept as ingredients stay at 4 days in the app vs 2-3 in chat (D-091).
+
+## D-108 — Bounded D-090 exception: Staple cannot remove a fridge safety limit (AP-MP-20261224-071, 2026-12-24)
+
+**Decision.** The app refuses a Staple tick that would remove or lengthen a pantry lot's fridge safety limit, and says
+why. Owner authority: the owner approved this fix, and its release, by name in the orchestrator chat on 2026-12-24.
+The exception to the D-090 freeze covers this fix only.
+
+**Why.** Old Leftovers, Soup, Curry and Ham became usable again after a Staple tick.
+
+**Accepted residuals.** Lots already saved as staples keep showing no limit until unticked. A counter lot with no
+storage history can be ticked and then moved to the fridge without a limit, and changing the category or storage of an
+existing staple has the same effect.

@@ -3200,3 +3200,74 @@ untested: two real git worktrees (the second checkout was a copy inside this one
 - Docs only; no tests run (the task lists none, and no file under `tests/`, `tools/` or `shared/` references OPERATOR.md or GUIDE.md).
 - Checked: text search of both files for `/go`, `/merge`, deploy and fast-forward; `git diff --name-only` lists only Markdown files.
 - Not run: the `gh pr` commands shown in the docs (push and PR are not allowed here).
+
+## AP-MP-20261224-071 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/staple-fridge-limit.spec.js`: 12/12 pass. With `app.js` from the base commit: 10 failed, 2 passed.
+- `npm test`: 1277 passed, 27 skipped, 0 failed, exit 0. Coverage not measured.
+- Rendered check (temporary spec, removed): refusal message and unticked checkbox at 390px light and 360px with dark color scheme requested (the app stayed in its light theme).
+- Not checked: physical phone, screen reader, 200% text, app dark theme.
+## AP-MP-20261224-072 (2026-12-24, autopilot)
+
+- `npx playwright test --project=local tests/xss-cook-servings.spec.js`: before the app.js fix, 1 failed (injected script ran on first open) and 1 passed (numeric servings); after it, 2/2 pass.
+- `npm test`: 1267 passed, 27 skipped, 0 failed (4.6 min). Regenerated `feature-evidence/**` screenshots were restored.
+- Not checked: physical phone, rendered visual review (no layout or copy change). Coverage unavailable.
+## AP-MP-20261224-076 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/xss-flavor-ids-import.spec.js`: before the app.js fix 2 failed, 1 passed (the apostrophe case already worked); after the fix 3 passed.
+- `npm test`, first run: 1263 passed, 27 skipped, 5 failed, all 30 s timeouts (home-command-center:419, low-effort-discovery:495, meal-consumption-durability:161, meal-consumption-events:139, meal-prep-first:35). Those five rerun alone: 5 passed.
+- `npm test`, second full run: 1268 passed, 27 skipped, 0 failed (6.0 min).
+- Not checked: cloud-synced delivery of a hostile id (same render functions, not exercised), physical phone, rendered visual review (no layout or copy change). Coverage unavailable.
+
+## AP-MP-20261224-062 - 2026-12-24
+suite: npx playwright test --project=local tests/grocery-clear-persistence.spec.js; npm test
+result: new spec on the previous app.js: 2 failed (reload, signed-in cloud), 1 passed (cancel). After the fix: 3 passed. npm test: 1265 passed, 27 skipped, 0 failed, 4.8 min.
+untested: two-device conflict and offline signed-in reload after a clear; live site; physical device; coverage percentage.
+
+## AP-MP-20261224-061 · 2026-12-24 (autopilot)
+- `tests/recipe-delete.spec.js` before the fix: 6 failed, 1 passed (the string-id case).
+- After the fix, that spec plus home-favorites-air-fryer, recipe-actions, plan-persistence-and-picker, meal-prep-first and tombstone-namespace: 99 passed.
+- `npm test`: 1269 passed, 27 skipped, 0 failed, 4.4 min. Regenerated `feature-evidence/` files were restored.
+- Not covered: signed-in Firestore photo deletion and sync (specs run with Firebase blocked), physical device, live site, coverage percentage.
+## AP-MP-20261224-078 · 2026-12-24 (autopilot)
+- suite: `npx playwright test --project=local`: 1266 passed, 27 skipped, 0 failed (4.0 min). Regenerated `feature-evidence/**` screenshots were restored.
+- new spec alone: 1 passed on unchanged `app.js`.
+- mutation run (`python .autopilot/runs/mutate078.py`, one change at a time, `app.js` restored afterwards). Every mutation failed the spec, on the named assertion in `AppState`, `localStorage` and the cloud document:
+
+| Change in `app.js` | Failing assertion |
+|---|---|
+| remove the `mergeWeeklyPlan(local.weeklyPlan)` line | device-only planned meal |
+| remove the `myStores = unionStrings(...)` line | stores |
+| remove the `ingredientPrices = Object.assign(...)` line | device-only ingredient price |
+| `mergeWeeklyPlan` overwrites filled slots | filled cloud slot |
+| swap the price `Object.assign` order | cloud price for the same ingredient |
+
+- probe: with the `autosaveChangedHousehold()` call removed from the spec, the `localStorage` and cloud assertions fail right after sign-in (the basis for the note in CHANGELOG.md).
+- untested: the 30 s timer itself (the spec calls its function), a real Firestore, `customStores`, `plannedBatches` and breakfast/snack slots.
+## AP-MP-20261224-079 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/user-edit-persistence.spec.js`: 11 passed; with `--repeat-each=5`: 55 passed.
+- `npx playwright test --project=local` (full): 1276 passed, 27 skipped, 0 failed (4.0 min).
+- Mutation run (`python .autopilot/runs/mut/mutate.py`): `saveData();` removed from one function at a time, spec run, `app.js` restored. Each of the 11 runs gave 1 failed, 10 passed, and the failing case was the one for that function: saveNutritionGoals, saveHack, deleteHack, saveIngredient, deleteIngredient, saveUserIngredient, deleteUserIngredient, confirmCustomGroceryItem, addMyStore, removeMyStore, saveIngredientStorePrice.
+- The ingredient cases open the `storage` section with `showTab('storage')`; no navigation button for it was found in `index.html`.
+- Untested: signed-in (Firestore) persistence (Firebase SDK blocked in this spec), phone viewports, physical device. Coverage percentage unavailable.
+
+## AP-MP-20261224-068 - 2026-12-23 (autopilot)
+suite: the workflow's test commands in a `node:22` Linux container (v22.24.0, CI=true), fresh clone of commit 7945349
+result: test:local 1262 passed, 27 skipped, 0 failed (5.3 min). Bridge `npm ci` ok; test:bridge 796 passed, 0 failed; test:worker 9 passed, 0 failed.
+failure check: with a throwing test added to each Worker folder (container copy only), test:bridge and test:worker both exited 1.
+Node 20 (v20.20.2): test:bridge 780 passed, 2 failed (durable-compute and oauth-provider-integration: `node:module` has no export `registerHooks`); test:worker 9 passed.
+actionlint on .github/workflows/test.yml: exit 0.
+untested: an actual GitHub Actions run, including the `workers/**` path trigger (nothing was pushed). Production smokes were not run.
+## AP-MP-20261224-064 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local mobile-tap-targets`: 3/3 pass. Before the CSS change the two 390px cases failed and the desktop case passed.
+- `npm test`: 1268 passed, 27 skipped, 0 failed, exit 0. Screenshots under feature-evidence restored.
+- Measured with six synthetic staples at 390x844: all four corners of a 44x44 square around each pill hit the pill; no horizontal overflow; at 1280px there is no `::after` and the pill is under 30px high.
+- Not checked: physical phone, rendered visual review. Coverage unavailable.
+## AP-MP-20261224-065 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/mobile-tap-targets.spec.js`: 3/3 pass. Before the CSS change the 390px case failed (rows measured 14px).
+- `npm test`: 1268 passed, 27 skipped, 0 failed (5.0 min). Regenerated `feature-evidence/**` restored, not committed.
+- Looked at a 390x844 render of the Cook this / Buy card: `.autopilot/runs/home-cook-after.png`.
+- Not checked: physical phone, dark mode, 200% text. Coverage unavailable.
+## AP-MP-20261224-066 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/mobile-tap-targets.spec.js`: before the style.css change 2 failed (360px and 390px, 4px gap), 2 passed; after it, 4 passed.
+- `npm test`: 1269 passed, 27 skipped, 0 failed (8.8 min). Regenerated feature-evidence screenshots were restored.
+- Rendered check: viewed the servings controls at 390px; five 44x44 pills on one row. At 320px they also stay on one row.
+- Not checked: physical phone. Coverage unavailable.

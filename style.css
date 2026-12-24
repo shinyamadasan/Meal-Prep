@@ -3445,10 +3445,16 @@ select.form-control {
   .cooked-remove,
   .day-action-btn,
   .serving-btn,
+  .quick-serving-btn,
   .recipe-details-toggle,
   .detail-scaler-btn {
     min-height: 44px;
     min-width: 44px;
+  }
+
+  /* A mis-tap on a serving pill rescales the recipe, so keep them apart */
+  .quick-servings {
+    gap: var(--space-8);
   }
 }
 
@@ -5954,6 +5960,11 @@ button.pt-level.pt-level--empty { color: var(--color-text-secondary); border-col
 button.pt-level.pt-level--full { color: var(--color-success); border-color: var(--color-success); }
 button.pt-level.pt-level--ok { color: var(--color-text); }
 button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--color-error); }
+/* Phone: 44px-high tap area around the small pill, without changing how it looks. */
+@media (max-width: 768px) {
+  button.pt-level { position: relative; }
+  button.pt-level::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+}
 
 /* Date cell: date input + tiny bought/expires mode toggle underneath */
 .pt-datecell .pt-date { display: block; }
@@ -6726,6 +6737,13 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
   font-weight: 500;
 }
 .dash-buy-row .lc-icon { width: 13px; height: 13px; color: var(--color-text-secondary); flex-shrink: 0; }
+
+/* Phones: the recipe button takes over the row padding, so it is a 44px target. */
+@media (max-width: 768px) {
+  .dash-cook-row { padding: 0; }
+  .dash-cook-item { min-height: 44px; }
+  .dash-cook-note { padding-bottom: 0.4rem; }
+}
 
 @media (max-width: 768px) {
   .dash-l2-split { flex-direction: column; gap: 0.9rem; }

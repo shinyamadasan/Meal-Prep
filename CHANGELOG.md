@@ -3681,3 +3681,64 @@ usage: set the variable per run, e.g. `LOCAL_APP_PORT=47823 npm test` (PowerShel
 - `OPERATOR.md`, `GUIDE.md`: marked the `/go`, `/merge` and scheduled-dispatcher path as not landing on `main` (D-100) and added the pull-request flow.
 - `OPERATOR.md` review/revert section: replaced "runs commit straight to `main`" and "`git revert` then push" with a revert through a pull request.
 - Docs only. No change to `tools/*.ps1`, `run-claude.ps1` or n8n JSON.
+
+## AP-MP-20261224-071 · 2026-12-24 (autopilot)
+- `app.js`: `togglePantryStaple` refuses a tick that would remove or lengthen the lot's fridge safety limit (new `fridgeLimitLostByStaple`), shows the reason and re-renders the unticked checkbox. Frozen lots and lots with storage history are checked as fridge lots. Unticking is unchanged. No stored record is rewritten; `shared/` unchanged.
+- `tests/staple-fridge-limit.spec.js`: new, synthetic records, fixed clock.
+- `sw.js`: shell manifest regenerated.
+- App-side change under the D-090 freeze: needs owner confirmation before merge.
+## AP-MP-20261224-072 · 2026-12-24 (autopilot)
+- `markRecipeCooked`: `recipe.currentServings` now goes through `escapeHtml` before it reaches the Cook confirmation. Stored data, import validation and the suggested portion count are unchanged.
+- `tests/xss-cook-servings.spec.js` (new, 2 cases). `sw.js` shell manifest regenerated.
+## AP-MP-20261224-076 · 2026-12-24 (autopilot)
+- `app.js`: `flavorCardHtml` and `preparedFlavorCardHtml` pass ids to inline handlers through `escJAttr` (was `escJ`, which leaves double quotes and HTML entities live). Render-time only; stored ids are unchanged.
+- `tests/xss-flavor-ids-import.spec.js` (new, 3 cases). `sw.js` shell manifest regenerated.
+- Seen, not changed (from reading the code, not tested): `openFlavorFromReadyFood` builds a CSS selector with `escJ`, so a "Try with" chip for a flavor id containing a double quote would throw instead of opening the card. No script runs.
+
+## AP-MP-20261224-062 - done (branch: auto/AP-MP-20261224-062)
+changed:
+  - app.js (`clearGroceryList()` calls `saveData()` after emptying the list, 1 loc)
+  - tests/grocery-clear-persistence.spec.js (new)
+  - sw.js (regenerated shell manifest hashes only)
+tests: tests/grocery-clear-persistence.spec.js (3 cases, all pass); full npm test, see TEST_REPORT.md
+blockers: none
+deviations: none
+not changed (from reading the code, not tested): the grocery list still has no deletion record. `mergeCloudConflict()` and `mergeCachedHouseholdEdits()` union `groceryList` by id, so cleared rows can return if another device saved first, or if the clear never reached the cloud before a signed-in reload. Low-stock staple rows are still re-added by `checkAndReplenishLowStock()`.
+-> status set to `review` in TASKS.md
+
+## AP-MP-20261224-061 · 2026-12-24 (autopilot)
+- `app.js` `deleteRecipe()`: ids are compared as strings, so recipes with numeric ids (add form, draft import, CSV import) are now removed. An id that matches no recipe changes nothing, and the photo is deleted only when a recipe is removed.
+- Same function: weekly-plan slots, snacks and `plannedBatches` for the deleted recipe are cleared; if any were, the Shop list is regenerated.
+- Left as they are: cook history, cooked meals and meal consumptions (records of food already made), and `recentRecipes`, Prep Mode sessions and saved week templates (readers already skip unknown ids).
+- `tests/recipe-delete.spec.js` (new, 7 cases). `sw.js` manifest regenerated.
+- Recipes whose Delete silently failed before are still in the list, possibly without their photo. This fix does not restore photos.
+## AP-MP-20261224-078 · 2026-12-24 (autopilot)
+- `tests/signin-merge-household.spec.js` (new, 1 case): with a synthetic account and fake Firestore, a device-only planned meal, store and ingredient price survive sign-in into `AppState`, `mealPrepAppData` and the cloud document; a filled cloud meal slot and a cloud price are not replaced. No app code changed.
+- Seen, not changed: when the device differs from the cloud only in `weeklyPlan`, `myStores` or `ingredientPrices`, `loadUserData` merges into memory but does not call `saveData()`. `autosaveChangedHousehold` (30 s timer) writes them; the spec calls it directly.
+→ status set to `review` in TASKS.md
+## AP-MP-20261224-079 · 2026-12-24 (autopilot)
+- `tests/user-edit-persistence.spec.js` (new, 11 cases): nutrition goals, cooking hacks, ingredients, My Ingredients, the custom grocery item, stores and store prices are each changed through their real control, then checked after an immediate reload. The 30 s autosave is switched off inside this spec so it cannot save on an action's behalf.
+- Test only; no change to `app.js`.
+
+## AP-MP-20261224-068 - done (branch: auto/AP-MP-20261224-068)
+changed:
+  - .github/workflows/test.yml (`workers/**` in both path filters; `node-version` 20 -> 22; bridge `npm ci`, `test:bridge` and `test:worker` steps after the production smokes)
+  - TESTING.md (CI covers the Worker suites; Node 22)
+tests: no new spec; CI steps rehearsed in a container, see TEST_REPORT.md
+blockers: none
+deviations: none
+notes:
+- Node 22 is needed because two bridge test files import `registerHooks` from `node:module`, which Node 20 lacks. The Playwright suite runs on 22 too.
+- A push to `main` that changes only `workers/**` now also runs the existing production smokes; their `if:` conditions are unchanged.
+- Hard Rule 0 judged not to apply: no agent, workflow event, OS pipeline or hard rule changed, and earlier test.yml changes did not touch AI-DEV-OS.md or SYSTEM-OVERVIEW.md. SYSTEM-OVERVIEW.md's "CI pipeline | Not yet" row was already stale and is left as is.
+- Not covered by the path filters: `tools/perf/household-fixture.mjs`, which one bridge test imports.
+-> status set to `review` in TASKS.md
+## AP-MP-20261224-064 · 2026-12-24 (autopilot)
+- `style.css`: at widths up to 768px, `button.pt-level` gets an invisible `::after` 44px-high hit area. The pill looks and behaves as before (`cycleStapleLevel`); desktop has no change.
+## AP-MP-20261224-065 · 2026-12-24 (autopilot)
+- `style.css`: at 768px and below, `.dash-cook-item` is at least 44px high (was 14px) and takes over the `.dash-cook-row` padding; `.dash-cook-note` keeps the bottom padding. Each row without a note or Buy link grows by about 19px. Desktop is unchanged.
+- `tests/mobile-tap-targets.spec.js` (new, 3 cases). `sw.js` shell manifest regenerated.
+## AP-MP-20261224-066 · 2026-12-24 (autopilot)
+- `style.css` (768px tap-target rule): `.quick-serving-btn` is at least 44x44 and `.quick-servings` has an 8px gap. Desktop is unchanged.
+- `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
+- Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.

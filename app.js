@@ -1413,7 +1413,7 @@ function flavorStyleChip(flavor) {
 function flavorCardHtml(f) {
   // Hard Rule 3: ids are QUOTED in every handler. Flavor ids are strings, so an
   // unquoted one would render as a bare identifier and throw.
-  var id = escJ(String(f.id));
+  var id = escJAttr(String(f.id)); // stored ids are untrusted (imports, synced records)
   var proteins = flavorProteinLabels(f);
   var ings = (f.ingredients || []).map(function(i) {
     return '<li>' + escapeHtml(flavorIngredientLine(i)) + '</li>';
@@ -1838,7 +1838,7 @@ function removePreparedFlavor(id) {
 function preparedFlavorCardHtml(pf) {
   var flavor = findFlavor(pf.flavorId);
   var name = flavor ? flavor.name : 'Unknown flavor (deleted)';
-  var id = escJ(String(pf.id));
+  var id = escJAttr(String(pf.id)); // stored ids are untrusted (imports, synced records)
   var meta = (pf.storage === 'freezer' ? (icon('snowflake') + ' Freezer') : (icon('refrigerator') + ' Fridge')) +
     ' · ' + formatPortions(pf.portionsRemaining) +
     (pf.expiresAt ? ' · exp ' + escapeHtml(pf.expiresAt) : '');
@@ -4902,21 +4902,37 @@ function deleteRecipe(recipeId) {
     'Delete',
     'Cancel',
     function() {
-      AppState.recipes = AppState.recipes.filter(r => r.id !== recipeId);
+      // Ids are compared as strings: the card button passes a string, while the add
+      // form and both imports create numbers (Date.now()).
+      const isDeleted = id => id != null && String(id) === String(recipeId);
+      const remaining = AppState.recipes.filter(r => !isDeleted(r.id));
+      if (remaining.length === AppState.recipes.length) return; // already gone
+      AppState.recipes = remaining;
       deletePhotoDoc(recipeId);
 
-      // Remove from weekly plan if assigned
-      Object.keys(AppState.weeklyPlan).forEach(day => {
-        Object.keys(AppState.weeklyPlan[day]).forEach(meal => {
-          if (Array.isArray(AppState.weeklyPlan[day][meal])) {
-            AppState.weeklyPlan[day][meal] = AppState.weeklyPlan[day][meal].filter(id => id !== recipeId);
-          } else if (AppState.weeklyPlan[day][meal] === recipeId) {
-            AppState.weeklyPlan[day][meal] = null;
+      // Remove from the weekly plan and this week's batches
+      let wasPlanned = false;
+      Object.values(AppState.weeklyPlan).forEach(plan => {
+        Object.keys(plan).forEach(meal => {
+          if (Array.isArray(plan[meal])) {
+            const kept = plan[meal].filter(id => !isDeleted(id));
+            if (kept.length !== plan[meal].length) { plan[meal] = kept; wasPlanned = true; }
+          } else if (isDeleted(plan[meal])) {
+            plan[meal] = null;
+            wasPlanned = true;
           }
         });
       });
+      const batches = normalizePlannedBatches(AppState.plannedBatches);
+      const keptBatches = batches.filter(b => !isDeleted(b.recipeId));
+      if (keptBatches.length !== batches.length) {
+        AppState.plannedBatches = keptBatches;
+        wasPlanned = true;
+      }
+      if (wasPlanned) generateGroceryList(); // drop its ingredients from the Shop list
 
       renderRecipes();
+      renderPlannedBatches();
       renderWeeklyPlanner();
       renderRecipeSelectionGrid();
       updateWeeklyStats();
@@ -8170,6 +8186,7 @@ function clearGroceryList() {
     'Cancel',
     function() {
       AppState.groceryList = [];
+      saveData();
       renderGroceryList();
     }
   );
@@ -14891,9 +14908,29 @@ function setPantryStorage(id, storage) {
   renderPantryKeepOpen();
 }
 
+// The fridge limit this lot would lose as a staple, else null (a staple is not classed as
+// perishable, so some lots lose their limit). Freezer lots and lots with storage history are
+// read as fridge lots, because the limit applies again once they are there. A counter lot with
+// no history is shelf-stable and has no limit to lose.
+function fridgeLimitLostByStaple(p) {
+  var counter = (p.storage || inferStorage(p.name, p.category)) === 'counter';
+  if (counter && !MealPrepFoodSafety.pantryHasStorageHistory(p)) return null;
+  var lot = Object.assign({}, p, { storage: 'fridge' });
+  var before = pantryFridgeSafety(lot);
+  if (!before) return null;
+  var after = pantryFridgeSafety(Object.assign(lot, { staple: true }));
+  return !after || after.limitDays > before.limitDays ? before : null;
+}
+
 function togglePantryStaple(id, checked) {
   var p = AppState.pantry.find(function(x) { return String(x.id) === String(id); });
   if (!p) return;
+  var lost = checked ? fridgeLimitLostByStaple(p) : null;
+  if (lost) {
+    showErrorMessage('Staple not ticked: ' + p.name + ' has a ' + lost.limitDays + '-day fridge safety limit, and a staple would lose it.');
+    renderPantryKeepOpen();   // puts the checkbox back to the saved state
+    return;
+  }
   p.staple = !!checked;
   syncStapleToGrocery(p);   // un-stapling clears any auto "running low" entry
   stampUpdated(p);
@@ -15714,7 +15751,7 @@ function markRecipeCooked(recipeId, btn) {
 
   showConfirmDialog(
     'How many portions cooked?',
-    '<p style="margin:0 0 0.5rem">Base recipe: <strong>' + recipe.currentServings + ' servings</strong></p>' +
+    '<p style="margin:0 0 0.5rem">Base recipe: <strong>' + escapeHtml(String(recipe.currentServings)) + ' servings</strong></p>' +
       '<div style="display:flex;align-items:center;gap:0.5rem">' +
         '<input id="cook-portion-multiplier" type="number" min="0.25" step="0.25" value="1" class="form-control" style="max-width:6rem">' +
         '<span>× the recipe</span>' +

@@ -1,5 +1,28 @@
 # Review
 
+## Release 2026-12-24 (fourth): AP-MP-20261224-061, 062, 064, 065, 066, 068, 071, 072, 076, 078, 079 — APPROVED, owner release approved
+
+Eleven Autopilot tasks, each approved in a separate review session with no must-fix, combined on main f951807. App and
+style changes are the reviewed ones; log entries were merged and `sw.js` was regenerated.
+
+- 071 Staple: a tick that would remove a fridge safety limit is refused with a reason (D-108).
+- 072, 076 Imports: recipe servings and flavor ids are escaped, so an import file can't run code.
+- 061 Delete recipe works for numeric ids and also clears the plan. Photos lost by earlier failed deletes are not restored.
+- 062 Clear List is saved.
+- 064, 065, 066 Phone tap targets: staple level pills, "Cook this" rows, quick-serving pills.
+- 068 CI runs both Worker suites, on Node 22. 078, 079 add tests only.
+- Changes made while combining, tests only: 064-066 each added `tests/mobile-tap-targets.spec.js`, now one file with
+  three groups; the 062 spec uses the configured test port instead of a fixed one.
+- Follow-ups from review, not in this release: the D-108 residuals; cleared Shop rows can return after a conflict with
+  another device; `tools/perf/**` is not in the CI path filters; the recipe Reset button is small on phones; Recipes
+  overflows by 16px at 320px; a "Try with" chip fails for a flavor id containing a double quote.
+- Evidence on the combined branch: 1314 browser passed, 27 skipped, 0 failed; recipe-import 13 passed;
+  bridge 796 passed on the second run. The first run, on a busy PC, had 1 failure in the "duplicate IDs singleflight"
+  test, which assumes one of two simultaneous requests always finishes first. It passed 9 of 9 repeats; Worker code is
+  unchanged. Follow-up: make that test independent of order, because CI now runs it.
+- Gate: `approved` (D-032); released on the owner's approval of 2026-12-25 (Manila).
+- Rollback: revert the merge commit through a pull request.
+
 ## Release 2026-12-24 (third): OWN-MP-261224035836, AP-MP-20261224-057, OWN-MP-TESTPORT-20261224, AP-MP-20261224-069 — APPROVED, owner release approved
 
 Four Autopilot tasks, each approved in a separate review session with no must-fix, combined on main 73f02ce. The code
