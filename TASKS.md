@@ -1,5 +1,31 @@
 # Tasks
 
+### OWN-MP-TESTPORT-20261224 · Tests: let each worktree run the local Playwright suite on its own port
+status: done
+owner: autopilot
+source: owner request (orchestrator chat); .autopilot/TASK.md
+risk: Low (test tooling only)
+objective: Let LOCAL_APP_PORT set the local suite's port (default 47813) so two worktrees can test at the same time.
+files: playwright.config.js, tests/home-favorites-air-fryer.spec.js, tests/release-hardening.spec.js, tests/reliability-recovery-v1.spec.js
+acceptance:
+  - [x] Two worktrees run the local suite at the same time on different ports, and each one tests its own files
+  - [x] With no port set, everything runs on 47813 as before and the full test suite passes
+constraints: test tooling only; no app code changes; reuseExistingServer stays false.
+verification: npm test with no port set; the three specs run concurrently from two checkouts on different ports.
+### OWN-MP-261224035836 · Price Book: escape imported pantry, unit and ingredient values before innerHTML
+status: done
+owner: autopilot
+source: owner request (orchestrator chat); .autopilot/TASK.md
+risk: Medium (security fix, render-only; no storage or sync change)
+objective: Imported or synced values must not run script when the Price Book (renderIngredientsTab, showPantryAddRow) renders or its controls are used.
+files: app.js, tests/xss-price-book-import.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] Hostile pantry ids, quantities, units, store names and custom ingredient ids and units run no script in the Price Book, including after reload; the test fails on the old code
+  - [x] Names and units with apostrophes display correctly; Remove, + Pantry, Edit, Delete and price saving work
+  - [x] npm test passes
+constraints: escape at render time only; stored data unchanged; no duplicate of AP-MP-20261224-056 Kitchen changes; no push, merge or deploy.
+verification: npx playwright test tests/xss-price-book-import.spec.js --project=local; npm test
+
 ### AP-MP-20261211-039 · Shop list: 44px tap targets for suggestion dismiss and "Not anymore?"
 status: done
 owner: autopilot
@@ -8682,3 +8708,30 @@ files: style.css and generated shell manifest (sw.js)
 constraints: CSS only, preserve desktop sizing.
 acceptance: At 390x844 both targets are at least 44px high and scalers at least 44px wide. No grid overflow. Recipes specs pass. Includes the top servings buttons (.serving-btn), which are the 28x28 controls discovery measured.
 verification: Measure rendered controls and grid, run local Recipes specs, regenerate manifest and run npm test.
+### AP-MP-20261224-057 · Recipe-import Worker: block IPv4-mapped IPv6 literals that bypass the private-address guard
+owner: autopilot
+status: done
+source: discovery (security) proposal
+depends-on: none
+files: workers/recipe-import/src/index.js, workers/recipe-import/test/recipe-import.node.js
+acceptance:
+  - [x] validateTargetUrl rejects [::ffff:127.0.0.1], [::ffff:169.254.169.254] and [::ffff:10.0.0.1] with BLOCKED_TARGET, including as redirect targets
+  - [x] Public IPv4, IPv6 and hostname URLs are still allowed
+  - [x] New tests in workers/recipe-import/test fail on current main and pass after the fix; no deploy
+constraints: branch only; no push, merge or deploy; no Cloudflare contact. Security surface, so hold at `approved` per D-032 (reviewer decides).
+verification: npm run test:worker
+
+### AP-MP-20261224-069 · Operator docs: mark the /go, /merge and dispatcher path as not landing on main
+status: done
+owner: autopilot
+source: discovery (workflow) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (docs only)
+files: OPERATOR.md, GUIDE.md
+acceptance:
+  - [x] Both files say near the top of the affected sections that /go, /merge and the scheduled dispatcher do not currently land on main (D-100)
+  - [x] Both give the pull-request flow (gh pr create / gh pr merge)
+  - [x] No uncaveated statement remains that /go or /merge yes deploys or fast-forwards main
+  - [x] No change to tools/*.ps1, run-claude.ps1 or n8n JSON
+constraints: branch only; no push, merge or deploy.
+verification: text search of both files; git diff --name-only

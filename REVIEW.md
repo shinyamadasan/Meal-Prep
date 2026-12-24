@@ -1,5 +1,23 @@
 # Review
 
+## Release 2026-12-24 (third): OWN-MP-261224035836, AP-MP-20261224-057, OWN-MP-TESTPORT-20261224, AP-MP-20261224-069 — APPROVED, owner release approved
+
+Four Autopilot tasks, each approved in a separate review session with no must-fix, combined on main 73f02ce. The code
+and guide diffs are identical to the reviewed branches; log entries were merged and `sw.js` was regenerated.
+
+- OWN-MP-261224035836 Price Book: imported pantry, unit, store and ingredient values are escaped before `innerHTML`.
+  Render-time only. Built by claude1, reviewed by claude2. Its log entry saying 056 is not merged is out of date.
+- 057 Recipe-import Worker: IPv4-mapped IPv6 private addresses are blocked. Built by claude1, reviewed by claude2. The
+  owner also approved the Worker deployment, done separately after the merge. Previous version: bc81cc1b-5c31-47dd-9a1b-f977cbc252d4.
+- TESTPORT: `LOCAL_APP_PORT` sets the local test port (default 47813). Built and reviewed by claude2, separate sessions.
+- 069 Guides: `/go` and `/merge` are marked retired. Built by claude2, reviewed by claude1.
+- Follow-ups from review, not in this release: the Worker's fc/fd check also rejects public hostnames such as fda.gov;
+  some other IPv6 forms and 100.64.0.0/10 are still allowed; Price Book Edit/Delete do nothing for numeric ids;
+  D-077 needs a note about `LOCAL_APP_PORT`.
+- Evidence on the combined branch: 1265 browser passed, 27 skipped, 0 failed; bridge 796 and recipe-import 13 passed.
+- Gate: `approved` (security surfaces, D-032); released on the owner's approval of 2026-12-24 (Manila).
+- Rollback: revert the merge commit through a pull request; for the Worker, `wrangler rollback` to the version above.
+
 ## Release 2026-12-24 (second): AP-MP-20261224-056, AP-MP-20261224-053, AP-MP-20261211-040 — APPROVED, owner release approved
 
 Three Autopilot tasks, each approved by an independent claude1 review session with no must-fix, combined on main

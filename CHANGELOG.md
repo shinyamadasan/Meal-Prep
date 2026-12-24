@@ -3655,3 +3655,29 @@ tests: full npm test, see TEST_REPORT.md; no new spec
 blockers: none
 deviations: .serving-btn is not named in the acceptance criteria. It is the 28x28 servings control discovery measured; .detail-scaler-btn already had the 44px minimum before this task. The .quick-serving-btn chips (1, 2, 4, 6, 8) are still below 44px and were left unchanged.
 -> status set to `review` in TASKS.md
+## OWN-MP-TESTPORT-20261224 — ready for review (branch: auto/OWN-MP-TESTPORT-20261224)
+changed:
+  - playwright.config.js (`LOCAL_PORT` reads `LOCAL_APP_PORT`, default 47813; reuseExistingServer stays false)
+  - tests/home-favorites-air-fryer.spec.js, tests/release-hardening.spec.js, tests/reliability-recovery-v1.spec.js (`loadApp` request filter uses the configured baseURL)
+tests: npm test, 1255 passed, 27 skipped; two-checkout concurrent run, 99 passed on each side
+blockers: none
+deviations: none
+usage: set the variable per run, e.g. `LOCAL_APP_PORT=47823 npm test` (PowerShell: `$env:LOCAL_APP_PORT=47823; npm test`)
+→ status set to `review` in TASKS.md
+## AP-MP-20261224-057 · 2026-12-23 (autopilot)
+- workers/recipe-import/src/index.js: `isBlockedIp` rewrites any IPv6 value to one canonical spelling (`canonicalIpv6`) and checks the IPv4 address inside `::ffff:hhhh:hhhh`. Before, mapped loopback, link-local and private literals were allowed because the URL parser turns the dotted form into hex. This covers URL literals, redirect targets and DNS answers.
+- workers/recipe-import/test/recipe-import.node.js: four new tests. Not deployed; deployment is an owner step.
+- Seen, not changed (outside this task): public hostnames starting with `fc` or `fd` (for example `fda.gov`) are rejected as BLOCKED_TARGET, because the IPv6 prefix check also runs on hostnames. `[::127.0.0.1]`, `[64:ff9b::7f00:1]` and `[fe90::1]` are still allowed.
+## OWN-MP-261224035836 (branch auto/OWN-MP-261224035836)
+
+- `renderIngredientsTab` (built-in and My Ingredients sections): store names, ingredient names and units, pantry ids and custom ingredient ids now go into inline handlers through `escJAttr`; the pantry quantity and unit text goes through `escapeHtml`.
+- `showPantryAddRow`: same escaping for the unit text and handler arguments. Stored data is not rewritten.
+- Also fixed, found by the new test: **+ Pantry -> Add** did nothing for My Ingredients, because the row index (`u0`) was passed to `confirmAddIngredientToPantry` unquoted.
+- `tests/xss-price-book-import.spec.js` (new, 3 cases). `sw.js` shell manifest regenerated.
+- Kitchen rendering is left to AP-MP-20261224-056, which is not in this branch's base. Until it merges, a hostile import can still run script through Kitchen.
+- Not changed: Edit and Delete still do nothing for an imported custom ingredient whose id is a number, as before (the app creates string ids).
+
+## AP-MP-20261224-069 · 2026-12-23 (autopilot)
+- `OPERATOR.md`, `GUIDE.md`: marked the `/go`, `/merge` and scheduled-dispatcher path as not landing on `main` (D-100) and added the pull-request flow.
+- `OPERATOR.md` review/revert section: replaced "runs commit straight to `main`" and "`git revert` then push" with a revert through a pull request.
+- Docs only. No change to `tools/*.ps1`, `run-claude.ps1` or n8n JSON.

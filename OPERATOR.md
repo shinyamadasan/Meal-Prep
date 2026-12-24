@@ -17,6 +17,18 @@ Habits, not commands.
 
 ## Daily — it runs from your phone
 
+> ⚠ **RETIRED PATH (D-100): `/go`, `/merge` and the scheduled dispatcher do not currently land anything
+> on `main`.** `main` accepts changes only through pull requests, and the scheduled tasks are not
+> registered on the current PC. Do not wait on a phone command to ship. The phone steps below describe
+> the old loop and are kept for reference.
+>
+> **To land approved work today,** at the PC, from the repo folder:
+> ```powershell
+> git push -u origin <branch>
+> gh pr create --base main --head <branch> --fill
+> gh pr merge <branch> --merge      # after review and checks; this deploys
+> ```
+
 You do not open the repo to run this system. You open Telegram.
 
 **Morning · ~2 min · the only moment the system truly needs you**
@@ -43,14 +55,14 @@ dark mode toggle in settings
 Do not triage it. Do not design it in the message. That is what the overnight run is for. **Capture
 and continue** — the whole point is that an idea never costs you your flow.
 
-**When you want something shipped · one press**
+**When you want something shipped · one press** *(retired — does not land on `main`, D-100; use the pull request above)*
 
 ```
 /go
 ```
 
-One press = **one task, all the way through**: plan → Codex builds on a branch → Guardian Gauntlet
-audits it → Claude reviews → merges → deploys. A sleeping PC wakes itself to do it. Press `/go`
+Designed as one press = **one task, all the way through**: plan → Codex builds on a branch → Guardian Gauntlet
+audits it → Claude reviews → merges → deploys (the last two no longer happen, D-100). Press `/go`
 again for the next task.
 
 When `/go` finishes a task cleanly, or when it finds nothing approved/build-ready, the dispatcher
@@ -59,7 +71,8 @@ moment to start a fresh AI thread without manually summarizing the old conversat
 
 **Evening · ~1 min**
 
-Look at the app. Good → leave it. Wrong → revert the commit. That is the whole review.
+Look at the app. Good → leave it. Wrong → revert it through a pull request (see the last section). That is
+the whole review.
 
 **The one thing that is deliberately NOT automatic**
 
@@ -68,11 +81,16 @@ AI Dev OS itself, the reviewer approves it but does **not** merge — it waits f
 (`status: approved`). A broken UI change is reverted in a minute, but **lost user data cannot be
 reverted at all**. See DECISIONS D-032.
 
-You can land it **from the phone**, in two steps (D-036):
+Land it with a pull request (`gh pr create`, then `gh pr merge --merge`, as above).
+
+> ⚠ **Retired (D-100):** the phone `/merge` below (D-036) no longer lands on `main`. Its description is
+> kept for reference only.
+
+The old two-step phone merge was:
 
 ```
 /merge TASK-014        → shows what it TOUCHES and merges nothing
-/merge TASK-014 yes    → runs every gate, then fast-forwards main
+/merge TASK-014 yes    → ran every gate, then tried to fast-forward main (now rejected, D-100)
 ```
 
 The first step replies with the files, the diff stat, a GitHub compare link, and — most usefully —
@@ -83,7 +101,7 @@ The gate was never asking you to be at a desk. It was asking you to **look**. `/
 desk and keeps the looking: the summary step cannot merge anything, so seeing what a change touches
 is unavoidable, while ignoring it stays a deliberate act rather than a reflex.
 
-`/merge TASK-014 yes` is held to exactly the same standard as an auto-merge — clean tree, `npm test`
+`/merge TASK-014 yes` was held to exactly the same standard as an auto-merge — clean tree, `npm test`
 green, true fast-forward (never a merge commit) — and refuses anything that is not `status:
 approved`.
 
@@ -91,20 +109,22 @@ approved`.
 - [ ] **Export your data.** This is the **only real undo for data loss** — `git revert` restores
       code, never deleted rows. Do it before you dogfood anything risky. Set a recurring phone
       reminder; nothing in this system can do it for you.
-- [ ] **Merge the held red-zone branches.** Check `TASKS.md` for `status: approved`. From the phone:
-      `/merge TASK-014` (read what it touches) then `/merge TASK-014 yes`. At the PC:
-      `gh pr create --base main --head task-<id> --fill` then `gh pr merge --merge` (D-100: `main`
-      only accepts pull requests)
+- [ ] **Merge the held red-zone branches.** Check `TASKS.md` for `status: approved`. Read what the
+      branch touches, then at the PC: `gh pr create --base main --head task-<id> --fill` and
+      `gh pr merge task-<id> --merge`. The phone `/merge` does not land (D-100).
 - [ ] Clean `planning/ROADMAP.md` — reorder the queue, prune what you will never build.
 - [ ] Skim `docs/DECISIONS.md` — still agree? Supersede anything that changed.
 
 ## Running two or more apps
 
-Same rhythm, once per app: each has its own bot, its own digest, its own `/go`. They share a single
+This describes the dispatcher loop, which is retired for this app (D-100). Same rhythm, once per app: each has its own bot, its own digest, its own `/go`. They share a single
 PC wake (the dispatchers are deliberately aligned on the same interval), so the second app costs you
 no extra machine time — only the two minutes of judgment its digest asks for.
 
 ## At the keyboard (PC cheat sheet)
+
+> ⚠ **D-100:** the runners below and the Telegram commands do not land on `main`, including the
+> auto-merge after review. Land approved work with `gh pr create` / `gh pr merge` (block below).
 
 Telegram works from the PC too (it just polls every ~30 min — D-033). These run the **same phase runners**
 instantly. All are lock-protected (`automation.lock`) so they can never overlap each other or the
@@ -118,7 +138,7 @@ cd "C:/Users/Admin/Desktop/Vibe code/Meal prep app"
 .\run-claude.ps1
 ```
 
-**Build the next `status: codex` task** — auto-chains into review *(Telegram: `/build`; closest thing to `/go` at the PC)*
+**Build the next `status: codex` task** — auto-chains into review; its merge to `main` is rejected (D-100) *(Telegram: `/build`)*
 ```powershell
 cd "C:/Users/Admin/Desktop/Vibe code/Meal prep app"
 .\tools\Run-Codex-Build.ps1
@@ -134,7 +154,7 @@ cd "C:/Users/Admin/Desktop/Vibe code/Meal prep app"
 ```powershell
 cd "C:/Users/Admin/Desktop/Vibe code/Meal prep app"
 gh pr create --base main --head task-<id> --fill
-gh pr merge --merge
+gh pr merge task-<id> --merge
 ```
 (D-100: direct pushes to `main` are rejected; merge through a pull request.)
 
@@ -152,17 +172,23 @@ touch `main` — inspect first) and `-NoPush` (merge locally, don't push).
 
 ## Sleep the PC and still dev remotely (D-033)
 
-The machine is set up to **sleep and still work for you**:
+> ⚠ **Retired (D-100):** the remote `/go` → merge → deploy loop does not currently land on `main`, and
+> the scheduled tasks described in this section are not registered on the current PC. Nothing drains
+> queued commands. If the tasks come back, the runners must first be changed to merge through
+> `gh pr create` / `gh pr merge`. Everything below is reference for that case, not current behavior.
+
+The machine was set up to **sleep and still work for you**:
 
 | Piece | Setting | Why |
 |---|---|---|
-| **Command Dispatcher** | Enabled · **WakeToRun = True** · wakes every **30 min** | Wakes the sleeping PC to drain queued Telegram commands (build → review → merge → deploy) |
+| **Command Dispatcher** | Enabled · **WakeToRun = True** · wakes every **30 min** | Wakes the sleeping PC to drain queued Telegram commands (build → review → merge → deploy; merge now rejected, D-100) |
 | **Sleep-after-idle (AC)** | **15 min** *(was: never)* | The PC actually sleeps when you walk away |
 | **Claude Overnight** (9 PM / 2 AM) | Wakes PC, then **sleeps** it *(was: `shutdown /s`)* | A powered-**OFF** PC cannot be woken by a timer. Sleep/hibernate can. |
 | **Dispatcher keep-awake** | Asserts `ES_SYSTEM_REQUIRED` while working | So a 10–15 min Codex build is never cut in half by the sleep timer |
 
 **The remote loop:** send `/go` from anywhere → n8n writes it into the repo → within **≤30 min** the PC
-wakes, builds, reviews, merges (if the D-032 gate says `done`), deploys → goes idle → sleeps again.
+wakes, builds, reviews, and (before D-100) merged and deployed if the D-032 gate said `done` → goes idle
+→ sleeps again. Today that merge is rejected.
 
 **Nothing is lost while asleep.** Commands queue in the repo via GitHub, and `StartWhenAvailable = True`
 means the dispatcher drains the whole backlog on the next wake.
@@ -208,7 +234,7 @@ allowed to touch the repo yet. Turn it on only after you have watched one run:
 **Validate in this order.** `/status` first: it exercises the whole loop — n8n writes the command
 into the repo, the dispatcher wakes and drains it, writes a reply to `captures/replies/OUTBOX.md`,
 n8n relays it back to Telegram — while changing nothing. If `/status` replies, the machinery works.
-*Then* `/enable`, then `/go`.
+*Then* `/enable`, then `/go`. (None of this lands on `main` until the runners use pull requests, D-100.)
 
 ### Importing the n8n workflows (read this before you touch n8n)
 
@@ -299,12 +325,15 @@ runs itself. The three things you actually touch: **GUIDE** (how to capture), th
 **ROADMAP** (what matters). Nothing else needs to be on your phone.
 
 ## How to "review" and revert (current reality)
-Right now autonomous runs commit **straight to `main`**, which auto-deploys live — there is **no PR to
-approve**. So "review" = check the morning's commits and undo anything wrong:
-- Inspect: `git log --oneline -5` or open the repo on GitHub.
-- Undo one bad commit (keeps history): `git revert <hash>` → push. The site redeploys clean.
+`main` accepts changes only through pull requests (D-100), and merging one deploys live. So review
+**before** `gh pr merge`; `/go` and `/merge` are not a way around this, since neither lands.
 
-If you'd rather have a **real approval gate** — runs push to a branch and open a PR you merge, so
-nothing goes live until you click merge — say the word and we'll switch the runner to that. It's the
-natural next step for the operator model, but it's a change to the automation, so it's parked until you
-want it.
+To undo a merged pull request (keeps history), from the repo folder:
+```powershell
+git fetch origin
+git switch -c revert-<name> origin/main
+git revert -m 1 <merge-commit>
+git push -u origin revert-<name>
+gh pr create --base main --head revert-<name> --fill
+gh pr merge revert-<name> --merge      # the site redeploys
+```

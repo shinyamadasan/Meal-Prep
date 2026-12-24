@@ -3175,3 +3175,28 @@ full-run failures (passed on rerun): pantry-sync-recheck5-20261216 (round 11 #4,
 Recipes specs (recipes-header-mobile, recipe-actions, recipe-card-empty-ingredients): 7 passed, run before .serving-btn was added; also part of the later full run.
 rendered check (temporary spec, removed; local Chromium, sample recipes): at 360, 390 and 768px .serving-btn 44x44, .detail-scaler-btn 44x44, .recipe-details-toggle 95.6x44; at 1280px unchanged (28x28, 24x24, 95.6x24.8). Document overflow 0 and no card wider than its box at all four widths. 390px card screenshot inspected.
 untested: physical touch device; dark mode; 200% text.
+## OWN-MP-TESTPORT-20261224 · 2026-12-23
+suite: npm test (no LOCAL_APP_PORT set, port 47813)
+result: 1255 passed, 27 skipped, 0 failed, exit 0 (5.9m). Coverage not measured.
+earlier run: the first npm test was stopped by the 10-minute background limit before finishing; its partial log showed at least 9 tests failing at about 31-37 s each. The complete rerun had no failures. Cause not investigated (timing suggests load).
+concurrency: a second copy of HEAD in a temporary directory inside this worktree, with a marker in its index.html. Ran home-favorites-air-fryer, release-hardening, reliability-recovery-v1 and a temporary probe spec in both at once (default 47813 and LOCAL_APP_PORT=47823): 99 passed on each, both ports listening together, probe windows overlapped, each server returned its own index.html. Probe and copy removed afterwards.
+untested: two real git worktrees (the second checkout was a copy inside this one); two complete suites running at once.
+## AP-MP-20261224-057 · 2026-12-23 (autopilot)
+- suite: `npm run test:worker`
+- before the fix: 10 passed, 3 failed (the mapped literal, redirect and DNS answer tests). The public-URL test passed before and after.
+- after the fix: 13 passed, 0 failed.
+- `npm test` (Playwright) not run: no app.js, index.html, style.css, sw.js, manifest.json or shared/** change, and no spec under tests/ references the Worker source.
+- untested: the Cloudflare Workers runtime (tests ran on Node 24.19.0); no deploy and no Cloudflare contact. The discovery `ssrf-probe.mjs` is not in this worktree and was not re-run.
+- coverage percentage unavailable.
+## OWN-MP-261224035836 (2026-12-23, autopilot)
+
+- `npx playwright test tests/xss-price-book-import.spec.js --project=local`: 3/3 pass. Before the app.js fix, all 3 failed (two ran injected script; the third could not add a My Ingredients item to the pantry).
+- `npm test`: 1258 passed, 27 skipped, 0 failed (9.7 min).
+- With AP-MP-20261224-056's app.js diff and spec applied temporarily (then removed): the diff applied cleanly and both XSS specs passed, 9/9.
+- The Price Book test clears the script marker just before opening the tab, so it measures the Price Book only, not Kitchen.
+- Not checked: physical phone, rendered visual review (no layout or copy change). Coverage unavailable.
+
+## AP-MP-20261224-069 · 2026-12-23 (autopilot)
+- Docs only; no tests run (the task lists none, and no file under `tests/`, `tools/` or `shared/` references OPERATOR.md or GUIDE.md).
+- Checked: text search of both files for `/go`, `/merge`, deploy and fast-forward; `git diff --name-only` lists only Markdown files.
+- Not run: the `gh pr` commands shown in the docs (push and PR are not allowed here).

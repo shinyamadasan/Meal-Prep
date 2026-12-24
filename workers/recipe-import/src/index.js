@@ -125,7 +125,8 @@ function isBlockedHostname(hostname) {
 }
 
 export function isBlockedIp(value) {
-  const host = String(value || '').toLowerCase().replace(/^\[|\]$/g, '');
+  let host = String(value || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (host.includes(':')) host = canonicalIpv6(host);
   const v4 = parseIpv4(host);
   if (v4) {
     const [a, b] = v4;
@@ -138,8 +139,22 @@ export function isBlockedIp(value) {
   }
   if (host === '::' || host === '::1') return true;
   if (host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80:')) return true;
-  if (host.startsWith('::ffff:')) return isBlockedIp(host.slice(7));
+  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
+  if (mapped) {
+    const high = parseInt(mapped[1], 16);
+    const low = parseInt(mapped[2], 16);
+    return isBlockedIp([high >> 8, high & 255, low >> 8, low & 255].join('.'));
+  }
   return false;
+}
+
+// One spelling per address: compressed lowercase hex, including any dotted IPv4 tail.
+function canonicalIpv6(host) {
+  try {
+    return new URL('http://[' + host + ']/').hostname.slice(1, -1);
+  } catch (e) {
+    return host;
+  }
 }
 
 function parseIpv4(host) {
