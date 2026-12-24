@@ -3127,3 +3127,21 @@ Workflow and docs only; no app code or test changed, so the Playwright suite was
 - `sw.js`, `tools/update-shell-manifest.mjs` and `shared/` confirmed present, so the new filters match real files.
 - Not verified: actual GitHub trigger behaviour (PR run, prod steps skipped on PR, push-to-main still running prod).
   That can only be confirmed on GitHub after merge, by opening a PR touching `sw.js` and checking the Actions tab.
+
+## AP-MP-20261223-048 (autopilot, 2026-12-23)
+
+- `tests/csv-import.spec.js` on the old `app.js`: 3 passed, 5 failed (the LF and CRLF multi-line cases got 4 preview rows instead of 2; both unterminated-quote cases; one test expectation about stray quotes that was then corrected). On the fix: 9 passed.
+- Full local suite (port 47813 was held by another run, so a temporary config on 47948): 1148 passed, 27 skipped, 99 failed.
+  - 98 failures were in `home-favorites-air-fryer`, `release-hardening` and `reliability-recovery-v1`, which hard-code 47813. Temporary copies using 47948, run together with `home-command-center`: 131 passed.
+  - 1 failure: `home-command-center.spec.js` (`quantity correction preserves immutable facts and rolls back a refused save`). It passed in that rerun and 10/10 with `--repeat-each=10`; treated as flaky.
+- A single clean `npm test` run was not obtained. Temporary files deleted; `feature-evidence` restored.
+
+## AP-MP-20261223-048 rework 1 (2026-12-23)
+
+- The earlier old-code result used an eight-case draft. Independent review recorded 5 passed and 4 failed with the committed nine-case spec on the old parser.
+- The previous builder session ran npm test on the reworked code. The saved .autopilot/npm-test.log records 1,252 passed, 27 skipped and 0 failed in 7.9 minutes, including all 14 CSV tests. Each of five same-row cases checks visible error, hidden preview and unchanged recipe count with a valid row following.
+- On resume, manifest regeneration produced no diff. Direct Node assertions confirmed rejection of all five malformed inputs. A fresh Playwright rerun could not start because port 47813 was occupied and the alternate configuration encountered spawn EPERM. No runtime or test changes since the logged run. Coverage percentage unavailable.
+
+## AP-MP-20261223-048 rework 2 (2026-12-23)
+
+Node assertions confirmed the exact test title and no numeric JavaScript references in this task report. Playwright --list discovered 14 CSV cases and the quantity correction case. Both the focused run and npm run test:local stopped before execution because port 47813 was occupied. The focused retry on 47957 stopped with spawn EPERM. No new browser results or coverage. Runtime and tests unchanged.
