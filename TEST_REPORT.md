@@ -3200,3 +3200,9 @@ untested: two real git worktrees (the second checkout was a copy inside this one
 - Docs only; no tests run (the task lists none, and no file under `tests/`, `tools/` or `shared/` references OPERATOR.md or GUIDE.md).
 - Checked: text search of both files for `/go`, `/merge`, deploy and fast-forward; `git diff --name-only` lists only Markdown files.
 - Not run: the `gh pr` commands shown in the docs (push and PR are not allowed here).
+
+## AP-MP-20261224-066 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/mobile-tap-targets.spec.js`: before the style.css change 2 failed (360px and 390px, 4px gap), 2 passed; after it, 4 passed.
+- `npm test`: 1269 passed, 27 skipped, 0 failed (8.8 min). Regenerated feature-evidence screenshots were restored.
+- Rendered check: viewed the servings controls at 390px; five 44x44 pills on one row. At 320px they also stay on one row.
+- Not checked: physical phone. Coverage unavailable.

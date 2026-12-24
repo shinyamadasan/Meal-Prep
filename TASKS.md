@@ -8735,3 +8735,20 @@ acceptance:
   - [x] No change to tools/*.ps1, run-claude.ps1 or n8n JSON
 constraints: branch only; no push, merge or deploy.
 verification: text search of both files; git diff --name-only
+
+### AP-MP-20261224-066 · Recipes cards: 44px quick-serving pills on phones
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (CSS only)
+objective: A mis-tap on a 24x18px quick-serving pill silently rescales the recipe. Enlarge the 1/2/4/6/8 pills on phones.
+files: style.css, tests/mobile-tap-targets.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] At 390x844 every .recipe-card .quick-serving-btn is at least 44x44
+  - [x] All five pills stay on one row inside the card
+  - [x] A spec measures the rendered controls at 390x844 with synthetic data on a local server
+  - [x] Desktop (1280px) sizing is unchanged and there is no horizontal overflow at 390px
+  - [x] The shell manifest in sw.js is regenerated and npm test passes
+constraints: CSS only for the app; no push, merge or deploy.
+verification: npx playwright test --project=local tests/mobile-tap-targets.spec.js; npm test
