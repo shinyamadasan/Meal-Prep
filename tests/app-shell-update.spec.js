@@ -131,7 +131,7 @@ test('installed old app updates to a complete repaired shell and reloads offline
 test('working-tree shell assets match sw.js manifest', async () => {
   const { updateShellManifest } = await import('../tools/update-shell-manifest.mjs');
   const worker = localAsset('sw.js').toString().replaceAll('\r\n', '\n');
-  expect(updateShellManifest(worker, localAsset), 'update sw.js manifest with node tools/update-shell-manifest.mjs').toBe(worker);
+  expect(updateShellManifest(worker, localAsset), 'update sw.js manifest with npm run manifest').toBe(worker);
 });
 
 test('mixed shell is rejected and a complete release activates without rewinding ready food', async ({ page, context }) => {

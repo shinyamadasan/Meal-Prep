@@ -3271,3 +3271,7 @@ untested: an actual GitHub Actions run, including the `workers/**` path trigger 
 - `npm test`: 1269 passed, 27 skipped, 0 failed (8.8 min). Regenerated feature-evidence screenshots were restored.
 - Rendered check: viewed the servings controls at 390px; five 44x44 pills on one row. At 320px they also stay on one row.
 - Not checked: physical phone. Coverage unavailable.
+## AP-MP-20261224-085 · 2026-12-24 (autopilot)
+- `npm run manifest`: runs, leaves `sw.js` unchanged.
+- `npx playwright test --project=local tests/app-shell-update.spec.js`: 10/10 pass.
+- Full `npm test` not run: no shell asset or `shared/**` file changed. Coverage unavailable.

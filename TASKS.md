@@ -8903,3 +8903,20 @@ acceptance:
   - [x] The shell manifest in sw.js is regenerated and npm test passes
 constraints: CSS only for the app; no push, merge or deploy.
 verification: npx playwright test --project=local tests/mobile-tap-targets.spec.js; npm test
+
+### AP-MP-20261224-085 · Shell manifest: npm script and deploy steps that include sw.js
+status: review
+owner: autopilot
+source: discovery (workflow) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (docs, one npm script, one assertion message)
+objective: Make shell manifest regeneration one named command and put it in the instructions agents and the operator follow.
+files: package.json, CLAUDE.md, AGENTS.md, TESTING.md, tests/app-shell-update.spec.js
+acceptance:
+  - [x] package.json has a `manifest` script that runs node tools/update-shell-manifest.mjs
+  - [x] CLAUDE.md Deploy section runs the script and stages sw.js
+  - [x] AGENTS.md and TESTING.md say when to run it, including after merging branches that both changed shell assets
+  - [x] The drift assertion message in tests/app-shell-update.spec.js names the npm script
+  - [x] npx playwright test --project=local tests/app-shell-update.spec.js passes
+constraints: branch only; no push, merge or deploy.
+verification: npm run manifest leaves sw.js unchanged; npx playwright test --project=local tests/app-shell-update.spec.js

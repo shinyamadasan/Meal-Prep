@@ -3742,3 +3742,11 @@ notes:
 - `style.css` (768px tap-target rule): `.quick-serving-btn` is at least 44x44 and `.quick-servings` has an 8px gap. Desktop is unchanged.
 - `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.
+## AP-MP-20261224-085 · 2026-12-24 (autopilot)
+- `package.json`: new `manifest` script (`node tools/update-shell-manifest.mjs`).
+- `CLAUDE.md` Deploy: runs `npm run manifest` and stages `sw.js`.
+- `AGENTS.md` (new "Shell Manifest" section) and `TESTING.md`: when to run it, including after merges.
+- `tests/app-shell-update.spec.js`: the drift assertion message names `npm run manifest`.
+- No app code, `sw.js` or shell asset changed. Hard Rule 0 judged not to apply: no agent, workflow event, pipeline or hard rule changed.
+- Seen, not changed: `TESTING.md` "When to run them" still says the tests run against the live site.
+-> status set to `review` in TASKS.md

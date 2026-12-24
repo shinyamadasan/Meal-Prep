@@ -234,6 +234,18 @@ refactor, rename, or clean up adjacent code the task didn't ask for.
 
 Never violate a higher-priority rule to satisfy a lower-priority one.
 
+## Shell Manifest
+
+`sw.js` holds a hash of every file in the app shell. The list is `assets` in
+`tools/update-shell-manifest.mjs` (`index.html`, `app.js`, `style.css`, `manifest.json`, `icon.svg`,
+`chart.min.js` and three `shared/*.js` files).
+
+- After changing any of those files, run `npm run manifest` and commit `sw.js` with the change.
+- After merging branches that both changed shell assets, run it again on the merged tree, even if Git
+  reported no conflict, and commit `sw.js`. If `sw.js` conflicts, resolve the asset files first, keep
+  either side's manifest block, then run it.
+- `tests/app-shell-update.spec.js` fails when `sw.js` is out of date.
+
 ## Git Workflow
 
 - Branch from `main`: `task-<id>` (e.g. `task-014`).
