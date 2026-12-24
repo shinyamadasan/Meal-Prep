@@ -131,18 +131,23 @@ export function isBlockedIp(value) {
   if (v4) {
     const [a, b] = v4;
     if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
     if (a === 169 && b === 254) return true;
     if (a === 172 && b >= 16 && b <= 31) return true;
     if (a === 192 && b === 168) return true;
     if (a >= 224) return true;
     return false;
   }
+  // Everything below is for IPv6 literals; a hostname such as fda.gov is not a prefix.
+  if (!host.includes(':')) return false;
   if (host === '::' || host === '::1') return true;
-  if (host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80:')) return true;
-  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
-  if (mapped) {
-    const high = parseInt(mapped[1], 16);
-    const low = parseInt(mapped[2], 16);
+  // fc00::/7 and fe80::/10
+  if (host.startsWith('fc') || host.startsWith('fd') || /^fe[89ab][0-9a-f]:/.test(host)) return true;
+  // IPv4 carried in the last 32 bits: mapped (::ffff:), compatible (::) and NAT64 (64:ff9b::).
+  const embedded = /^(?:::ffff:|::|64:ff9b::)(?:([0-9a-f]{1,4}):)?([0-9a-f]{1,4})$/.exec(host);
+  if (embedded) {
+    const high = parseInt(embedded[1] || '0', 16);
+    const low = parseInt(embedded[2], 16);
     return isBlockedIp([high >> 8, high & 255, low >> 8, low & 255].join('.'));
   }
   return false;

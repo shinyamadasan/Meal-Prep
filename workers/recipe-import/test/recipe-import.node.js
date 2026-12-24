@@ -264,3 +264,54 @@ test('public IPv4, IPv6, mapped-public and hostname URLs stay allowed', async ()
     await assert.doesNotReject(() => validateTargetUrl(url, envFor()), url);
   }
 });
+
+test('public hostnames beginning with fc or fd are not treated as IPv6 prefixes', async () => {
+  for (const host of ['fda.gov', 'fdc.nal.usda.gov', 'fcbarcelona.com']) {
+    await assert.doesNotReject(() => validateTargetUrl('https://' + host + '/recipe', envFor()), host);
+  }
+});
+
+test('a CNAME answer beginning with fc or fd does not block a host with public records', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url) => {
+      const type = new URL(url).searchParams.get('type');
+      return Response.json({ Answer: [
+        { type: 5, data: 'fd-edge.cdn.example.' },
+        { type: 5, data: 'fc.cdn.example.' },
+        type === 'A' ? { type: 1, data: '93.184.216.34' } : { type: 28, data: '2606:4700:4700::1111' }
+      ] });
+    };
+    await assert.doesNotReject(() => validateTargetUrl('https://www.example.com/recipe', {}));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+const NON_PUBLIC = [
+  'fc00::1', 'fd12:3456::1', 'fdff:ffff::1',
+  'fe80::1', 'fe90::1', 'fea0::1', 'febf:ffff::1',
+  '::127.0.0.1', '::10.0.0.1', '64:ff9b::7f00:1', '64:ff9b::169.254.169.254',
+  '::ffff:100.64.0.1',
+  '100.64.0.1', '100.127.255.255'
+];
+
+test('non-public ranges are blocked as URL literals', async () => {
+  for (const address of NON_PUBLIC) {
+    const url = 'http://' + (address.includes(':') ? '[' + address + ']' : address) + '/';
+    await assert.rejects(() => validateTargetUrl(url, envFor()), { code: 'BLOCKED_TARGET' }, url);
+  }
+});
+
+test('non-public ranges are blocked as DNS results', async () => {
+  for (const answer of NON_PUBLIC) {
+    const env = { resolveHostnameAddresses: () => [answer] };
+    await assert.rejects(() => validateTargetUrl('https://resolved.example/', env), { code: 'BLOCKED_TARGET' }, answer);
+  }
+});
+
+test('public addresses next to the blocked ranges stay allowed', async () => {
+  for (const address of ['100.63.255.255', '100.128.0.0', '::93.184.216.34', '64:ff9b::93.184.216.34', 'fbff::1', '2001:db8::fd00:1']) {
+    assert.equal(isBlockedIp(address), false, address);
+  }
+});

@@ -3271,3 +3271,8 @@ untested: an actual GitHub Actions run, including the `workers/**` path trigger 
 - `npm test`: 1269 passed, 27 skipped, 0 failed (8.8 min). Regenerated feature-evidence screenshots were restored.
 - Rendered check: viewed the servings controls at 390px; five 44x44 pills on one row. At 320px they also stay on one row.
 - Not checked: physical phone. Coverage unavailable.
+
+## AP-MP-20261224-090 · 2026-12-24 (autopilot)
+- `npm run test:worker` (Node 24.19.0): 18 passed, 0 failed. Before the source change, with the new cases added: 14 passed, 4 failed. The fifth new case (public neighbours of the blocked ranges) passed both times.
+- One-off comparison of old and new `isBlockedIp()` over 327680 sampled IPv4 and IPv6 spellings: nothing the old code blocked is now allowed.
+- Not run: full `npm test` (no app shell file changed), a deployed Worker, live DNS. Coverage unavailable.

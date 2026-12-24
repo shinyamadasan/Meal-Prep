@@ -8903,3 +8903,21 @@ acceptance:
   - [x] The shell manifest in sw.js is regenerated and npm test passes
 constraints: CSS only for the app; no push, merge or deploy.
 verification: npx playwright test --project=local tests/mobile-tap-targets.spec.js; npm test
+
+### AP-MP-20261224-090 · Recipe-import Worker: allow public fc*/fd* hostnames and block the remaining non-public address forms
+status: review
+owner: autopilot
+source: discovery (backlog) proposal; .autopilot/TASK.md
+depends-on: none
+risk: High (Worker URL safety check)
+objective: Apply IPv6 range checks to IPv6 literals only, and block fe80::/10, ::127.0.0.1, 64:ff9b::7f00:1 and 100.64.0.0/10.
+files: workers/recipe-import/src/index.js, workers/recipe-import/test/recipe-import.node.js
+acceptance:
+  - [x] fda.gov, fdc.nal.usda.gov and fcbarcelona.com pass validation when they resolve to public addresses
+  - [x] A CNAME answer beginning with fc or fd does not block a host whose A/AAAA records are public
+  - [x] fc00::/7, fe80::/10, ::127.0.0.1, 64:ff9b::7f00:1 and 100.64.0.0/10 are blocked as URL literals and as DNS results
+  - [x] Previously blocked addresses stay blocked; existing public cases stay allowed
+  - [x] New Worker tests fail before the fix and pass after it; the Worker suite passes
+  - [x] No deployment
+constraints: branch only; no push, merge or deploy.
+verification: npm run test:worker
