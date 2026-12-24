@@ -3200,3 +3200,9 @@ untested: two real git worktrees (the second checkout was a copy inside this one
 - Docs only; no tests run (the task lists none, and no file under `tests/`, `tools/` or `shared/` references OPERATOR.md or GUIDE.md).
 - Checked: text search of both files for `/go`, `/merge`, deploy and fast-forward; `git diff --name-only` lists only Markdown files.
 - Not run: the `gh pr` commands shown in the docs (push and PR are not allowed here).
+
+## AP-MP-20261224-064 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local mobile-tap-targets`: 3/3 pass. Before the CSS change the two 390px cases failed and the desktop case passed.
+- `npm test`: 1268 passed, 27 skipped, 0 failed, exit 0. Screenshots under feature-evidence restored.
+- Measured with six synthetic staples at 390x844: all four corners of a 44x44 square around each pill hit the pill; no horizontal overflow; at 1280px there is no `::after` and the pill is under 30px high.
+- Not checked: physical phone, rendered visual review. Coverage unavailable.
