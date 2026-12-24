@@ -3248,3 +3248,11 @@ untested: two-device conflict and offline signed-in reload after a clear; live s
 - Mutation run (`python .autopilot/runs/mut/mutate.py`): `saveData();` removed from one function at a time, spec run, `app.js` restored. Each of the 11 runs gave 1 failed, 10 passed, and the failing case was the one for that function: saveNutritionGoals, saveHack, deleteHack, saveIngredient, deleteIngredient, saveUserIngredient, deleteUserIngredient, confirmCustomGroceryItem, addMyStore, removeMyStore, saveIngredientStorePrice.
 - The ingredient cases open the `storage` section with `showTab('storage')`; no navigation button for it was found in `index.html`.
 - Untested: signed-in (Firestore) persistence (Firebase SDK blocked in this spec), phone viewports, physical device. Coverage percentage unavailable.
+
+## AP-MP-20261224-068 - 2026-12-23 (autopilot)
+suite: the workflow's test commands in a `node:22` Linux container (v22.24.0, CI=true), fresh clone of commit 7945349
+result: test:local 1262 passed, 27 skipped, 0 failed (5.3 min). Bridge `npm ci` ok; test:bridge 796 passed, 0 failed; test:worker 9 passed, 0 failed.
+failure check: with a throwing test added to each Worker folder (container copy only), test:bridge and test:worker both exited 1.
+Node 20 (v20.20.2): test:bridge 780 passed, 2 failed (durable-compute and oauth-provider-integration: `node:module` has no export `registerHooks`); test:worker 9 passed.
+actionlint on .github/workflows/test.yml: exit 0.
+untested: an actual GitHub Actions run, including the `workers/**` path trigger (nothing was pushed). Production smokes were not run.
