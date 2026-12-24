@@ -3681,3 +3681,7 @@ usage: set the variable per run, e.g. `LOCAL_APP_PORT=47823 npm test` (PowerShel
 - `OPERATOR.md`, `GUIDE.md`: marked the `/go`, `/merge` and scheduled-dispatcher path as not landing on `main` (D-100) and added the pull-request flow.
 - `OPERATOR.md` review/revert section: replaced "runs commit straight to `main`" and "`git revert` then push" with a revert through a pull request.
 - Docs only. No change to `tools/*.ps1`, `run-claude.ps1` or n8n JSON.
+
+## AP-MP-20261224-072 · 2026-12-24 (autopilot)
+- `markRecipeCooked`: `recipe.currentServings` now goes through `escapeHtml` before it reaches the Cook confirmation. Stored data, import validation and the suggested portion count are unchanged.
+- `tests/xss-cook-servings.spec.js` (new, 2 cases). `sw.js` shell manifest regenerated.

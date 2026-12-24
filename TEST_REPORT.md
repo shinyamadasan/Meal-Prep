@@ -3200,3 +3200,9 @@ untested: two real git worktrees (the second checkout was a copy inside this one
 - Docs only; no tests run (the task lists none, and no file under `tests/`, `tools/` or `shared/` references OPERATOR.md or GUIDE.md).
 - Checked: text search of both files for `/go`, `/merge`, deploy and fast-forward; `git diff --name-only` lists only Markdown files.
 - Not run: the `gh pr` commands shown in the docs (push and PR are not allowed here).
+
+## AP-MP-20261224-072 (2026-12-24, autopilot)
+
+- `npx playwright test --project=local tests/xss-cook-servings.spec.js`: before the app.js fix, 1 failed (injected script ran on first open) and 1 passed (numeric servings); after it, 2/2 pass.
+- `npm test`: 1267 passed, 27 skipped, 0 failed (4.6 min). Regenerated `feature-evidence/**` screenshots were restored.
+- Not checked: physical phone, rendered visual review (no layout or copy change). Coverage unavailable.
