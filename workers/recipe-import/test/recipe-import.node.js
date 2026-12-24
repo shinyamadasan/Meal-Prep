@@ -216,3 +216,51 @@ function recipeHtml(name) {
     recipeInstructions: ['Cook.']
   }) + '</script>';
 }
+
+const MAPPED_BLOCKED = [
+  'http://[::ffff:127.0.0.1]/',
+  'http://[::ffff:169.254.169.254]/',
+  'http://[::ffff:10.0.0.1]/'
+];
+
+test('url validation rejects IPv4-mapped IPv6 literals for private addresses', async () => {
+  for (const url of MAPPED_BLOCKED) {
+    await assert.rejects(() => validateTargetUrl(url, envFor()), { code: 'BLOCKED_TARGET' }, url);
+  }
+});
+
+test('redirects to IPv4-mapped private addresses are blocked before being fetched', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    for (const target of MAPPED_BLOCKED) {
+      const fetched = [];
+      globalThis.fetch = async (url) => {
+        fetched.push(url);
+        return new Response(null, { status: 302, headers: { Location: target } });
+      };
+      const res = await handleRequest(request({ url: 'https://example.com/start' }), envFor());
+      assert.equal((await res.json()).errorCode, 'BLOCKED_TARGET', target);
+      assert.deepEqual(fetched, ['https://example.com/start'], target);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('DNS answers in any IPv4-mapped spelling are blocked', async () => {
+  for (const answer of ['::ffff:127.0.0.1', '::ffff:a00:1', '0:0:0:0:0:FFFF:7F00:1']) {
+    const env = { resolveHostnameAddresses: () => [answer] };
+    await assert.rejects(() => validateTargetUrl('https://mapped.example/', env), { code: 'BLOCKED_TARGET' }, answer);
+  }
+});
+
+test('public IPv4, IPv6, mapped-public and hostname URLs stay allowed', async () => {
+  for (const url of [
+    'http://93.184.216.34/',
+    'http://[2606:4700:4700::1111]/',
+    'http://[::ffff:93.184.216.34]/',
+    'https://example.com/recipe'
+  ]) {
+    await assert.doesNotReject(() => validateTargetUrl(url, envFor()), url);
+  }
+});
