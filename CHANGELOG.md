@@ -3681,3 +3681,7 @@ usage: set the variable per run, e.g. `LOCAL_APP_PORT=47823 npm test` (PowerShel
 - `OPERATOR.md`, `GUIDE.md`: marked the `/go`, `/merge` and scheduled-dispatcher path as not landing on `main` (D-100) and added the pull-request flow.
 - `OPERATOR.md` review/revert section: replaced "runs commit straight to `main`" and "`git revert` then push" with a revert through a pull request.
 - Docs only. No change to `tools/*.ps1`, `run-claude.ps1` or n8n JSON.
+
+## AP-MP-20261224-065 · 2026-12-24 (autopilot)
+- `style.css`: at 768px and below, `.dash-cook-item` is at least 44px high (was 14px) and takes over the `.dash-cook-row` padding; `.dash-cook-note` keeps the bottom padding. Each row without a note or Buy link grows by about 19px. Desktop is unchanged.
+- `tests/mobile-tap-targets.spec.js` (new, 3 cases). `sw.js` shell manifest regenerated.

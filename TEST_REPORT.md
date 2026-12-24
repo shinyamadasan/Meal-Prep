@@ -3200,3 +3200,9 @@ untested: two real git worktrees (the second checkout was a copy inside this one
 - Docs only; no tests run (the task lists none, and no file under `tests/`, `tools/` or `shared/` references OPERATOR.md or GUIDE.md).
 - Checked: text search of both files for `/go`, `/merge`, deploy and fast-forward; `git diff --name-only` lists only Markdown files.
 - Not run: the `gh pr` commands shown in the docs (push and PR are not allowed here).
+
+## AP-MP-20261224-065 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/mobile-tap-targets.spec.js`: 3/3 pass. Before the CSS change the 390px case failed (rows measured 14px).
+- `npm test`: 1268 passed, 27 skipped, 0 failed (5.0 min). Regenerated `feature-evidence/**` restored, not committed.
+- Looked at a 390x844 render of the Cook this / Buy card: `.autopilot/runs/home-cook-after.png`.
+- Not checked: physical phone, dark mode, 200% text. Coverage unavailable.
