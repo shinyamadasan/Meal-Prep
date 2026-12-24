@@ -3150,3 +3150,10 @@ Node assertions confirmed the exact test title and no numeric JavaScript referen
 - `npm test`: 1239 passed, 27 skipped (spec-level skips), 0 failed, 6.6 min.
 - Port: 47813 was held by another worktree's run (AP-MP-20261223-045), so for this run the port was temporarily 47913 in playwright.config.js, tests/static-server.js and the three specs that hardcode it; all restored afterwards, not committed.
 - Before/after screenshots of the Shop list at 390 px were compared visually (not committed). Not checked on a physical phone or at 200% text.
+
+## AP-MP-20261224-056 · 2026-12-23 (autopilot)
+
+- `tests/xss-kitchen-import.spec.js`: 6 passed. With the previous `app.js` restored temporarily: 4 failed (the three injection cases and the quote-containing id action case), 2 passed (numeric and string id actions, as expected).
+- `npm test`: 1261 passed, 27 skipped, 0 failed.
+- Price Book follow-up: a temporary spec set a payload as a pantry `id`, then as `unit`, and opened `showTab('ingredients')`; both executed. The temporary spec was removed.
+- Not covered: physical device, live site, coverage percentage.

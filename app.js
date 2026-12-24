@@ -14750,17 +14750,18 @@ function renderPantryContent() {
     var expiryMode = p.dateMode === 'expiry';
     var dateVal = expiryMode ? (p.expiryDate || '') : (p.purchaseDate || '');
     var storage = effStorage(p);
+    var idArg = escJAttr(p.id); // stored ids are untrusted (imports, synced records)
 
     // Stock badge — staples cycle on tap; countables show qty read-only in row
     var stockBadge;
     if (staple) {
       var lvl = p.stockLevel || 'empty';
       var lblMap = { empty: '—', full: 'Full', ok: 'OK', low: 'Low' };
-      stockBadge = '<button class="pt-level pt-level--' + lvl + '" onclick="event.stopPropagation();cycleStapleLevel(\'' + p.id + '\')" title="Tap to cycle">' + lblMap[lvl] + '</button>';
+      stockBadge = '<button class="pt-level pt-level--' + escapeHtml(lvl) + '" onclick="event.stopPropagation();cycleStapleLevel(\'' + idArg + '\')" title="Tap to cycle">' + escapeHtml(lblMap[lvl]) + '</button>';
     } else {
       var qty = p.quantity != null ? p.quantity : null;
       stockBadge = qty !== null
-        ? '<span class="pi-qty">' + qty + (p.unit ? ' ' + escapeHtml(p.unit) : '') + '</span>'
+        ? '<span class="pi-qty">' + escapeHtml(String(qty)) + (p.unit ? ' ' + escapeHtml(p.unit) : '') + '</span>'
         : '<span class="pi-qty pi-qty--empty">—</span>';
     }
 
@@ -14773,7 +14774,7 @@ function renderPantryContent() {
     var exp = pantryExpiryInfo(p);
     var dateChip = '';
     if (useBy) {
-      dateChip = '<span class="pi-date" title="Safe fridge limit: ' + useBy.limitDays + ' days">Use by ' + escapeHtml(formatShortDate(useBy.date)) + '</span>';
+      dateChip = '<span class="pi-date" title="Safe fridge limit: ' + escapeHtml(String(useBy.limitDays)) + ' days">Use by ' + escapeHtml(formatShortDate(useBy.date)) + '</span>';
     } else if (exp) {
       var dateLabel = (signal.bestBefore ? 'Best before ' : exp.printed ? 'Expires ' : 'Best by ') + formatShortDate(exp.date);
       var dateTitle = exp.printed
@@ -14789,15 +14790,15 @@ function renderPantryContent() {
     var selected = pantrySelectedIds.has(String(p.id));
     var selectBox = pantrySelectMode
       ? '<input type="checkbox" class="pi-select-checkbox" ' + (selected ? 'checked ' : '') +
-        'onclick="event.stopPropagation();togglePantrySelected(\'' + p.id + '\')" aria-label="Select ' + escapeHtml(p.name) + '">'
+        'onclick="event.stopPropagation();togglePantrySelected(\'' + idArg + '\')" aria-label="Select ' + escapeHtml(p.name) + '">'
       : '';
-    var rowClick = pantrySelectMode ? 'togglePantrySelected(\'' + p.id + '\')' : 'togglePantryExpand(\'' + safeId + '\')';
-    var removeClick = signal.safety ? 'removeAttentionItem(\'pantry\',\'' + escJAttr(p.id) + '\')'
-      : 'removeFromPantry(\'' + p.id + '\')';
+    var rowClick = pantrySelectMode ? 'togglePantrySelected(\'' + idArg + '\')' : 'togglePantryExpand(\'' + safeId + '\')';
+    var removeClick = signal.safety ? 'removeAttentionItem(\'pantry\',\'' + idArg + '\')'
+      : 'removeFromPantry(\'' + idArg + '\')';
 
     var stockEdit = !staple
       ? '<div class="pi-field"><span class="pi-field-label">Qty</span>' +
-        '<input class="pt-stock" type="number" min="0" step="0.01" placeholder="—" value="' + (p.quantity != null ? p.quantity : '') + '" onchange="updatePantryQty(\'' + p.id + '\', this.value)">' +
+        '<input class="pt-stock" type="number" min="0" step="0.01" placeholder="—" value="' + (p.quantity != null ? escapeHtml(String(p.quantity)) : '') + '" onchange="updatePantryQty(\'' + idArg + '\', this.value)">' +
         (p.unit ? '<span class="pt-unit">' + escapeHtml(p.unit) + '</span>' : '') + '</div>'
       : '';
 
@@ -14824,16 +14825,16 @@ function renderPantryContent() {
       '<div class="pi-expand hidden" id="piexp-' + safeId + '">' +
         stockEdit +
         '<div class="pi-field"><span class="pi-field-label">Where</span>' +
-          '<select class="pt-where" onchange="setPantryStorage(\'' + p.id + '\', this.value)">' + whereOpts + '</select></div>' +
+          '<select class="pt-where" onchange="setPantryStorage(\'' + idArg + '\', this.value)">' + whereOpts + '</select></div>' +
         '<div class="pi-field pi-field--date"><span class="pi-field-label">Date</span>' +
-          '<input class="pt-date" type="date" value="' + dateVal + '" onchange="updatePantryDate(\'' + p.id + '\', this.value)">' +
-          '<button class="pt-datemode" onclick="togglePantryDateMode(\'' + p.id + '\')">' + (signal.bestBefore ? 'printed' : expiryMode ? 'expires' : 'bought') + '</button>' +
-          (expiryMode ? '<select class="pt-date-kind" aria-label="Printed date type" onchange="updatePantryPrintedDateKind(\'' + escJAttr(p.id) + '\', this.value)">' +
+          '<input class="pt-date" type="date" value="' + escapeHtml(dateVal) + '" onchange="updatePantryDate(\'' + idArg + '\', this.value)">' +
+          '<button class="pt-datemode" onclick="togglePantryDateMode(\'' + idArg + '\')">' + (signal.bestBefore ? 'printed' : expiryMode ? 'expires' : 'bought') + '</button>' +
+          (expiryMode ? '<select class="pt-date-kind" aria-label="Printed date type" onchange="updatePantryPrintedDateKind(\'' + idArg + '\', this.value)">' +
             '<option value="use-by">Use by / expiry</option><option value="best-before"' + (signal.bestBefore ? ' selected' : '') + '>Best before</option></select>' : '') +
           '</div>' +
         (signal.safety ? '<div class="pt-unit">' + THAWED_FOOD_DATE_HELP + '</div>' : '') +
         '<label class="pi-field pi-staple-label"><span class="pi-field-label">Staple</span>' +
-          '<input type="checkbox" ' + (staple ? 'checked' : '') + ' onchange="togglePantryStaple(\'' + p.id + '\', this.checked)">' +
+          '<input type="checkbox" ' + (staple ? 'checked' : '') + ' onchange="togglePantryStaple(\'' + idArg + '\', this.checked)">' +
           '<span class="pt-unit">not deducted when cooking</span></label>' +
         guideHtml +
         '<div class="pi-footer">' +
@@ -16517,7 +16518,7 @@ function mealLegoTryWithHtml(meal) {
       var f = entry.flavor;
       var t = f.activeTime != null ? ' · ' + f.activeTime + ' min' : '';
       return '<button type="button" class="meal-lego-chip" ' +
-        'onclick="openFlavorFromReadyFood(\'' + escJ(String(f.id)) + '\')">' +
+        'onclick="openFlavorFromReadyFood(\'' + escJAttr(String(f.id)) + '\')">' +
         escapeHtml(f.name) + escapeHtml(t) + '</button>';
     }).join('');
     return '<div class="meal-lego-try">' +
@@ -16615,30 +16616,31 @@ function renderCookedMeals() {
     var signal = cookedDateSignal(m);
     var fs = signal.kind === 'check' ? checkFreshnessStatus(FREEZER_CHECK_LABEL) : freshnessStatus(signal.daysLeft);
     var sourceLabel = m.source === 'takeout' ? 'Takeout' : (m.source === 'leftovers' ? 'Leftovers' : '');
+    var idArg = escJAttr(m.id); // stored ids are untrusted (imports, synced records)
     var h = '<div class="cooked-card ' + fs.cls + '">';
     h += '<div class="cooked-card-main">';
     h += '<span class="cooked-name">' + icon('utensils') + ' ' + escapeHtml(m.name) + (sourceLabel ? ' <span class="cooked-source">' + sourceLabel + '</span>' : '') + '</span>';
     if (cookedMealTracksPortions(m)) {
-      h += '<span class="cooked-portions">' + formatPortions(m.portionsRemaining) + '</span>';
+      h += '<span class="cooked-portions">' + escapeHtml(formatPortions(m.portionsRemaining)) + '</span>';
     }
     if (fs.label) h += '<span class="cooked-badge">' + fs.icon + ' ' + fs.label + '</span>';
     h += '</div>';
     h += '<div class="cooked-card-meta">';
-    h += '<label class="cooked-field" title="Date cooked">' + icon('chef-hat') + ' <input type="date" value="' + (m.cookedDate || '') + '" onchange="updateCookedDate(\'' + m.id + '\', this.value)"></label>';
+    h += '<label class="cooked-field" title="Date cooked">' + icon('chef-hat') + ' <input type="date" value="' + escapeHtml(m.cookedDate || '') + '" onchange="updateCookedDate(\'' + idArg + '\', this.value)"></label>';
     h += '<div class="cooked-storage-toggle">';
-    h += '<button class="' + (m.storage === 'fridge' ? 'active' : '') + '" onclick="setCookedStorage(\'' + m.id + '\', \'fridge\')">' + icon('refrigerator') + ' Fridge ' + formatStorageLife(m.fridgeLife) + '</button>';
-    h += '<button class="' + (m.storage === 'freezer' ? 'active' : '') + '" onclick="setCookedStorage(\'' + m.id + '\', \'freezer\')">' + icon('snowflake') + ' Freezer ' + formatStorageLife(m.freezerLife) + '</button>';
+    h += '<button class="' + (m.storage === 'fridge' ? 'active' : '') + '" onclick="setCookedStorage(\'' + idArg + '\', \'fridge\')">' + icon('refrigerator') + ' Fridge ' + formatStorageLife(m.fridgeLife) + '</button>';
+    h += '<button class="' + (m.storage === 'freezer' ? 'active' : '') + '" onclick="setCookedStorage(\'' + idArg + '\', \'freezer\')">' + icon('snowflake') + ' Freezer ' + formatStorageLife(m.freezerLife) + '</button>';
     h += '</div>';
     // Occasional correction, not a logging chore: it sits with the other in-place
     // card fields (date, storage) and is never prompted for. Blank stays blank.
     h += '<label class="cooked-field cooked-protein-field" title="Protein — used to suggest flavours to try">' + icon('drumstick') +
-         ' <select onchange="setCookedProteinType(\'' + escJ(m.id) + '\', this.value)">' +
+         ' <select onchange="setCookedProteinType(\'' + idArg + '\', this.value)">' +
          cookedProteinOptionsHtml(cookedProteinAutoLabel(m), isCookedProteinChoice(m.proteinType) ? m.proteinType : '') +
          '</select></label>';
     if (cookedMealTracksPortions(m)) {
       h += '<button class="cooked-use-one" onclick="' + cookedPortionAction(m) + '" title="Ate one portion">' + icon('utensils') + ' Used 1</button>';
     }
-    h += '<button class="cooked-remove" onclick="removeCookedMeal(\'' + escJ(m.id) + '\')" title="Ate it all / remove">' + icon('check') + ' Done</button>';
+    h += '<button class="cooked-remove" onclick="removeCookedMeal(\'' + idArg + '\')" title="Ate it all / remove">' + icon('check') + ' Done</button>';
     h += '</div>';
     h += mealLegoTryWithHtml(m);
     h += '</div>';
