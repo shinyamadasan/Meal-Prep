@@ -3630,3 +3630,11 @@ Replaced the line number in TEST_REPORT.md with the exact quantity correction te
 - style.css (max-width 768px): `.grocery-dismiss-btn` and `.grocery-not-have-btn` are at least 44x44; negative margins cancel the row padding so each hit area stays inside its own row. Glyphs, colors and type are unchanged; rows with a control are slightly taller.
 - tests/grocery-tap-targets.spec.js: new.
 - sw.js: regenerated shell manifest hashes only.
+
+## AP-MP-20261224-056 (autopilot, 2026-12-23)
+
+- `app.js`, `renderPantry()`: the item id in every row handler now goes through `escJAttr()`. The date input, quantity, stock level and use-by limit are escaped. Render-time only; stored records are unchanged.
+- `app.js`, `renderCookedMeals()`: the id in every card handler goes through `escJAttr()`; `cookedDate` and the portions label are escaped. `fridgeLife`/`freezerLife` (`formatStorageLife()`) and `cookedPortionAction()` were already escaped.
+- `app.js`, `mealLegoTryWithHtml()`: the flavor id on a cooked-meal card uses `escJAttr()`.
+- `tests/xss-kitchen-import.spec.js` (new, 6 cases). `sw.js` manifest regenerated.
+- Not fixed, outside this task: `renderIngredientsTab()` (Price Book) still puts a pantry id and unit into `innerHTML` unescaped. Reproduced with a synthetic value: both execute.

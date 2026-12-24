@@ -8646,3 +8646,17 @@ acceptance:
   - [x] npm run test:local passes (1,252 passed, 27 skipped in one rework run)
 constraints: branch only; no push, merge or deploy.
 verification: npx playwright test tests/csv-import.spec.js --project=local; npm test
+
+### AP-MP-20261224-056 · Escape imported pantry and cooked-meal ids and dates before innerHTML
+owner: autopilot
+status: review
+source: discovery (security) proposal
+depends-on: none
+files: app.js, tests/xss-kitchen-import.spec.js (sw.js regenerated manifest only)
+acceptance:
+  - [x] A local Playwright test imports synthetic payloads in pantry id, purchaseDate, expiryDate and cooked-meal id, cookedDate, renders Kitchen before and after reload, and no payload executes; it fails on the old code
+  - [x] Every pantry and cooked-meal row sink in renderPantry and renderCookedMeals is escaped, including handler arguments, quantity, fridgeLife/freezerLife and cookedPortionAction()
+  - [x] Edit, remove, storage, staple, bulk-select and Used 1 actions work for numeric, string and quote-containing ids
+  - [x] Stored records and ids are not rewritten; npm test passes
+constraints: security surface; branch only; no push, merge or deploy.
+verification: npx playwright test tests/xss-kitchen-import.spec.js --project=local; npm test
