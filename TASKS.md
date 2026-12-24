@@ -14,6 +14,20 @@ acceptance:
   - [x] No change to app.js; npx playwright test --project=local passes
 constraints: branch only; no push, merge or deploy.
 verification: npx playwright test --project=local
+### AP-MP-20261224-064 · Mobile Kitchen: 44px tap area on the tap-to-cycle staple level pill
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md
+risk: Low (CSS only)
+objective: Give #pantry-list button.pt-level a 44x44 tap area on phones without changing its look or behaviour.
+files: style.css, tests/mobile-tap-targets.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] At 390x844 every #pantry-list button.pt-level has a tap area at least 44px high and 44px wide
+  - [x] Spec measures the rendered controls at 390x844 with synthetic data using a local server only
+  - [x] Desktop (1280px) sizing is unchanged and there is no horizontal overflow at 390px
+  - [x] The generated shell manifest in sw.js is regenerated and npm test passes
+constraints: CSS only for the app; no push, merge or deploy.
+verification: npx playwright test --project=local mobile-tap-targets; npm test
 
 ### OWN-MP-TESTPORT-20261224 · Tests: let each worktree run the local Playwright suite on its own port
 status: done

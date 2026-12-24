@@ -3256,3 +3256,8 @@ failure check: with a throwing test added to each Worker folder (container copy 
 Node 20 (v20.20.2): test:bridge 780 passed, 2 failed (durable-compute and oauth-provider-integration: `node:module` has no export `registerHooks`); test:worker 9 passed.
 actionlint on .github/workflows/test.yml: exit 0.
 untested: an actual GitHub Actions run, including the `workers/**` path trigger (nothing was pushed). Production smokes were not run.
+## AP-MP-20261224-064 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local mobile-tap-targets`: 3/3 pass. Before the CSS change the two 390px cases failed and the desktop case passed.
+- `npm test`: 1268 passed, 27 skipped, 0 failed, exit 0. Screenshots under feature-evidence restored.
+- Measured with six synthetic staples at 390x844: all four corners of a 44x44 square around each pill hit the pill; no horizontal overflow; at 1280px there is no `::after` and the pill is under 30px high.
+- Not checked: physical phone, rendered visual review. Coverage unavailable.

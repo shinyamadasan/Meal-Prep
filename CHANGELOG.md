@@ -3733,3 +3733,6 @@ notes:
 - Hard Rule 0 judged not to apply: no agent, workflow event, OS pipeline or hard rule changed, and earlier test.yml changes did not touch AI-DEV-OS.md or SYSTEM-OVERVIEW.md. SYSTEM-OVERVIEW.md's "CI pipeline | Not yet" row was already stale and is left as is.
 - Not covered by the path filters: `tools/perf/household-fixture.mjs`, which one bridge test imports.
 -> status set to `review` in TASKS.md
+## AP-MP-20261224-064 · 2026-12-24 (autopilot)
+- `style.css`: at widths up to 768px, `button.pt-level` gets an invisible `::after` 44px-high hit area. The pill looks and behaves as before (`cycleStapleLevel`); desktop has no change.
+- `tests/mobile-tap-targets.spec.js` (new, 3 cases). `sw.js` shell manifest regenerated.

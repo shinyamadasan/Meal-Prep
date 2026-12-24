@@ -5954,6 +5954,11 @@ button.pt-level.pt-level--empty { color: var(--color-text-secondary); border-col
 button.pt-level.pt-level--full { color: var(--color-success); border-color: var(--color-success); }
 button.pt-level.pt-level--ok { color: var(--color-text); }
 button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--color-error); }
+/* Phone: 44px-high tap area around the small pill, without changing how it looks. */
+@media (max-width: 768px) {
+  button.pt-level { position: relative; }
+  button.pt-level::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+}
 
 /* Date cell: date input + tiny bought/expires mode toggle underneath */
 .pt-datecell .pt-date { display: block; }
