@@ -3195,3 +3195,8 @@ untested: two real git worktrees (the second checkout was a copy inside this one
 - With AP-MP-20261224-056's app.js diff and spec applied temporarily (then removed): the diff applied cleanly and both XSS specs passed, 9/9.
 - The Price Book test clears the script marker just before opening the tab, so it measures the Price Book only, not Kitchen.
 - Not checked: physical phone, rendered visual review (no layout or copy change). Coverage unavailable.
+
+## AP-MP-20261224-069 · 2026-12-23 (autopilot)
+- Docs only; no tests run (the task lists none, and no file under `tests/`, `tools/` or `shared/` references OPERATOR.md or GUIDE.md).
+- Checked: text search of both files for `/go`, `/merge`, deploy and fast-forward; `git diff --name-only` lists only Markdown files.
+- Not run: the `gh pr` commands shown in the docs (push and PR are not allowed here).

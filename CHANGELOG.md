@@ -3676,3 +3676,8 @@ usage: set the variable per run, e.g. `LOCAL_APP_PORT=47823 npm test` (PowerShel
 - `tests/xss-price-book-import.spec.js` (new, 3 cases). `sw.js` shell manifest regenerated.
 - Kitchen rendering is left to AP-MP-20261224-056, which is not in this branch's base. Until it merges, a hostile import can still run script through Kitchen.
 - Not changed: Edit and Delete still do nothing for an imported custom ingredient whose id is a number, as before (the app creates string ids).
+
+## AP-MP-20261224-069 · 2026-12-23 (autopilot)
+- `OPERATOR.md`, `GUIDE.md`: marked the `/go`, `/merge` and scheduled-dispatcher path as not landing on `main` (D-100) and added the pull-request flow.
+- `OPERATOR.md` review/revert section: replaced "runs commit straight to `main`" and "`git revert` then push" with a revert through a pull request.
+- Docs only. No change to `tools/*.ps1`, `run-claude.ps1` or n8n JSON.

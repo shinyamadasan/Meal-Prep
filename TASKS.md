@@ -8720,3 +8720,18 @@ acceptance:
   - [x] New tests in workers/recipe-import/test fail on current main and pass after the fix; no deploy
 constraints: branch only; no push, merge or deploy; no Cloudflare contact. Security surface, so hold at `approved` per D-032 (reviewer decides).
 verification: npm run test:worker
+
+### AP-MP-20261224-069 · Operator docs: mark the /go, /merge and dispatcher path as not landing on main
+status: review
+owner: autopilot
+source: discovery (workflow) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (docs only)
+files: OPERATOR.md, GUIDE.md
+acceptance:
+  - [x] Both files say near the top of the affected sections that /go, /merge and the scheduled dispatcher do not currently land on main (D-100)
+  - [x] Both give the pull-request flow (gh pr create / gh pr merge)
+  - [x] No uncaveated statement remains that /go or /merge yes deploys or fast-forwards main
+  - [x] No change to tools/*.ps1, run-claude.ps1 or n8n JSON
+constraints: branch only; no push, merge or deploy.
+verification: text search of both files; git diff --name-only
