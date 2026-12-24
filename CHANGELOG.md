@@ -3638,3 +3638,8 @@ Replaced the line number in TEST_REPORT.md with the exact quantity correction te
 - `app.js`, `mealLegoTryWithHtml()`: the flavor id on a cooked-meal card uses `escJAttr()`.
 - `tests/xss-kitchen-import.spec.js` (new, 6 cases). `sw.js` manifest regenerated.
 - Not fixed, outside this task: `renderIngredientsTab()` (Price Book) still puts a pantry id and unit into `innerHTML` unescaped. Reproduced with a synthetic value: both execute.
+
+## AP-MP-20261224-053 · 2026-12-23 (autopilot)
+- `app.js` `homeFoodRecords()`: Home now drops "Use by" when the fridge limit ends later than the shelf-life estimate, the same condition Kitchen's `buildPantryItem()` uses. Display only: safety warnings, date calculations and stored data are unchanged.
+- `tests/home-command-center.spec.js`: one fixed-clock case comparing Home and Kitchen for estimate earlier, limit earlier, equal and absent.
+- `sw.js`: regenerated shell manifest hashes only.

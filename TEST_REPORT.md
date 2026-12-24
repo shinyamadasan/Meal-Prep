@@ -3157,3 +3157,9 @@ Node assertions confirmed the exact test title and no numeric JavaScript referen
 - `npm test`: 1261 passed, 27 skipped, 0 failed.
 - Price Book follow-up: a temporary spec set a payload as a pantry `id`, then as `unit`, and opened `showTab('ingredients')`; both executed. The temporary spec was removed.
 - Not covered: physical device, live site, coverage percentage.
+
+## AP-MP-20261224-053 · 2026-12-23 (autopilot)
+- `npx playwright test --project=local tests/home-command-center.spec.js tests/kitchen-truth.spec.js`: 61 passed.
+- The new case fails with the previous app.js (Home showed Use by for the estimate-earlier lot).
+- `npm test`: 1256 passed, 27 skipped (spec-level skips), 0 failed, 4.2 min.
+- Not checked on a physical phone; no visual check was made (the change only omits a text fragment). Coverage percentage unavailable.
