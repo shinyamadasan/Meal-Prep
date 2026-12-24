@@ -1,7 +1,7 @@
 # Tasks
 
 ### AP-MP-20261211-039 · Shop list: 44px tap targets for suggestion dismiss and "Not anymore?"
-status: review
+status: done
 owner: autopilot
 source: discovery (usability) proposal; .autopilot/TASK.md
 risk: Low (CSS only)
@@ -8619,7 +8619,7 @@ constraints: security surface; hold at `approved` per D-032 (reviewer decides).
 verification: npx playwright test tests/xss-nutrition-suggestions.spec.js --project=local; npm test
 ### AP-MP-20261211-015 · CI: run the local suite on pull requests and on sw.js / shared/** changes
 owner: autopilot
-status: review
+status: done
 source: discovery (workflow) proposal; .github/workflows/test.yml has push-to-main only, while main only accepts PRs (D-100)
 depends-on: none
 files: .github/workflows/test.yml, TESTING.md
@@ -8633,7 +8633,7 @@ verification: parse test.yml with PyYAML (temp dir, no project dependency) and a
 
 ### AP-MP-20261223-048 · CSV import: keep multi-line quoted cells intact, with first parser tests
 owner: autopilot
-status: review
+status: done
 source: discovery (test-gaps) proposal
 depends-on: none
 files: app.js, tests/csv-import.spec.js (sw.js regenerated manifest only)

@@ -1,5 +1,19 @@
 # Review
 
+## Release 2026-12-24: AP-MP-20261223-048, AP-MP-20261211-039, AP-MP-20261211-015 — APPROVED, owner release approved
+
+Three Autopilot tasks, each approved by independent review, combined on main 3914721. The code diffs are identical to
+the reviewed branches; log entries were merged and `sw.js` was regenerated.
+
+- 048 CSV import: multi-line quoted cells stay in one recipe; a missing closing quote rejects the file. Reviewed twice
+  by claude1/codex sessions; the final codex review read the code and ran the parser but could not run browser tests.
+- 039 Shop list: 44px tap areas on phones. The codex review could not run browser tests; before/after rendering at
+  390px was checked at release.
+- 015 CI: local suite on pull requests; `sw.js`, `shared/**` and the manifest tool now trigger it. No app code.
+- Evidence on the combined branch: 1255 browser passed, 27 skipped, 0 failed; bridge 796 and recipe-import 9 passed.
+- Gate: `approved` (048 and 039 change `sw.js` hashes); released on the owner's approval of 2026-12-24 (Manila).
+- Rollback: revert the merge commit through a pull request.
+
 ## AP-MP-20261211-022 — APPROVED, owner release approved (2026-12-23)
 
 Autopilot security fix, independently reviewed by a separate claude1 session after one rework round: approve, no
