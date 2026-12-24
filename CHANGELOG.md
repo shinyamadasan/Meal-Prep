@@ -3655,3 +3655,8 @@ tests: full npm test, see TEST_REPORT.md; no new spec
 blockers: none
 deviations: .serving-btn is not named in the acceptance criteria. It is the 28x28 servings control discovery measured; .detail-scaler-btn already had the 44px minimum before this task. The .quick-serving-btn chips (1, 2, 4, 6, 8) are still below 44px and were left unchanged.
 -> status set to `review` in TASKS.md
+
+## AP-MP-20261224-069 · 2026-12-23 (autopilot)
+- `OPERATOR.md`, `GUIDE.md`: marked the `/go`, `/merge` and scheduled-dispatcher path as not landing on `main` (D-100) and added the pull-request flow.
+- `OPERATOR.md` review/revert section: replaced "runs commit straight to `main`" and "`git revert` then push" with a revert through a pull request.
+- Docs only. No change to `tools/*.ps1`, `run-claude.ps1` or n8n JSON.

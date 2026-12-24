@@ -8682,3 +8682,18 @@ files: style.css and generated shell manifest (sw.js)
 constraints: CSS only, preserve desktop sizing.
 acceptance: At 390x844 both targets are at least 44px high and scalers at least 44px wide. No grid overflow. Recipes specs pass. Includes the top servings buttons (.serving-btn), which are the 28x28 controls discovery measured.
 verification: Measure rendered controls and grid, run local Recipes specs, regenerate manifest and run npm test.
+
+### AP-MP-20261224-069 · Operator docs: mark the /go, /merge and dispatcher path as not landing on main
+status: review
+owner: autopilot
+source: discovery (workflow) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (docs only)
+files: OPERATOR.md, GUIDE.md
+acceptance:
+  - [x] Both files say near the top of the affected sections that /go, /merge and the scheduled dispatcher do not currently land on main (D-100)
+  - [x] Both give the pull-request flow (gh pr create / gh pr merge)
+  - [x] No uncaveated statement remains that /go or /merge yes deploys or fast-forwards main
+  - [x] No change to tools/*.ps1, run-claude.ps1 or n8n JSON
+constraints: branch only; no push, merge or deploy.
+verification: text search of both files; git diff --name-only

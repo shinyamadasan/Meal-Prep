@@ -3175,3 +3175,8 @@ full-run failures (passed on rerun): pantry-sync-recheck5-20261216 (round 11 #4,
 Recipes specs (recipes-header-mobile, recipe-actions, recipe-card-empty-ingredients): 7 passed, run before .serving-btn was added; also part of the later full run.
 rendered check (temporary spec, removed; local Chromium, sample recipes): at 360, 390 and 768px .serving-btn 44x44, .detail-scaler-btn 44x44, .recipe-details-toggle 95.6x44; at 1280px unchanged (28x28, 24x24, 95.6x24.8). Document overflow 0 and no card wider than its box at all four widths. 390px card screenshot inspected.
 untested: physical touch device; dark mode; 200% text.
+
+## AP-MP-20261224-069 · 2026-12-23 (autopilot)
+- Docs only; no tests run (the task lists none, and no file under `tests/`, `tools/` or `shared/` references OPERATOR.md or GUIDE.md).
+- Checked: text search of both files for `/go`, `/merge`, deploy and fast-forward; `git diff --name-only` lists only Markdown files.
+- Not run: the `gh pr` commands shown in the docs (push and PR are not allowed here).
