@@ -45,7 +45,9 @@ const PROD_SPECS = [
   'smoke.spec.js'
 ];
 
-const LOCAL_PORT = 47813;
+// Set LOCAL_APP_PORT to run a second worktree's suite at the same time. Same fallback
+// rule as tests/static-server.js.
+const LOCAL_PORT = Number(process.env.LOCAL_APP_PORT) || 47813;
 const LOCAL_ORIGIN = 'http://127.0.0.1:' + LOCAL_PORT;
 
 module.exports = defineConfig({

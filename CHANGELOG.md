@@ -3655,3 +3655,12 @@ tests: full npm test, see TEST_REPORT.md; no new spec
 blockers: none
 deviations: .serving-btn is not named in the acceptance criteria. It is the 28x28 servings control discovery measured; .detail-scaler-btn already had the 44px minimum before this task. The .quick-serving-btn chips (1, 2, 4, 6, 8) are still below 44px and were left unchanged.
 -> status set to `review` in TASKS.md
+## OWN-MP-TESTPORT-20261224 — ready for review (branch: auto/OWN-MP-TESTPORT-20261224)
+changed:
+  - playwright.config.js (`LOCAL_PORT` reads `LOCAL_APP_PORT`, default 47813; reuseExistingServer stays false)
+  - tests/home-favorites-air-fryer.spec.js, tests/release-hardening.spec.js, tests/reliability-recovery-v1.spec.js (`loadApp` request filter uses the configured baseURL)
+tests: npm test, 1255 passed, 27 skipped; two-checkout concurrent run, 99 passed on each side
+blockers: none
+deviations: none
+usage: set the variable per run, e.g. `LOCAL_APP_PORT=47823 npm test` (PowerShell: `$env:LOCAL_APP_PORT=47823; npm test`)
+→ status set to `review` in TASKS.md

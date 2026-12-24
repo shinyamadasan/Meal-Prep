@@ -1,5 +1,18 @@
 # Tasks
 
+### OWN-MP-TESTPORT-20261224 · Tests: let each worktree run the local Playwright suite on its own port
+status: review
+owner: autopilot
+source: owner request (orchestrator chat); .autopilot/TASK.md
+risk: Low (test tooling only)
+objective: Let LOCAL_APP_PORT set the local suite's port (default 47813) so two worktrees can test at the same time.
+files: playwright.config.js, tests/home-favorites-air-fryer.spec.js, tests/release-hardening.spec.js, tests/reliability-recovery-v1.spec.js
+acceptance:
+  - [x] Two worktrees run the local suite at the same time on different ports, and each one tests its own files
+  - [x] With no port set, everything runs on 47813 as before and the full test suite passes
+constraints: test tooling only; no app code changes; reuseExistingServer stays false.
+verification: npm test with no port set; the three specs run concurrently from two checkouts on different ports.
+
 ### AP-MP-20261211-039 · Shop list: 44px tap targets for suggestion dismiss and "Not anymore?"
 status: done
 owner: autopilot

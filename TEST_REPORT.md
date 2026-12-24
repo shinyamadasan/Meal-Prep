@@ -3175,3 +3175,9 @@ full-run failures (passed on rerun): pantry-sync-recheck5-20261216 (round 11 #4,
 Recipes specs (recipes-header-mobile, recipe-actions, recipe-card-empty-ingredients): 7 passed, run before .serving-btn was added; also part of the later full run.
 rendered check (temporary spec, removed; local Chromium, sample recipes): at 360, 390 and 768px .serving-btn 44x44, .detail-scaler-btn 44x44, .recipe-details-toggle 95.6x44; at 1280px unchanged (28x28, 24x24, 95.6x24.8). Document overflow 0 and no card wider than its box at all four widths. 390px card screenshot inspected.
 untested: physical touch device; dark mode; 200% text.
+## OWN-MP-TESTPORT-20261224 · 2026-12-23
+suite: npm test (no LOCAL_APP_PORT set, port 47813)
+result: 1255 passed, 27 skipped, 0 failed, exit 0 (5.9m). Coverage not measured.
+earlier run: the first npm test was stopped by the 10-minute background limit before finishing; its partial log showed at least 9 tests failing at about 31-37 s each. The complete rerun had no failures. Cause not investigated (timing suggests load).
+concurrency: a second copy of HEAD in a temporary directory inside this worktree, with a marker in its index.html. Ran home-favorites-air-fryer, release-hardening, reliability-recovery-v1 and a temporary probe spec in both at once (default 47813 and LOCAL_APP_PORT=47823): 99 passed on each, both ports listening together, probe windows overlapped, each server returned its own index.html. Probe and copy removed afterwards.
+untested: two real git worktrees (the second checkout was a copy inside this one); two complete suites running at once.
