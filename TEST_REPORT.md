@@ -3175,3 +3175,8 @@ full-run failures (passed on rerun): pantry-sync-recheck5-20261216 (round 11 #4,
 Recipes specs (recipes-header-mobile, recipe-actions, recipe-card-empty-ingredients): 7 passed, run before .serving-btn was added; also part of the later full run.
 rendered check (temporary spec, removed; local Chromium, sample recipes): at 360, 390 and 768px .serving-btn 44x44, .detail-scaler-btn 44x44, .recipe-details-toggle 95.6x44; at 1280px unchanged (28x28, 24x24, 95.6x24.8). Document overflow 0 and no card wider than its box at all four widths. 390px card screenshot inspected.
 untested: physical touch device; dark mode; 200% text.
+
+## AP-MP-20261224-062 - 2026-12-24
+suite: npx playwright test --project=local tests/grocery-clear-persistence.spec.js; npm test
+result: new spec on the previous app.js: 2 failed (reload, signed-in cloud), 1 passed (cancel). After the fix: 3 passed. npm test: 1265 passed, 27 skipped, 0 failed, 4.8 min.
+untested: two-device conflict and offline signed-in reload after a clear; live site; physical device; coverage percentage.

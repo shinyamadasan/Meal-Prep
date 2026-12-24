@@ -3655,3 +3655,14 @@ tests: full npm test, see TEST_REPORT.md; no new spec
 blockers: none
 deviations: .serving-btn is not named in the acceptance criteria. It is the 28x28 servings control discovery measured; .detail-scaler-btn already had the 44px minimum before this task. The .quick-serving-btn chips (1, 2, 4, 6, 8) are still below 44px and were left unchanged.
 -> status set to `review` in TASKS.md
+
+## AP-MP-20261224-062 - done (branch: auto/AP-MP-20261224-062)
+changed:
+  - app.js (`clearGroceryList()` calls `saveData()` after emptying the list, 1 loc)
+  - tests/grocery-clear-persistence.spec.js (new)
+  - sw.js (regenerated shell manifest hashes only)
+tests: tests/grocery-clear-persistence.spec.js (3 cases, all pass); full npm test, see TEST_REPORT.md
+blockers: none
+deviations: none
+not changed (from reading the code, not tested): the grocery list still has no deletion record. `mergeCloudConflict()` and `mergeCachedHouseholdEdits()` union `groceryList` by id, so cleared rows can return if another device saved first, or if the clear never reached the cloud before a signed-in reload. Low-stock staple rows are still re-added by `checkAndReplenishLowStock()`.
+-> status set to `review` in TASKS.md
