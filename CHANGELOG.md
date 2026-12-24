@@ -3712,3 +3712,7 @@ not changed (from reading the code, not tested): the grocery list still has no d
 - Left as they are: cook history, cooked meals and meal consumptions (records of food already made), and `recentRecipes`, Prep Mode sessions and saved week templates (readers already skip unknown ids).
 - `tests/recipe-delete.spec.js` (new, 7 cases). `sw.js` manifest regenerated.
 - Recipes whose Delete silently failed before are still in the list, possibly without their photo. This fix does not restore photos.
+## AP-MP-20261224-078 · 2026-12-24 (autopilot)
+- `tests/signin-merge-household.spec.js` (new, 1 case): with a synthetic account and fake Firestore, a device-only planned meal, store and ingredient price survive sign-in into `AppState`, `mealPrepAppData` and the cloud document; a filled cloud meal slot and a cloud price are not replaced. No app code changed.
+- Seen, not changed: when the device differs from the cloud only in `weeklyPlan`, `myStores` or `ingredientPrices`, `loadUserData` merges into memory but does not call `saveData()`. `autosaveChangedHousehold` (30 s timer) writes them; the spec calls it directly.
+→ status set to `review` in TASKS.md

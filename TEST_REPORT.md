@@ -3227,3 +3227,18 @@ untested: two-device conflict and offline signed-in reload after a clear; live s
 - After the fix, that spec plus home-favorites-air-fryer, recipe-actions, plan-persistence-and-picker, meal-prep-first and tombstone-namespace: 99 passed.
 - `npm test`: 1269 passed, 27 skipped, 0 failed, 4.4 min. Regenerated `feature-evidence/` files were restored.
 - Not covered: signed-in Firestore photo deletion and sync (specs run with Firebase blocked), physical device, live site, coverage percentage.
+## AP-MP-20261224-078 · 2026-12-24 (autopilot)
+- suite: `npx playwright test --project=local`: 1266 passed, 27 skipped, 0 failed (4.0 min). Regenerated `feature-evidence/**` screenshots were restored.
+- new spec alone: 1 passed on unchanged `app.js`.
+- mutation run (`python .autopilot/runs/mutate078.py`, one change at a time, `app.js` restored afterwards). Every mutation failed the spec, on the named assertion in `AppState`, `localStorage` and the cloud document:
+
+| Change in `app.js` | Failing assertion |
+|---|---|
+| remove the `mergeWeeklyPlan(local.weeklyPlan)` line | device-only planned meal |
+| remove the `myStores = unionStrings(...)` line | stores |
+| remove the `ingredientPrices = Object.assign(...)` line | device-only ingredient price |
+| `mergeWeeklyPlan` overwrites filled slots | filled cloud slot |
+| swap the price `Object.assign` order | cloud price for the same ingredient |
+
+- probe: with the `autosaveChangedHousehold()` call removed from the spec, the `localStorage` and cloud assertions fail right after sign-in (the basis for the note in CHANGELOG.md).
+- untested: the 30 s timer itself (the spec calls its function), a real Firestore, `customStores`, `plannedBatches` and breakfast/snack slots.

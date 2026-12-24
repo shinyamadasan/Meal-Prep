@@ -8812,3 +8812,18 @@ acceptance:
   - [x] npm test passes
 constraints: escape at render time only; branch only; no push, merge or deploy. Security surface, so hold at `approved` per D-032 (reviewer decides).
 verification: npx playwright test --project=local tests/xss-flavor-ids-import.spec.js; npm test
+### AP-MP-20261224-078 · Test that sign-in keeps a device's weekly plan, stores and ingredient prices
+owner: autopilot
+status: review
+source: discovery (test-gaps) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (tests only)
+objective: Guard the weeklyPlan, myStores and ingredientPrices merge lines in mergeCachedHouseholdEdits().
+files: tests/signin-merge-household.spec.js
+acceptance:
+  - [x] A local spec with a synthetic account and fake Firestore seeds a device-only planned meal, store and ingredient price, signs in, and finds all three in AppState, localStorage and the written cloud document
+  - [x] A meal already in a cloud slot is not overwritten, and a cloud price wins over a device price for the same ingredient
+  - [x] Each of the three assertions fails when its merge line is removed (mutation run recorded in TEST_REPORT.md)
+  - [x] No change to app.js; npx playwright test --project=local passes
+constraints: tests and evidence only; branch only; no push, merge or deploy. Tests state current behaviour; TASK-122 (T2, T5, T6b) may change it.
+verification: npx playwright test --project=local
