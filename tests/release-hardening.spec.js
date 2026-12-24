@@ -9,7 +9,7 @@ const RECIPE = { id: 'recovery', name: 'Recovery bowls', baseServings: 4, curren
   instructions: 'Synthetic recipe.', fridgeLife: 3, freezerLife: 90, updatedAt: OLD };
 
 async function loadApp(page) {
-  await page.route('**/*', route => route.request().url().startsWith('http://127.0.0.1:47813/')
+  await page.route('**/*', route => route.request().url().startsWith(test.info().project.use.baseURL + '/')
     ? route.continue() : route.abort());
   await page.addInitScript(() => {
     if (sessionStorage.getItem('recoveryBoot')) return;

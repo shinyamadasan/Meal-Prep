@@ -3150,3 +3150,10 @@ Node assertions confirmed the exact test title and no numeric JavaScript referen
 - `npm test`: 1239 passed, 27 skipped (spec-level skips), 0 failed, 6.6 min.
 - Port: 47813 was held by another worktree's run (AP-MP-20261223-045), so for this run the port was temporarily 47913 in playwright.config.js, tests/static-server.js and the three specs that hardcode it; all restored afterwards, not committed.
 - Before/after screenshots of the Shop list at 390 px were compared visually (not committed). Not checked on a physical phone or at 200% text.
+
+## OWN-MP-TESTPORT-20261224 · 2026-12-23
+suite: npm test (no LOCAL_APP_PORT set, port 47813)
+result: 1255 passed, 27 skipped, 0 failed, exit 0 (5.9m). Coverage not measured.
+earlier run: the first npm test was stopped by the 10-minute background limit before finishing; its partial log showed at least 9 tests failing at about 31-37 s each. The complete rerun had no failures. Cause not investigated (timing suggests load).
+concurrency: a second copy of HEAD in a temporary directory inside this worktree, with a marker in its index.html. Ran home-favorites-air-fryer, release-hardening, reliability-recovery-v1 and a temporary probe spec in both at once (default 47813 and LOCAL_APP_PORT=47823): 99 passed on each, both ports listening together, probe windows overlapped, each server returned its own index.html. Probe and copy removed afterwards.
+untested: two real git worktrees (the second checkout was a copy inside this one); two complete suites running at once.

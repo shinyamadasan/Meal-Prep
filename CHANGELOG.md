@@ -3630,3 +3630,13 @@ Replaced the line number in TEST_REPORT.md with the exact quantity correction te
 - style.css (max-width 768px): `.grocery-dismiss-btn` and `.grocery-not-have-btn` are at least 44x44; negative margins cancel the row padding so each hit area stays inside its own row. Glyphs, colors and type are unchanged; rows with a control are slightly taller.
 - tests/grocery-tap-targets.spec.js: new.
 - sw.js: regenerated shell manifest hashes only.
+
+## OWN-MP-TESTPORT-20261224 — ready for review (branch: auto/OWN-MP-TESTPORT-20261224)
+changed:
+  - playwright.config.js (`LOCAL_PORT` reads `LOCAL_APP_PORT`, default 47813; reuseExistingServer stays false)
+  - tests/home-favorites-air-fryer.spec.js, tests/release-hardening.spec.js, tests/reliability-recovery-v1.spec.js (`loadApp` request filter uses the configured baseURL)
+tests: npm test, 1255 passed, 27 skipped; two-checkout concurrent run, 99 passed on each side
+blockers: none
+deviations: none
+usage: set the variable per run, e.g. `LOCAL_APP_PORT=47823 npm test` (PowerShell: `$env:LOCAL_APP_PORT=47823; npm test`)
+→ status set to `review` in TASKS.md

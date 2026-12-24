@@ -15,7 +15,7 @@ const RECIPES = [
 ];
 
 async function loadApp(page, recipes = RECIPES) {
-  await page.route('**/*', route => route.request().url().startsWith('http://127.0.0.1:47813/')
+  await page.route('**/*', route => route.request().url().startsWith(test.info().project.use.baseURL + '/')
     ? route.continue() : route.abort());
   await page.addInitScript(() => {
     if (sessionStorage.getItem('task079Boot')) return;
