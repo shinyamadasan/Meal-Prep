@@ -1,7 +1,7 @@
 # Tasks
 
 ### OWN-MP-TESTPORT-20261224 · Tests: let each worktree run the local Playwright suite on its own port
-status: review
+status: done
 owner: autopilot
 source: owner request (orchestrator chat); .autopilot/TASK.md
 risk: Low (test tooling only)
@@ -13,7 +13,7 @@ acceptance:
 constraints: test tooling only; no app code changes; reuseExistingServer stays false.
 verification: npm test with no port set; the three specs run concurrently from two checkouts on different ports.
 ### OWN-MP-261224035836 · Price Book: escape imported pantry, unit and ingredient values before innerHTML
-status: review
+status: done
 owner: autopilot
 source: owner request (orchestrator chat); .autopilot/TASK.md
 risk: Medium (security fix, render-only; no storage or sync change)
@@ -8710,7 +8710,7 @@ acceptance: At 390x844 both targets are at least 44px high and scalers at least 
 verification: Measure rendered controls and grid, run local Recipes specs, regenerate manifest and run npm test.
 ### AP-MP-20261224-057 · Recipe-import Worker: block IPv4-mapped IPv6 literals that bypass the private-address guard
 owner: autopilot
-status: review
+status: done
 source: discovery (security) proposal
 depends-on: none
 files: workers/recipe-import/src/index.js, workers/recipe-import/test/recipe-import.node.js
@@ -8722,7 +8722,7 @@ constraints: branch only; no push, merge or deploy; no Cloudflare contact. Secur
 verification: npm run test:worker
 
 ### AP-MP-20261224-069 · Operator docs: mark the /go, /merge and dispatcher path as not landing on main
-status: review
+status: done
 owner: autopilot
 source: discovery (workflow) proposal; .autopilot/TASK.md
 depends-on: none
