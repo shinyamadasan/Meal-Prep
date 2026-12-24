@@ -3271,3 +3271,9 @@ untested: an actual GitHub Actions run, including the `workers/**` path trigger 
 - `npm test`: 1269 passed, 27 skipped, 0 failed (8.8 min). Regenerated feature-evidence screenshots were restored.
 - Rendered check: viewed the servings controls at 390px; five 44x44 pills on one row. At 320px they also stay on one row.
 - Not checked: physical phone. Coverage unavailable.
+## AP-MP-20261224-100 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/plan-copy-template.spec.js`: 4/4 pass.
+- Mutation check: with `saveData()` commented out in `pasteDayInto`, the paste-then-reload case failed (Tuesday came back with its old meals); the other 3 passed. `app.js` reverted afterwards.
+- The source-snack case still passes under that mutation, because adding the snack saves the whole plan. It covers the shared-array risk, not paste persistence.
+- `npm test`: 1318 passed, 27 skipped, 0 failed (4.1 min), exit 0. Regenerated `feature-evidence/**` restored.
+- Not checked: phone-width layout of these actions, signed-in cloud sync. Coverage unavailable.
