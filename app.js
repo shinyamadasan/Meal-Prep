@@ -13229,35 +13229,63 @@ function importFromCSV() {
   input.click();
 }
 
-function parseCSVRow(line) {
-  const fields = [];
+// Splits CSV text into rows of trimmed cells. A line break belongs to a cell only when
+// the cell opens with a quote; a quote elsewhere in a cell never reaches past its line.
+function parseCSVRecords(text) {
+  const src = text.replace(/\r\n?/g, '\n');
+  const records = [];
+  let fields = [];
   let current = '';
   let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
+  let cellQuoted = false; // the open quote started its cell
+  let line = 1;
+  let quoteLine = 0;
+  const endField = () => { fields.push(current.trim()); current = ''; };
+  const endRecord = () => {
+    endField();
+    if (fields.length > 1 || fields[0]) records.push(fields); // skip blank lines
+    fields = [];
+    inQuotes = false;
+  };
+  const quoteError = () => new Error(`The quoted cell starting on line ${quoteLine} has no matching closing quote. Nothing was imported.`);
+
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === '\n') line++;
     if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') { current += '"'; i++; }
-      else inQuotes = !inQuotes;
+      if (inQuotes && src[i + 1] === '"') { current += '"'; i++; }
+      else if (inQuotes) {
+        inQuotes = false;
+        // Text after the closing quote of a quoted cell means its own closing quote is
+        // missing and this one belongs to a later cell, on this row or a following one.
+        if (cellQuoted && !/^[^\S\n]*(,|\n|$)/.test(src.slice(i + 1))) throw quoteError();
+      } else {
+        inQuotes = true;
+        cellQuoted = !current.trim();
+        quoteLine = line;
+      }
     } else if (ch === ',' && !inQuotes) {
-      fields.push(current.trim());
-      current = '';
+      endField();
+    } else if (ch === '\n' && !(inQuotes && cellQuoted)) {
+      endRecord();
     } else {
       current += ch;
     }
   }
-  fields.push(current.trim());
-  return fields;
+  if (inQuotes && cellQuoted) throw quoteError();
+  endRecord();
+  return records;
 }
 
 function parseCSVToRecipes(text) {
-  const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter(l => l.trim());
-  if (lines.length < 2) throw new Error('CSV must have a header row and at least one recipe.');
+  const records = parseCSVRecords(text);
+  if (records.length < 2) throw new Error('CSV must have a header row and at least one recipe.');
 
-  const headers = parseCSVRow(lines[0]).map(h => h.toLowerCase().replace(/\s+/g, '_'));
+  const headers = records[0].map(h => h.toLowerCase().replace(/\s+/g, '_'));
   const recipes = [];
 
-  for (let i = 1; i < lines.length; i++) {
-    const fields = parseCSVRow(lines[i]);
+  for (let i = 1; i < records.length; i++) {
+    const fields = records[i];
     if (fields.every(f => !f)) continue;
 
     const row = {};

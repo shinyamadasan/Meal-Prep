@@ -3116,3 +3116,37 @@ observations for review (app unchanged): (1) "Used 1" in More meal ideas still c
 
 - Local browser suite: 1238 passed, 27 skipped, 0 failed. Bridge: 796 passed. The new spec fails (2 of 2) on the unfixed `app.js`.
 - Port 47813 was held by another run, so the suite ran in 3 shards with temporary config copies on other ports (deleted). The 98 tests in the 3 specs that hard-code 47813 failed there and passed (98) from temporary copies using the right port.
+## AP-MP-20261211-015 — CI trigger change (autopilot, 2026-12-11)
+
+Workflow and docs only; no app code or test changed, so the Playwright suite was not run.
+- YAML validated with PyYAML 6.0.4 (installed with `pip --target` into a temp directory outside the repo; no
+  project dependency added). A check script asserted: triggers are `push`, `pull_request`, `workflow_dispatch`;
+  both `push` and `pull_request` target `[main]`; both path lists are identical and include `sw.js`, `shared/**`,
+  `tools/update-shell-manifest.mjs`; "Run local suite" runs `npm run test:local` unconditionally; the Pages wait and
+  the single `test:prod` step both carry `if: github.event_name != 'pull_request'`. Result: ALL CHECKS PASSED.
+- `sw.js`, `tools/update-shell-manifest.mjs` and `shared/` confirmed present, so the new filters match real files.
+- Not verified: actual GitHub trigger behaviour (PR run, prod steps skipped on PR, push-to-main still running prod).
+  That can only be confirmed on GitHub after merge, by opening a PR touching `sw.js` and checking the Actions tab.
+
+## AP-MP-20261223-048 (autopilot, 2026-12-23)
+
+- `tests/csv-import.spec.js` on the old `app.js`: 3 passed, 5 failed (the LF and CRLF multi-line cases got 4 preview rows instead of 2; both unterminated-quote cases; one test expectation about stray quotes that was then corrected). On the fix: 9 passed.
+- Full local suite (port 47813 was held by another run, so a temporary config on 47948): 1148 passed, 27 skipped, 99 failed.
+  - 98 failures were in `home-favorites-air-fryer`, `release-hardening` and `reliability-recovery-v1`, which hard-code 47813. Temporary copies using 47948, run together with `home-command-center`: 131 passed.
+  - 1 failure: `home-command-center.spec.js` (`quantity correction preserves immutable facts and rolls back a refused save`). It passed in that rerun and 10/10 with `--repeat-each=10`; treated as flaky.
+- A single clean `npm test` run was not obtained. Temporary files deleted; `feature-evidence` restored.
+
+## AP-MP-20261223-048 rework 1 (2026-12-23)
+
+- The earlier old-code result used an eight-case draft. Independent review recorded 5 passed and 4 failed with the committed nine-case spec on the old parser.
+- The previous builder session ran npm test on the reworked code. The saved .autopilot/npm-test.log records 1,252 passed, 27 skipped and 0 failed in 7.9 minutes, including all 14 CSV tests. Each of five same-row cases checks visible error, hidden preview and unchanged recipe count with a valid row following.
+- On resume, manifest regeneration produced no diff. Direct Node assertions confirmed rejection of all five malformed inputs. A fresh Playwright rerun could not start because port 47813 was occupied and the alternate configuration encountered spawn EPERM. No runtime or test changes since the logged run. Coverage percentage unavailable.
+
+## AP-MP-20261223-048 rework 2 (2026-12-23)
+
+Node assertions confirmed the exact test title and no numeric JavaScript references in this task report. Playwright --list discovered 14 CSV cases and the quantity correction case. Both the focused run and npm run test:local stopped before execution because port 47813 was occupied. The focused retry on 47957 stopped with spawn EPERM. No new browser results or coverage. Runtime and tests unchanged.
+## AP-MP-20261211-039 · 2026-12-23 (autopilot)
+- `grocery-tap-targets.spec.js`: 3/3 pass (size, hit-testing at corners and centre, inside own row, no horizontal overflow at 360 and 390 px, taps do not toggle rows). Against the previous style.css the two size cases fail (width 11.7 px).
+- `npm test`: 1239 passed, 27 skipped (spec-level skips), 0 failed, 6.6 min.
+- Port: 47813 was held by another worktree's run (AP-MP-20261223-045), so for this run the port was temporarily 47913 in playwright.config.js, tests/static-server.js and the three specs that hardcode it; all restored afterwards, not committed.
+- Before/after screenshots of the Shop list at 390 px were compared visually (not committed). Not checked on a physical phone or at 200% text.

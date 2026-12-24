@@ -1,5 +1,20 @@
 # Tasks
 
+### AP-MP-20261211-039 · Shop list: 44px tap targets for suggestion dismiss and "Not anymore?"
+status: done
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md
+risk: Low (CSS only)
+objective: Give .grocery-dismiss-btn and .grocery-not-have-btn a 44px hit area on phones without changing their look much.
+files: style.css, tests/grocery-tap-targets.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] At 390x844 both controls measure at least 44x44 via getBoundingClientRect
+  - [x] Tapping either control does not toggle the row's checked state
+  - [x] No horizontal overflow on the Shop tab at 390px
+  - [x] Existing local Playwright specs still pass
+constraints: CSS only for the app; no push, merge or deploy.
+verification: npx playwright test --project=local grocery-tap-targets; npm test
+
 <!-- ═══════════════════════════════════════════════════════
      TASK-121 · Performance optimization (owner GOAL 2026-12-07)
      Risk: High (touches saveData autosave, realtime listener, startup load order, sw.js) · Execution: solo
@@ -8602,3 +8617,32 @@ acceptance:
   - [x] Full local suite passes
 constraints: security surface; hold at `approved` per D-032 (reviewer decides).
 verification: npx playwright test tests/xss-nutrition-suggestions.spec.js --project=local; npm test
+### AP-MP-20261211-015 · CI: run the local suite on pull requests and on sw.js / shared/** changes
+owner: autopilot
+status: done
+source: discovery (workflow) proposal; .github/workflows/test.yml has push-to-main only, while main only accepts PRs (D-100)
+depends-on: none
+files: .github/workflows/test.yml, TESTING.md
+acceptance:
+  - [x] test.yml has a pull_request trigger targeting main that runs npm run test:local
+  - [x] paths filters include sw.js, shared/** and tools/update-shell-manifest.mjs
+  - [x] prod project is not run on pull_request
+  - [x] YAML validated locally; real trigger behaviour is verified only after merge
+constraints: workflow file only; no app code; no push, PR or workflow run from the branch.
+verification: parse test.yml with PyYAML (temp dir, no project dependency) and assert triggers, paths and step conditions.
+
+### AP-MP-20261223-048 · CSV import: keep multi-line quoted cells intact, with first parser tests
+owner: autopilot
+status: done
+source: discovery (test-gaps) proposal
+depends-on: none
+files: app.js, tests/csv-import.spec.js (sw.js regenerated manifest only)
+acceptance:
+  - [x] A quoted cell with LF or CRLF line breaks imports as one recipe with all lines; parseInstructionSteps() yields the same steps as for typed text
+  - [x] Quoted commas, doubled quotes, blank lines between rows and the downloadCSVTemplate() file parse as before
+  - [x] A leading UTF-8 byte-order mark does not stop the `name` header being recognised (fix only if reproduced)
+  - [x] An unterminated quote is rejected with a visible error and nothing is added to AppState.recipes, including when a later quoted cell on the same or a following row would close it (rework 1)
+  - [x] tests/csv-import.spec.js covers the above plus preview, confirm, reload persistence and cancel; multi-line case fails on the old code
+  - [x] npm run test:local passes (1,252 passed, 27 skipped in one rework run)
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test tests/csv-import.spec.js --project=local; npm test

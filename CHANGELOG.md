@@ -3598,3 +3598,35 @@ deviations:
 ## AP-MP-20261211-022 moved onto current main (claude1, 2026-12-23)
 
 - Cherry-picked the reviewed commit onto 106622b. `app.js` and the spec changes are identical to the reviewed diff; log entries were merged and `sw.js` was regenerated.
+## AP-MP-20261211-015 — CI on pull requests and sw.js / shared/** changes (branch: auto/AP-MP-20261211-015, autopilot)
+
+- `.github/workflows/test.yml`: new `pull_request` trigger on `main` with the same paths filter as `push`, so the
+  local suite runs before a PR merges (main only accepts PRs, D-100).
+- Both paths filters now also include `sw.js`, `shared/**` and `tools/update-shell-manifest.mjs`; a change to the
+  service worker, shared modules or the shell-manifest generator previously triggered no CI at all.
+- "Wait for GitHub Pages to deploy" and "Run production smokes" are guarded with
+  `if: github.event_name != 'pull_request'`: PRs run `npm run test:local` only; push to main and manual runs are
+  unchanged (local, then 90 s wait, then `test:prod`).
+- `TESTING.md` CI section updated to describe the PR and merge triggers and the PR-only local gate.
+- No app code, tests or other workflows changed.
+
+## AP-MP-20261223-048 (autopilot, 2026-12-23)
+
+- `app.js`: new `parseCSVRecords()` replaces the split-on-newline step and `parseCSVRow()`. A cell that opens with a quote keeps its line breaks (CRLF normalised to LF). A quote in the middle of a cell still never reaches past its line, as before.
+- A quoted cell with no closing quote now rejects the whole file with an error naming the starting line. This includes any cell that opened with a quote and has text after its "closing" quote, on the same row or a later one, which means a later cell's quote closed it (rework 1: the check first covered only multi-line cells).
+- As a result, a malformed cell that starts with a quoted word, such as `"best" pie`, is now rejected. Quotes in the middle of a cell (`The "best" pie`, `12" flatbread`) parse as before.
+- `tests/csv-import.spec.js` (new, 14 cases). `sw.js` manifest regenerated.
+- Byte-order mark: not reproduced (the old parser already trims it); no change, test added.
+- Not changed: a stray quote in an unquoted cell (`12" pan`) still absorbs the commas after it on that line, as before.
+- Known limit: a stray mid-cell quote followed by a multi-line cell on the same row (`12" pan,b,"line 1\nline 2"`) still cuts that cell at its first line and imports the rest as an extra row. Rejecting it would also reject ordinary rows such as `12" pan`.
+- Known limit: a missing closing quote cannot be detected if the later quoted cell that closes it itself starts with a comma, because the result is then well-formed CSV.
+
+- Rework 1 verified rejection before preview for missing closing quotes in name, category, storage notes and instructions, including a later multi-line cell. The full local run recorded 1,252 passes and 27 skips.
+
+## AP-MP-20261223-048 rework 2 (branch auto/AP-MP-20261223-048)
+
+Replaced the line number in TEST_REPORT.md with the exact quantity correction test title. Source comparison passed. Local browser reruns could not start due to port contention and spawn EPERM. Returned to review with no application or test changes.
+## AP-MP-20261211-039 · 2026-12-23 (autopilot)
+- style.css (max-width 768px): `.grocery-dismiss-btn` and `.grocery-not-have-btn` are at least 44x44; negative margins cancel the row padding so each hit area stays inside its own row. Glyphs, colors and type are unchanged; rows with a control are slightly taller.
+- tests/grocery-tap-targets.spec.js: new.
+- sw.js: regenerated shell manifest hashes only.

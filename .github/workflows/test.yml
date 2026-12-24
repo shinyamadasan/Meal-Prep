@@ -10,6 +10,26 @@ on:
       - 'app.js'
       - 'index.html'
       - 'style.css'
+      - 'sw.js'                            # service worker: offline shell and cache
+      - 'shared/**'                        # shared modules listed in the shell manifest
+      - 'tools/update-shell-manifest.mjs'  # generates the manifest the shell tests check
+      - 'tests/**'
+      - 'package.json'
+      - 'playwright.config.js'  # decides which specs each gate runs
+      - 'package-lock.json'
+      - '.github/workflows/test.yml'
+  # main only accepts changes through a pull request (D-100), so check the branch
+  # BEFORE it merges. Pull requests run the local suite only; the production
+  # smokes are skipped below because nothing has deployed yet.
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app.js'
+      - 'index.html'
+      - 'style.css'
+      - 'sw.js'                            # service worker: offline shell and cache
+      - 'shared/**'                        # shared modules listed in the shell manifest
+      - 'tools/update-shell-manifest.mjs'  # generates the manifest the shell tests check
       - 'tests/**'
       - 'package.json'
       - 'playwright.config.js'  # decides which specs each gate runs
@@ -45,10 +65,14 @@ jobs:
 
       # The production smokes hit the live GitHub Pages site, which redeploys ~1 min
       # after a push. Wait so we verify THIS push's deploy, not the previous one.
+      # Not on pull requests: the PR's code is not deployed, so the live site would
+      # only re-test what is already on main.
       - name: Wait for GitHub Pages to deploy
+        if: github.event_name != 'pull_request'
         run: sleep 90
 
       - name: Run production smokes (post-deploy gate)
+        if: github.event_name != 'pull_request'
         run: npm run test:prod
 
       # If anything fails, keep the HTML report so you can see what broke.
