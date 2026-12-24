@@ -3271,3 +3271,12 @@ untested: an actual GitHub Actions run, including the `workers/**` path trigger 
 - `npm test`: 1269 passed, 27 skipped, 0 failed (8.8 min). Regenerated feature-evidence screenshots were restored.
 - Rendered check: viewed the servings controls at 390px; five 44x44 pills on one row. At 320px they also stay on one row.
 - Not checked: physical phone. Coverage unavailable.
+
+## OWN-MP-261224174522 · 2026-12-24 (autopilot)
+suite: npm run test:bridge (Node v24.19.0)
+result: 796 passed, 0 failed. Coverage unavailable.
+repeat runs of the changed test: 30/30 in sequence; the whole file 64/64 in 4 batches of 16 parallel processes.
+other winner: a temporary copy of the test delayed the first payload's hash, so the second won (24 ok); it passed.
+failure check (temporary edits to src, reverted): the test failed with the argsHash comparison removed from replayResult, with singleflight followers resolved as success, and with singleflight disabled.
+setup: the worktree has no bridge node_modules; a temporary junction to the main checkout's copy (same pinned versions) was used and removed. Nothing was installed.
+untested: an actual CI run. npm test (Playwright) was not run: no app file changed.

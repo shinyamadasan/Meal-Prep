@@ -105,11 +105,28 @@ test('duplicate IDs singleflight per create while every caller retains its hash 
   const calls = Array.from({ length: 51 }, (_, i) => call(i, 'mark_in_stock', { ingredientId: i % 2 ? 'lot-1' : 'a', requestId: 'same-id0', expectedRevision: 0 }));
   // Longer lot IDs need a smaller supported envelope.
   calls.length = 49;
+  const transport = fake.fetch;
+  let writes = 0;
+  fake.fetch = async (url, init) => {
+    if (/\/documents:(batchWrite|commit)$/.test(String(url))) writes += JSON.parse(init.body).writes.length;
+    return transport(url, init);
+  };
   const result = await run(fake, calls);
+  assert.equal(result.messages.length, 49);
   assert.equal(fake.requests.size, 1);
-  assert.equal(result.messages.filter(message => message.result.structuredContent?.ok).length, 25);
-  assert.equal(result.messages.filter(message => message.result.structuredContent?.replayed).length, 24);
-  assert.equal(result.messages.filter(message => message.result.content[0].text.startsWith('request_id_reused:')).length, 24);
+  assert.equal(writes, 1);
+  // Either payload may reach the create first; the one real write (ok, not replayed) names the winner.
+  const real = result.messages.filter(message => message.result.structuredContent?.ok && !message.result.structuredContent.replayed);
+  assert.equal(real.length, 1);
+  for (const message of result.messages) {
+    if (message.id % 2 === real[0].id % 2) {
+      assert.equal(message.result.structuredContent?.ok, true);
+      assert.equal(message.result.structuredContent.replayed === true, message.id !== real[0].id);
+    } else {
+      assert.equal(message.result.isError, true);
+      assert.match(message.result.content[0].text, /^request_id_reused:/);
+    }
+  }
   assert.equal(result.urls.length, 4);
 });
 
