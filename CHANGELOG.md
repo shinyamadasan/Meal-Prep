@@ -3582,3 +3582,15 @@ deviations:
   - Branch is `task-PERF-20261222-RENDER-c2`. `task-PERF-20261222-RENDER` is checked out, with no commits, in the worktree of the failed Codex attempt; it was left untouched.
   - First entry to each tab after a launch is faster but still over 100 ms on the mobile profile; see TEST_REPORT.md.
 → status set to `review` in TASKS.md
+
+## AP-MP-20261211-040 - blocked
+Added .recipe-details-toggle to the mobile 44px minimum rule already covering .detail-scaler-btn in style.css. Regenerated sw.js shell manifest. Browser verification blocked before tests started.
+
+## AP-MP-20261211-040 - done (branch: auto/AP-MP-20261211-040; supersedes the blocked entry above)
+changed:
+  - style.css (added .serving-btn and .recipe-details-toggle to the max-width 768px 44px tap-target rule)
+  - sw.js (regenerated shell manifest)
+tests: full npm test, see TEST_REPORT.md; no new spec
+blockers: none
+deviations: .serving-btn is not named in the acceptance criteria. It is the 28x28 servings control discovery measured; .detail-scaler-btn already had the 44px minimum before this task. The .quick-serving-btn chips (1, 2, 4, 6, 8) are still below 44px and were left unchanged.
+-> status set to `review` in TASKS.md

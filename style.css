@@ -3444,6 +3444,8 @@ select.form-control {
   .pantry-remove,
   .cooked-remove,
   .day-action-btn,
+  .serving-btn,
+  .recipe-details-toggle,
   .detail-scaler-btn {
     min-height: 44px;
     min-width: 44px;

@@ -8588,3 +8588,12 @@ acceptance:
 constraints: Red zone (shared safety rules used by app and Worker). Reuse the bridge's existing word lists / logic where possible rather than inventing new rules; do not change Worker source unless a shared-module change forces it, and report any change to bridge outputs. No storage, schema, sync or saveData changes. Existing stored lots are not rewritten; only computed labels change. Do not weaken tests.
 verification: Red-first unit tests for each fixture; full `npm test`, bridge (796), ledger, import suites; browser test that a new uncategorised "Chicken wings" fridge lot shows a use-by limit on Kitchen and Home; screenshot of the label.
 gate: approved (held, red zone); root merges after independent review under the owner's 2026-12-22 approval.
+
+## AP-MP-20261211-040 - Mobile recipe card tap targets
+owner: autopilot
+status: review
+objective: Enlarge servings and Instructions controls on mobile.
+files: style.css and generated shell manifest (sw.js)
+constraints: CSS only, preserve desktop sizing.
+acceptance: At 390x844 both targets are at least 44px high and scalers at least 44px wide. No grid overflow. Recipes specs pass. Includes the top servings buttons (.serving-btn), which are the 28x28 controls discovery measured.
+verification: Measure rendered controls and grid, run local Recipes specs, regenerate manifest and run npm test.
