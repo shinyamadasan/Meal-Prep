@@ -3681,3 +3681,8 @@ usage: set the variable per run, e.g. `LOCAL_APP_PORT=47823 npm test` (PowerShel
 - `OPERATOR.md`, `GUIDE.md`: marked the `/go`, `/merge` and scheduled-dispatcher path as not landing on `main` (D-100) and added the pull-request flow.
 - `OPERATOR.md` review/revert section: replaced "runs commit straight to `main`" and "`git revert` then push" with a revert through a pull request.
 - Docs only. No change to `tools/*.ps1`, `run-claude.ps1` or n8n JSON.
+
+## AP-MP-20261224-078 · 2026-12-24 (autopilot)
+- `tests/signin-merge-household.spec.js` (new, 1 case): with a synthetic account and fake Firestore, a device-only planned meal, store and ingredient price survive sign-in into `AppState`, `mealPrepAppData` and the cloud document; a filled cloud meal slot and a cloud price are not replaced. No app code changed.
+- Seen, not changed: when the device differs from the cloud only in `weeklyPlan`, `myStores` or `ingredientPrices`, `loadUserData` merges into memory but does not call `saveData()`. `autosaveChangedHousehold` (30 s timer) writes them; the spec calls it directly.
+→ status set to `review` in TASKS.md

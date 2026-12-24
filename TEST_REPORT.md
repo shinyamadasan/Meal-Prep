@@ -3200,3 +3200,19 @@ untested: two real git worktrees (the second checkout was a copy inside this one
 - Docs only; no tests run (the task lists none, and no file under `tests/`, `tools/` or `shared/` references OPERATOR.md or GUIDE.md).
 - Checked: text search of both files for `/go`, `/merge`, deploy and fast-forward; `git diff --name-only` lists only Markdown files.
 - Not run: the `gh pr` commands shown in the docs (push and PR are not allowed here).
+
+## AP-MP-20261224-078 · 2026-12-24 (autopilot)
+- suite: `npx playwright test --project=local`: 1266 passed, 27 skipped, 0 failed (4.0 min). Regenerated `feature-evidence/**` screenshots were restored.
+- new spec alone: 1 passed on unchanged `app.js`.
+- mutation run (`python .autopilot/runs/mutate078.py`, one change at a time, `app.js` restored afterwards). Every mutation failed the spec, on the named assertion in `AppState`, `localStorage` and the cloud document:
+
+| Change in `app.js` | Failing assertion |
+|---|---|
+| remove the `mergeWeeklyPlan(local.weeklyPlan)` line | device-only planned meal |
+| remove the `myStores = unionStrings(...)` line | stores |
+| remove the `ingredientPrices = Object.assign(...)` line | device-only ingredient price |
+| `mergeWeeklyPlan` overwrites filled slots | filled cloud slot |
+| swap the price `Object.assign` order | cloud price for the same ingredient |
+
+- probe: with the `autosaveChangedHousehold()` call removed from the spec, the `localStorage` and cloud assertions fail right after sign-in (the basis for the note in CHANGELOG.md).
+- untested: the 30 s timer itself (the spec calls its function), a real Firestore, `customStores`, `plannedBatches` and breakfast/snack slots.
