@@ -12,6 +12,19 @@ acceptance:
   - [x] With no port set, everything runs on 47813 as before and the full test suite passes
 constraints: test tooling only; no app code changes; reuseExistingServer stays false.
 verification: npm test with no port set; the three specs run concurrently from two checkouts on different ports.
+### OWN-MP-261224035836 · Price Book: escape imported pantry, unit and ingredient values before innerHTML
+status: review
+owner: autopilot
+source: owner request (orchestrator chat); .autopilot/TASK.md
+risk: Medium (security fix, render-only; no storage or sync change)
+objective: Imported or synced values must not run script when the Price Book (renderIngredientsTab, showPantryAddRow) renders or its controls are used.
+files: app.js, tests/xss-price-book-import.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] Hostile pantry ids, quantities, units, store names and custom ingredient ids and units run no script in the Price Book, including after reload; the test fails on the old code
+  - [x] Names and units with apostrophes display correctly; Remove, + Pantry, Edit, Delete and price saving work
+  - [x] npm test passes
+constraints: escape at render time only; stored data unchanged; no duplicate of AP-MP-20261224-056 Kitchen changes; no push, merge or deploy.
+verification: npx playwright test tests/xss-price-book-import.spec.js --project=local; npm test
 
 ### AP-MP-20261211-039 · Shop list: 44px tap targets for suggestion dismiss and "Not anymore?"
 status: done

@@ -3188,3 +3188,10 @@ untested: two real git worktrees (the second checkout was a copy inside this one
 - `npm test` (Playwright) not run: no app.js, index.html, style.css, sw.js, manifest.json or shared/** change, and no spec under tests/ references the Worker source.
 - untested: the Cloudflare Workers runtime (tests ran on Node 24.19.0); no deploy and no Cloudflare contact. The discovery `ssrf-probe.mjs` is not in this worktree and was not re-run.
 - coverage percentage unavailable.
+## OWN-MP-261224035836 (2026-12-23, autopilot)
+
+- `npx playwright test tests/xss-price-book-import.spec.js --project=local`: 3/3 pass. Before the app.js fix, all 3 failed (two ran injected script; the third could not add a My Ingredients item to the pantry).
+- `npm test`: 1258 passed, 27 skipped, 0 failed (9.7 min).
+- With AP-MP-20261224-056's app.js diff and spec applied temporarily (then removed): the diff applied cleanly and both XSS specs passed, 9/9.
+- The Price Book test clears the script marker just before opening the tab, so it measures the Price Book only, not Kitchen.
+- Not checked: physical phone, rendered visual review (no layout or copy change). Coverage unavailable.

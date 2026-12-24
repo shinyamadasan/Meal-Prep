@@ -17696,7 +17696,7 @@ function renderIngredientsTab() {
   storesHtml += '<div class="ingcat-stores-tags">';
   myStores.forEach(function(s) {
     storesHtml += '<span class="ingcat-store-tag">' + escapeHtml(s) +
-      '<button class="ingcat-store-remove" onclick="removeMyStore(\'' + escJ(s) + '\')" title="Remove store">×</button></span>';
+      '<button class="ingcat-store-remove" onclick="removeMyStore(\'' + escJAttr(s) + '\')" title="Remove store">×</button></span>';
   });
   storesHtml += '</div>';
   storesHtml += '<button class="btn btn--sm btn--outline" onclick="addMyStore()">+ Add Store</button>';
@@ -17744,7 +17744,7 @@ function renderIngredientsTab() {
       rowsHtml += '<div class="ingcat-col-name"><span class="ingcat-item-name">' + item.name + '</span></div>';
 
       // Unit selector
-      rowsHtml += '<div class="ingcat-col-unit"><select class="ingcat-unit-select" onchange="saveIngredientUnit(\'' + escJ(item.name) + '\', this.value)">';
+      rowsHtml += '<div class="ingcat-col-unit"><select class="ingcat-unit-select" onchange="saveIngredientUnit(\'' + escJAttr(item.name) + '\', this.value)">';
       INGREDIENT_UNITS.forEach(function(u) {
         rowsHtml += '<option value="' + u + '"' + (unit === u ? ' selected' : '') + '>' + u + '</option>';
       });
@@ -17755,7 +17755,7 @@ function renderIngredientsTab() {
         var p = storePrices[s] || '';
         rowsHtml += '<div class="ingcat-col-store" data-store="' + escapeHtml(s) + '">';
         rowsHtml += '<input class="ingcat-price-input" value="' + escapeHtml(p) + '" placeholder="e.g. ₱150"';
-        rowsHtml += ' onblur="saveIngredientStorePrice(\'' + escJ(item.name) + '\',\'' + escJ(s) + '\',this.value)">';
+        rowsHtml += ' onblur="saveIngredientStorePrice(\'' + escJAttr(item.name) + '\',\'' + escJAttr(s) + '\',this.value)">';
         rowsHtml += '</div>';
       });
 
@@ -17763,10 +17763,10 @@ function renderIngredientsTab() {
       rowsHtml += '<div class="ingcat-col-pantry" id="ingpantry-' + idx + '">';
       if (pantryEntry) {
         var qtyStr = pantryEntry.quantity ? pantryEntry.quantity + ' ' + (pantryEntry.unit || '') : '';
-        rowsHtml += '<span class="ingcat-in-pantry">' + icon('check') + (qtyStr ? ' ' + qtyStr : '') + '</span>';
-        rowsHtml += '<button class="btn btn--xs btn--outline" onclick="removeIngredientFromPantry(\'' + escJ(String(pantryEntry.id)) + '\')">Remove</button>';
+        rowsHtml += '<span class="ingcat-in-pantry">' + icon('check') + (qtyStr ? ' ' + escapeHtml(qtyStr) : '') + '</span>';
+        rowsHtml += '<button class="btn btn--xs btn--outline" onclick="removeIngredientFromPantry(\'' + escJAttr(String(pantryEntry.id)) + '\')">Remove</button>';
       } else {
-        rowsHtml += '<button class="btn btn--xs btn--primary" onclick="showPantryAddRow(' + idx + ',\'' + escJ(item.name) + '\',\'' + escJ(unit) + '\')">+ Pantry</button>';
+        rowsHtml += '<button class="btn btn--xs btn--primary" onclick="showPantryAddRow(' + idx + ',\'' + escJAttr(item.name) + '\',\'' + escJAttr(unit) + '\')">+ Pantry</button>';
       }
       rowsHtml += '</div>';
 
@@ -17798,25 +17798,25 @@ function renderIngredientsTab() {
 
       userSection += '<div class="ingcat-row" data-name="' + escapeHtml(item.name) + '">';
       userSection += '<div class="ingcat-col-name"><span class="ingcat-item-name">' + escapeHtml(item.name) + '</span></div>';
-      userSection += '<div class="ingcat-col-unit"><select class="ingcat-unit-select" onchange="saveIngredientUnit(\'' + escJ(item.name) + '\',this.value)">';
+      userSection += '<div class="ingcat-col-unit"><select class="ingcat-unit-select" onchange="saveIngredientUnit(\'' + escJAttr(item.name) + '\',this.value)">';
       INGREDIENT_UNITS.forEach(function(u) { userSection += '<option value="' + u + '"' + (unit === u ? ' selected' : '') + '>' + u + '</option>'; });
       userSection += '</select></div>';
       myStores.forEach(function(s) {
         var p = storePrices[s] || '';
-        userSection += '<div class="ingcat-col-store" data-store="' + escapeHtml(s) + '"><input class="ingcat-price-input" value="' + escapeHtml(p) + '" placeholder="e.g. ₱55" onblur="saveIngredientStorePrice(\'' + escJ(item.name) + '\',\'' + escJ(s) + '\',this.value)"></div>';
+        userSection += '<div class="ingcat-col-store" data-store="' + escapeHtml(s) + '"><input class="ingcat-price-input" value="' + escapeHtml(p) + '" placeholder="e.g. ₱55" onblur="saveIngredientStorePrice(\'' + escJAttr(item.name) + '\',\'' + escJAttr(s) + '\',this.value)"></div>';
       });
       userSection += '<div class="ingcat-col-pantry" id="ingpantry-' + uIdx + '">';
       if (pantryEntry) {
         var qtyStr = pantryEntry.quantity ? pantryEntry.quantity + ' ' + (pantryEntry.unit || '') : '';
-        userSection += '<span class="ingcat-in-pantry">' + icon('check') + (qtyStr ? ' ' + qtyStr : '') + '</span>';
-        userSection += '<button class="btn btn--xs btn--outline" onclick="removeIngredientFromPantry(\'' + escJ(String(pantryEntry.id)) + '\')">Remove</button>';
+        userSection += '<span class="ingcat-in-pantry">' + icon('check') + (qtyStr ? ' ' + escapeHtml(qtyStr) : '') + '</span>';
+        userSection += '<button class="btn btn--xs btn--outline" onclick="removeIngredientFromPantry(\'' + escJAttr(String(pantryEntry.id)) + '\')">Remove</button>';
       } else {
-        userSection += '<button class="btn btn--xs btn--primary" onclick="showPantryAddRow(\'' + uIdx + '\',\'' + escJ(item.name) + '\',\'' + escJ(unit) + '\')">+ Pantry</button>';
+        userSection += '<button class="btn btn--xs btn--primary" onclick="showPantryAddRow(\'' + uIdx + '\',\'' + escJAttr(item.name) + '\',\'' + escJAttr(unit) + '\')">+ Pantry</button>';
       }
       userSection += '</div>';
       userSection += '<div class="ingcat-col-actions">';
-      userSection += '<button class="btn btn--xs btn--outline" onclick="openEditUserIngredientModal(\'' + escJ(item.id) + '\')">Edit</button>';
-      userSection += '<button class="btn btn--xs btn--outline ingcat-delete-btn" onclick="deleteUserIngredient(\'' + escJ(item.id) + '\')">Delete</button>';
+      userSection += '<button class="btn btn--xs btn--outline" onclick="openEditUserIngredientModal(\'' + escJAttr(item.id) + '\')">Edit</button>';
+      userSection += '<button class="btn btn--xs btn--outline ingcat-delete-btn" onclick="deleteUserIngredient(\'' + escJAttr(item.id) + '\')">Delete</button>';
       userSection += '</div>';
       userSection += '</div>';
     });
@@ -17890,8 +17890,8 @@ function showPantryAddRow(idx, name, unit) {
   if (!col) return;
   col.innerHTML =
     '<input type="number" id="ingqty-' + idx + '" class="ingcat-qty-input" placeholder="Qty" min="0.1" step="any">' +
-    '<span class="ingcat-qty-unit">' + unit + '</span>' +
-    '<button class="btn btn--xs btn--primary" onclick="confirmAddIngredientToPantry(\'' + escJ(name) + '\',' + idx + ',\'' + escJ(unit) + '\')">Add</button>' +
+    '<span class="ingcat-qty-unit">' + escapeHtml(unit) + '</span>' +
+    '<button class="btn btn--xs btn--primary" onclick="confirmAddIngredientToPantry(\'' + escJAttr(name) + '\',\'' + idx + '\',\'' + escJAttr(unit) + '\')">Add</button>' +
     '<button class="btn btn--xs btn--outline" onclick="renderIngredientsTab()">' + icon('x') + '</button>';
   var input = document.getElementById('ingqty-' + idx);
   if (input) input.focus();
