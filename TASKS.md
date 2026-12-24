@@ -40,6 +40,20 @@ acceptance:
   - [x] The new local spec fails on the current code and passes after the fix
 constraints: branch only; no push, merge or deploy.
 verification: npx playwright test tests/grocery-clear-persistence.spec.js --project=local; npm test
+### AP-MP-20261224-061 · Delete recipe does nothing for recipes with numeric ids
+status: review
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md
+risk: High (recipe deletion feeds tombstones and saveData(); red zone under D-032, so approval lands as `approved`)
+objective: Compare recipe ids as strings in deleteRecipe(), clear the deleted recipe from weekly-plan slots, snacks and planned batches, and delete its photo only when the recipe is removed.
+files: app.js, tests/recipe-delete.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] Card Delete removes add-form, CSV-imported, draft-imported and string-id recipes, immediately and after reload, with a recipes tombstone
+  - [x] Plan slots and snacks holding the id as number or string are cleared; other slots unchanged
+  - [x] A photo is deleted only when its recipe is removed
+  - [x] New spec fails before the fix and passes after; ids stay quoted in handlers (Hard Rule 3)
+constraints: branch only; no push, merge or deploy; local tests with synthetic data.
+verification: npx playwright test --project=local tests/recipe-delete.spec.js; npm test
 
 ### AP-MP-20261211-039 · Shop list: 44px tap targets for suggestion dismiss and "Not anymore?"
 status: done

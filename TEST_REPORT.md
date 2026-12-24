@@ -3221,3 +3221,9 @@ untested: two real git worktrees (the second checkout was a copy inside this one
 suite: npx playwright test --project=local tests/grocery-clear-persistence.spec.js; npm test
 result: new spec on the previous app.js: 2 failed (reload, signed-in cloud), 1 passed (cancel). After the fix: 3 passed. npm test: 1265 passed, 27 skipped, 0 failed, 4.8 min.
 untested: two-device conflict and offline signed-in reload after a clear; live site; physical device; coverage percentage.
+
+## AP-MP-20261224-061 · 2026-12-24 (autopilot)
+- `tests/recipe-delete.spec.js` before the fix: 6 failed, 1 passed (the string-id case).
+- After the fix, that spec plus home-favorites-air-fryer, recipe-actions, plan-persistence-and-picker, meal-prep-first and tombstone-namespace: 99 passed.
+- `npm test`: 1269 passed, 27 skipped, 0 failed, 4.4 min. Regenerated `feature-evidence/` files were restored.
+- Not covered: signed-in Firestore photo deletion and sync (specs run with Firebase blocked), physical device, live site, coverage percentage.

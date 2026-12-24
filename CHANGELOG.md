@@ -3705,3 +3705,10 @@ blockers: none
 deviations: none
 not changed (from reading the code, not tested): the grocery list still has no deletion record. `mergeCloudConflict()` and `mergeCachedHouseholdEdits()` union `groceryList` by id, so cleared rows can return if another device saved first, or if the clear never reached the cloud before a signed-in reload. Low-stock staple rows are still re-added by `checkAndReplenishLowStock()`.
 -> status set to `review` in TASKS.md
+
+## AP-MP-20261224-061 · 2026-12-24 (autopilot)
+- `app.js` `deleteRecipe()`: ids are compared as strings, so recipes with numeric ids (add form, draft import, CSV import) are now removed. An id that matches no recipe changes nothing, and the photo is deleted only when a recipe is removed.
+- Same function: weekly-plan slots, snacks and `plannedBatches` for the deleted recipe are cleared; if any were, the Shop list is regenerated.
+- Left as they are: cook history, cooked meals and meal consumptions (records of food already made), and `recentRecipes`, Prep Mode sessions and saved week templates (readers already skip unknown ids).
+- `tests/recipe-delete.spec.js` (new, 7 cases). `sw.js` manifest regenerated.
+- Recipes whose Delete silently failed before are still in the list, possibly without their photo. This fix does not restore photos.
