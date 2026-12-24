@@ -3681,3 +3681,7 @@ usage: set the variable per run, e.g. `LOCAL_APP_PORT=47823 npm test` (PowerShel
 - `OPERATOR.md`, `GUIDE.md`: marked the `/go`, `/merge` and scheduled-dispatcher path as not landing on `main` (D-100) and added the pull-request flow.
 - `OPERATOR.md` review/revert section: replaced "runs commit straight to `main`" and "`git revert` then push" with a revert through a pull request.
 - Docs only. No change to `tools/*.ps1`, `run-claude.ps1` or n8n JSON.
+
+## AP-MP-20261224-079 · 2026-12-24 (autopilot)
+- `tests/user-edit-persistence.spec.js` (new, 11 cases): nutrition goals, cooking hacks, ingredients, My Ingredients, the custom grocery item, stores and store prices are each changed through their real control, then checked after an immediate reload. The 30 s autosave is switched off inside this spec so it cannot save on an action's behalf.
+- Test only; no change to `app.js`.

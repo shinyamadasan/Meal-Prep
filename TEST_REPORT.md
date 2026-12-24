@@ -3200,3 +3200,10 @@ untested: two real git worktrees (the second checkout was a copy inside this one
 - Docs only; no tests run (the task lists none, and no file under `tests/`, `tools/` or `shared/` references OPERATOR.md or GUIDE.md).
 - Checked: text search of both files for `/go`, `/merge`, deploy and fast-forward; `git diff --name-only` lists only Markdown files.
 - Not run: the `gh pr` commands shown in the docs (push and PR are not allowed here).
+
+## AP-MP-20261224-079 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/user-edit-persistence.spec.js`: 11 passed; with `--repeat-each=5`: 55 passed.
+- `npx playwright test --project=local` (full): 1276 passed, 27 skipped, 0 failed (4.0 min).
+- Mutation run (`python .autopilot/runs/mut/mutate.py`): `saveData();` removed from one function at a time, spec run, `app.js` restored. Each of the 11 runs gave 1 failed, 10 passed, and the failing case was the one for that function: saveNutritionGoals, saveHack, deleteHack, saveIngredient, deleteIngredient, saveUserIngredient, deleteUserIngredient, confirmCustomGroceryItem, addMyStore, removeMyStore, saveIngredientStorePrice.
+- The ingredient cases open the `storage` section with `showTab('storage')`; no navigation button for it was found in `index.html`.
+- Untested: signed-in (Firestore) persistence (Firebase SDK blocked in this spec), phone viewports, physical device. Coverage percentage unavailable.

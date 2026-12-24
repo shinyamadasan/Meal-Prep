@@ -1,5 +1,20 @@
 # Tasks
 
+### AP-MP-20261224-079 · Test that Price Book, hack, ingredient and nutrition-goal edits survive an immediate reload
+status: review
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (test only)
+objective: Guard Hard Rule 5 (persist through saveData()) for 11 user actions that no test covered.
+files: tests/user-edit-persistence.spec.js, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] A table-driven local spec drives each of the 11 actions with synthetic data, reloads at once, and asserts the add, edit or delete is still in effect
+  - [x] Each case fails when saveData() is removed from its action (mutation run recorded in TEST_REPORT.md)
+  - [x] No change to app.js; npx playwright test --project=local passes
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local
+
 ### OWN-MP-TESTPORT-20261224 · Tests: let each worktree run the local Playwright suite on its own port
 status: done
 owner: autopilot
