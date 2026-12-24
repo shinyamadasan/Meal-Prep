@@ -8646,3 +8646,16 @@ acceptance:
   - [x] npm run test:local passes (1,252 passed, 27 skipped in one rework run)
 constraints: branch only; no push, merge or deploy.
 verification: npx playwright test tests/csv-import.spec.js --project=local; npm test
+
+### AP-MP-20261224-057 · Recipe-import Worker: block IPv4-mapped IPv6 literals that bypass the private-address guard
+owner: autopilot
+status: review
+source: discovery (security) proposal
+depends-on: none
+files: workers/recipe-import/src/index.js, workers/recipe-import/test/recipe-import.node.js
+acceptance:
+  - [x] validateTargetUrl rejects [::ffff:127.0.0.1], [::ffff:169.254.169.254] and [::ffff:10.0.0.1] with BLOCKED_TARGET, including as redirect targets
+  - [x] Public IPv4, IPv6 and hostname URLs are still allowed
+  - [x] New tests in workers/recipe-import/test fail on current main and pass after the fix; no deploy
+constraints: branch only; no push, merge or deploy; no Cloudflare contact. Security surface, so hold at `approved` per D-032 (reviewer decides).
+verification: npm run test:worker

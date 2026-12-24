@@ -3150,3 +3150,11 @@ Node assertions confirmed the exact test title and no numeric JavaScript referen
 - `npm test`: 1239 passed, 27 skipped (spec-level skips), 0 failed, 6.6 min.
 - Port: 47813 was held by another worktree's run (AP-MP-20261223-045), so for this run the port was temporarily 47913 in playwright.config.js, tests/static-server.js and the three specs that hardcode it; all restored afterwards, not committed.
 - Before/after screenshots of the Shop list at 390 px were compared visually (not committed). Not checked on a physical phone or at 200% text.
+
+## AP-MP-20261224-057 · 2026-12-23 (autopilot)
+- suite: `npm run test:worker`
+- before the fix: 10 passed, 3 failed (the mapped literal, redirect and DNS answer tests). The public-URL test passed before and after.
+- after the fix: 13 passed, 0 failed.
+- `npm test` (Playwright) not run: no app.js, index.html, style.css, sw.js, manifest.json or shared/** change, and no spec under tests/ references the Worker source.
+- untested: the Cloudflare Workers runtime (tests ran on Node 24.19.0); no deploy and no Cloudflare contact. The discovery `ssrf-probe.mjs` is not in this worktree and was not re-run.
+- coverage percentage unavailable.

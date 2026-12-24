@@ -3630,3 +3630,8 @@ Replaced the line number in TEST_REPORT.md with the exact quantity correction te
 - style.css (max-width 768px): `.grocery-dismiss-btn` and `.grocery-not-have-btn` are at least 44x44; negative margins cancel the row padding so each hit area stays inside its own row. Glyphs, colors and type are unchanged; rows with a control are slightly taller.
 - tests/grocery-tap-targets.spec.js: new.
 - sw.js: regenerated shell manifest hashes only.
+
+## AP-MP-20261224-057 · 2026-12-23 (autopilot)
+- workers/recipe-import/src/index.js: `isBlockedIp` rewrites any IPv6 value to one canonical spelling (`canonicalIpv6`) and checks the IPv4 address inside `::ffff:hhhh:hhhh`. Before, mapped loopback, link-local and private literals were allowed because the URL parser turns the dotted form into hex. This covers URL literals, redirect targets and DNS answers.
+- workers/recipe-import/test/recipe-import.node.js: four new tests. Not deployed; deployment is an owner step.
+- Seen, not changed (outside this task): public hostnames starting with `fc` or `fd` (for example `fda.gov`) are rejected as BLOCKED_TARGET, because the IPv6 prefix check also runs on hostnames. `[::127.0.0.1]`, `[64:ff9b::7f00:1]` and `[fe90::1]` are still allowed.
