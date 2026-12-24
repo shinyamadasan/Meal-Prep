@@ -1,5 +1,22 @@
 # Review
 
+## Release 2026-12-24 (second): AP-MP-20261224-056, AP-MP-20261224-053, AP-MP-20261211-040 — APPROVED, owner release approved
+
+Three Autopilot tasks, each approved by an independent claude1 review session with no must-fix, combined on main
+ef6cb75. The app.js and style.css diffs are identical to the reviewed branches; log entries were merged and `sw.js`
+was regenerated.
+
+- 056 Kitchen: ids, dates, quantities and labels from an imported or synced record are escaped before `innerHTML`.
+  Render-time only. The same problem in the Price Book is fixed separately (OWN-MP-261224035836, not in this release).
+- 053 Home: "Use by" is hidden when the shelf estimate is earlier, the same condition Kitchen uses. Safety labels, date
+  calculations and stored data are unchanged.
+- 040 Recipes: servings and Instructions controls are at least 44px on phones. The reviewer measured 360, 390, 768,
+  769 and 1280px before and after; desktop sizes are unchanged.
+- Builder and reviewer were separate sessions; claude1 built and reviewed all three.
+- Evidence on the combined branch: 1262 browser passed, 27 skipped, 0 failed; bridge 796 and recipe-import 9 passed.
+- Gate: `approved` (056 is a security surface, D-032); released on the owner's approval of 2026-12-24 (Manila).
+- Rollback: revert the merge commit through a pull request.
+
 ## Release 2026-12-24: AP-MP-20261223-048, AP-MP-20261211-039, AP-MP-20261211-015 — APPROVED, owner release approved
 
 Three Autopilot tasks, each approved by independent review, combined on main 3914721. The code diffs are identical to

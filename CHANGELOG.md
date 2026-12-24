@@ -3630,3 +3630,28 @@ Replaced the line number in TEST_REPORT.md with the exact quantity correction te
 - style.css (max-width 768px): `.grocery-dismiss-btn` and `.grocery-not-have-btn` are at least 44x44; negative margins cancel the row padding so each hit area stays inside its own row. Glyphs, colors and type are unchanged; rows with a control are slightly taller.
 - tests/grocery-tap-targets.spec.js: new.
 - sw.js: regenerated shell manifest hashes only.
+
+## AP-MP-20261224-056 (autopilot, 2026-12-23)
+
+- `app.js`, `renderPantry()`: the item id in every row handler now goes through `escJAttr()`. The date input, quantity, stock level and use-by limit are escaped. Render-time only; stored records are unchanged.
+- `app.js`, `renderCookedMeals()`: the id in every card handler goes through `escJAttr()`; `cookedDate` and the portions label are escaped. `fridgeLife`/`freezerLife` (`formatStorageLife()`) and `cookedPortionAction()` were already escaped.
+- `app.js`, `mealLegoTryWithHtml()`: the flavor id on a cooked-meal card uses `escJAttr()`.
+- `tests/xss-kitchen-import.spec.js` (new, 6 cases). `sw.js` manifest regenerated.
+- Not fixed, outside this task: `renderIngredientsTab()` (Price Book) still puts a pantry id and unit into `innerHTML` unescaped. Reproduced with a synthetic value: both execute.
+
+## AP-MP-20261224-053 · 2026-12-23 (autopilot)
+- `app.js` `homeFoodRecords()`: Home now drops "Use by" when the fridge limit ends later than the shelf-life estimate, the same condition Kitchen's `buildPantryItem()` uses. Display only: safety warnings, date calculations and stored data are unchanged.
+- `tests/home-command-center.spec.js`: one fixed-clock case comparing Home and Kitchen for estimate earlier, limit earlier, equal and absent.
+- `sw.js`: regenerated shell manifest hashes only.
+
+## AP-MP-20261211-040 - blocked
+Added .recipe-details-toggle to the mobile 44px minimum rule already covering .detail-scaler-btn in style.css. Regenerated sw.js shell manifest. Browser verification blocked before tests started.
+
+## AP-MP-20261211-040 - done (branch: auto/AP-MP-20261211-040; supersedes the blocked entry above)
+changed:
+  - style.css (added .serving-btn and .recipe-details-toggle to the max-width 768px 44px tap-target rule)
+  - sw.js (regenerated shell manifest)
+tests: full npm test, see TEST_REPORT.md; no new spec
+blockers: none
+deviations: .serving-btn is not named in the acceptance criteria. It is the 28x28 servings control discovery measured; .detail-scaler-btn already had the 44px minimum before this task. The .quick-serving-btn chips (1, 2, 4, 6, 8) are still below 44px and were left unchanged.
+-> status set to `review` in TASKS.md

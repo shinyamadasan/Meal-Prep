@@ -8646,3 +8646,39 @@ acceptance:
   - [x] npm run test:local passes (1,252 passed, 27 skipped in one rework run)
 constraints: branch only; no push, merge or deploy.
 verification: npx playwright test tests/csv-import.spec.js --project=local; npm test
+
+### AP-MP-20261224-056 · Escape imported pantry and cooked-meal ids and dates before innerHTML
+owner: autopilot
+status: done
+source: discovery (security) proposal
+depends-on: none
+files: app.js, tests/xss-kitchen-import.spec.js (sw.js regenerated manifest only)
+acceptance:
+  - [x] A local Playwright test imports synthetic payloads in pantry id, purchaseDate, expiryDate and cooked-meal id, cookedDate, renders Kitchen before and after reload, and no payload executes; it fails on the old code
+  - [x] Every pantry and cooked-meal row sink in renderPantry and renderCookedMeals is escaped, including handler arguments, quantity, fridgeLife/freezerLife and cookedPortionAction()
+  - [x] Edit, remove, storage, staple, bulk-select and Used 1 actions work for numeric, string and quote-containing ids
+  - [x] Stored records and ids are not rewritten; npm test passes
+constraints: security surface; branch only; no push, merge or deploy.
+verification: npx playwright test tests/xss-kitchen-import.spec.js --project=local; npm test
+
+### AP-MP-20261224-053 · Match Home to Kitchen when a shelf estimate precedes the fridge use-by date
+owner: autopilot
+status: done
+source: discovery (backlog) proposal; REVIEW.md follow-up under SAFETY-20261222-MEAT
+depends-on: none
+files: app.js, tests/home-command-center.spec.js (sw.js regenerated manifest only)
+acceptance:
+  - [x] Home pantry results apply Kitchen's existing "Use by" display condition; safety warnings, date calculations and stored data are unchanged
+  - [x] With synthetic lots and a fixed clock, both views suppress Use by when the shelf estimate is earlier and keep it when the limit is earlier, equal, or the estimate is absent
+  - [x] npx playwright test --project=local tests/home-command-center.spec.js tests/kitchen-truth.spec.js passes
+constraints: branch only; no push, merge or deploy.
+verification: the command above; npm test
+
+## AP-MP-20261211-040 - Mobile recipe card tap targets
+owner: autopilot
+status: done
+objective: Enlarge servings and Instructions controls on mobile.
+files: style.css and generated shell manifest (sw.js)
+constraints: CSS only, preserve desktop sizing.
+acceptance: At 390x844 both targets are at least 44px high and scalers at least 44px wide. No grid overflow. Recipes specs pass. Includes the top servings buttons (.serving-btn), which are the 28x28 controls discovery measured.
+verification: Measure rendered controls and grid, run local Recipes specs, regenerate manifest and run npm test.
