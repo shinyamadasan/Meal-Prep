@@ -3116,3 +3116,14 @@ observations for review (app unchanged): (1) "Used 1" in More meal ideas still c
 
 - Local browser suite: 1238 passed, 27 skipped, 0 failed. Bridge: 796 passed. The new spec fails (2 of 2) on the unfixed `app.js`.
 - Port 47813 was held by another run, so the suite ran in 3 shards with temporary config copies on other ports (deleted). The 98 tests in the 3 specs that hard-code 47813 failed there and passed (98) from temporary copies using the right port.
+## AP-MP-20261211-015 — CI trigger change (autopilot, 2026-12-11)
+
+Workflow and docs only; no app code or test changed, so the Playwright suite was not run.
+- YAML validated with PyYAML 6.0.4 (installed with `pip --target` into a temp directory outside the repo; no
+  project dependency added). A check script asserted: triggers are `push`, `pull_request`, `workflow_dispatch`;
+  both `push` and `pull_request` target `[main]`; both path lists are identical and include `sw.js`, `shared/**`,
+  `tools/update-shell-manifest.mjs`; "Run local suite" runs `npm run test:local` unconditionally; the Pages wait and
+  the single `test:prod` step both carry `if: github.event_name != 'pull_request'`. Result: ALL CHECKS PASSED.
+- `sw.js`, `tools/update-shell-manifest.mjs` and `shared/` confirmed present, so the new filters match real files.
+- Not verified: actual GitHub trigger behaviour (PR run, prod steps skipped on PR, push-to-main still running prod).
+  That can only be confirmed on GitHub after merge, by opening a PR touching `sw.js` and checking the Actions tab.

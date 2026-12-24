@@ -8602,3 +8602,16 @@ acceptance:
   - [x] Full local suite passes
 constraints: security surface; hold at `approved` per D-032 (reviewer decides).
 verification: npx playwright test tests/xss-nutrition-suggestions.spec.js --project=local; npm test
+### AP-MP-20261211-015 · CI: run the local suite on pull requests and on sw.js / shared/** changes
+owner: autopilot
+status: review
+source: discovery (workflow) proposal; .github/workflows/test.yml has push-to-main only, while main only accepts PRs (D-100)
+depends-on: none
+files: .github/workflows/test.yml, TESTING.md
+acceptance:
+  - [x] test.yml has a pull_request trigger targeting main that runs npm run test:local
+  - [x] paths filters include sw.js, shared/** and tools/update-shell-manifest.mjs
+  - [x] prod project is not run on pull_request
+  - [x] YAML validated locally; real trigger behaviour is verified only after merge
+constraints: workflow file only; no app code; no push, PR or workflow run from the branch.
+verification: parse test.yml with PyYAML (temp dir, no project dependency) and assert triggers, paths and step conditions.

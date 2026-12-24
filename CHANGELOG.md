@@ -3598,3 +3598,14 @@ deviations:
 ## AP-MP-20261211-022 moved onto current main (claude1, 2026-12-23)
 
 - Cherry-picked the reviewed commit onto 106622b. `app.js` and the spec changes are identical to the reviewed diff; log entries were merged and `sw.js` was regenerated.
+## AP-MP-20261211-015 — CI on pull requests and sw.js / shared/** changes (branch: auto/AP-MP-20261211-015, autopilot)
+
+- `.github/workflows/test.yml`: new `pull_request` trigger on `main` with the same paths filter as `push`, so the
+  local suite runs before a PR merges (main only accepts PRs, D-100).
+- Both paths filters now also include `sw.js`, `shared/**` and `tools/update-shell-manifest.mjs`; a change to the
+  service worker, shared modules or the shell-manifest generator previously triggered no CI at all.
+- "Wait for GitHub Pages to deploy" and "Run production smokes" are guarded with
+  `if: github.event_name != 'pull_request'`: PRs run `npm run test:local` only; push to main and manual runs are
+  unchanged (local, then 90 s wait, then `test:prod`).
+- `TESTING.md` CI section updated to describe the PR and merge triggers and the PR-only local gate.
+- No app code, tests or other workflows changed.

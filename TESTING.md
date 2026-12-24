@@ -98,10 +98,12 @@ Then run `npm run test:functional` to check it.
 
 ---
 
-## Auto-run on every push (GitHub Actions)
+## Auto-run on pull requests and merges (GitHub Actions)
 
-Tests run **automatically** on GitHub whenever you push a change to `app.js`,
-`index.html`, `style.css`, or the tests. You don't have to do anything.
+Tests run **automatically** on GitHub whenever a pull request into `main`, or a merge
+into `main`, changes `app.js`, `index.html`, `style.css`, `sw.js`, `shared/**`,
+`tools/update-shell-manifest.mjs`, the tests, or the test config. You don't have to
+do anything.
 
 - **Where to watch it:** repo → **Actions** tab → "Button tests".
 - ✅ green check = all buttons still work. ❌ red X = something broke (click in to
@@ -109,6 +111,8 @@ Tests run **automatically** on GitHub whenever you push a change to `app.js`,
 - It runs `test:local` FIRST (fast, offline -- a real regression shows up in about a
   minute), then waits ~90s for GitHub Pages to redeploy your push, then runs
   `test:prod` against the freshly deployed site.
+- On a **pull request** it runs `test:local` only: the PR's code is not deployed yet,
+  so the production smokes are skipped and run after the merge instead.
 - **Cost:** free (public repo) — and **no AI tokens**, it's just GitHub running
   `npm test` on its own servers.
 - You can also trigger it by hand: Actions tab → "Button tests" → "Run workflow".
@@ -125,6 +129,6 @@ Tests run **automatically** on GitHub whenever you push a change to `app.js`,
 | `playwright.config.js` | Defines the `local` and `prod` projects (which specs each gate runs) |
 | `tests/suite-classification.spec.js` | Fails if a spec is filed in the wrong gate |
 | `tests/app-ready.js` | Shared "app finished initialising" wait for the local specs |
-| `.github/workflows/test.yml` | Auto-runs the tests on every push |
+| `.github/workflows/test.yml` | Auto-runs the tests on pull requests and merges to `main` |
 | `.gitignore` | Keeps test junk (`test-results/`) out of git |
 | `TESTING.md` | This cheat sheet |
