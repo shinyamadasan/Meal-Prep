@@ -3742,3 +3742,8 @@ notes:
 - `style.css` (768px tap-target rule): `.quick-serving-btn` is at least 44x44 and `.quick-servings` has an 8px gap. Desktop is unchanged.
 - `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.
+## AP-MP-20261224-081 · 2026-12-24 (autopilot)
+- `style.css` (768px and below): `.cooked-storage-toggle` buttons are at least 44px high and may wrap their labels. No JS change; desktop is unchanged.
+- `style.css` (same rule): `.cooked-card-main` wraps and the name takes the free space, to stop the freshness badge running off the screen at 200% text. The portions pill now sits next to the badge instead of mid-row.
+- `tests/cooked-storage-toggle-tap-target.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
+- Seen, not changed: at 200% text the date input is slightly wider than the cooked card.

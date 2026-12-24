@@ -4969,6 +4969,15 @@ select.form-control {
   background: var(--color-success);
   color: var(--color-btn-primary-text);
 }
+/* One tap saves, so a phone gets full-height segments. They may shrink and wrap
+   their labels at large text sizes instead of widening the page. */
+@media (max-width: 768px) {
+  .cooked-storage-toggle { max-width: 100%; }
+  .cooked-storage-toggle button { min-width: 0; min-height: 44px; }
+  /* The badge drops to its own line rather than running off the screen. */
+  .cooked-card-main { flex-wrap: wrap; }
+  .cooked-card-main .cooked-name { flex: 1 1 7em; }
+}
 .cooked-remove {
   font: inherit;
   font-size: 0.8rem;
