@@ -3655,3 +3655,10 @@ tests: full npm test, see TEST_REPORT.md; no new spec
 blockers: none
 deviations: .serving-btn is not named in the acceptance criteria. It is the 28x28 servings control discovery measured; .detail-scaler-btn already had the 44px minimum before this task. The .quick-serving-btn chips (1, 2, 4, 6, 8) are still below 44px and were left unchanged.
 -> status set to `review` in TASKS.md
+
+## AP-MP-20261224-061 · 2026-12-24 (autopilot)
+- `app.js` `deleteRecipe()`: ids are compared as strings, so recipes with numeric ids (add form, draft import, CSV import) are now removed. An id that matches no recipe changes nothing, and the photo is deleted only when a recipe is removed.
+- Same function: weekly-plan slots, snacks and `plannedBatches` for the deleted recipe are cleared; if any were, the Shop list is regenerated.
+- Left as they are: cook history, cooked meals and meal consumptions (records of food already made), and `recentRecipes`, Prep Mode sessions and saved week templates (readers already skip unknown ids).
+- `tests/recipe-delete.spec.js` (new, 7 cases). `sw.js` manifest regenerated.
+- Recipes whose Delete silently failed before are still in the list, possibly without their photo. This fix does not restore photos.

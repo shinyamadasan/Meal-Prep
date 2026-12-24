@@ -3175,3 +3175,9 @@ full-run failures (passed on rerun): pantry-sync-recheck5-20261216 (round 11 #4,
 Recipes specs (recipes-header-mobile, recipe-actions, recipe-card-empty-ingredients): 7 passed, run before .serving-btn was added; also part of the later full run.
 rendered check (temporary spec, removed; local Chromium, sample recipes): at 360, 390 and 768px .serving-btn 44x44, .detail-scaler-btn 44x44, .recipe-details-toggle 95.6x44; at 1280px unchanged (28x28, 24x24, 95.6x24.8). Document overflow 0 and no card wider than its box at all four widths. 390px card screenshot inspected.
 untested: physical touch device; dark mode; 200% text.
+
+## AP-MP-20261224-061 · 2026-12-24 (autopilot)
+- `tests/recipe-delete.spec.js` before the fix: 6 failed, 1 passed (the string-id case).
+- After the fix, that spec plus home-favorites-air-fryer, recipe-actions, plan-persistence-and-picker, meal-prep-first and tombstone-namespace: 99 passed.
+- `npm test`: 1269 passed, 27 skipped, 0 failed, 4.4 min. Regenerated `feature-evidence/` files were restored.
+- Not covered: signed-in Firestore photo deletion and sync (specs run with Firebase blocked), physical device, live site, coverage percentage.

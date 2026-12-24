@@ -4902,21 +4902,37 @@ function deleteRecipe(recipeId) {
     'Delete',
     'Cancel',
     function() {
-      AppState.recipes = AppState.recipes.filter(r => r.id !== recipeId);
+      // Ids are compared as strings: the card button passes a string, while the add
+      // form and both imports create numbers (Date.now()).
+      const isDeleted = id => id != null && String(id) === String(recipeId);
+      const remaining = AppState.recipes.filter(r => !isDeleted(r.id));
+      if (remaining.length === AppState.recipes.length) return; // already gone
+      AppState.recipes = remaining;
       deletePhotoDoc(recipeId);
 
-      // Remove from weekly plan if assigned
-      Object.keys(AppState.weeklyPlan).forEach(day => {
-        Object.keys(AppState.weeklyPlan[day]).forEach(meal => {
-          if (Array.isArray(AppState.weeklyPlan[day][meal])) {
-            AppState.weeklyPlan[day][meal] = AppState.weeklyPlan[day][meal].filter(id => id !== recipeId);
-          } else if (AppState.weeklyPlan[day][meal] === recipeId) {
-            AppState.weeklyPlan[day][meal] = null;
+      // Remove from the weekly plan and this week's batches
+      let wasPlanned = false;
+      Object.values(AppState.weeklyPlan).forEach(plan => {
+        Object.keys(plan).forEach(meal => {
+          if (Array.isArray(plan[meal])) {
+            const kept = plan[meal].filter(id => !isDeleted(id));
+            if (kept.length !== plan[meal].length) { plan[meal] = kept; wasPlanned = true; }
+          } else if (isDeleted(plan[meal])) {
+            plan[meal] = null;
+            wasPlanned = true;
           }
         });
       });
+      const batches = normalizePlannedBatches(AppState.plannedBatches);
+      const keptBatches = batches.filter(b => !isDeleted(b.recipeId));
+      if (keptBatches.length !== batches.length) {
+        AppState.plannedBatches = keptBatches;
+        wasPlanned = true;
+      }
+      if (wasPlanned) generateGroceryList(); // drop its ingredients from the Shop list
 
       renderRecipes();
+      renderPlannedBatches();
       renderWeeklyPlanner();
       renderRecipeSelectionGrid();
       updateWeeklyStats();
