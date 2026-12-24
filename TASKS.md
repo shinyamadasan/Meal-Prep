@@ -8735,3 +8735,25 @@ acceptance:
   - [x] No change to tools/*.ps1, run-claude.ps1 or n8n JSON
 constraints: branch only; no push, merge or deploy.
 verification: text search of both files; git diff --name-only
+
+### AP-MP-20261224-071 · Ticking Staple must not remove a lot's fridge safety limit
+owner: autopilot
+status: review
+source: discovery (backlog) proposal; REVIEW.md TASK-098 follow-up; .autopilot/TASK.md
+depends-on: none
+risk: High (food safety, pantry write; hold for review, not auto-merge)
+files: app.js, tests/staple-fridge-limit.spec.js, sw.js
+acceptance:
+  - [x] Ticking Staple on a fridge Leftovers, Soup, Curry or Ham lot never turns an unsafe or expired verdict into available, that day or later
+  - [x] A refused tick shows the reason and the checkbox shows the saved state
+  - [x] Genuine staples can still be ticked; unticking is unchanged
+  - [x] New local spec with synthetic records fails on the old app.js and passes after the fix
+  - [x] Already-saved staple=true records are described below and not rewritten
+  - [x] Shell manifest regenerated
+constraints: branch only; no push, merge or deploy. D-090 freeze: the owner must confirm this app-side safety fix is allowed before merge.
+verification: npx playwright test --project=local tests/staple-fridge-limit.spec.js; npm test
+notes:
+  - Records already saved with staple=true: not counted (no access to household data) and not rewritten. Such a lot that would otherwise have a fridge limit still has none. Unticking Staple in the app restores the limit. The same applies to lots saved with category Pantry, which never had this limit (unchanged).
+  - Ham loses the limit only under a category such as Other; with no category the ingredient list supplies Protein.
+  - Frozen lots, and counter lots with storage history, are also refused. Counter lots without history can still be ticked; moving such a lot to the fridge afterwards gives no limit.
+  - Not covered: other routes to the same result (changing storage or category of a lot already saved as a staple).

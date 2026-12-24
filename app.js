@@ -14891,9 +14891,29 @@ function setPantryStorage(id, storage) {
   renderPantryKeepOpen();
 }
 
+// The fridge limit this lot would lose as a staple, else null (a staple is not classed as
+// perishable, so some lots lose their limit). Freezer lots and lots with storage history are
+// read as fridge lots, because the limit applies again once they are there. A counter lot with
+// no history is shelf-stable and has no limit to lose.
+function fridgeLimitLostByStaple(p) {
+  var counter = (p.storage || inferStorage(p.name, p.category)) === 'counter';
+  if (counter && !MealPrepFoodSafety.pantryHasStorageHistory(p)) return null;
+  var lot = Object.assign({}, p, { storage: 'fridge' });
+  var before = pantryFridgeSafety(lot);
+  if (!before) return null;
+  var after = pantryFridgeSafety(Object.assign(lot, { staple: true }));
+  return !after || after.limitDays > before.limitDays ? before : null;
+}
+
 function togglePantryStaple(id, checked) {
   var p = AppState.pantry.find(function(x) { return String(x.id) === String(id); });
   if (!p) return;
+  var lost = checked ? fridgeLimitLostByStaple(p) : null;
+  if (lost) {
+    showErrorMessage('Staple not ticked: ' + p.name + ' has a ' + lost.limitDays + '-day fridge safety limit, and a staple would lose it.');
+    renderPantryKeepOpen();   // puts the checkbox back to the saved state
+    return;
+  }
   p.staple = !!checked;
   syncStapleToGrocery(p);   // un-stapling clears any auto "running low" entry
   stampUpdated(p);

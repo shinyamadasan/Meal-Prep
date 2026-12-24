@@ -3681,3 +3681,9 @@ usage: set the variable per run, e.g. `LOCAL_APP_PORT=47823 npm test` (PowerShel
 - `OPERATOR.md`, `GUIDE.md`: marked the `/go`, `/merge` and scheduled-dispatcher path as not landing on `main` (D-100) and added the pull-request flow.
 - `OPERATOR.md` review/revert section: replaced "runs commit straight to `main`" and "`git revert` then push" with a revert through a pull request.
 - Docs only. No change to `tools/*.ps1`, `run-claude.ps1` or n8n JSON.
+
+## AP-MP-20261224-071 · 2026-12-24 (autopilot)
+- `app.js`: `togglePantryStaple` refuses a tick that would remove or lengthen the lot's fridge safety limit (new `fridgeLimitLostByStaple`), shows the reason and re-renders the unticked checkbox. Frozen lots and lots with storage history are checked as fridge lots. Unticking is unchanged. No stored record is rewritten; `shared/` unchanged.
+- `tests/staple-fridge-limit.spec.js`: new, synthetic records, fixed clock.
+- `sw.js`: shell manifest regenerated.
+- App-side change under the D-090 freeze: needs owner confirmation before merge.
