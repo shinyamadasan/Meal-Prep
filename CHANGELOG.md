@@ -3742,3 +3742,8 @@ notes:
 - `style.css` (768px tap-target rule): `.quick-serving-btn` is at least 44x44 and `.quick-servings` has an 8px gap. Desktop is unchanged.
 - `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.
+
+## AP-MP-20261224-092 — ready for review (branch: auto/AP-MP-20261224-092)
+- `style.css`: a container query on `#pantry-list .pi-item` (`max-width: 17rem`, so it follows the text size) wraps `.pi-row` when text is large. The name, date and badges wrap, `.pi-badges` moves below the name, side padding is 12px, and `.pantry-fresh-badge` gets `--radius-md` corners so long safety labels are not drawn as circles.
+- `tests/kitchen-large-text.spec.js` (new, 7 cases). `sw.js` shell manifest regenerated. `app.js` unchanged; label wording, date calculations and stored data untouched.
+- Seen, not changed: at 320px and 200% text, long words in names and quantity units break mid-word.

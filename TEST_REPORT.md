@@ -3271,3 +3271,10 @@ untested: an actual GitHub Actions run, including the `workers/**` path trigger 
 - `npm test`: 1269 passed, 27 skipped, 0 failed (8.8 min). Regenerated feature-evidence screenshots were restored.
 - Rendered check: viewed the servings controls at 390px; five 44x44 pills on one row. At 320px they also stay on one row.
 - Not checked: physical phone. Coverage unavailable.
+
+## AP-MP-20261224-092 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/kitchen-large-text.spec.js`: before the style.css change 4 failed (200% text, name width 0) and 3 passed (100% text); after it, 7 passed.
+- One-off before/after geometry comparison of every row element at 100% text, 320/360/375/390/430/768/1280px, normal and selecting: identical. 200% at 1280px: identical.
+- `npm test`: 1321 passed, 27 skipped, 0 failed (6.2 min). Regenerated feature-evidence screenshots were restored.
+- Rendered check: viewed 200% rows at 320, 360 and 390px (synthetic pantry), including the ground-meat safety and check labels.
+- Not checked: physical phone, dark mode. Coverage unavailable.

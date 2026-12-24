@@ -6668,6 +6668,18 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
   .dash-keep-btn, .dash-remove-btn { min-height: 34px; padding: 0.35rem 0.7rem; }
 }
 
+/* Kitchen rows at large text: quantity and freshness badge move below the name instead of
+   squeezing it to nothing. A container query in rem follows the text size, so it matches
+   large text on a phone and leaves the single-line row alone at normal size. */
+#pantry-list .pi-item { container-type: inline-size; }
+@container (max-width: 17rem) {
+  .pi-row { flex-wrap: wrap; padding-inline: 12px; }
+  .pi-row .pi-name, .pi-row .pi-date { white-space: normal; overflow-wrap: anywhere; }
+  .pi-row .pi-badges { order: 1; flex-basis: 100%; flex-wrap: wrap; min-width: 0; }
+  .pi-row .pi-qty, .pi-row .pantry-fresh-badge { white-space: normal; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .pi-row .pantry-fresh-badge { border-radius: var(--radius-md); }
+}
+
 /* ── LEVEL 2: What can I do? ────────────────────────────────────────────────── */
 .dash-l2-split {
   display: flex;
