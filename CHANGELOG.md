@@ -3681,3 +3681,13 @@ usage: set the variable per run, e.g. `LOCAL_APP_PORT=47823 npm test` (PowerShel
 - `OPERATOR.md`, `GUIDE.md`: marked the `/go`, `/merge` and scheduled-dispatcher path as not landing on `main` (D-100) and added the pull-request flow.
 - `OPERATOR.md` review/revert section: replaced "runs commit straight to `main`" and "`git revert` then push" with a revert through a pull request.
 - Docs only. No change to `tools/*.ps1`, `run-claude.ps1` or n8n JSON.
+
+## AP-MP-20261224-087 — ready for review (branch: auto/AP-MP-20261224-087)
+changed:
+  - STATUS.md (keeps header and the 12 entries dated 2026-12-03 to 2026-12-22; adds archive link and rotation rule)
+  - docs/STATUS_ARCHIVE.md (new; 140 `## ` entries moved unchanged, including the blocks previously appended at the bottom of STATUS.md)
+tests: none, docs only; see TEST_REPORT.md
+blockers: merging needs owner approval, because this is a one-time move under the "never edit past entries" convention
+deviations: STATUS.md is edited because the task names it, although the autopilot's general instructions say not to edit it. Other documents that cite older STATUS.md entries by date (for example workers/conversational-bridge/README.md) were not changed; follow the archive link.
+note: an entry added to STATUS.md on main after f951807 may conflict on merge; keep it in STATUS.md.
+→ status set to `review` in TASKS.md

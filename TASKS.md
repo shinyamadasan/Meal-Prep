@@ -1,5 +1,21 @@
 # Tasks
 
+### AP-MP-20261224-087 · Archive old STATUS.md entries so session startup reads only current state
+status: review
+owner: autopilot
+source: discovery (workflow) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (docs only; one-time move under the "never edit past entries" convention, needs owner approval to merge)
+objective: Keep STATUS.md to the header and recent entries; move older entries verbatim to docs/STATUS_ARCHIVE.md.
+files: STATUS.md, docs/STATUS_ARCHIVE.md
+acceptance:
+  - [x] STATUS.md keeps the header and the most recent entries and is under 30 KB
+  - [x] All older entries are moved unchanged to docs/STATUS_ARCHIVE.md, linked from STATUS.md; old plus new content accounts for every original line
+  - [x] STATUS.md header states when and how to rotate
+  - [x] run-claude.ps1 and Dispatch-Commands.ps1 are not run; their STATUS.md readers are checked statically
+constraints: branch only; no push, merge or deploy.
+verification: line-for-line reconstruction of the original from the two files; byte size; static search of the scripts.
+
 ### OWN-MP-TESTPORT-20261224 · Tests: let each worktree run the local Playwright suite on its own port
 status: done
 owner: autopilot
