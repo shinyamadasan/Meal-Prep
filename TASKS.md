@@ -8735,3 +8735,17 @@ acceptance:
   - [x] No change to tools/*.ps1, run-claude.ps1 or n8n JSON
 constraints: branch only; no push, merge or deploy.
 verification: text search of both files; git diff --name-only
+
+### AP-MP-20261224-076 · Flavors: escape imported flavor and prepared-flavor ids in card handlers
+owner: autopilot
+status: review
+source: discovery (security) proposal; .autopilot/TASK.md
+depends-on: none
+files: app.js, tests/xss-flavor-ids-import.spec.js, sw.js (generated shell manifest)
+acceptance:
+  - [x] A JSON import with a flavor id starting `flv-` and a prepared-flavor id carrying a double quote and an event handler runs no script on the Flavors tab or where prepared-flavor cards render, including after reload; the new test fails on the old code
+  - [x] Details toggle, I made this / Replace batch, Edit, Delete and Used 1 still work, including for ids containing an apostrophe
+  - [x] Stored ids are not rewritten
+  - [x] npm test passes
+constraints: escape at render time only; branch only; no push, merge or deploy. Security surface, so hold at `approved` per D-032 (reviewer decides).
+verification: npx playwright test --project=local tests/xss-flavor-ids-import.spec.js; npm test

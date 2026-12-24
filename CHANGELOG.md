@@ -3681,3 +3681,8 @@ usage: set the variable per run, e.g. `LOCAL_APP_PORT=47823 npm test` (PowerShel
 - `OPERATOR.md`, `GUIDE.md`: marked the `/go`, `/merge` and scheduled-dispatcher path as not landing on `main` (D-100) and added the pull-request flow.
 - `OPERATOR.md` review/revert section: replaced "runs commit straight to `main`" and "`git revert` then push" with a revert through a pull request.
 - Docs only. No change to `tools/*.ps1`, `run-claude.ps1` or n8n JSON.
+
+## AP-MP-20261224-076 · 2026-12-24 (autopilot)
+- `app.js`: `flavorCardHtml` and `preparedFlavorCardHtml` pass ids to inline handlers through `escJAttr` (was `escJ`, which leaves double quotes and HTML entities live). Render-time only; stored ids are unchanged.
+- `tests/xss-flavor-ids-import.spec.js` (new, 3 cases). `sw.js` shell manifest regenerated.
+- Seen, not changed (from reading the code, not tested): `openFlavorFromReadyFood` builds a CSS selector with `escJ`, so a "Try with" chip for a flavor id containing a double quote would throw instead of opening the card. No script runs.

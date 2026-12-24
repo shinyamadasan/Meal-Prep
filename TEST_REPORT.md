@@ -3200,3 +3200,9 @@ untested: two real git worktrees (the second checkout was a copy inside this one
 - Docs only; no tests run (the task lists none, and no file under `tests/`, `tools/` or `shared/` references OPERATOR.md or GUIDE.md).
 - Checked: text search of both files for `/go`, `/merge`, deploy and fast-forward; `git diff --name-only` lists only Markdown files.
 - Not run: the `gh pr` commands shown in the docs (push and PR are not allowed here).
+
+## AP-MP-20261224-076 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/xss-flavor-ids-import.spec.js`: before the app.js fix 2 failed, 1 passed (the apostrophe case already worked); after the fix 3 passed.
+- `npm test`, first run: 1263 passed, 27 skipped, 5 failed, all 30 s timeouts (home-command-center:419, low-effort-discovery:495, meal-consumption-durability:161, meal-consumption-events:139, meal-prep-first:35). Those five rerun alone: 5 passed.
+- `npm test`, second full run: 1268 passed, 27 skipped, 0 failed (6.0 min).
+- Not checked: cloud-synced delivery of a hostile id (same render functions, not exercised), physical phone, rendered visual review (no layout or copy change). Coverage unavailable.

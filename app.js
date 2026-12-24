@@ -1413,7 +1413,7 @@ function flavorStyleChip(flavor) {
 function flavorCardHtml(f) {
   // Hard Rule 3: ids are QUOTED in every handler. Flavor ids are strings, so an
   // unquoted one would render as a bare identifier and throw.
-  var id = escJ(String(f.id));
+  var id = escJAttr(String(f.id)); // stored ids are untrusted (imports, synced records)
   var proteins = flavorProteinLabels(f);
   var ings = (f.ingredients || []).map(function(i) {
     return '<li>' + escapeHtml(flavorIngredientLine(i)) + '</li>';
@@ -1838,7 +1838,7 @@ function removePreparedFlavor(id) {
 function preparedFlavorCardHtml(pf) {
   var flavor = findFlavor(pf.flavorId);
   var name = flavor ? flavor.name : 'Unknown flavor (deleted)';
-  var id = escJ(String(pf.id));
+  var id = escJAttr(String(pf.id)); // stored ids are untrusted (imports, synced records)
   var meta = (pf.storage === 'freezer' ? (icon('snowflake') + ' Freezer') : (icon('refrigerator') + ' Fridge')) +
     ' · ' + formatPortions(pf.portionsRemaining) +
     (pf.expiresAt ? ' · exp ' + escapeHtml(pf.expiresAt) : '');
