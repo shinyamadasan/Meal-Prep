@@ -3200,3 +3200,9 @@ untested: two real git worktrees (the second checkout was a copy inside this one
 - Docs only; no tests run (the task lists none, and no file under `tests/`, `tools/` or `shared/` references OPERATOR.md or GUIDE.md).
 - Checked: text search of both files for `/go`, `/merge`, deploy and fast-forward; `git diff --name-only` lists only Markdown files.
 - Not run: the `gh pr` commands shown in the docs (push and PR are not allowed here).
+
+## AP-MP-20261224-071 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/staple-fridge-limit.spec.js`: 12/12 pass. With `app.js` from the base commit: 10 failed, 2 passed.
+- `npm test`: 1277 passed, 27 skipped, 0 failed, exit 0. Coverage not measured.
+- Rendered check (temporary spec, removed): refusal message and unticked checkbox at 390px light and 360px with dark color scheme requested (the app stayed in its light theme).
+- Not checked: physical phone, screen reader, 200% text, app dark theme.
