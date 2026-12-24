@@ -3271,3 +3271,10 @@ untested: an actual GitHub Actions run, including the `workers/**` path trigger 
 - `npm test`: 1269 passed, 27 skipped, 0 failed (8.8 min). Regenerated feature-evidence screenshots were restored.
 - Rendered check: viewed the servings controls at 390px; five 44x44 pills on one row. At 320px they also stay on one row.
 - Not checked: physical phone. Coverage unavailable.
+
+## AP-MP-20261224-086 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local` on `release-readiness`, `app-shell-update` and `task-121-rollback` specs: 23 passed.
+- Full local suite (`npx playwright test --project=local`, the command behind `npm test`): 1318 passed, 27 skipped, 0 failed (4.1 min). Regenerated `feature-evidence/**` restored.
+- Failure check: with the old six-entry `ASSETS` list put back, 3 cases failed (Worker run request count, asset list, stale `shared/shoppingRead.js`) and 9 passed; the tool was then restored.
+- `node tools/update-shell-manifest.mjs` leaves `sw.js` unchanged.
+- Untested: a run against the live app or Worker (not authorized). Coverage unavailable.

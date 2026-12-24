@@ -3742,3 +3742,10 @@ notes:
 - `style.css` (768px tap-target rule): `.quick-serving-btn` is at least 44x44 and `.quick-servings` has an 8px gap. Desktop is unchanged.
 - `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.
+
+## AP-MP-20261224-086 · 2026-12-24 (autopilot)
+- `tools/update-shell-manifest.mjs`: the asset list is now exported as `SHELL_ASSETS`. The generated manifest is unchanged.
+- `tools/release-readiness-smoke.mjs`: `ASSETS` is `SHELL_ASSETS` plus `sw.js` (10 assets, was 6). New `--app-only` flag (`appOnly` in `verifyRelease`) checks the assets without a Worker URL; its report has `scope: "app-only"` and lists the Worker/OAuth checks under `notRun`. Passing both `--app-only` and `--worker`, or neither, is refused before any request.
+- `tests/release-readiness.spec.js`: 4 new cases. `RUNTIME_REF` moved to main commit `492f482`, because the old ref predates `shared/shoppingRead.js`.
+- Limit: the smoke cannot check a commit that lacks a current shell asset (for example one older than `shared/shoppingRead.js`); use the tool from that release's own checkout.
+→ status set to `review` in TASKS.md
