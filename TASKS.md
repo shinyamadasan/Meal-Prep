@@ -1,5 +1,20 @@
 # Tasks
 
+### AP-MP-20261224-103 · Mobile Plan By day: 44px "✓ Cooked" button
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (CSS only)
+objective: The "✓ Cooked" button on a filled day slot is 21px high on phones, inside a slot with its own tap action. Make it at least 44px high.
+files: style.css, tests/mobile-tap-targets.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] At 390x844 every .slot-cooked-btn has a tap area at least 44px high that does not overlap the slot's remove button or the next slot
+  - [x] Tapping anywhere in that area opens the portions dialog, not the slot's own action
+  - [x] Desktop layout is unchanged; a local Playwright test asserts the hit area
+constraints: CSS only for the app; branch only; no push, merge, deploy or release without a separate owner yes.
+verification: npx playwright test --project=local tests/mobile-tap-targets.spec.js; npm test
+
 ### AP-MP-20261224-082 · Mobile Price Book: tappable store remove button and price fields
 status: done
 owner: autopilot

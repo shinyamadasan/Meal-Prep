@@ -5,6 +5,12 @@
 
 ---
 
+## AP-MP-20261224-103 · 2026-12-25 (autopilot)
+- `npm test` (local project, LOCAL_APP_PORT=47931 because the default port was in use): 1352 passed, 27 skipped, 0 failed (6.6 min). Regenerated `feature-evidence/**` restored.
+- New cases in `tests/mobile-tap-targets.spec.js`: 6 passed. On the old CSS the 390px size case failed (20.875px). With the button enlarged but without `pointer-events: none`, the 150ms press case failed.
+- Rendered check (Chromium, synthetic recipe): 390px and 360px button 76x50px, 390px at 200% root text 172x56px; no horizontal overflow; a touch tap opened the portions dialog. Screenshot viewed at 390px. UI quick checks: pass for the tap target; text size unchanged.
+- Untested: real phones (pending human), iOS Safari. Widths over 768px keep the 21px button, including phones in landscape. Coverage unavailable.
+
 ## TASK-099 · 2026-11-29 · STRICT review 8 rework (MF-A, MF-B, should-fixes 1-4; code de54bce, tests 631079a + 306b73a, README 28b5a92)
 Builder: Claude sub-agent standing in for Codex.
 syntax: `node --check` on `src/operations/nameSafety.js`, `pantryItems.js`, `src/mcp.js`,

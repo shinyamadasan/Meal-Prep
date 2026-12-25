@@ -5,6 +5,12 @@
 
 ---
 
+## AP-MP-20261224-103 · 2026-12-25 (autopilot)
+- `style.css` (768px and below): `.slot-cooked-btn` is at least 44px high (was 21px). Filled By day slots grow to fit it. Text size and desktop are unchanged.
+- `style.css` (768px tap-target rule): `.meal-slot::after` (the press shimmer) has `pointer-events: none`. Without it a 150ms press on the button opened the recipe picker instead of the portions dialog.
+- `tests/mobile-tap-targets.spec.js` (6 new cases). `sw.js` shell manifest regenerated.
+- Seen, not changed: the button text is still small (about 10px). The slot's meal label is white on a pale background in filled slots and hard to read.
+
 ## AP-MP-20261224-082 · 2026-12-24 (autopilot)
 - `style.css`, `@media (max-width: 768px)` Price Book block: `.ingcat-store-remove` is at least 44x44px inside a taller `.ingcat-store-tag` chip; `.ingcat-price-input` and `.ingcat-unit-select` are at least 44px high with 16px text. Desktop rules unchanged.
 - `tests/price-book-mobile-targets.spec.js` (new, 6 cases). `sw.js` shell manifest regenerated.

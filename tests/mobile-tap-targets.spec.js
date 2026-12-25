@@ -243,3 +243,90 @@ test.describe('Recipe card quick-serving pills (AP-MP-20261224-066)', () => {
     }
   });
 });
+
+test.describe('Plan "By day" Cooked button (AP-MP-20261224-103)', () => {
+  // Synthetic recipe in two adjacent slots of every day.
+  async function load(page) {
+    await page.route('**/firebasejs/**', r => r.abort());
+    await page.addInitScript(() => {
+      localStorage.setItem('mealPrepHelpSeen', '1');
+      localStorage.setItem('pantryOnboardingDone', '1');
+      localStorage.setItem('mealPrepStartDone', '1');
+    });
+    await page.goto('/index.html');
+    await waitForAppReady(page);
+    await page.evaluate(() => {
+      AppState.recipes = [{
+        id: 'synthetic-a', name: 'Extra long native sweet potato leaves soup', category: 'Dinner',
+        baseServings: 4, currentServings: 4, prepTime: 10, cookTime: 20,
+        ingredients: [{ name: 'Onion', quantity: 1, unit: 'pcs' }], instructions: 'Cook.'
+      }];
+      patchMissingNutrition(AppState.recipes);
+      const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+      AppState.weeklyPlan = Object.fromEntries(days.map(d => [d, { breakfast: null, lunch: 'synthetic-a', dinner: 'synthetic-a', snacks: [] }]));
+      showTab('planner');
+      document.querySelector('.plan-by-day-title').closest('details').open = true;
+      renderWeeklyPlanner();
+    });
+    await expect(page.locator('.slot-cooked-btn')).toHaveCount(14);
+  }
+
+  test('every Cooked button is a 44px target clear of the remove button and next slot (390px)', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await load(page);
+    const results = await page.locator('.slot-cooked-btn').evaluateAll(buttons => buttons.map(el => {
+      el.scrollIntoView({ block: 'center' });
+      const slot = el.closest('.meal-slot');
+      const remove = slot.querySelector('.remove-recipe');
+      // The remove button is hover-only; show it so its box can be measured.
+      remove.style.display = 'flex';
+      const b = el.getBoundingClientRect();
+      const r = remove.getBoundingClientRect();
+      const s = slot.getBoundingClientRect();
+      const next = slot.nextElementSibling?.getBoundingClientRect();
+      const hits = [[b.left + 6, b.top + 2], [b.right - 6, b.top + 2], [b.left + 6, b.bottom - 2],
+        [b.right - 6, b.bottom - 2], [b.left + b.width / 2, b.top + b.height / 2]]
+        .every(([x, y]) => document.elementFromPoint(x, y) === el);
+      remove.style.display = '';
+      return {
+        width: b.width, height: b.height, hits,
+        clearOfRemove: r.bottom <= b.top || r.top >= b.bottom || r.right <= b.left || r.left >= b.right,
+        insideSlot: b.top >= s.top && b.bottom <= s.bottom,
+        clearOfNext: !next || b.bottom <= next.top
+      };
+    }));
+    for (const r of results) {
+      expect(r.height).toBeGreaterThanOrEqual(43.5);
+      expect(r.width).toBeGreaterThanOrEqual(43.5);
+      expect(r).toMatchObject({ hits: true, clearOfRemove: true, insideSlot: true, clearOfNext: true });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+
+  for (const hold of [0, 150, 250, 400]) {
+    test(`a ${hold}ms press near any edge opens the portions dialog, not the recipe picker`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await load(page);
+      const button = page.locator('.slot-cooked-btn').first();
+      for (const edge of ['top', 'bottom']) {
+        await button.evaluate(el => el.scrollIntoView({ block: 'center' }));
+        const box = await button.boundingBox();
+        await button.click({ position: { x: 8, y: edge === 'top' ? 4 : box.height - 4 }, delay: hold });
+        await expect(page.locator('.confirm-overlay')).toContainText('portions');
+        await expect(page.locator('#recipe-selection-modal')).toBeHidden();
+        await page.locator('.confirm-overlay').getByRole('button', { name: 'Cancel' }).click();
+        await expect(page.locator('.confirm-overlay')).toHaveCount(0);
+      }
+    });
+  }
+
+  test('desktop keeps the compact button (1280px)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await load(page);
+    const r = await page.locator('.slot-cooked-btn').first().evaluate(el => ({
+      min: getComputedStyle(el).minHeight, height: el.getBoundingClientRect().height
+    }));
+    expect(r.min).not.toBe('44px');
+    expect(r.height).toBeLessThan(30);
+  });
+});

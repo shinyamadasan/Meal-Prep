@@ -3310,6 +3310,7 @@ select.form-control {
     height: 100%;
     background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
     transition: left 0.5s;
+    pointer-events: none; /* or a held press lands on the shimmer, not the button under it */
   }
   
   .meal-slot:active::after {
@@ -5255,6 +5256,12 @@ select.form-control {
   border-color: var(--color-success);
   opacity: 0.8;
   cursor: default;
+}
+@media (max-width: 768px) {
+  .slot-cooked-btn {
+    min-height: 44px;
+    padding-inline: 1rem;
+  }
 }
 
 /* Generic confirm dialog */
