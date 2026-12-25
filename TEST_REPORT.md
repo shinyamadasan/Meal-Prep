@@ -3398,3 +3398,9 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - `npx playwright test --project=local --workers=4`: 1359 passed, 27 skipped, 0 failed (5.2 min).
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
+## AP-MP-20261225-126 · 2026-12-25 (autopilot)
+- `python -I .autopilot/runs/check-archive.py` (against `e02d748:TASKS.md`): 165 original entries = 34 kept + 131 archived; each entry's text identical (line endings and trailing blank lines ignored) and in order; `status:` lines, `###` headings and Risk/Execution headers accounted for. The task brief's 166 includes the `status:` line in the task template comment.
+- Same script replays two `Dispatch-Commands.ps1` lookups before and after: next action `TASK-112 blocked` and unconverted BUILD_QUEUE items `BQ-025, BQ-026`, both unchanged.
+- Readers of `TASKS.md`, checked by reading the code, none run: no test, package script or workflow reads it. `Dispatch-Commands.ps1`, `Run-Codex-Build.ps1`, `Run-Claude-Review.ps1`, `Generate-Codex-Notice.ps1` and `run-claude.ps1` act on open entries, which are unchanged; `Dispatch-Commands.ps1` dependency checks use merged branches. `Generate-Ops-State.ps1` will report a lower `done` count. `Run-Merge.ps1` on an archived id now says it is not in `TASKS.md`.
+- `LOCAL_APP_PORT=47839 npm test`: 1346 passed, 27 skipped, 0 failed (4.3 min). A first attempt did not start because port 47821 was in use.
+- Untested: the PowerShell scripts, and any reader outside this repository (including the autopilot supervisor).

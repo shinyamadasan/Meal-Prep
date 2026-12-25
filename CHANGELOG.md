@@ -3839,3 +3839,9 @@ notes:
 - No Home content, data, sync, storage or food-safety rule change.
 - Known limit: total long-task time is not at the task's 620 ms target (662 ms warm). The fix splits the work; it does not remove it.
 - When the food list is short, a deferred card can be on screen and appear one frame after the rest.
+## AP-MP-20261225-126 · 2026-12-25 (autopilot)
+- `TASKS.md`: the 131 `done` entries moved unchanged to `docs/TASKS_ARCHIVE.md` (new). 34 earlier entries stay (2 todo, 27 approved, 5 blocked) in their original order. Size 668 KB to 142 KB.
+- Group headers: a header whose entries are all done moved with them; a header with open and done entries stays and is repeated in the archive.
+- A note at the top of `TASKS.md` points to the archive (depends-on ids, task ids, `source:`). It also lists the archived `source: BQ-<id>` values, because `tools/Dispatch-Commands.ps1` `Get-UnconvertedBQCount` searches `TASKS.md` for them.
+- Not done: no rule for archiving future `done` entries, and no change to `CLAUDE.md`, `AGENTS.md`, `AI-DEV-OS.md` or `SYSTEM-OVERVIEW.md`. Owner or reviewer decision.
+-> status set to `review` in TASKS.md
