@@ -3828,3 +3828,9 @@ notes:
 - `style.css` `.recipes-grid`: column minimum is `min(320px, 100%)` (was `320px`), so Recipes cards are 288px on a 320px phone and the page no longer scrolls sideways. 390, 768 and 1280px are unchanged.
 - `tests/recipes-header-mobile.spec.js`: 4 width cases added. `sw.js` shell manifest regenerated.
 - Side effect at 320px: on the narrower card the quick-serving pills wrap, with "8" on a second row. All stay 44px and inside the card.
+## AP-MP-20261224-074 · 2026-12-24 (autopilot)
+- `app.js`, `style.css`: at phone width (<=768px) the first Home render gives the cards below "Your food" `content-visibility: hidden`, and `revealHomeAfterFirstPaint` shows them one task after the first paint. This splits the first Home layout into two shorter tasks. Later renders and desktop are unchanged.
+- `tests/home-first-paint.spec.js` (new, 2 cases). `sw.js` shell manifest regenerated.
+- No Home content, data, sync, storage or food-safety rule change.
+- Known limit: total long-task time is not at the task's 620 ms target (662 ms warm). The fix splits the work; it does not remove it.
+- When the food list is short, a deferred card can be on screen and appear one frame after the rest.

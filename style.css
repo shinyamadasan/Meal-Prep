@@ -8102,3 +8102,9 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 .home-food-row .dash-ready-name, .home-food-row .dash-ready-meta { overflow: visible; text-overflow: clip; }
 .home-command-grid .dash-sugg-name, .home-command-grid .dash-sugg-why { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 .home-food-dialog select { font-size: var(--font-size-lg); }
+
+/* Phone first paint only: the cards below "Your food" and the attention summary are
+   below the fold, so their text is laid out in the next task (AP-MP-20261224-074). */
+@media (max-width: 768px) {
+  .home-first-paint .home-command-grid > div + div > div { content-visibility: hidden; contain-intrinsic-size: auto 320px; }
+}

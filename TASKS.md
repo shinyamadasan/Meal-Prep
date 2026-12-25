@@ -256,6 +256,20 @@ acceptance:
   - [x] sw.js shell manifest regenerated and npm test passes
 constraints: branch only; no push, merge or deploy.
 verification: npx playwright test --project=local tests/mobile-tap-targets.spec.js; npm test
+### AP-MP-20261224-074 · Mobile startup: shorten the first Home render's main-thread block
+status: review
+owner: autopilot
+source: discovery (performance) proposal; .autopilot/TASK.md
+risk: Low (render timing and CSS; no data, sync or food-safety rule change)
+objective: Find why the longest mobile startup task grew with the Home command center and reduce it without changing what Home shows.
+files: app.js, style.css, sw.js (shell manifest), tests/home-first-paint.spec.js
+acceptance:
+  - [x] Cause named with trace evidence in TEST_REPORT.md
+  - [x] Median warm and cold max long task at or below 350 ms on the mobile profile, or the remainder explained
+  - [ ] Median warm total long-task time at or below 620 ms, with a same-machine baseline recorded (NOT MET: warm 662 ms; accepted by the owner 2026-12-25 for the shorter longest task, see TEST_REPORT.md)
+  - [x] Home content, filters, search, actions and 44px targets unchanged; npm test passes
+constraints: no Firestore, sync, storage or food-safety rule change; no push, merge or deploy.
+verification: node tools/perf/profile.mjs --runs 3 --profiles mobile; npm test
 
 ### OWN-MP-TESTPORT-20261224 · Tests: let each worktree run the local Playwright suite on its own port
 status: done
