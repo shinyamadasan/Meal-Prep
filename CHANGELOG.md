@@ -3875,6 +3875,13 @@ notes:
 - Known limit: total long-task time is not at the task's 620 ms target (662 ms warm). The fix splits the work; it does not remove it.
 - When the food list is short, a deferred card can be on screen and appear one frame after the rest.
 
+## AP-MP-20261225-149 · 2026-12-25 (autopilot)
+- `TESTING.md`: `npm test` (local) is now described as the pre-merge gate; `test:smoke`, `test:functional` and `test:prod` as checks of the deployed site. The "push first, then test" line is gone.
+- The new-test template is now a self-contained local spec run with `--project=local`; tests added to `tests/buttons-functional.spec.js` are noted as running only after deploy.
+- The local project is described as served from `http://127.0.0.1` (`tests/static-server.js`), not `file://`.
+- Docs only; no test, config or app file changed.
+-> status set to `review` in TASKS.md.
+
 ## AP-MP-20261225-144 · 2026-12-25 (autopilot)
 - Test-only. No app, shell or manifest change.
 - `tests/app-shell-update.spec.js`: service-worker polls wait up to 60 s (`SW_WAIT`); the per-test timeout for the file is 180 s. This replaces the 5 s, 10 s, 30 s and 60 s budgets. Assertions and expected values are unchanged; no retries or skips added.

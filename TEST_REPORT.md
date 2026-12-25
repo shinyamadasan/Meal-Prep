@@ -3437,6 +3437,13 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
 
+## AP-MP-20261225-149 · 2026-12-25
+suite: `LOCAL_APP_PORT=47961 npx playwright test --project=local tests/zz-template-tmp.spec.js tests/suite-classification.spec.js`
+result: 7 passed, 0 failed
+- `zz-template-tmp.spec.js` was a temporary copy of the `TESTING.md` new-test template with the placeholders replaced (grocery `Print` button, `#grocery`); deleted after the run.
+- A first run on the default port 47813 did not start because the port was in use.
+untested: full `npm test` not run (docs-only change); no production spec run. Coverage unavailable.
+
 ## AP-MP-20261225-144: de-flake service-worker and sync tests · 2026-12-25
 **Root cause: slow under load, not an ordering race.** No app defect was found in these tests. The original failing log was not available in this worktree, so the three `app-shell-update` tests in it are not identified; the whole file is covered. Reproduced with CPU load added on purpose, using the original budgets:
 

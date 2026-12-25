@@ -1,5 +1,22 @@
 # Tasks
 
+### AP-MP-20261225-149 · TESTING.md: test a change locally before merge, not after deploy
+status: review
+owner: autopilot
+source: discovery (workflow) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (docs only)
+objective: TESTING.md tells the reader to push and deploy before testing, and verifies new tests with a production spec. Make it say that npm test (local) is the pre-merge gate and that test:smoke, test:functional and test:prod only check what is deployed. Correct the file:// description of the local project.
+files: TESTING.md
+acceptance:
+  - [x] No part of TESTING.md says to push or deploy before testing an unmerged change
+  - [x] test:smoke and test:functional are labelled as checks of the deployed site, consistent with PROD_SPECS in playwright.config.js
+  - [x] The new-test instructions give a local-project way to run a new test before merge, and say that tests added to buttons-functional.spec.js only run after deploy
+  - [x] The local project is described as served from http://127.0.0.1 (tests/static-server.js), not file://
+  - [x] Only documentation changes; no test, config or app files are modified
+constraints: docs only; no push, merge or deploy.
+verification: run the new-test template as a temporary local spec; npx playwright test --project=local tests/suite-classification.spec.js
+
 ### AP-MP-20261225-144 · De-flake service-worker and sync tests that fail only under the full parallel suite
 status: review
 owner: autopilot
