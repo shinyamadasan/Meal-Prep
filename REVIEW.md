@@ -13,6 +13,9 @@ and Worker changes are the reviewed ones; log entries were put in one list and `
 - 085, 086, 087 Tools and docs: `npm run manifest`, the release smoke checks every shell asset, old STATUS entries archived.
 - 099, 100, OWN-MP-261224174522 Tests only. The last one makes the bridge duplicate-request test independent of order.
 - Evidence on the combined branch: 1346 browser passed, 27 skipped, 0 failed; bridge 796 and recipe-import 18 passed.
+- The first pull-request check failed on one test (1345 passed): on a slow machine it picked the page's own Import
+  button before the confirmation dialog opened. Forcing that delay reproduces it. That test and three older ones
+  now click the button inside the dialog. No app code changed.
 - Gate: `approved` (D-032); released on the owner's approval of 2026-12-25 (Manila).
 - Rollback: revert the merge commit through a pull request; for the Worker, `wrangler rollback` to the version recorded in
   the pull request.
