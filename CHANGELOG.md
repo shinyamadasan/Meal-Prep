@@ -3916,6 +3916,14 @@ notes:
 - Known limit: total long-task time is not at the task's 620 ms target (662 ms warm). The fix splits the work; it does not remove it.
 - When the food list is short, a deferred card can be on screen and appear one frame after the rest.
 
+## AP-MP-20261225-117 · 2026-12-25 (autopilot)
+- `app.js`: a signed-in JSON import now writes the photo documents for the recipes it adds, and Restore Backup writes those of the backup's recipes once the household restore reaches the cloud. New `uploadRecipePhotos()`; `savePhotoDoc()` now resolves true or false (other callers ignore it). No write before the cloud is read.
+- A photo write that fails or is not confirmed within 30 seconds replaces the success message; an import names the affected recipes.
+- `tests/import-photo-sync.spec.js` (new, 5 cases). `docs/FEATURES.md` updated. `sw.js` shell manifest regenerated.
+- No change to merge, tombstone or transaction logic.
+- Limit: a photo that failed on import is not retried. Saving the recipe again before a reload uploads it; after a reload the device takes the cloud's photo-less copy and the photo has to be added again. See the task entry for the other limits.
+-> status set to `review` in TASKS.md. No release without a separate owner yes.
+
 ## OWN-MP-261225103852 · 2026-12-25 (autopilot)
 - `app.js`: Shop rows are merged three-way against the last cloud copy the device saw (`mergeShopRows`), in the save conflict, the sign-in cache merge, the newer realtime snapshot and the after-commit reconcile. Cleared and dismissed rows stay gone; a row edited elsewhere is kept (D-109).
 - The device cache saves that copy as `cloudBaseline.groceryList`. No cloud document or Worker change.

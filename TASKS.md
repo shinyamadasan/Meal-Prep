@@ -1,5 +1,28 @@
 # Tasks
 
+### AP-MP-20261225-117 · JSON import and Restore Backup upload recipe photos to the photo documents
+status: review
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md; owner approved 2026-12-25 for build and review only
+depends-on: none
+risk: High (sync/storage, Firestore writes; solo, red zone)
+objective: A signed-in import or restore keeps a recipe photo only on that device, because the household document strips it and no photo document is written. Write the photo documents for the recipes the import or restore supplies.
+files: app.js, tests/import-photo-sync.spec.js, sw.js, docs/FEATURES.md
+acceptance:
+  - [x] A stubbed-Firebase spec imports a recipe with a photo while signed in; a fresh second browser shows the photo (fails before the fix)
+  - [x] A spec deletes a recipe with a photo, restores a backup that holds it, and the second browser shows the photo
+  - [x] Import keeps local-wins: a file photo for an existing recipe id never overwrites that recipe's photo document
+  - [x] The household document contains no inline photos after import or restore
+  - [x] A failed photo write is not reported as a fully synced import
+  - [x] No change to merge, tombstone or transaction logic
+constraints: DEFERRED-RECIPE-PHOTO-SYNC concurrency cases are out of scope. No release without a separate owner yes. Branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/import-photo-sync.spec.js; npm test
+known limitations:
+  - A photo that failed to upload on import is not retried automatically. The message names the recipes; saving one again before a reload uploads it. After a reload, sign-in takes the cloud's photo-less copy of the recipe, so that device no longer shows the photo and it has to be added again (existing merge behaviour, unchanged).
+  - Importing the same file again does not retry: the recipes already exist, and existing recipes never get a file photo.
+  - A signed-out import writes no photo documents, and a later sign-in does not upload them (not changed by this task).
+  - A restore whose household save does not reach the cloud writes no photo documents; restoring again does.
+
 ### OWN-MP-261225103852 · Shop: cleared and removed rows stay gone after a sync conflict or reload
 status: review
 owner: autopilot

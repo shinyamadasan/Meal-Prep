@@ -2314,6 +2314,8 @@ function restoreBackup() {
       if (!saving) return;
       var cloudSaved = await saving;
       if (!isCurrentSession()) return;
+      // Only after the household restore reached the cloud; otherwise "restore again" uploads them.
+      var photoUpload = cloudSaved ? uploadRecipePhotos(next.recipes) : Promise.resolve([]);
 
       renderRecipes();
       renderWeeklyPlanner();
@@ -2329,7 +2331,10 @@ function restoreBackup() {
       updateFreshnessBadges();
       renderFreshnessBanner();
       renderInventoryVerifiedStatus();
-      if (cloudSaved) showSuccessMessage('Data restored from backup (' + when + ').');
+      var missingPhotos = await photoUpload;
+      if (!isCurrentSession()) return;
+      if (cloudSaved && missingPhotos.length) showErrorMessage('Data restored, but ' + photoUploadShortfall(missingPhotos.length) + ' Restore the backup again while online.');
+      else if (cloudSaved) showSuccessMessage('Data restored from backup (' + when + ').');
       else showErrorMessage('Restore is saved only on this device; cloud confirmation failed. Your backup is retained. Reconnect and restore again before signing out or reloading: cloud data may replace restored history and prep progress.');
     }
   );
@@ -9800,9 +9805,14 @@ function importData() {
           try {
             var next = prepareSnapshotChange(importedData, false);
             if (!createBackup('Import')) return;
+            // Local wins: only recipes this import adds may write a photo doc.
+            var existingIds = new Set(AppState.recipes.map(function(r) { return String(r.id); }));
             var saving = commitSnapshotChange(next, importedData.groceryList);
             if (!saving) return;
             savedLocally = true;
+            var photoUpload = AppState.currentUser
+              ? uploadRecipePhotos(next.recipes.filter(function(r) { return !existingIds.has(String(r.id)); }))
+              : Promise.resolve([]);
             renderRecipes();
             renderWeeklyPlanner();
             renderGroceryList();
@@ -9818,7 +9828,11 @@ function importData() {
             renderFreshnessBanner();
             renderInventoryVerifiedStatus();
             var synced = await saving;
-            showSuccessMessage(AppState.currentUser && !synced
+            var missingPhotos = await photoUpload;
+            if (missingPhotos.length) showErrorMessage((synced ? 'Imported, but ' : 'Imported on this device. Cloud sync is pending, and ') +
+              photoUploadShortfall(missingPhotos.length) + ' While online, and before reloading or closing the app, open and save again: ' +
+              missingPhotos.map(function(r) { return r.name; }).join(', ') + '.');
+            else showSuccessMessage(AppState.currentUser && !synced
               ? 'Imported on this device. Cloud sync is pending.' : newRecipeCount > 0
                 ? 'Imported! Added ' + newRecipeCount + ' new recipe' + (newRecipeCount === 1 ? '' : 's') + ' to your collection.'
                 : 'Imported and merged into your data.');
@@ -12677,13 +12691,36 @@ function cacheInlinePhotos() {
   });
 }
 
+// Resolves true once the photo doc write is confirmed, false if it was not written.
 function savePhotoDoc(recipeId, dataUrl) {
   recipePhotoCache[String(recipeId)] = dataUrl;
-  if (!AppState.currentUser || !AppState.isOnline || !window.firebase) return;
+  if (!AppState.currentUser || !AppState.isOnline || !window.firebase) return Promise.resolve(false);
+  var failed = function(e) { console.error('Photo save failed:', e); return false; };
   try {
     var ref = window.firebase.doc(window.firebase.db, 'users', AppState.currentUser.uid, 'photos', String(recipeId));
-    window.firebase.setDoc(ref, { data: dataUrl }).catch(function(e) { console.error('Photo save failed:', e); });
-  } catch (e) { console.error('Photo save failed:', e); }
+    return Promise.resolve(window.firebase.setDoc(ref, { data: dataUrl })).then(function() { return true; }, failed);
+  } catch (e) { return Promise.resolve(failed(e)); }
+}
+
+// Import and restore supply recipes with inline photos, which the household doc strips, so
+// their photo docs are written here. Resolves to the recipes not confirmed within 30 seconds
+// (setDoc stays pending while the connection is down). No write before the cloud is read.
+function uploadRecipePhotos(recipes) {
+  var withPhoto = recipes.filter(function(r) { return r.photo && typeof r.photo === 'string'; });
+  return Promise.all(withPhoto.map(function(r) {
+    if (!AppState.cloudReady) return false;
+    return new Promise(function(resolve) {
+      var timer = setTimeout(function() { resolve(false); }, 30000);
+      savePhotoDoc(r.id, r.photo).then(function(saved) { clearTimeout(timer); resolve(saved); });
+    });
+  })).then(function(results) {
+    return withPhoto.filter(function(_r, i) { return !results[i]; });
+  });
+}
+
+function photoUploadShortfall(count) {
+  return count + ' recipe photo' + (count === 1 ? ' did' : 's did') + ' not upload, so other devices may not show ' +
+    (count === 1 ? 'it' : 'them') + '.';
 }
 
 function deletePhotoDoc(recipeId) {

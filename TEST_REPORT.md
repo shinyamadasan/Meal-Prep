@@ -3479,6 +3479,11 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
 
+## AP-MP-20261225-117 · 2026-12-25 (autopilot)
+suite: `npx playwright test --project=local tests/import-photo-sync.spec.js`, then `npm test -- --workers=4` (LOCAL_APP_PORT=47891; the default port was in use)
+result: new spec 5 passed; the same spec against the base app.js 5 failed. Full local suite 1364 passed, 27 skipped, 0 failed (9.8 min). Coverage unavailable.
+untested: real Firestore and security rules (the cloud is a stub shared by two browser contexts); a physical phone; the 30-second unconfirmed-write path; a signed-out or offline import. Screenshots rewritten under `feature-evidence/` were restored.
+
 ## OWN-MP-261225103852 · 2026-12-25 (autopilot)
 Synthetic data, fake Firebase, local server.
 - `npx playwright test --project=local tests/shop-deletion-sync.spec.js tests/grocery-clear-persistence.spec.js`: 48 passed.
