@@ -3811,3 +3811,9 @@ notes:
 - `style.css` (768px tap-target rule): `.quick-serving-btn` is at least 44x44 and `.quick-servings` has an 8px gap. Desktop is unchanged.
 - `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.
+## AP-MP-20261224-112 · 2026-12-24 (autopilot)
+- `index.html`: the injected Sentry 7.119.0 `bundle.min.js` script now has a sha384 `integrity` value; `crossOrigin='anonymous'` is unchanged. The hash and the version in the URL must be changed together.
+- `tests/sentry-integrity.spec.js` (new, 1 case). `sw.js` shell manifest regenerated.
+- If the CDN ever serves different bytes, the app still boots but error reporting is off, with only a console error to show it.
+- Firebase SDK imports and Content-Security-Policy are unchanged (out of scope).
+-> status set to `review` in TASKS.md. No release without a separate owner yes.

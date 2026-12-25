@@ -9085,3 +9085,19 @@ acceptance:
   - [x] The shell manifest in sw.js is regenerated and npm test passes
 constraints: CSS only for the app; no push, merge or deploy.
 verification: npx playwright test --project=local tests/mobile-tap-targets.spec.js; npm test
+
+### AP-MP-20261224-112 · Pin the Sentry browser bundle with Subresource Integrity
+status: review
+owner: autopilot
+source: discovery (security) proposal; .autopilot/TASK.md; owner approved 2026-12-25 for build and review only
+depends-on: none
+risk: High (third-party script loading; solo)
+objective: The Sentry 7.119.0 bundle runs with access to the signed-in session. Add its SRI hash so altered bytes do not execute.
+files: index.html, sw.js, tests/sentry-integrity.spec.js
+acceptance:
+  - [x] The injected script sets integrity to the sha384 of the exact 7.119.0 bundle.min.js and keeps crossOrigin='anonymous'; hash checked against Sentry's published value, source in TEST_REPORT.md
+  - [x] With the real bundle, window.Sentry is defined and Sentry.init runs, with no event sent to the DSN
+  - [x] A local spec serves altered bytes (with Access-Control-Allow-Origin) and asserts the script does not execute and the app boots
+  - [x] sw.js shell manifest regenerated; app-shell update tests and npm test pass
+constraints: Firebase SDK imports and any CSP are out of scope. No release without a separate owner yes. Branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/sentry-integrity.spec.js tests/app-shell-update.spec.js; npm test

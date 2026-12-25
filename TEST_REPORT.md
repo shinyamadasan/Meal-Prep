@@ -3340,3 +3340,11 @@ untested: full npm test (no app file changed), a real Firestore, the 30 s autosa
 - Compared with `git show f951807:STATUS.md`: 5024 original lines = 173 kept + 4851 moved, identical and in order (line endings ignored); 152 `## ` headings = 12 + 140.
 - Size: STATUS.md 11482 bytes (CRLF working copy), from 336234.
 - Static check, scripts not run: `Halt-Automation` in run-claude.ps1 appends to STATUS.md with `Add-Content`, and the run prompt reads it by the same path; both still work. tools/Dispatch-Commands.ps1 only names STATUS.md in a notification message. The run-claude.ps1 commit guard and the Run-Codex-Build.ps1 deny-list do not allow `docs/STATUS_ARCHIVE.md` to be written, which the rotation rule accounts for.
+## AP-MP-20261224-112 · 2026-12-24 (autopilot)
+- Hash: `sha384-N/+t7zuoySxu9rbUlySpn5qv9w/rBT0D7HE35N2dXNy/1W68iV8i6hc13TPJnKOB`. Computed from https://browser.sentry-cdn.com/7.119.0/bundle.min.js (`openssl dgst -sha384 -binary | openssl base64 -A`) and identical to `files["bundle.min.js"].checksums["sha384-base64"]` in Sentry's release registry: https://release-registry.services.sentry.io/sdks/sentry.javascript.browser/7.119.0
+- Real bundle, one-off script (not committed), Chromium, local server confirmed to serve this worktree's `index.html`: `Sentry.SDK_VERSION` 7.119.0, client created by `Sentry.init` with a DSN, no integrity errors. `*.sentry.io` was unresolvable and routed to abort; 0 requests to it were attempted.
+- `tests/sentry-integrity.spec.js`: passes. With the `s.integrity` line removed it failed; line restored.
+- `tests/app-shell-update.spec.js` + `tests/sentry-integrity.spec.js` with `--repeat-each=3`: 33 passed.
+- `npm test`, first run: 1346 passed, 27 skipped, 1 failed (`app-shell-update` "mixed shell is rejected...", 30 s test timeout). Second run, no code change: 1347 passed, 27 skipped, 0 failed (4.9 min). Regenerated `feature-evidence/**` restored.
+- Runs used `LOCAL_APP_PORT=47961` because the preset port was held by another process.
+- Untested: Firefox, Safari and phones; the deployed site. Coverage unavailable.
