@@ -1,5 +1,23 @@
 # Tasks
 
+### AP-MP-20261224-102 · Home food Actions: no dead-end use button, and the amount can be corrected
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md; owner approved 2026-12-25 (build and review only, no release)
+depends-on: none
+risk: High (red zone: pantry/prepared-flavor writes through saveData()); hold for owner, never auto-merge
+objective: In the Home food Actions dialog, hide Confirm use for food that cannot be used, say why, and let its amount be corrected without loosening the use rules.
+files: app.js, sw.js (shell manifest), tests/home-command-center.spec.js
+acceptance:
+  - [x] Unusable pantry lot or prepared flavor: no active Confirm use; a reason matching its state
+  - [x] Correct quantity succeeds for frozen and past-safe-time non-staple lots, changing only quantity and update stamps
+  - [x] Use stays refused in every case refused before; usable lots behave as before
+  - [x] Correction keeps the existing guards and records no consumption fact
+  - [x] Unknown-quantity coverage is stated
+  - [x] Local Playwright tests at 390px; tests/home-command-center.spec.js passes
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/home-command-center.spec.js; npm test
+
 ### AP-MP-20261225-123 · Ingredient browser: confirm before × removes a pantry lot
 status: review
 owner: autopilot

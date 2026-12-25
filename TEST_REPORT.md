@@ -3352,6 +3352,13 @@ untested: full npm test (no app file changed), a real Firestore, the 30 s autosa
 - Compared with `git show f951807:STATUS.md`: 5024 original lines = 173 kept + 4851 moved, identical and in order (line endings ignored); 152 `## ` headings = 12 + 140.
 - Size: STATUS.md 11482 bytes (CRLF working copy), from 336234.
 - Static check, scripts not run: `Halt-Automation` in run-claude.ps1 appends to STATUS.md with `Add-Content`, and the run prompt reads it by the same path; both still work. tools/Dispatch-Commands.ps1 only names STATUS.md in a notification message. The run-claude.ps1 commit guard and the Run-Codex-Build.ps1 deny-list do not allow `docs/STATUS_ARCHIVE.md` to be written, which the rotation rule accounts for.
+## AP-MP-20261224-102 · 2026-12-25 (autopilot)
+- `npx playwright test --project=local tests/home-command-center.spec.js`: 46 passed, 1 failed (a wrong expected phrase in a new case; the test was corrected, and the full run below includes it).
+- `npm test` (`LOCAL_APP_PORT=47891`; the default port was taken by another process): 1354 passed, 5 failed, 27 skipped (18.8 min). Failed: 3 cases in `app-shell-update`, 1 in `food-safety-parity`, 1 in `render-perf-equivalence`, all timeouts or timed waits.
+- Re-run of those three spec files: 31 passed, 0 failed. The full suite was not re-run, so there is no single clean full run.
+- Checked by eye at 390px: the expired-lot dialog before and during a correction.
+- Regenerated `feature-evidence/**` restored.
+- Untested: real devices, a signed-in cloud round trip, 200% text for this dialog. Coverage unavailable.
 
 ## AP-MP-20261224-096 · 2026-12-25 (autopilot)
 Node 24.19.0, npm 11.17.0, synthetic data only.

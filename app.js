@@ -6992,10 +6992,20 @@ function openHomeFoodActions(kind, id) {
     var current = function() { return (AppState[collection] || []).filter(function(p) { return String(p.id) === id; }); };
     var before = JSON.stringify(current());
     var correcting = false;
+    var blocked = current().length === 1 ? homeUseBlock(kind, current()[0]) : '';
+    var useButton = dialog.querySelector('#home-confirm-use');
+    var useLabel = dialog.querySelector('#home-use-amount').parentElement;
+    var useNote = useLabel.nextElementSibling;
+    if (blocked) {
+      useButton.style.display = useLabel.style.display = 'none';
+      useNote.textContent = blocked;
+    }
     var correctButton = document.createElement('button');
     correctButton.className = 'btn btn--outline'; correctButton.textContent = 'Correct quantity';
     correctButton.onclick = function() {
       correcting = true;
+      useButton.style.display = useLabel.style.display = '';
+      useNote.textContent = (blocked ? blocked + ' ' : '') + 'Inventory correction only. It does not make food safe to use.';
       var amountInput = dialog.querySelector('#home-use-amount');
       amountInput.parentElement.firstChild.textContent = 'Correct amount';
       var item = current()[0];
@@ -7008,11 +7018,18 @@ function openHomeFoodActions(kind, id) {
       var matches = current();
       var item = matches[0];
       var amount = Number(document.getElementById('home-use-amount').value);
-      var signal = kind === 'pantry' && item ? pantryDateSignal(item) : null;
       var count = item && (kind === 'prep' ? item.portionsRemaining : item.quantity);
-      var safe = kind === 'prep' ? item && MealPrepFoodSafety.stockCalendarDay(item.expiresAt) != null && item.expiresAt >= todayISO() && Number.isInteger(item.portionsInitial) && item.portionsInitial >= count : item && pantryLotAvailable(item) && !signal.safety && signal.kind !== 'check' && !(signal.daysLeft != null && signal.daysLeft < 0) && !isStaple(item) && typeof item.unit === 'string' && item.unit.trim().length > 0 && (item.storage || inferStorage(item.name, item.category)) !== 'freezer';
-      if ((AppState.currentUser && AppState.currentUser.uid) !== user || (AppState.currentUser && !AppState.cloudReady) || ownTombstone(ensureDeletions()[collection], id) || JSON.stringify(matches) !== before || matches.length !== 1 || !safe || !Number.isFinite(count) || !Number.isFinite(amount) || (correcting ? amount < 0 : amount <= 0 || amount > count) || (kind === 'prep' && (!Number.isInteger(amount) || amount > PORTION_COUNT_MAX))) {
-        document.getElementById('home-food-error').textContent = 'Use refused: check the current amount, unit, dates and storage. Frozen ingredients need their thaw history checked in Kitchen first.'; return;
+      var errorEl = document.getElementById('home-food-error');
+      var action = correcting ? 'Correction' : 'Use';
+      if ((AppState.currentUser && AppState.currentUser.uid) !== user || (AppState.currentUser && !AppState.cloudReady) || ownTombstone(ensureDeletions()[collection], id) || JSON.stringify(matches) !== before || matches.length !== 1) {
+        errorEl.textContent = action + ' refused: the food or account changed, or is still loading. Close and reopen.'; return;
+      }
+      // Correcting the recorded amount is not eating it: the use-safety rules apply to use only.
+      var refusal = correcting ? '' : homeUseBlock(kind, item);
+      if (!correcting && !refusal && kind === 'pantry' && !(typeof item.unit === 'string' && item.unit.trim().length > 0)) refusal = 'Record its unit with Correct unit first.';
+      if (refusal) { errorEl.textContent = 'Use refused: ' + refusal; return; }
+      if ((correcting ? !document.getElementById('home-use-amount').value.trim() : !Number.isFinite(count)) || !Number.isFinite(amount) || (correcting ? amount < 0 : amount <= 0 || amount > count) || (kind === 'prep' && (!Number.isInteger(amount) || amount > PORTION_COUNT_MAX || !(Number.isInteger(item.portionsInitial) && (item.portionsInitial >= count || count == null))))) {
+        errorEl.textContent = action + ' refused: ' + (correcting ? 'enter an amount of 0 or more' + (kind === 'prep' ? ', in whole portions up to ' + PORTION_COUNT_MAX : '') + '.' : 'enter an amount above 0 and no more than what is left.'); return;
       }
       var previous = pantrySyncCopy(AppState[collection]);
       var previousDeletions = pantrySyncCopy(normalizeDeletions(AppState.deletions));
@@ -7046,6 +7063,33 @@ function openHomeFoodActions(kind, id) {
     correction.onclick = function() { openHomeStockCorrection(kind, id, 'portionsRemaining'); };
     dialog.querySelector('form').before(correction);
   }
+}
+
+// Why a pantry lot or prepared flavor cannot be used right now ('' when it can). This is the
+// use gate for the Home Actions dialog; a pantry unit is checked separately (Correct unit).
+function homeUseBlock(kind, item) {
+  if (kind === 'prep') {
+    if (MealPrepFoodSafety.stockCalendarDay(item.expiresAt) == null) return 'No valid expiry date is recorded. Check it in Kitchen before using.';
+    if (item.expiresAt < todayISO()) return 'Its recorded expiry (' + item.expiresAt + ') has passed. Do not use it; discard it and set the amount to 0.';
+    if (!Number.isFinite(item.portionsRemaining)) return 'Portions unknown. Record them with Correct quantity first.';
+    if (!(Number.isInteger(item.portionsInitial) && item.portionsInitial >= item.portionsRemaining)) return 'Its portion record is inconsistent. Check it in Kitchen.';
+    return '';
+  }
+  var signal = pantryDateSignal(item);
+  var frozen = (item.storage || inferStorage(item.name, item.category)) === 'freezer';
+  if (signal.safety === 'unknown-date') return 'No bought date is recorded. Add it in Kitchen before using.';
+  if (signal.safety === 'unsafe-before-freeze') return 'Its fridge time ran out before it was frozen. Do not use it.';
+  if (signal.safety === 'refrozen-after-quick-thaw') return 'It was refrozen after a quick thaw. Do not use it.';
+  if (signal.safety === 'unsafe-storage') return 'This food was kept on the counter. Do not use it.';
+  if (signal.safety) return 'Past safe fridge time. Do not use it; if the dates are wrong, fix them in Kitchen.';
+  if (signal.kind === 'expired') return 'Past its printed expiry date. Do not use it; if the date is wrong, fix it in Kitchen.';
+  if (frozen) return 'Frozen. ' + (item.dateMode === 'expiry' || item.expiryDate ? 'Check its printed date in Kitchen before thawing.' : 'Thaw it with Move storage before using.');
+  if (signal.kind === 'check' || (signal.daysLeft != null && signal.daysLeft < 0)) return 'Past its estimated or best-before date. Check it in Kitchen before using.';
+  if (Number.isFinite(item.quantity) && item.quantity <= 0) return 'None left. If you still have some, record it with Correct quantity.';
+  if (!pantryLotAvailable(item)) return 'Recorded as out of stock. Check it in Kitchen.';
+  if (isStaple(item)) return 'This item is tracked by stock level, not amount.';
+  if (!Number.isFinite(item.quantity)) return 'Amount unknown. Record it with Correct quantity first.';
+  return '';
 }
 
 // Corrections change inventory counts, never append or rewrite consumption facts.

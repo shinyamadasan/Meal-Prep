@@ -3824,6 +3824,14 @@ notes:
 - `style.css` (768px tap-target rule): `.quick-serving-btn` is at least 44x44 and `.quick-servings` has an 8px gap. Desktop is unchanged.
 - `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.
+## AP-MP-20261224-102 · 2026-12-25 (autopilot)
+- `app.js`, `openHomeFoodActions`: a pantry lot or prepared flavor that cannot be used hides Confirm use and the amount field and shows why (new `homeUseBlock`). Correct quantity no longer goes through the use-safety rules; it changes the amount and update stamps only.
+- Unknown-quantity lots are covered: Confirm use is hidden and Correct quantity can record an amount. Empty (0) lots can be corrected too.
+- Expired prepared flavors can also be corrected (0 removes them, as before for usable ones).
+- A blank correction field is now refused; before, it saved 0.
+- Unitless lots keep Confirm use (refused with "Correct unit" advice); their quantity can now be corrected.
+- `sw.js` shell manifest regenerated. `tests/home-command-center.spec.js`: new cases at 390px.
+- Not changed: cooked-meal dialogs, staple lots, and Move storage, which is still offered on expired food and on pantry-shelf lots and refuses there (existing tests tap it on expired food).
 
 ## AP-MP-20261224-096 · 2026-12-25 (autopilot)
 - `workers/conversational-bridge`: `@modelcontextprotocol/server` 2.2.0 -> 2.6.0 and `zod` 4.6.5 -> 4.6.7 (`package.json`, `package-lock.json`).
