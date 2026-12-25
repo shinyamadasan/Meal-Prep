@@ -8978,3 +8978,18 @@ acceptance:
   - [x] No deployment
 constraints: branch only; no push, merge or deploy.
 verification: npm run test:worker
+### OWN-MP-261224174522 · Bridge duplicate-request test: independent of request order
+status: review
+owner: autopilot
+source: owner request (orchestrator chat); .autopilot/TASK.md
+depends-on: none
+risk: Low (test only)
+objective: The duplicate-requestId test assumed the first payload always wins. It failed once on a busy PC, and CI now runs this suite.
+files: workers/conversational-bridge/test/request-capacity.node.js
+acceptance:
+  - [x] Either payload may win; the test still asserts one stored request, one real write, replays for the winner's callers and request_id_reused for every caller of the losing payload
+  - [x] The test fails if the hash check is removed, or if both payloads are accepted
+  - [x] The test passes 30 times in a row, including runs in parallel, and npm run test:bridge passes
+  - [x] No file outside the test and the task logs changes
+constraints: test only, no Worker code; branch only; no push, merge or deploy.
+verification: npm run test:bridge

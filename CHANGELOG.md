@@ -3768,4 +3768,8 @@ notes:
 - Now blocked: all of fe80::/10, private or reserved IPv4 carried in IPv4-compatible (`::127.0.0.1`) and NAT64 (`64:ff9b::7f00:1`) forms, and 100.64.0.0/10. Public IPv4 in those two forms stays allowed, as with mapped addresses.
 - `workers/recipe-import/test/recipe-import.node.js`: 5 new cases.
 - Not deployed; deploying the Worker is an owner decision.
+
+## OWN-MP-261224174522 · 2026-12-24 (autopilot)
+- `workers/conversational-bridge/test/request-capacity.node.js`, test `duplicate IDs singleflight per create while every caller retains its hash check`: the winning payload is read from the one non-replayed ok response instead of assumed. Each caller is checked by id, and the Firestore writes are counted (exactly 1).
+- No Worker code changed.
 -> status set to `review` in TASKS.md
