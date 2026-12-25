@@ -3,8 +3,11 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SHELL_ASSETS } from './update-shell-manifest.mjs';
 
-export const ASSETS = ['index.html', 'app.js', 'style.css', 'sw.js', 'shared/foodSafety.js', 'shared/readyFoodContract.js'];
+// sw.js holds the manifest, so it is not listed in it.
+export const ASSETS = [...SHELL_ASSETS, 'sw.js'];
+const WORKER_CHECKS = ['unauthenticated', 'oauth-metadata', 'resource-metadata'];
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 function base(value, worker) {
   const url = new URL(value);
@@ -13,10 +16,11 @@ function base(value, worker) {
   return url;
 }
 
-export async function verifyRelease({ rootDir, runtimeRef, appBase, workerBase, approveReadOnly = false, fetchImpl = fetch }) {
+export async function verifyRelease({ rootDir, runtimeRef, appBase, workerBase, appOnly = false, approveReadOnly = false, fetchImpl = fetch }) {
   if (approveReadOnly !== true) throw new Error('Explicit read-only smoke authorization is required; no request sent.');
   if (!/^[a-f0-9]{40}$/.test(runtimeRef || '')) throw new Error('A full immutable runtime commit SHA is required.');
-  const app = base(appBase, false), worker = base(workerBase, true);
+  if (appOnly && workerBase) throw new Error('App-only smoke does not take a Worker URL.');
+  const app = base(appBase, false), worker = appOnly ? null : base(workerBase, true);
   const checks = [];
   async function get(url) {
     const response = await fetchImpl(url, { method: 'GET', credentials: 'omit', redirect: 'manual',
@@ -37,6 +41,7 @@ export async function verifyRelease({ rootDir, runtimeRef, appBase, workerBase, 
   if (contents['index.html'].indexOf('shared/foodSafety.js') < 0 ||
       contents['index.html'].indexOf('shared/foodSafety.js') > contents['index.html'].indexOf('src="app.js"') ||
       !contents['sw.js'].includes('./shared/foodSafety.js')) throw new Error('Shared safety loading/cache contract missing.');
+  if (appOnly) return { ok: true, scope: 'app-only', notRun: WORKER_CHECKS, runtimeRef, credentialFree: true, methods: ['GET'], checks };
   for (const path of ['/mcp', '/mcp/', '/mcp-evil', '/v1/inventory']) {
     const response = await get(new URL(path, worker));
     if (response.status !== 401) throw new Error('Unauthenticated boundary mismatch: ' + path);
@@ -68,9 +73,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = process.argv.slice(2);
   const value = (key) => args.includes(key) ? args[args.indexOf(key) + 1] : undefined;
   try {
-    if (!args.includes('--app') || !args.includes('--worker')) throw new Error('Required: --app HTTPS_BASE/ --worker HTTPS_ORIGIN/ --ref FULL_SHA --approve-read-only');
+    const appOnly = args.includes('--app-only');
+    if (!args.includes('--app') || args.includes('--worker') === appOnly) throw new Error('Required: --app HTTPS_BASE/ (--worker HTTPS_ORIGIN/ | --app-only) --ref FULL_SHA --approve-read-only');
     const result = await verifyRelease({ rootDir: resolve(value('--root') || '.'), runtimeRef: value('--ref'), appBase: value('--app'),
-      workerBase: value('--worker'), approveReadOnly: args.includes('--approve-read-only') });
+      workerBase: value('--worker'), appOnly, approveReadOnly: args.includes('--approve-read-only') });
     process.stdout.write(JSON.stringify(result, null, 2) + '\n');
   } catch (error) {
     process.stderr.write(error.message + '\n'); process.exitCode = 1;

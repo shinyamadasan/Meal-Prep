@@ -3788,3 +3788,10 @@ notes:
 - No app code, `sw.js` or shell asset changed. Hard Rule 0 judged not to apply: no agent, workflow event, pipeline or hard rule changed.
 - Seen, not changed: `TESTING.md` "When to run them" still says the tests run against the live site.
 -> status set to `review` in TASKS.md
+
+## AP-MP-20261224-086 · 2026-12-24 (autopilot)
+- `tools/update-shell-manifest.mjs`: the asset list is now exported as `SHELL_ASSETS`. The generated manifest is unchanged.
+- `tools/release-readiness-smoke.mjs`: `ASSETS` is `SHELL_ASSETS` plus `sw.js` (10 assets, was 6). New `--app-only` flag (`appOnly` in `verifyRelease`) checks the assets without a Worker URL; its report has `scope: "app-only"` and lists the Worker/OAuth checks under `notRun`. Passing both `--app-only` and `--worker`, or neither, is refused before any request.
+- `tests/release-readiness.spec.js`: 4 new cases. `RUNTIME_REF` moved to main commit `492f482`, because the old ref predates `shared/shoppingRead.js`.
+- Limit: the smoke cannot check a commit that lacks a current shell asset (for example one older than `shared/shoppingRead.js`); use the tool from that release's own checkout.
+→ status set to `review` in TASKS.md

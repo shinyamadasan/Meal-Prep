@@ -9027,6 +9027,7 @@ acceptance:
 constraints: no application code changes; no push, merge or deploy.
 verification: npx playwright test --project=local tests/plan-copy-template.spec.js; npm test
 ### AP-MP-20261224-085 · Shell manifest: npm script and deploy steps that include sw.js
+### AP-MP-20261224-086 · Release smoke: verify every shell asset and allow an app-only run
 status: review
 owner: autopilot
 source: discovery (workflow) proposal; .autopilot/TASK.md
@@ -9042,3 +9043,13 @@ acceptance:
   - [x] npx playwright test --project=local tests/app-shell-update.spec.js passes
 constraints: branch only; no push, merge or deploy.
 verification: npm run manifest leaves sw.js unchanged; npx playwright test --project=local tests/app-shell-update.spec.js
+risk: Low (release tooling and tests only)
+objective: Make a passing release smoke cover every shell asset, and let it run without a Worker URL.
+files: tools/release-readiness-smoke.mjs, tools/update-shell-manifest.mjs, tests/release-readiness.spec.js
+acceptance:
+  - [x] The checked asset list comes from the list in tools/update-shell-manifest.mjs plus sw.js
+  - [x] An explicit app-only option needs no Worker URL and reports the Worker/OAuth checks as not run; the Worker checks are unchanged by default
+  - [x] Explicit read-only authorization is still required; requests stay GET-only with credentials omitted
+  - [x] tests/release-readiness.spec.js covers a stale shared/shoppingRead.js and the app-only run with a fake fetch; no live URL is contacted
+constraints: branch only; no push, merge or deploy; no live smoke run.
+verification: npx playwright test --project=local tests/release-readiness.spec.js; npm test

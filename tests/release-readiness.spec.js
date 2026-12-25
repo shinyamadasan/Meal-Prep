@@ -1,12 +1,13 @@
 const { test, expect } = require('@playwright/test');
 const { importAcceptedBridge } = require('./support/accepted-bridge');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '..');
 // Recorded current-main source, not a claim about current production bytes.
 const PRIOR_MAIN = '0aaa27064dfa05039a77adf0f2574b62dfaf5a89';
-const RUNTIME_REF = '9de34e37723fbebcfa73fe9e5c2b20a473156a60';
+// Main on 2026-12-24; must contain every asset in SHELL_ASSETS.
+const RUNTIME_REF = '492f4826634414b05956350a52478081a968f4d6';
 const TODAY = '2026-12-02';
 const frozen = { id: 'release-chicken', name: 'Chicken Breast', category: 'Protein', quantity: 1, unit: 'kg',
   storage: 'freezer', purchaseDate: '2026-11-27', shelfLifeDays: 90, foodType: 'raw-poultry',
@@ -114,8 +115,58 @@ test('future production smoke is explicitly gated and GET-only with credential-f
   const options = { rootDir: ROOT, runtimeRef: RUNTIME_REF, appBase: 'https://app.test/app/', workerBase: 'https://worker.test/', fetchImpl };
   await expect(verifyRelease(options)).rejects.toThrow('authorization'); expect(requests).toHaveLength(0);
   const report = await verifyRelease({ ...options, approveReadOnly: true }); expect(report.ok).toBe(true);
-  expect(requests).toHaveLength(12);
+  expect(requests).toHaveLength(16);
   for (const request of requests) expect(request.options).toMatchObject({ method: 'GET', credentials: 'omit', redirect: 'manual' });
   expect(requests.every((r) => !r.options.body && !r.options.headers.Authorization)).toBe(true);
   await expect(verifyRelease({ ...options, approveReadOnly: true, fetchImpl: async () => new Response('wrong bytes') })).rejects.toThrow('hash mismatch');
+});
+
+const gitAsset = (url) => execFileSync('git', ['show', RUNTIME_REF + ':' + new URL(url).pathname.replace('/app/', '')],
+  { cwd: ROOT, maxBuffer: 8 * 1024 * 1024 });
+
+test('release smoke checks every shell-manifest asset plus sw.js', async () => {
+  const { ASSETS } = await import('../tools/release-readiness-smoke.mjs');
+  const { SHELL_ASSETS } = await import('../tools/update-shell-manifest.mjs');
+  const worker = require('node:fs').readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const manifest = JSON.parse(worker.match(/const SHELL_MANIFEST = (\{[\s\S]*?\});/)[1]);
+  expect(ASSETS).toEqual([...SHELL_ASSETS, 'sw.js']);
+  expect([...ASSETS].sort()).toEqual([...Object.keys(manifest).map((key) => key.slice(2)), 'sw.js'].sort());
+});
+
+test('app-only release smoke needs no Worker URL and reports the checks it did not run', async () => {
+  const { ASSETS, verifyRelease } = await import('../tools/release-readiness-smoke.mjs');
+  const requests = [];
+  const fetchImpl = async (url, options) => { requests.push({ url: String(url), options }); return new Response(gitAsset(url)); };
+  const options = { rootDir: ROOT, runtimeRef: RUNTIME_REF, appBase: 'https://app.test/app/', appOnly: true, fetchImpl };
+  await expect(verifyRelease(options)).rejects.toThrow('authorization');
+  await expect(verifyRelease({ ...options, approveReadOnly: true, workerBase: 'https://worker.test/' })).rejects.toThrow('App-only');
+  await expect(verifyRelease({ ...options, approveReadOnly: true, appOnly: false })).rejects.toThrow();
+  expect(requests).toHaveLength(0);
+  const report = await verifyRelease({ ...options, approveReadOnly: true });
+  expect(report).toMatchObject({ ok: true, scope: 'app-only', notRun: ['unauthenticated', 'oauth-metadata', 'resource-metadata'] });
+  expect(report.checks.map((check) => check.asset)).toEqual(ASSETS);
+  expect(requests.map((r) => r.url)).toEqual(ASSETS.map((asset) => 'https://app.test/app/' + asset));
+  for (const { options: sent } of requests) {
+    expect(sent).toMatchObject({ method: 'GET', credentials: 'omit', redirect: 'manual' });
+    expect(sent.body).toBeUndefined(); expect(sent.headers.Authorization).toBeUndefined();
+  }
+});
+
+test('release smoke fails when only shared/shoppingRead.js is stale', async () => {
+  const { verifyRelease } = await import('../tools/release-readiness-smoke.mjs');
+  const fetchImpl = async (url) => new Response(String(url).endsWith('/shared/shoppingRead.js') ? '// stale' : gitAsset(url));
+  await expect(verifyRelease({ rootDir: ROOT, runtimeRef: RUNTIME_REF, appBase: 'https://app.test/app/', appOnly: true,
+    approveReadOnly: true, fetchImpl })).rejects.toThrow('Asset hash mismatch: shared/shoppingRead.js');
+});
+
+// Every case stops before the first request, so nothing is contacted.
+test('release smoke command line requires a Worker URL or --app-only, and authorization', () => {
+  const run = (...args) => spawnSync(process.execPath, ['tools/release-readiness-smoke.mjs', '--app', 'https://app.test/app/', '--ref', RUNTIME_REF, ...args],
+    { cwd: ROOT, encoding: 'utf8' });
+  for (const args of [[], ['--app-only', '--worker', 'https://worker.test/']]) {
+    const result = run(...args, '--approve-read-only');
+    expect(result.status).toBe(1); expect(result.stderr).toContain('Required:');
+  }
+  const unapproved = run('--app-only');
+  expect(unapproved.status).toBe(1); expect(unapproved.stderr).toContain('authorization is required');
 });
