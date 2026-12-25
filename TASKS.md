@@ -1,5 +1,22 @@
 # Tasks
 
+### AP-MP-20261225-127 · Mobile: keep Save / Add buttons visible in three dialogs
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md; owner approved 2026-12-25 (build and review only, no release without a separate yes)
+depends-on: none
+risk: Low (CSS only; the sw.js change is the generated shell manifest)
+objective: On phones the Edit Recipe, Add meal and Bulk Add dialog footers sit at the end of the scrolled content. Keep the primary action reachable without scrolling.
+files: style.css, tests/mobile-modal-footer.spec.js, sw.js (shell manifest), TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] At 390x844 and 390x667, on open and without scrolling, "Save Recipe", "Add meal" and "Add Items" are fully inside the viewport and are the element hit at their centre
+  - [x] The last form field in each dialog can still be scrolled fully above the footer
+  - [x] A focused input is not hidden behind the footer
+  - [x] Other dialogs and desktop width are unchanged
+  - [x] A local Playwright spec covers the three dialogs
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/mobile-modal-footer.spec.js; npm test
+
 ### AP-MP-20261224-102 · Home food Actions: no dead-end use button, and the amount can be corrected
 status: review
 owner: autopilot

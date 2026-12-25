@@ -5,6 +5,20 @@
 
 ---
 
+## AP-MP-20261225-127 · 2026-12-25 (autopilot)
+- `style.css` (768px and below): the footers of Edit/Add Recipe, Add meal and Bulk Add stick to the bottom of the dialog, with both buttons in one row. `scroll-padding-bottom` keeps a focused field above the bar. Recipe Details and desktop are unchanged.
+- `style.css` (768px and below, height 700px or less): the Bulk Add box is 128px high so it ends above the footer.
+- `tests/mobile-modal-footer.spec.js` (new, 7 cases). `sw.js` shell manifest regenerated.
+- Seen, not changed: at 200% text Edit Recipe scrolls sideways (55px at 390px wide), the same as before this change. At 320x568 Bulk Add opens scrolled to its auto-focused box, with the title out of view.
+-> status set to `review` in TASKS.md. No release without a separate owner yes.
+
+## AP-MP-20261225-127 · 2026-12-25 · rework 1 (autopilot)
+- Fixes the review finding: the Bulk Add reasons for rejected lines were hidden behind the sticky footer.
+- `style.css` (768px and below): a non-empty `#bulk-add-warnings` sticks just above the footer, at most 96px high and scrollable. While it has content, the text box is 128px high and `scroll-padding-bottom` is 176px.
+- `tests/mobile-modal-footer.spec.js`: 8 cases added (390x844, 390x701, 390x667, 360x640; 1 and 6 rejected lines). `sw.js` shell manifest regenerated.
+- Known limit: on short phones the list can cover the lower part of the text box until the sheet is scrolled (about 62px at 390x667; at 360x640 the box opens below the list). It can always be scrolled clear.
+-> status `review`.
+
 ## AP-MP-20261225-122 · 2026-12-25 (autopilot)
 - `app.js` `renderIngredientBrowserContent`: a lot's quantity is labelled with the lot's stored unit, not the ingredient database's default (a 500 g lot read "500 kg"). A lot with no stored unit reads "no unit".
 - Display only: no stored unit or quantity is rewritten or converted, and the save path is unchanged.

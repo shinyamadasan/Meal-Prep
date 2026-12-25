@@ -5,6 +5,19 @@
 
 ---
 
+## AP-MP-20261225-127 · 2026-12-25 (autopilot)
+- `npm test` (local project, LOCAL_APP_PORT=47931 because the configured port was in use): 1366 passed, 27 skipped, 0 failed (5.9 min). Regenerated `feature-evidence/**` restored.
+- An earlier run in this session had 11 failures (app-shell-update and rollback specs) because it ran before the shell manifest was refreshed.
+- `tests/mobile-modal-footer.spec.js`: 7 passed. With the old `style.css`, the 6 dialog cases failed.
+- Rendered check (Chromium, synthetic data): screenshots viewed for Edit Recipe and Add meal at 390x667 and Bulk Add at 320x568. At 200% root text (390x844, 360x740) both footer buttons stay on screen with no clipped labels. UI quick checks: pass for the footers.
+- Untested: real phones and the on-screen keyboard (pending human), iOS Safari. Widths over 768px, including phones in landscape, keep the old footer. Coverage unavailable.
+
+## AP-MP-20261225-127 · 2026-12-25 · rework 1 (autopilot)
+- `tests/mobile-modal-footer.spec.js`: 15 passed. With the previous `style.css`, the 8 new cases failed and the 7 older ones passed.
+- `npm test` (local project, LOCAL_APP_PORT=47957 because the configured port was in use): 1374 passed, 27 skipped, 0 failed (6.1 min). Regenerated `feature-evidence/**` restored.
+- Rendered check (Chromium, synthetic data, 3 rejected lines): the list ends above the footer at 390x844, 390x667, 360x640, 360x740, 390x780, 375x812 and 412x915, and at 390x844 with 32px root text. Screenshots viewed at 390x844 and 390x667.
+- Untested: real phones, on-screen keyboard, iOS Safari. Coverage unavailable.
+
 ## AP-MP-20261225-122 · 2026-12-25 (autopilot)
 - `npm test` (local project, LOCAL_APP_PORT=47957 because the inherited port 47821 was in use): 1358 passed, 4 failed, 27 skipped (18.4 min). The 4 failures passed when rerun alone (`--last-failed --workers=1`, 4/4): `flavor-library` UI add/edit/delete, `food-safety-parity` storage history, `recipe-delete` card Delete (three 30 s timeouts) and `pantry-sync-incident-20261213` two-tab parked copies (assertion mismatch). None opens the ingredient browser. Likely load or timing flakiness; not proven. Regenerated `feature-evidence/**` restored.
 - `tests/ingredient-browser-units.spec.js`: 3 passed. With `app.js` from the base commit 1dece80 all 3 failed (label `kg` where `g` or `no unit` was expected).

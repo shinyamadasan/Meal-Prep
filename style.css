@@ -8119,3 +8119,57 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 @media (max-width: 768px) {
   .home-first-paint .home-command-grid > div + div > div { content-visibility: hidden; contain-intrinsic-size: auto 320px; }
 }
+
+/* Phone: the Edit/Add Recipe, Add meal and Bulk Add footers stay at the bottom of the
+   sheet, so the primary button needs no scrolling (AP-MP-20261225-127). One row keeps
+   the bar short; scroll-padding stops a focused field landing behind it. Recipe
+   Details (read-only) keeps the plain footer. */
+@media (max-width: 768px) {
+  #recipe-modal .modal-content,
+  #manual-cooked-modal .modal-content,
+  #bulk-add-modal .modal-content { scroll-padding-bottom: 80px; }
+
+  #recipe-form:not(.recipe-form--readonly) .modal-footer,
+  #manual-cooked-modal .modal-footer,
+  #bulk-add-modal .modal-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    flex-direction: row;
+    margin-top: 0;
+    padding: var(--space-12) var(--space-16);
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-border);
+  }
+
+  /* Recipe's footer is inside the padded form: span the full sheet width. */
+  #recipe-form:not(.recipe-form--readonly) .modal-footer {
+    margin: 0 calc(-1 * var(--space-16)) calc(-1 * var(--space-16));
+  }
+
+  #recipe-form:not(.recipe-form--readonly) .modal-footer .btn,
+  #manual-cooked-modal .modal-footer .btn,
+  #bulk-add-modal .modal-footer .btn { flex: 1; min-width: 0; }
+}
+
+/* Bulk Add stays open when a line is rejected: hold the reasons just above the footer
+   (72px tall). The height cap leaves the top of the text box clear, and a long list
+   scrolls inside it. */
+@media (max-width: 768px) {
+  #bulk-add-warnings:not(:empty) {
+    position: sticky;
+    bottom: 72px;
+    z-index: 1;
+    max-height: 96px;
+    overflow-y: auto;
+    background: var(--color-surface);
+  }
+  #bulk-add-modal .modal-content:has(#bulk-add-warnings:not(:empty)) { scroll-padding-bottom: 176px; }
+  #bulk-add-modal .modal-content:has(#bulk-add-warnings:not(:empty)) #bulk-add-textarea { height: 128px; }
+}
+
+/* Short phones: the 8-row Bulk Add box would end behind the footer, and focusing a
+   partly visible field does not scroll it. */
+@media (max-width: 768px) and (max-height: 700px) {
+  #bulk-add-textarea { height: 128px; }
+}
