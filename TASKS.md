@@ -1,5 +1,23 @@
 # Tasks
 
+### AP-MP-20261224-096 · Conversational bridge: update MCP SDK and zod past high-severity advisories
+status: review
+owner: autopilot
+source: discovery (security) proposal; .autopilot/TASK.md
+depends-on: none
+risk: High (security dependency of the Worker that reads and writes household data; solo, never chained)
+objective: Update @modelcontextprotocol/server and zod in workers/conversational-bridge to patched releases.
+files: workers/conversational-bridge/package.json, workers/conversational-bridge/package-lock.json, workers/conversational-bridge/src/mcp.js, workers/conversational-bridge/test, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] @modelcontextprotocol/server is 2.3.0 or later and zod 4.6.6 or later; package-lock.json matches and npm ci succeeds
+  - [x] npm audit --omit=dev reports 0 high or critical; output recorded in TEST_REPORT.md
+  - [x] npm run test:bridge passes with no fewer passing tests than before
+  - [x] A passing test shows every tools/list tool still carries securitySchemes
+  - [x] Passing tests show maxRequestBodySize and Host/Origin validation still reject what they rejected before
+  - [x] No deploy, wrangler publish or secret access
+constraints: branch only; no push, merge or deploy. **The live Worker keeps the old versions until the owner deploys it, which needs a separate yes.**
+verification: npm ci and npm audit --omit=dev in workers/conversational-bridge; npm run test:bridge
+
 ### AP-MP-20261226-181 · Test that a cloud photo document's photo appears on another device
 status: review
 owner: autopilot

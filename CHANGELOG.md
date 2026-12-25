@@ -3818,6 +3818,13 @@ notes:
 - `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.
 
+## AP-MP-20261224-096 · 2026-12-25 (autopilot)
+- `workers/conversational-bridge`: `@modelcontextprotocol/server` 2.2.0 -> 2.6.0 and `zod` 4.6.5 -> 4.6.7 (`package.json`, `package-lock.json`).
+- The new SDK release adds one transitive dependency, `@opentelemetry/api` 1.9.1, and `@modelcontextprotocol/core` moves to 2.6.0. Both MCP packages are now licensed Apache-2.0 (were MIT).
+- `test/mcp-transport-limits.node.js` (new, 5 cases): every tool's `securitySchemes`, the 8 KiB body cap, Host and Origin validation. All 5 also passed on the old versions.
+- `src/mcp.js`: comment in `addToolSecuritySchemes` only; no behaviour change.
+- **Not deployed.** The live Worker keeps server 2.2.0 and zod 4.6.5 until the owner deploys it, which needs a separate yes.
+
 ## AP-MP-20261224-109 - done (branch: auto/AP-MP-20261224-109)
 changed:
   - .github/workflows/test.yml (`tools/perf/**` added to the push and pull_request path filters, 2 loc)

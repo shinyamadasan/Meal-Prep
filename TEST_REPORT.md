@@ -3347,6 +3347,15 @@ untested: full npm test (no app file changed), a real Firestore, the 30 s autosa
 - Size: STATUS.md 11482 bytes (CRLF working copy), from 336234.
 - Static check, scripts not run: `Halt-Automation` in run-claude.ps1 appends to STATUS.md with `Add-Content`, and the run prompt reads it by the same path; both still work. tools/Dispatch-Commands.ps1 only names STATUS.md in a notification message. The run-claude.ps1 commit guard and the Run-Codex-Build.ps1 deny-list do not allow `docs/STATUS_ARCHIVE.md` to be written, which the rotation rule accounts for.
 
+## AP-MP-20261224-096 · 2026-12-25 (autopilot)
+Node 24.19.0, npm 11.17.0, synthetic data only.
+- Before (server 2.2.0, zod 4.6.5): `npm run test:bridge` 796 passed, 0 failed. `npm audit --omit=dev`: 2 high (`@modelcontextprotocol/server`: GHSA-jm63-cq47-j5jp, GHSA-46jr-4wx8-v453, GHSA-rvq5-wwqv-78pq; `zod`: GHSA-mrhx-c7xc-m3w5).
+- After: `npm ci --ignore-scripts` in `workers/conversational-bridge` succeeded. `npm audit --omit=dev` output: `found 0 vulnerabilities` (JSON: info 0, low 0, moderate 0, high 0, critical 0, total 0).
+- After: `npm run test:bridge` 801 passed, 0 failed, 0 skipped (796 + 5 new).
+- After, with `NODE_OPTIONS=--conditions=workerd` (loads the SDK's `shimsWorkerd`): 801 passed, 0 failed.
+- Full `npm test` (Playwright) not run: no app, shell or `shared/**` file changed.
+- Untested: a `workerd` bundle or runtime (`wrangler` is not installed and nothing was deployed), a real MCP client such as ChatGPT against the new SDK, and CI's Node 22. Coverage unavailable.
+
 ## AP-MP-20261224-109 · 2026-12-25 (autopilot)
 - Parsed `.github/workflows/test.yml` before and after with the YAML parser bundled in `playwright-core`: `tools/perf/**` is in both path lists, and with it removed the workflow is identical to the base.
 - `LOCAL_APP_PORT=47931 npx playwright test --project=local tests/render-perf-equivalence.spec.js`: 16 passed (the default port was already in use).
