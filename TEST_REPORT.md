@@ -3276,3 +3276,9 @@ untested: an actual GitHub Actions run, including the `workers/**` path trigger 
 - `npm test`: 1271 passed, 27 skipped, 0 failed (7.3 min). `feature-evidence/**` restored afterwards.
 - Price Book screenshots before and after with synthetic stores: 1280px and 769px byte-identical; 390px and 360px viewed after the change.
 - Not checked: physical phone, dark theme. Coverage unavailable.
+## AP-MP-20261224-081 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/cooked-storage-toggle-tap-target.spec.js`: on the old CSS 2 failed (100%: button 25.6px high; 200%: 40px page overflow), 2 passed; after the change 4 passed.
+- `npm test`: 1318 passed, 27 skipped, 0 failed, exit 0 (4.7 min). Regenerated feature-evidence screenshots restored.
+- Rendered check: viewed the cooked card at 390px, 100% and 200% text, light mode.
+- The prepared-flavor toggle uses a different class that no changed selector matches; it was not separately rendered.
+- Not checked: physical phone, dark mode. Coverage unavailable.

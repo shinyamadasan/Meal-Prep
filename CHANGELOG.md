@@ -3747,3 +3747,8 @@ notes:
 - `tests/price-book-mobile-targets.spec.js` (new, 6 cases). `sw.js` shell manifest regenerated.
 - Not changed: removing a store is still immediate, with no confirmation or undo. A larger button is also easier to hit, so a follow-up task for confirm or undo is worth deciding.
 - Phones wider than 768px in landscape still get the desktop table and its small controls.
+## AP-MP-20261224-081 · 2026-12-24 (autopilot)
+- `style.css` (768px and below): `.cooked-storage-toggle` buttons are at least 44px high and may wrap their labels. No JS change; desktop is unchanged.
+- `style.css` (same rule): `.cooked-card-main` wraps and the name takes the free space, to stop the freshness badge running off the screen at 200% text. The portions pill now sits next to the badge instead of mid-row.
+- `tests/cooked-storage-toggle-tap-target.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
+- Seen, not changed: at 200% text the date input is slightly wider than the cooked card.

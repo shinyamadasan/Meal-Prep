@@ -8917,3 +8917,19 @@ acceptance:
   - [x] The shell manifest in sw.js is regenerated and npm test passes
 constraints: CSS only for the app; no push, merge or deploy.
 verification: npx playwright test --project=local tests/mobile-tap-targets.spec.js; npm test
+
+### AP-MP-20261224-081 · Kitchen: 44px cooked-meal Fridge/Freezer toggle on phones
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (CSS only)
+objective: The Fridge/Freezer segments on a cooked-meal card are 22px high and save on one tap. Make each at least 44px high on phones.
+files: style.css, tests/cooked-storage-toggle-tap-target.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] At 390x844 both .cooked-storage-toggle buttons on every cooked-meal card are at least 44px high; the local spec fails on the old CSS
+  - [x] The date input, protein select, Used 1 and Done do not overlap the toggle; no horizontal overflow at 390px, also at 200% text
+  - [x] Active button and what a tap saves are unchanged; no JS change
+  - [x] The prepared-flavor storage toggle is not regressed
+constraints: CSS only for the app; branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/cooked-storage-toggle-tap-target.spec.js; npm test
