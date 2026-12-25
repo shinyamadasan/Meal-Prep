@@ -3875,6 +3875,11 @@ notes:
 - Known limit: total long-task time is not at the task's 620 ms target (662 ms warm). The fix splits the work; it does not remove it.
 - When the food list is short, a deferred card can be on screen and appear one frame after the rest.
 
+## AP-MP-20261225-142 · 2026-12-25 (autopilot)
+- `tests/food-safety-parity.spec.js`: the TASK-103 storage-history browser test is now one test per fixture date, and compares each date's verdicts with one label-keyed `toEqual` instead of 5,427 separate `expect` calls (603 cases, 3 dates, 3 paths). A key-count check stops a repeated case id from dropping a comparison.
+- Same fixture, cases, dates and API paths. No app or `shared/foodSafety.js` change.
+-> status set to `review` in TASKS.md.
+
 ## AP-MP-20261225-145 · 2026-12-25 (autopilot)
 - Seven specs take screenshot paths from `evidencePath()` in `tests/support/evidence-path.js` (new). By default images go to the ignored `test-results/`; `UPDATE_EVIDENCE=1` rewrites the committed copies under `feature-evidence/`.
 - `UPDATE_EVIDENCE=1` replaces `CAPTURE_STOCK_HEALTH`, `CAPTURE_NO_PLAN_GROCERY`, `CAPTURE_TASK_089` and `MEAL_PREP_TASK_087_EVIDENCE`.

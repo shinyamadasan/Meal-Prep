@@ -3437,6 +3437,25 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
 
+## AP-MP-20261225-142 · 2026-12-25 (autopilot)
+suite: `npx playwright test --project=local` (Windows, shared PC with other test runs active)
+
+Storage-history test run alone, 1 worker:
+- Before, same session: 26.3 s (also seen: 54 s and 1.4 m when the machine was busier).
+- After: 4.4, 4.7 and 2.9 s for the three dates.
+
+`tests/food-safety-parity.spec.js` at 6 workers:
+- With raw-meat-fridge-limits, ready-food-home, plan-persistence-and-picker, prepared-flavors and ffs-release-blockers, 3 consecutive runs: 122 passed each; storage-history parts 3.3 to 6.0 s.
+- Inside the full local suite, 3 consecutive runs: all 7 tests of this file passed each time; slowest part 5.1 s, 14.5 s and 5.8 s.
+
+Full local suite results (not all green):
+- Run 1: 1360 passed, 27 skipped, 1 failed (`ffs-release-blockers` "Cook Now and Fill the gaps consolidate with plans"). That spec passed in the 3 later group runs.
+- Run 2 (machine heavily loaded, 39.5 min): 1319 passed, 27 skipped, the rest failed, mostly 30 s timeouts in other specs. None in this file.
+- Run 3: stopped by the session's 1 hour background limit after about 900 tests. Not a full-suite result.
+
+Failure output: with one fixture verdict deliberately altered (then restored), the test failed and named the case, date and path.
+untested: `npm test` has no clean full pass in this session. No app file changed, so the shell manifest was not regenerated. Coverage unavailable.
+
 ## AP-MP-20261225-145 · 2026-12-25 (autopilot)
 - `npm test` (`LOCAL_APP_PORT=47931`): 1359 passed, 27 skipped, 0 failed (5.6 min). `git status --porcelain` immediately afterwards was empty.
 - A first attempt did not start: port 47822 (the preset `LOCAL_APP_PORT`) was already in use. That process was left alone.

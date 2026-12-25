@@ -1,5 +1,21 @@
 # Tasks
 
+### AP-MP-20261225-142 · Food-safety storage-history parity test nearly times out
+status: review
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (test only)
+objective: The TASK-103 browser parity test ran close to the 30s default timeout even alone and timed out under load. Make it reliably fast without reducing cases, dates or assertions.
+files: tests/food-safety-parity.spec.js
+acceptance:
+  - [x] The same fixture cases, dates and three API paths are still asserted
+  - [x] Each split part finishes under 15s alone
+  - [x] Passes in 3 consecutive runs of tests/food-safety-parity.spec.js together with other specs at 6 workers
+  - [x] No app or shared/foodSafety.js behaviour changes
+constraints: test file only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/food-safety-parity.spec.js; npx playwright test --project=local --workers=6 (3 times)
+
 ### AP-MP-20261224-109 · CI: run the tests when tools/perf/** changes
 status: review
 owner: autopilot
