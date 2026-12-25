@@ -4,6 +4,7 @@
   "description": "",
   "main": "app.js",
   "scripts": {
+    "manifest": "node tools/update-shell-manifest.mjs",
     "test": "npm run test:local",
     "test:local": "playwright test --project=local",
     "test:prod": "playwright test --project=prod",

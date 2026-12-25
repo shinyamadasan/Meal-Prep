@@ -399,12 +399,15 @@ force pushes and deletion of `main` are rejected for everyone, including the own
 
 ```bash
 git switch -c <branch>
-git add app.js style.css index.html
+npm run manifest               # refresh the shell manifest in sw.js
+git add app.js style.css index.html sw.js
 git commit -m "..."
 git push -u origin <branch>
 gh pr create --base main --fill
 gh pr merge --merge            # after review and checks; owner approval for held work
 ```
+
+Stage any other changed shell asset too. When to run `npm run manifest` is in `AGENTS.md` § Shell Manifest.
 
 GitHub Pages auto-deploys from `main` in about one minute after the merge.
 

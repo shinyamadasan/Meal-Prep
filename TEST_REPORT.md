@@ -3324,3 +3324,7 @@ untested: full npm test (no app file changed), a real Firestore, the 30 s autosa
 - The source-snack case still passes under that mutation, because adding the snack saves the whole plan. It covers the shared-array risk, not paste persistence.
 - `npm test`: 1318 passed, 27 skipped, 0 failed (4.1 min), exit 0. Regenerated `feature-evidence/**` restored.
 - Not checked: phone-width layout of these actions, signed-in cloud sync. Coverage unavailable.
+## AP-MP-20261224-085 · 2026-12-24 (autopilot)
+- `npm run manifest`: runs, leaves `sw.js` unchanged.
+- `npx playwright test --project=local tests/app-shell-update.spec.js`: 10/10 pass.
+- Full `npm test` not run: no shell asset or `shared/**` file changed. Coverage unavailable.

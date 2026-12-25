@@ -34,6 +34,21 @@ npx playwright show-report
 
 ---
 
+## After changing an app file: refresh the shell manifest
+
+```bash
+npm run manifest         # rewrites the file hashes in sw.js
+```
+
+Run it after any change to a file in the shell manifest (the `assets` list in
+`tools/update-shell-manifest.mjs`: `index.html`, `app.js`, `style.css`, `manifest.json`,
+`icon.svg`, `chart.min.js` and three `shared/*.js` files), and commit `sw.js` with the change.
+
+Run it again **after merging branches that both changed shell assets**, even if Git reported no
+conflict. Otherwise `sw.js` holds stale hashes and `tests/app-shell-update.spec.js` fails.
+
+---
+
 ## The two test types (this is the important bit)
 
 | | Smoke test | Functional test |

@@ -3780,3 +3780,11 @@ notes:
 → status set to `review` in TASKS.md
 ## AP-MP-20261224-100 · 2026-12-24 (autopilot)
 - `tests/plan-copy-template.spec.js` (new, 4 cases): day Copy/Paste (`copyDay`, `pasteDayInto`, `cancelCopyDay`) and Save Week then Load Saved Week, through the Plan tab's buttons, checked after reload. No application code changed.
+## AP-MP-20261224-085 · 2026-12-24 (autopilot)
+- `package.json`: new `manifest` script (`node tools/update-shell-manifest.mjs`).
+- `CLAUDE.md` Deploy: runs `npm run manifest` and stages `sw.js`.
+- `AGENTS.md` (new "Shell Manifest" section) and `TESTING.md`: when to run it, including after merges.
+- `tests/app-shell-update.spec.js`: the drift assertion message names `npm run manifest`.
+- No app code, `sw.js` or shell asset changed. Hard Rule 0 judged not to apply: no agent, workflow event, pipeline or hard rule changed.
+- Seen, not changed: `TESTING.md` "When to run them" still says the tests run against the live site.
+-> status set to `review` in TASKS.md
