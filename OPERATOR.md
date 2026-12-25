@@ -130,29 +130,26 @@ Telegram works from the PC too (it just polls every ~30 min — D-033). These ru
 instantly. All are lock-protected (`automation.lock`) so they can never overlap each other or the
 scheduled run, and **every one takes `-DryRun`** — show what it would do, change nothing.
 
-Open PowerShell and copy-paste a block:
+Open PowerShell **in the repo folder** (the folder that contains this file), then copy-paste a block. Every
+block in this cheat sheet that runs a repo script or `gh` assumes you are there.
 
 **Plan / triage** — captures → proposals, approved queue → tasks *(Telegram: `/run`)*
 ```powershell
-cd "C:/Users/Admin/Desktop/Vibe code/Meal prep app"
 .\run-claude.ps1
 ```
 
 **Build the next `status: codex` task** — auto-chains into review; its merge to `main` is rejected (D-100) *(Telegram: `/build`)*
 ```powershell
-cd "C:/Users/Admin/Desktop/Vibe code/Meal prep app"
 .\tools\Run-Codex-Build.ps1
 ```
 
 **Review the pending `status: review` task** — applies the D-032 risk gate *(Telegram: `/review`)*
 ```powershell
-cd "C:/Users/Admin/Desktop/Vibe code/Meal prep app"
 .\tools\Run-Claude-Review.ps1
 ```
 
 **Merge a held red-zone branch** — a task the reviewer left at `status: approved` (D-032). Replace `<id>`:
 ```powershell
-cd "C:/Users/Admin/Desktop/Vibe code/Meal prep app"
 gh pr create --base main --head task-<id> --fill
 gh pr merge task-<id> --merge
 ```
@@ -160,7 +157,6 @@ gh pr merge task-<id> --merge
 
 **Process queued Telegram command files** (rarely needed by hand)
 ```powershell
-cd "C:/Users/Admin/Desktop/Vibe code/Meal prep app"
 .\tools\Dispatch-Commands.ps1
 ```
 

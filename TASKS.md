@@ -1,5 +1,21 @@
 # Tasks
 
+### AP-MP-20261225-150 · OPERATOR.md: remove the other-PC folder path from the copy-paste commands
+status: review
+owner: autopilot
+source: discovery (workflow) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (docs only)
+objective: The PC cheat sheet's PowerShell blocks start with a cd into a folder that does not exist on the current PC. Replace it with one instruction to open PowerShell in the repo folder.
+files: OPERATOR.md, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] No command block in OPERATOR.md contains C:/Users/Admin
+  - [x] The held-branch merge block (gh pr create / gh pr merge) can be pasted from the repo folder with only the task id replaced
+  - [x] The retired-path warnings (D-100) are unchanged
+  - [x] Only OPERATOR.md and the required task and evidence files change
+constraints: docs only; branch only; no push, merge or deploy.
+verification: text checks on OPERATOR.md and the diff
+
 ### AP-MP-20261225-149 · TESTING.md: test a change locally before merge, not after deploy
 status: review
 owner: autopilot

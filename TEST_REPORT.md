@@ -3437,6 +3437,11 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
 
+## AP-MP-20261225-150 · 2026-12-25 (autopilot)
+suite: text checks only (docs-only change); `npm test` not run, no app or test file changed and no file under tests/ or tools/ names OPERATOR.md
+result: `git grep` finds no `Users/Admin` or `Users\\Admin` in OPERATOR.md; the lines containing "D-100" are identical to HEAD; the diff removes five `cd` lines and rewrites the one instruction above them
+untested: the PowerShell blocks were not executed (they push, merge or run automation)
+
 ## AP-MP-20261225-149 · 2026-12-25
 suite: `LOCAL_APP_PORT=47961 npx playwright test --project=local tests/zz-template-tmp.spec.js tests/suite-classification.spec.js`
 result: 7 passed, 0 failed
