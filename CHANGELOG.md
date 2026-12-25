@@ -3752,3 +3752,8 @@ notes:
 - `style.css` (same rule): `.cooked-card-main` wraps and the name takes the free space, to stop the freshness badge running off the screen at 200% text. The portions pill now sits next to the badge instead of mid-row.
 - `tests/cooked-storage-toggle-tap-target.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: at 200% text the date input is slightly wider than the cooked card.
+## AP-MP-20261224-083 · 2026-12-24 (autopilot)
+- `index.html`: the viewport meta no longer has `maximum-scale=1.0` or `user-scalable=no`, so pinch-zoom is allowed.
+- `style.css`: at 768px and below, and on any touch-only device (phones held sideways, tablets), every `input`, `select` and `textarea` is 16px. It uses `!important` because component classes were overriding the existing 16px rule.
+- `style.css`, same widths: wider Qty/Unit, cooked protein and browse-quantity fields so the larger text is not cut off; the date-type caret no longer overlaps its text. Desktop is unchanged.
+- `tests/mobile-zoom.spec.js` (new, 5 cases). `sw.js` shell manifest regenerated.

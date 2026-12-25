@@ -3282,3 +3282,10 @@ untested: an actual GitHub Actions run, including the `workers/**` path trigger 
 - Rendered check: viewed the cooked card at 390px, 100% and 200% text, light mode.
 - The prepared-flavor toggle uses a different class that no changed selector matches; it was not separately rendered.
 - Not checked: physical phone, dark mode. Coverage unavailable.
+## AP-MP-20261224-083 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/mobile-zoom.spec.js`: 5 passed. With the old style.css, 3 failed (tabs, modals, sideways phone; fields measured 11.2-14px).
+- `npm test`: 1319 passed, 27 skipped, 0 failed (5.4 min). Regenerated feature-evidence screenshots were restored.
+- Covered at 390x844 with synthetic data: all 12 tabs, every `.modal`, Price Book, expanded Kitchen rows, select mode, and four dialogs built in app.js. No horizontal page overflow on any tab.
+- Rendered check at 360px, light mode: `.autopilot/runs/zoom-360-a.png`, `.autopilot/runs/zoom-360-b.png`.
+- Not covered by the spec: the prepared-flavor, stock-correction and signed-in dialogs. The CSS rule applies to every field, so they should match.
+- Pending owner: on a real iPhone and a real Android phone, pinch-zoom works, and tapping a field (Kitchen add row, Price Book, Settings name) does not zoom the page by itself. Dark mode and 200% text were not looked at. Coverage unavailable.

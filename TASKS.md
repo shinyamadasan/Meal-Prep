@@ -1,5 +1,22 @@
 # Tasks
 
+### AP-MP-20261224-083 · Allow pinch-zoom on phones and keep every field at 16px
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (viewport meta and CSS only)
+objective: Remove the viewport zoom lock without introducing iOS focus auto-zoom.
+files: index.html, style.css, tests/mobile-zoom.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] The viewport meta has no user-scalable=no or maximum-scale=1.0
+  - [x] At 390x844 every visible text, number and date input, select and textarea on all tabs and modals computes to at least 16px
+  - [x] No horizontal overflow at 390px on any tab
+  - [x] A local Playwright test covers both; sw.js shell manifest regenerated and npm test passes
+  - [ ] Owner verification: pinch-zoom and field focus on a real iPhone and a real Android phone
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/mobile-zoom.spec.js; npm test
+
 ### AP-MP-20261224-079 · Test that Price Book, hack, ingredient and nutrition-goal edits survive an immediate reload
 status: done
 owner: autopilot
