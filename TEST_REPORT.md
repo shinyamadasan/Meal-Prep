@@ -3310,3 +3310,11 @@ other winner: a temporary copy of the test delayed the first payload's hash, so 
 failure check (temporary edits to src, reverted): the test failed with the argsHash comparison removed from replayResult, with singleflight followers resolved as success, and with singleflight disabled.
 setup: the worktree has no bridge node_modules; a temporary junction to the main checkout's copy (same pinned versions) was used and removed. Nothing was installed.
 untested: an actual CI run. npm test (Playwright) was not run: no app file changed.
+
+## AP-MP-20261224-099 · 2026-12-24 (autopilot)
+suite: npx playwright test --project=local tests/signin-merge-household.spec.js (synthetic data, fake Firebase)
+result: 3 passed, 0 failed; with --repeat-each=5: 15 passed.
+mutation run (app.js edited temporarily, then restored with git checkout):
+- `if (local.plannedBatches) mergePlannedBatches(local.plannedBatches);` removed: 2 passed, 1 failed (sign-in planned-batch case: `pb-device` missing from AppState, localStorage and cloud).
+- `if (data.plannedBatches) mergePlannedBatches(data.plannedBatches, next);` removed: 2 passed, 1 failed (import case: `pb-file` missing).
+untested: full npm test (no app file changed), a real Firestore, the 30 s autosave timer itself (the spec calls its function), phone viewports.

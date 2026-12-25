@@ -8993,3 +8993,19 @@ acceptance:
   - [x] No file outside the test and the task logs changes
 constraints: test only, no Worker code; branch only; no push, merge or deploy.
 verification: npm run test:bridge
+### AP-MP-20261224-099 · Test that planned batches survive sign-in and JSON import merges
+owner: autopilot
+status: review
+source: discovery (test-gaps) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (tests only)
+objective: Guard the two mergePlannedBatches() calls (mergeCachedHouseholdEdits and prepareSnapshotChange).
+files: tests/signin-merge-household.spec.js
+acceptance:
+  - [x] Sign-in: a device-only and a cloud-only batch are both in AppState, localStorage and the fake cloud after the autosave
+  - [x] For a batch id on both sides with different servings, the cloud value wins
+  - [x] Import: a file with one new batch and one existing id keeps the existing servings, adds the new one, and both survive a reload
+  - [x] The sign-in and import assertions each fail when the matching mergePlannedBatches call is removed (recorded in TEST_REPORT.md, then reverted)
+  - [x] No application code changes
+constraints: tests and evidence only; branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/signin-merge-household.spec.js

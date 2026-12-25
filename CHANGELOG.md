@@ -3773,3 +3773,8 @@ notes:
 - `workers/conversational-bridge/test/request-capacity.node.js`, test `duplicate IDs singleflight per create while every caller retains its hash check`: the winning payload is read from the one non-replayed ok response instead of assumed. Each caller is checked by id, and the Firestore writes are counted (exactly 1).
 - No Worker code changed.
 -> status set to `review` in TASKS.md
+
+## AP-MP-20261224-099 · 2026-12-24 (autopilot)
+- `tests/signin-merge-household.spec.js` (2 new cases): planned batches survive sign-in (device-only and cloud-only both kept in `AppState`, `mealPrepAppData` and the fake cloud; cloud wins a shared id) and JSON import (new batch added, existing id keeps its servings, device-only batch kept, all still there after reload). `openSignedIn` now takes optional cloud and device documents.
+- Test only; no change to `app.js`. No defect found.
+→ status set to `review` in TASKS.md
