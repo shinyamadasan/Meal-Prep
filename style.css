@@ -5280,6 +5280,8 @@ select.form-control {
   padding: 1.5rem;
   max-width: 380px;
   width: calc(100% - 2rem);
+  max-height: calc(100% - 2rem); /* long text or large type: scroll, keep the buttons reachable */
+  overflow-y: auto;
   box-shadow: 0 8px 32px rgba(0,0,0,0.18);
 }
 .confirm-title {
@@ -6971,6 +6973,15 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 .ib-level--active { background: rgba(255,255,255,0.18); color: #fff; border-color: rgba(255,255,255,0.7); }
 .ib-level--low.ib-level--active { background: rgba(239,68,68,0.25); border-color: #f87171; color: #fca5a5; }
 .ib-empty { text-align: center; color: var(--color-text-secondary); padding: 1.5rem 0; font-size: 0.9rem; }
+/* Phone-sized remove target; the chip wraps rather than overflowing at 320px. */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  .ib-chip--active { flex-wrap: wrap; max-width: 100%; border-radius: 22px; }
+  .ib-chip-name { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+  .ib-remove {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 44px; min-height: 44px; font-size: 1.25rem; margin-left: auto;
+  }
+}
 
 /* ── Low-effort cooking metadata ────────────────────────────────────────────
    Quick-filter chips on the recipe list, the compact metadata strip on a

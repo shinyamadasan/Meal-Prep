@@ -1,5 +1,22 @@
 # Tasks
 
+### AP-MP-20261225-123 · Ingredient browser: confirm before × removes a pantry lot
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md; owner approved 2026-12-25 for build and review only
+depends-on: none
+risk: High (pantry removal and deletion tombstones; solo)
+objective: In Browse Ingredients one tap on the small × deletes a pantry lot and tombstones it. Make removal deliberate, give the control a phone-sized hit area, and fix the hint text.
+files: app.js, style.css, index.html, tests/ingredient-browser-remove.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] At 390x844 and 320px each .ib-remove is at least 44x44, overlaps neither the quantity input nor level buttons, and nothing overflows horizontally
+  - [x] A confirm naming the item precedes removal
+  - [x] Cancel leaves the lot unchanged with no tombstone; a confirmed removal still tombstones
+  - [x] With several lots of one name the dialog says which one is removed
+  - [x] Hint text describes the real gesture; a local synthetic-data spec covers cancel and confirm
+constraints: branch only; no push, merge or deploy. No release without a separate owner yes.
+verification: npx playwright test --project=local tests/ingredient-browser-remove.spec.js tests/mobile-zoom.spec.js; npm test
+
 ### AP-MP-20261225-122 · Ingredient browser: show each pantry lot's own unit
 status: review
 owner: autopilot

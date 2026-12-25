@@ -3452,6 +3452,14 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
 
+## AP-MP-20261225-123 · 2026-12-25 (autopilot)
+- `npm test -- --workers=2` on the final code: 1331 passed, 27 skipped, 34 failed (28.8 min), mostly 30s timeouts with the machine near 93% CPU.
+- `npx playwright test --project=local --last-failed --workers=1`: all 34 passed (46s).
+- `tests/ingredient-browser-remove.spec.js`: 6 passed (390px, 320px, cancel, confirm, staple, 200% text).
+- Rendered screenshots viewed (synthetic data): 390, 320 and 1280px, and 200% text at 390px. These were taken before the final two CSS edits; the spec covers the 320px layout and dialog scrolling after them.
+- `tests/food-safety-parity.spec.js` storage-history case runs about 29s of its 30s limit even alone.
+- Not checked: physical phone, screen reader, a live two-device sync. UI quick checks: pass.
+
 ## AP-MP-20261226-181 · 2026-12-25
 suite: `npx playwright test --project=local recipe-photo-sync` (`LOCAL_APP_PORT=47999`)
 - Unchanged app.js, `--repeat-each=10`: 10 passed.

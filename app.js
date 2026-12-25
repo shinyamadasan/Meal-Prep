@@ -15540,7 +15540,8 @@ function toggleIngredientFromBrowser(name) {
     return p.name.toLowerCase() === name.toLowerCase();
   });
   if (idx >= 0) {
-    AppState.pantry.splice(idx, 1);
+    confirmRemoveIngredientLot(AppState.pantry[idx]);
+    return;
   } else {
     var db = INGREDIENT_DB.find(function(i) { return i.name === name; });
     var cat = db ? db.category : inferCategory(name);
@@ -15558,13 +15559,42 @@ function toggleIngredientFromBrowser(name) {
       stockLevel: 'ok'
     });
   }
+  saveIngredientBrowserChange();
+}
+window.toggleIngredientFromBrowser = toggleIngredientFromBrowser;
+
+function saveIngredientBrowserChange() {
   saveData();
   renderPantry();
   refreshFreshnessAlerts();
   var searchEl = document.getElementById('ib-search');
   renderIngredientBrowserContent(searchEl ? searchEl.value : '');
 }
-window.toggleIngredientFromBrowser = toggleIngredientFromBrowser;
+
+// Removing a lot tombstones it on every device, so nothing is touched until the
+// person confirms. The dialog describes the exact lot: names can repeat.
+function confirmRemoveIngredientLot(lot) {
+  var lotId = String(lot.id);
+  var name = lot.name.toLowerCase();
+  var sameName = AppState.pantry.filter(function(p) { return p.name.toLowerCase() === name; }).length;
+  var details = [];
+  if (isStaple(lot)) details.push('Stock level: ' + (lot.stockLevel || 'ok'));
+  else details.push(lot.quantity != null ? 'Quantity: ' + formatQuantity(lot.quantity) + ' ' + (lot.unit || '') : 'Quantity not set');
+  if (lot.storage) details.push('Stored: ' + lot.storage);
+  if (lot.purchaseDate) details.push('Bought: ' + lot.purchaseDate);
+  if (lot.expiryDate) details.push((lot.printedDateKind === 'best-before' ? 'Best before: ' : 'Use by: ') + lot.expiryDate);
+  var body =
+    (sameName > 1
+      ? '<p>You have ' + sameName + ' lots of ' + escapeHtml(lot.name) + '. Only this one will be removed:</p>'
+      : '') +
+    '<p>' + details.map(function(d) { return escapeHtml(d); }).join('<br>') + '</p>';
+  showConfirmDialog('Remove ' + escapeHtml(lot.name) + '?', body, 'Remove', 'Keep', function() {
+    // Look the lot up again: a sync may have replaced or removed it meanwhile.
+    var idx = AppState.pantry.findIndex(function(p) { return String(p.id) === lotId; });
+    if (idx >= 0) AppState.pantry.splice(idx, 1);
+    saveIngredientBrowserChange();
+  });
+}
 
 function updateBrowserItemQty(name, value) {
   var item = AppState.pantry.find(function(p) { return p.name.toLowerCase() === name.toLowerCase(); });
