@@ -5,6 +5,12 @@
 
 ---
 
+## AP-MP-20261224-103 · 2026-12-25 (autopilot)
+- `style.css` (768px and below): `.slot-cooked-btn` is at least 44px high (was 21px). Filled By day slots grow to fit it. Text size and desktop are unchanged.
+- `style.css` (768px tap-target rule): `.meal-slot::after` (the press shimmer) has `pointer-events: none`. Without it a 150ms press on the button opened the recipe picker instead of the portions dialog.
+- `tests/mobile-tap-targets.spec.js` (6 new cases). `sw.js` shell manifest regenerated.
+- Seen, not changed: the button text is still small (about 10px). The slot's meal label is white on a pale background in filled slots and hard to read.
+
 ## AP-MP-20261224-082 · 2026-12-24 (autopilot)
 - `style.css`, `@media (max-width: 768px)` Price Book block: `.ingcat-store-remove` is at least 44x44px inside a taller `.ingcat-store-tag` chip; `.ingcat-price-input` and `.ingcat-unit-select` are at least 44px high with 16px text. Desktop rules unchanged.
 - `tests/price-book-mobile-targets.spec.js` (new, 6 cases). `sw.js` shell manifest regenerated.
@@ -3811,3 +3817,20 @@ notes:
 - `style.css` (768px tap-target rule): `.quick-serving-btn` is at least 44x44 and `.quick-servings` has an 8px gap. Desktop is unchanged.
 - `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.
+## AP-MP-20261224-112 · 2026-12-24 (autopilot)
+- `index.html`: the injected Sentry 7.119.0 `bundle.min.js` script now has a sha384 `integrity` value; `crossOrigin='anonymous'` is unchanged. The hash and the version in the URL must be changed together.
+- `tests/sentry-integrity.spec.js` (new, 1 case). `sw.js` shell manifest regenerated.
+- If the CDN ever serves different bytes, the app still boots but error reporting is off, with only a console error to show it.
+- Firebase SDK imports and Content-Security-Policy are unchanged (out of scope).
+-> status set to `review` in TASKS.md. No release without a separate owner yes.
+
+## AP-MP-20261224-108 · 2026-12-25 (autopilot)
+- `style.css` `.recipes-grid`: column minimum is `min(320px, 100%)` (was `320px`), so Recipes cards are 288px on a 320px phone and the page no longer scrolls sideways. 390, 768 and 1280px are unchanged.
+- `tests/recipes-header-mobile.spec.js`: 4 width cases added. `sw.js` shell manifest regenerated.
+- Side effect at 320px: on the narrower card the quick-serving pills wrap, with "8" on a second row. All stay 44px and inside the card.
+## AP-MP-20261224-074 · 2026-12-24 (autopilot)
+- `app.js`, `style.css`: at phone width (<=768px) the first Home render gives the cards below "Your food" `content-visibility: hidden`, and `revealHomeAfterFirstPaint` shows them one task after the first paint. This splits the first Home layout into two shorter tasks. Later renders and desktop are unchanged.
+- `tests/home-first-paint.spec.js` (new, 2 cases). `sw.js` shell manifest regenerated.
+- No Home content, data, sync, storage or food-safety rule change.
+- Known limit: total long-task time is not at the task's 620 ms target (662 ms warm). The fix splits the work; it does not remove it.
+- When the food list is short, a deferred card can be on screen and appear one frame after the rest.

@@ -1,5 +1,35 @@
 # Tasks
 
+### AP-MP-20261224-103 · Mobile Plan By day: 44px "✓ Cooked" button
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (CSS only)
+objective: The "✓ Cooked" button on a filled day slot is 21px high on phones, inside a slot with its own tap action. Make it at least 44px high.
+files: style.css, tests/mobile-tap-targets.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] At 390x844 every .slot-cooked-btn has a tap area at least 44px high that does not overlap the slot's remove button or the next slot
+  - [x] Tapping anywhere in that area opens the portions dialog, not the slot's own action
+  - [x] Desktop layout is unchanged; a local Playwright test asserts the hit area
+constraints: CSS only for the app; branch only; no push, merge, deploy or release without a separate owner yes.
+verification: npx playwright test --project=local tests/mobile-tap-targets.spec.js; npm test
+### AP-MP-20261224-108 · Recipes at 320px: stop the 16px sideways overflow from the card grid
+status: review
+owner: autopilot
+source: discovery (backlog) proposal; .autopilot/TASK.md; owner approved 2026-12-25 (build and review only, no release without a separate yes)
+depends-on: none
+risk: Low (CSS only; the sw.js change is the generated shell manifest)
+objective: On a 320px phone the Recipes cards reach 336px and the page scrolls sideways. Make the cards fit, with no change at wider widths.
+files: style.css, tests/recipes-header-mobile.spec.js, sw.js (shell manifest), TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] At 320px on Recipes, documentElement.scrollWidth does not exceed innerWidth and every .recipe-card ends within the viewport
+  - [x] Card widths and column counts at 390, 768 and 1280px are unchanged
+  - [x] A local Playwright spec covers 320px and fails on the old style.css
+  - [x] Shell manifest regenerated with tools/update-shell-manifest.mjs
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/recipes-header-mobile.spec.js; npm test
+
 ### AP-MP-20261224-082 · Mobile Price Book: tappable store remove button and price fields
 status: done
 owner: autopilot
@@ -226,6 +256,20 @@ acceptance:
   - [x] sw.js shell manifest regenerated and npm test passes
 constraints: branch only; no push, merge or deploy.
 verification: npx playwright test --project=local tests/mobile-tap-targets.spec.js; npm test
+### AP-MP-20261224-074 · Mobile startup: shorten the first Home render's main-thread block
+status: review
+owner: autopilot
+source: discovery (performance) proposal; .autopilot/TASK.md
+risk: Low (render timing and CSS; no data, sync or food-safety rule change)
+objective: Find why the longest mobile startup task grew with the Home command center and reduce it without changing what Home shows.
+files: app.js, style.css, sw.js (shell manifest), tests/home-first-paint.spec.js
+acceptance:
+  - [x] Cause named with trace evidence in TEST_REPORT.md
+  - [x] Median warm and cold max long task at or below 350 ms on the mobile profile, or the remainder explained
+  - [ ] Median warm total long-task time at or below 620 ms, with a same-machine baseline recorded (NOT MET: warm 662 ms; accepted by the owner 2026-12-25 for the shorter longest task, see TEST_REPORT.md)
+  - [x] Home content, filters, search, actions and 44px targets unchanged; npm test passes
+constraints: no Firestore, sync, storage or food-safety rule change; no push, merge or deploy.
+verification: node tools/perf/profile.mjs --runs 3 --profiles mobile; npm test
 
 ### OWN-MP-TESTPORT-20261224 · Tests: let each worktree run the local Playwright suite on its own port
 status: done
@@ -9085,3 +9129,19 @@ acceptance:
   - [x] The shell manifest in sw.js is regenerated and npm test passes
 constraints: CSS only for the app; no push, merge or deploy.
 verification: npx playwright test --project=local tests/mobile-tap-targets.spec.js; npm test
+
+### AP-MP-20261224-112 · Pin the Sentry browser bundle with Subresource Integrity
+status: review
+owner: autopilot
+source: discovery (security) proposal; .autopilot/TASK.md; owner approved 2026-12-25 for build and review only
+depends-on: none
+risk: High (third-party script loading; solo)
+objective: The Sentry 7.119.0 bundle runs with access to the signed-in session. Add its SRI hash so altered bytes do not execute.
+files: index.html, sw.js, tests/sentry-integrity.spec.js
+acceptance:
+  - [x] The injected script sets integrity to the sha384 of the exact 7.119.0 bundle.min.js and keeps crossOrigin='anonymous'; hash checked against Sentry's published value, source in TEST_REPORT.md
+  - [x] With the real bundle, window.Sentry is defined and Sentry.init runs, with no event sent to the DSN
+  - [x] A local spec serves altered bytes (with Access-Control-Allow-Origin) and asserts the script does not execute and the app boots
+  - [x] sw.js shell manifest regenerated; app-shell update tests and npm test pass
+constraints: Firebase SDK imports and any CSP are out of scope. No release without a separate owner yes. Branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/sentry-integrity.spec.js tests/app-shell-update.spec.js; npm test

@@ -7210,6 +7210,19 @@ function openHomePantryStorage(id) {
   };
 }
 
+// The first Home render lays out its below-the-fold cards one task after the first
+// paint (see .home-first-paint in style.css), which splits the startup main-thread block.
+var homeFirstPaintDone = false;
+
+function revealHomeAfterFirstPaint() {
+  requestAnimationFrame(function() {
+    setTimeout(function() {
+      homeFirstPaintDone = true;
+      document.querySelector('#dashboard .home-first-paint')?.classList.remove('home-first-paint');
+    }, 0);
+  });
+}
+
 function renderDashboardContent() {
   var el = document.getElementById('dashboard');
   if (!el) return;
@@ -7485,7 +7498,7 @@ function renderDashboardContent() {
   var favoritesOpen = !!(prevFavorites && prevFavorites.open);
   var ideasOpen = !!document.getElementById('dash-ideas')?.open;
   var secondaryOpen = !!document.getElementById('home-secondary')?.open;
-  el.innerHTML = '<div class="dashboard">' +
+  el.innerHTML = '<div class="dashboard' + (homeFirstPaintDone ? '' : ' home-first-paint') + '">' +
     '<div class="dash-greeting-block"><div class="dash-greeting">Good ' + timeOfDay + (name ? ', ' + name : '') + '&nbsp;👋</div></div>' +
     '<div class="routine-log-actions"><button class="btn btn--outline btn--sm" onclick="openBulkAddModal()">Bought groceries</button><button class="btn btn--outline btn--sm" onclick="openManualCookedModal()">Made food</button><button class="btn btn--outline btn--sm" onclick="openHomeUsedFood()">Used something</button></div>' +
     '<div class="home-command-grid"><div>' + renderHomeFoodCard() + '</div><div>' +
@@ -7503,6 +7516,7 @@ function renderDashboardContent() {
   renderHomeFoodContents();
   renderHomeFavorites();
   refreshActiveCookHub();
+  if (!homeFirstPaintDone) revealHomeAfterFirstPaint();
 }
 
 // This week at a glance, in flow order. Every number is derived from existing state:

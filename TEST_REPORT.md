@@ -5,6 +5,12 @@
 
 ---
 
+## AP-MP-20261224-103 · 2026-12-25 (autopilot)
+- `npm test` (local project, LOCAL_APP_PORT=47931 because the default port was in use): 1352 passed, 27 skipped, 0 failed (6.6 min). Regenerated `feature-evidence/**` restored.
+- New cases in `tests/mobile-tap-targets.spec.js`: 6 passed. On the old CSS the 390px size case failed (20.875px). With the button enlarged but without `pointer-events: none`, the 150ms press case failed.
+- Rendered check (Chromium, synthetic recipe): 390px and 360px button 76x50px, 390px at 200% root text 172x56px; no horizontal overflow; a touch tap opened the portions dialog. Screenshot viewed at 390px. UI quick checks: pass for the tap target; text size unchanged.
+- Untested: real phones (pending human), iOS Safari. Widths over 768px keep the 21px button, including phones in landscape. Coverage unavailable.
+
 ## TASK-099 · 2026-11-29 · STRICT review 8 rework (MF-A, MF-B, should-fixes 1-4; code de54bce, tests 631079a + 306b73a, README 28b5a92)
 Builder: Claude sub-agent standing in for Codex.
 syntax: `node --check` on `src/operations/nameSafety.js`, `pantryItems.js`, `src/mcp.js`,
@@ -3340,3 +3346,49 @@ untested: full npm test (no app file changed), a real Firestore, the 30 s autosa
 - Compared with `git show f951807:STATUS.md`: 5024 original lines = 173 kept + 4851 moved, identical and in order (line endings ignored); 152 `## ` headings = 12 + 140.
 - Size: STATUS.md 11482 bytes (CRLF working copy), from 336234.
 - Static check, scripts not run: `Halt-Automation` in run-claude.ps1 appends to STATUS.md with `Add-Content`, and the run prompt reads it by the same path; both still work. tools/Dispatch-Commands.ps1 only names STATUS.md in a notification message. The run-claude.ps1 commit guard and the Run-Codex-Build.ps1 deny-list do not allow `docs/STATUS_ARCHIVE.md` to be written, which the rotation rule accounts for.
+## AP-MP-20261224-112 · 2026-12-24 (autopilot)
+- Hash: `sha384-N/+t7zuoySxu9rbUlySpn5qv9w/rBT0D7HE35N2dXNy/1W68iV8i6hc13TPJnKOB`. Computed from https://browser.sentry-cdn.com/7.119.0/bundle.min.js (`openssl dgst -sha384 -binary | openssl base64 -A`) and identical to `files["bundle.min.js"].checksums["sha384-base64"]` in Sentry's release registry: https://release-registry.services.sentry.io/sdks/sentry.javascript.browser/7.119.0
+- Real bundle, one-off script (not committed), Chromium, local server confirmed to serve this worktree's `index.html`: `Sentry.SDK_VERSION` 7.119.0, client created by `Sentry.init` with a DSN, no integrity errors. `*.sentry.io` was unresolvable and routed to abort; 0 requests to it were attempted.
+- `tests/sentry-integrity.spec.js`: passes. With the `s.integrity` line removed it failed; line restored.
+- `tests/app-shell-update.spec.js` + `tests/sentry-integrity.spec.js` with `--repeat-each=3`: 33 passed.
+- `npm test`, first run: 1346 passed, 27 skipped, 1 failed (`app-shell-update` "mixed shell is rejected...", 30 s test timeout). Second run, no code change: 1347 passed, 27 skipped, 0 failed (4.9 min). Regenerated `feature-evidence/**` restored.
+- Runs used `LOCAL_APP_PORT=47961` because the preset port was held by another process.
+- Untested: Firefox, Safari and phones; the deployed site. Coverage unavailable.
+
+## AP-MP-20261224-108 · 2026-12-25 (autopilot)
+- `npx playwright test --project=local recipes-header-mobile`: old `style.css` 1 failed (320px, scrollWidth 336) and 6 passed; new 7 passed.
+- Full `npm test`: 1350 passed, 27 skipped, 0 failed (6.9 min), exit 0, with `LOCAL_APP_PORT=47961`. Regenerated `feature-evidence/**` restored.
+- Rendered check: screenshot of the first Recipes card at 320x900 in headless Chromium.
+- Untested: a real phone; browsers other than Chromium. Coverage unavailable.
+## AP-MP-20261224-074 · 2026-12-24 (autopilot)
+**Cause.** Chrome trace (`devtools.timeline`, mobile profile, synthetic data): the longest startup task is the first Home style/layout.
+On the base commit f951807 it was one 655 ms task, 589 ms of it `Layout`. With the fix it is two tasks: 328 ms (`Layout` 309) and 232 ms (`Layout` 222).
+These are single traced launches, so they show where the time goes, not exact timings.
+Source comparison: before the redesign (816c87b) the cook suggestion card and the card after it sat inside the closed "ideas" `<details>`, so they were not laid out at startup.
+d158c96 renders them open, beside the new "Your food" card. Which single element costs most inside that layout was not isolated.
+
+**Timings.** `node tools/perf/profile.mjs --ref <ref> --runs 3 --profiles mobile --idle-ms 0`, refs alternated, medians of the 12 launches per cell from rounds 1, 2, 5 and 6 (milliseconds).
+
+| ref | warm max long task | cold max long task | warm total long tasks | cold total long tasks | warm usable |
+|---|---:|---:|---:|---:|---:|
+| 816c87b (before redesign) | 270 | 286 | 512 | 596 | 2297 |
+| f951807 (base) | 422 | 404 | 678 | 668 | 2479 |
+| working (fix) | 234 | 244 | 662 | 708 | 2294 |
+
+- Owner decision (2026-12-25): accept the fix for its shorter longest task although the warm total is above 620 ms. Re-check in that run: `tests/home-first-paint`, `home-command-center`, `mobile-home-polish` and `ready-food-home` specs with `--project=local`, 58 passed. Timings were not re-measured.
+- Max long task target (<=350): met, warm and cold.
+- Total long-task target (<=620 warm): **not met** (662). It is close to the base (678) and about 150 above 816c87b. Cold total is 40 higher than base.
+- The total still includes laying out the newly visible Home content. The other large startup task (a timer callback, about 250 to 420 ms in the traces) was not analyzed or changed.
+- Rounds 3, 4 and 7 ran while the machine was busy (up to 100% CPU) and are left out. Including rounds 3 and 4, warm total was 569 (816c87b), 791 (base), 749 (fix).
+
+**Tests.**
+- `npm test`: 1260 passed, 27 skipped, 7 failed (13.0 min). `npx playwright test --project=local --last-failed --workers=2`: all 7 passed. The failures read as load timeouts; machine load was high during part of the session.
+- The full run includes `tests/home-command-center.spec.js`, the mobile Home specs and `tests/home-first-paint.spec.js`; none of them was among the failures.
+- Screenshots that `npm test` rewrote under `feature-evidence/` were restored.
+- Not checked: physical phone, visual inspection of the first painted frame. Coverage unavailable.
+
+## Release 2026-12-25b: AP-MP-20261224-112, 103, 108, 074 · 2026-12-25
+- Combined on main e02d748. Added and removed lines in app.js, style.css, index.html and tests are identical to each reviewed branch; the sw.js list was regenerated.
+- `npx playwright test --project=local --workers=4`: 1359 passed, 27 skipped, 0 failed (5.2 min).
+- The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
+- Not checked: a physical phone.
