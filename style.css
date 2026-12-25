@@ -5537,6 +5537,17 @@ select.form-control {
   .ingcat-price-input {
     flex: 1;
     max-width: 60%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  /* The chip grows to hold a 44px remove button, so neighbouring targets cannot overlap */
+  .ingcat-store-tag { padding: 0 0 0 0.75rem; }
+  .ingcat-store-remove {
+    min-width: 44px;
+    min-height: 44px;
+    margin-left: 0;
+    font-size: 1.25rem;
   }
 
   .ingcat-col-actions { justify-content: flex-end; gap: 0.4rem; }

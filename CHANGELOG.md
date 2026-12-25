@@ -3742,3 +3742,8 @@ notes:
 - `style.css` (768px tap-target rule): `.quick-serving-btn` is at least 44x44 and `.quick-servings` has an 8px gap. Desktop is unchanged.
 - `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.
+## AP-MP-20261224-082 · 2026-12-24 (autopilot)
+- `style.css`, `@media (max-width: 768px)` Price Book block: `.ingcat-store-remove` is at least 44x44px inside a taller `.ingcat-store-tag` chip; `.ingcat-price-input` and `.ingcat-unit-select` are at least 44px high with 16px text. Desktop rules unchanged.
+- `tests/price-book-mobile-targets.spec.js` (new, 6 cases). `sw.js` shell manifest regenerated.
+- Not changed: removing a store is still immediate, with no confirmation or undo. A larger button is also easier to hit, so a follow-up task for confirm or undo is worth deciding.
+- Phones wider than 768px in landscape still get the desktop table and its small controls.

@@ -3271,3 +3271,8 @@ untested: an actual GitHub Actions run, including the `workers/**` path trigger 
 - `npm test`: 1269 passed, 27 skipped, 0 failed (8.8 min). Regenerated feature-evidence screenshots were restored.
 - Rendered check: viewed the servings controls at 390px; five 44x44 pills on one row. At 320px they also stay on one row.
 - Not checked: physical phone. Coverage unavailable.
+## AP-MP-20261224-082 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local price-book-mobile-targets`: 6/6 pass. On the old CSS, 5 failed: the four size tests on size (remove button 7.4px wide, fields 21px high) and the persistence test on an error in the test itself (`waitForRestored` had no predicate), since fixed. The desktop test passed both before and after.
+- `npm test`: 1271 passed, 27 skipped, 0 failed (7.3 min). `feature-evidence/**` restored afterwards.
+- Price Book screenshots before and after with synthetic stores: 1280px and 769px byte-identical; 390px and 360px viewed after the change.
+- Not checked: physical phone, dark theme. Coverage unavailable.
