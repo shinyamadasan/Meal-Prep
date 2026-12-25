@@ -3794,4 +3794,12 @@ notes:
 - `tools/release-readiness-smoke.mjs`: `ASSETS` is `SHELL_ASSETS` plus `sw.js` (10 assets, was 6). New `--app-only` flag (`appOnly` in `verifyRelease`) checks the assets without a Worker URL; its report has `scope: "app-only"` and lists the Worker/OAuth checks under `notRun`. Passing both `--app-only` and `--worker`, or neither, is refused before any request.
 - `tests/release-readiness.spec.js`: 4 new cases. `RUNTIME_REF` moved to main commit `492f482`, because the old ref predates `shared/shoppingRead.js`.
 - Limit: the smoke cannot check a commit that lacks a current shell asset (for example one older than `shared/shoppingRead.js`); use the tool from that release's own checkout.
+## AP-MP-20261224-087 — ready for review (branch: auto/AP-MP-20261224-087)
+changed:
+  - STATUS.md (keeps header and the 12 entries dated 2026-12-03 to 2026-12-22; adds archive link and rotation rule)
+  - docs/STATUS_ARCHIVE.md (new; 140 `## ` entries moved unchanged, including the blocks previously appended at the bottom of STATUS.md)
+tests: none, docs only; see TEST_REPORT.md
+blockers: merging needs owner approval, because this is a one-time move under the "never edit past entries" convention
+deviations: STATUS.md is edited because the task names it, although the autopilot's general instructions say not to edit it. Other documents that cite older STATUS.md entries by date (for example workers/conversational-bridge/README.md) were not changed; follow the archive link.
+note: an entry added to STATUS.md on main after f951807 may conflict on merge; keep it in STATUS.md.
 → status set to `review` in TASKS.md

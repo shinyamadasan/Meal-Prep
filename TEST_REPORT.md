@@ -3335,3 +3335,8 @@ untested: full npm test (no app file changed), a real Firestore, the 30 s autosa
 - Failure check: with the old six-entry `ASSETS` list put back, 3 cases failed (Worker run request count, asset list, stale `shared/shoppingRead.js`) and 9 passed; the tool was then restored.
 - `node tools/update-shell-manifest.mjs` leaves `sw.js` unchanged.
 - Untested: a run against the live app or Worker (not authorized). Coverage unavailable.
+## AP-MP-20261224-087 · 2026-12-24 (autopilot)
+- Docs only; `npm test` not run (no app, test or shared file changed).
+- Compared with `git show f951807:STATUS.md`: 5024 original lines = 173 kept + 4851 moved, identical and in order (line endings ignored); 152 `## ` headings = 12 + 140.
+- Size: STATUS.md 11482 bytes (CRLF working copy), from 336234.
+- Static check, scripts not run: `Halt-Automation` in run-claude.ps1 appends to STATUS.md with `Add-Content`, and the run prompt reads it by the same path; both still work. tools/Dispatch-Commands.ps1 only names STATUS.md in a notification message. The run-claude.ps1 commit guard and the Run-Codex-Build.ps1 deny-list do not allow `docs/STATUS_ARCHIVE.md` to be written, which the rotation rule accounts for.
