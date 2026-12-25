@@ -3386,3 +3386,9 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - The full run includes `tests/home-command-center.spec.js`, the mobile Home specs and `tests/home-first-paint.spec.js`; none of them was among the failures.
 - Screenshots that `npm test` rewrote under `feature-evidence/` were restored.
 - Not checked: physical phone, visual inspection of the first painted frame. Coverage unavailable.
+
+## Release 2026-12-25b: AP-MP-20261224-112, 103, 108, 074 · 2026-12-25
+- Combined on main e02d748. Added and removed lines in app.js, style.css, index.html and tests are identical to each reviewed branch; the sw.js list was regenerated.
+- `npx playwright test --project=local --workers=4`: 1359 passed, 27 skipped, 0 failed (5.2 min).
+- The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
+- Not checked: a physical phone.
