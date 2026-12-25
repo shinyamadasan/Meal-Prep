@@ -5,6 +5,75 @@
 
 ---
 
+## AP-MP-20261224-082 · 2026-12-24 (autopilot)
+- `style.css`, `@media (max-width: 768px)` Price Book block: `.ingcat-store-remove` is at least 44x44px inside a taller `.ingcat-store-tag` chip; `.ingcat-price-input` and `.ingcat-unit-select` are at least 44px high with 16px text. Desktop rules unchanged.
+- `tests/price-book-mobile-targets.spec.js` (new, 6 cases). `sw.js` shell manifest regenerated.
+- Not changed: removing a store is still immediate, with no confirmation or undo. A larger button is also easier to hit, so a follow-up task for confirm or undo is worth deciding.
+- Phones wider than 768px in landscape still get the desktop table and its small controls.
+
+## AP-MP-20261224-081 · 2026-12-24 (autopilot)
+- `style.css` (768px and below): `.cooked-storage-toggle` buttons are at least 44px high and may wrap their labels. No JS change; desktop is unchanged.
+- `style.css` (same rule): `.cooked-card-main` wraps and the name takes the free space, to stop the freshness badge running off the screen at 200% text. The portions pill now sits next to the badge instead of mid-row.
+- `tests/cooked-storage-toggle-tap-target.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
+- Seen, not changed: at 200% text the date input is slightly wider than the cooked card.
+
+## AP-MP-20261224-083 · 2026-12-24 (autopilot)
+- `index.html`: the viewport meta no longer has `maximum-scale=1.0` or `user-scalable=no`, so pinch-zoom is allowed.
+- `style.css`: at 768px and below, and on any touch-only device (phones held sideways, tablets), every `input`, `select` and `textarea` is 16px. It uses `!important` because component classes were overriding the existing 16px rule.
+- `style.css`, same widths: wider Qty/Unit, cooked protein and browse-quantity fields so the larger text is not cut off; the date-type caret no longer overlaps its text. Desktop is unchanged.
+- `tests/mobile-zoom.spec.js` (new, 5 cases). `sw.js` shell manifest regenerated.
+
+## AP-MP-20261224-092 — ready for review (branch: auto/AP-MP-20261224-092)
+- `style.css`: a container query on `#pantry-list .pi-item` (`max-width: 17rem`, so it follows the text size) wraps `.pi-row` when text is large. The name, date and badges wrap, `.pi-badges` moves below the name, side padding is 12px, and `.pantry-fresh-badge` gets `--radius-md` corners so long safety labels are not drawn as circles.
+- `tests/kitchen-large-text.spec.js` (new, 7 cases). `sw.js` shell manifest regenerated. `app.js` unchanged; label wording, date calculations and stored data untouched.
+- Seen, not changed: at 320px and 200% text, long words in names and quantity units break mid-word.
+
+## AP-MP-20261224-090 · 2026-12-24 (autopilot)
+- `workers/recipe-import/src/index.js` `isBlockedIp()`: IPv6 prefix checks now apply to IPv6 literals only, so hostnames and CNAME names such as fda.gov are no longer blocked.
+- Now blocked: all of fe80::/10, private or reserved IPv4 carried in IPv4-compatible (`::127.0.0.1`) and NAT64 (`64:ff9b::7f00:1`) forms, and 100.64.0.0/10. Public IPv4 in those two forms stays allowed, as with mapped addresses.
+- `workers/recipe-import/test/recipe-import.node.js`: 5 new cases.
+- Not deployed; deploying the Worker is an owner decision.
+-> status set to `review` in TASKS.md
+
+## OWN-MP-261224174522 · 2026-12-24 (autopilot)
+- `workers/conversational-bridge/test/request-capacity.node.js`, test `duplicate IDs singleflight per create while every caller retains its hash check`: the winning payload is read from the one non-replayed ok response instead of assumed. Each caller is checked by id, and the Firestore writes are counted (exactly 1).
+- No Worker code changed.
+-> status set to `review` in TASKS.md
+
+## AP-MP-20261224-099 · 2026-12-24 (autopilot)
+- `tests/signin-merge-household.spec.js` (2 new cases): planned batches survive sign-in (device-only and cloud-only both kept in `AppState`, `mealPrepAppData` and the fake cloud; cloud wins a shared id) and JSON import (new batch added, existing id keeps its servings, device-only batch kept, all still there after reload). `openSignedIn` now takes optional cloud and device documents.
+- Test only; no change to `app.js`. No defect found.
+→ status set to `review` in TASKS.md
+
+## AP-MP-20261224-100 · 2026-12-24 (autopilot)
+- `tests/plan-copy-template.spec.js` (new, 4 cases): day Copy/Paste (`copyDay`, `pasteDayInto`, `cancelCopyDay`) and Save Week then Load Saved Week, through the Plan tab's buttons, checked after reload. No application code changed.
+
+## AP-MP-20261224-085 · 2026-12-24 (autopilot)
+- `package.json`: new `manifest` script (`node tools/update-shell-manifest.mjs`).
+- `CLAUDE.md` Deploy: runs `npm run manifest` and stages `sw.js`.
+- `AGENTS.md` (new "Shell Manifest" section) and `TESTING.md`: when to run it, including after merges.
+- `tests/app-shell-update.spec.js`: the drift assertion message names `npm run manifest`.
+- No app code, `sw.js` or shell asset changed. Hard Rule 0 judged not to apply: no agent, workflow event, pipeline or hard rule changed.
+- Seen, not changed: `TESTING.md` "When to run them" still says the tests run against the live site.
+-> status set to `review` in TASKS.md
+
+## AP-MP-20261224-086 · 2026-12-24 (autopilot)
+- `tools/update-shell-manifest.mjs`: the asset list is now exported as `SHELL_ASSETS`. The generated manifest is unchanged.
+- `tools/release-readiness-smoke.mjs`: `ASSETS` is `SHELL_ASSETS` plus `sw.js` (10 assets, was 6). New `--app-only` flag (`appOnly` in `verifyRelease`) checks the assets without a Worker URL; its report has `scope: "app-only"` and lists the Worker/OAuth checks under `notRun`. Passing both `--app-only` and `--worker`, or neither, is refused before any request.
+- `tests/release-readiness.spec.js`: 4 new cases. `RUNTIME_REF` moved to main commit `492f482`, because the old ref predates `shared/shoppingRead.js`.
+- Limit: the smoke cannot check a commit that lacks a current shell asset (for example one older than `shared/shoppingRead.js`); use the tool from that release's own checkout.
+→ status set to `review` in TASKS.md
+
+## AP-MP-20261224-087 — ready for review (branch: auto/AP-MP-20261224-087)
+changed:
+  - STATUS.md (keeps header and the 12 entries dated 2026-12-03 to 2026-12-22; adds archive link and rotation rule)
+  - docs/STATUS_ARCHIVE.md (new; 140 `## ` entries moved unchanged, including the blocks previously appended at the bottom of STATUS.md)
+tests: none, docs only; see TEST_REPORT.md
+blockers: merging needs owner approval, because this is a one-time move under the "never edit past entries" convention
+deviations: STATUS.md is edited because the task names it, although the autopilot's general instructions say not to edit it. Other documents that cite older STATUS.md entries by date (for example workers/conversational-bridge/README.md) were not changed; follow the archive link.
+note: an entry added to STATUS.md on main after f951807 may conflict on merge; keep it in STATUS.md.
+→ status set to `review` in TASKS.md
+
 ## TASK-099 — STRICT review 8 rework: MF-A, MF-B, should-fixes 1-4 (branch: task-099-register-edit; on a560a46)
 Builder: Claude sub-agent standing in for Codex. Bridge only (`workers/conversational-bridge`) plus
 this file and TEST_REPORT.md: no `app.js`, `shared/`, ledger or `index.html` change; no deploy.
@@ -3742,64 +3811,3 @@ notes:
 - `style.css` (768px tap-target rule): `.quick-serving-btn` is at least 44x44 and `.quick-servings` has an 8px gap. Desktop is unchanged.
 - `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.
-## AP-MP-20261224-082 · 2026-12-24 (autopilot)
-- `style.css`, `@media (max-width: 768px)` Price Book block: `.ingcat-store-remove` is at least 44x44px inside a taller `.ingcat-store-tag` chip; `.ingcat-price-input` and `.ingcat-unit-select` are at least 44px high with 16px text. Desktop rules unchanged.
-- `tests/price-book-mobile-targets.spec.js` (new, 6 cases). `sw.js` shell manifest regenerated.
-- Not changed: removing a store is still immediate, with no confirmation or undo. A larger button is also easier to hit, so a follow-up task for confirm or undo is worth deciding.
-- Phones wider than 768px in landscape still get the desktop table and its small controls.
-## AP-MP-20261224-081 · 2026-12-24 (autopilot)
-- `style.css` (768px and below): `.cooked-storage-toggle` buttons are at least 44px high and may wrap their labels. No JS change; desktop is unchanged.
-- `style.css` (same rule): `.cooked-card-main` wraps and the name takes the free space, to stop the freshness badge running off the screen at 200% text. The portions pill now sits next to the badge instead of mid-row.
-- `tests/cooked-storage-toggle-tap-target.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
-- Seen, not changed: at 200% text the date input is slightly wider than the cooked card.
-## AP-MP-20261224-083 · 2026-12-24 (autopilot)
-- `index.html`: the viewport meta no longer has `maximum-scale=1.0` or `user-scalable=no`, so pinch-zoom is allowed.
-- `style.css`: at 768px and below, and on any touch-only device (phones held sideways, tablets), every `input`, `select` and `textarea` is 16px. It uses `!important` because component classes were overriding the existing 16px rule.
-- `style.css`, same widths: wider Qty/Unit, cooked protein and browse-quantity fields so the larger text is not cut off; the date-type caret no longer overlaps its text. Desktop is unchanged.
-- `tests/mobile-zoom.spec.js` (new, 5 cases). `sw.js` shell manifest regenerated.
-
-## AP-MP-20261224-092 — ready for review (branch: auto/AP-MP-20261224-092)
-- `style.css`: a container query on `#pantry-list .pi-item` (`max-width: 17rem`, so it follows the text size) wraps `.pi-row` when text is large. The name, date and badges wrap, `.pi-badges` moves below the name, side padding is 12px, and `.pantry-fresh-badge` gets `--radius-md` corners so long safety labels are not drawn as circles.
-- `tests/kitchen-large-text.spec.js` (new, 7 cases). `sw.js` shell manifest regenerated. `app.js` unchanged; label wording, date calculations and stored data untouched.
-- Seen, not changed: at 320px and 200% text, long words in names and quantity units break mid-word.
-
-## AP-MP-20261224-090 · 2026-12-24 (autopilot)
-- `workers/recipe-import/src/index.js` `isBlockedIp()`: IPv6 prefix checks now apply to IPv6 literals only, so hostnames and CNAME names such as fda.gov are no longer blocked.
-- Now blocked: all of fe80::/10, private or reserved IPv4 carried in IPv4-compatible (`::127.0.0.1`) and NAT64 (`64:ff9b::7f00:1`) forms, and 100.64.0.0/10. Public IPv4 in those two forms stays allowed, as with mapped addresses.
-- `workers/recipe-import/test/recipe-import.node.js`: 5 new cases.
-- Not deployed; deploying the Worker is an owner decision.
-
-## OWN-MP-261224174522 · 2026-12-24 (autopilot)
-- `workers/conversational-bridge/test/request-capacity.node.js`, test `duplicate IDs singleflight per create while every caller retains its hash check`: the winning payload is read from the one non-replayed ok response instead of assumed. Each caller is checked by id, and the Firestore writes are counted (exactly 1).
-- No Worker code changed.
--> status set to `review` in TASKS.md
-
-## AP-MP-20261224-099 · 2026-12-24 (autopilot)
-- `tests/signin-merge-household.spec.js` (2 new cases): planned batches survive sign-in (device-only and cloud-only both kept in `AppState`, `mealPrepAppData` and the fake cloud; cloud wins a shared id) and JSON import (new batch added, existing id keeps its servings, device-only batch kept, all still there after reload). `openSignedIn` now takes optional cloud and device documents.
-- Test only; no change to `app.js`. No defect found.
-→ status set to `review` in TASKS.md
-## AP-MP-20261224-100 · 2026-12-24 (autopilot)
-- `tests/plan-copy-template.spec.js` (new, 4 cases): day Copy/Paste (`copyDay`, `pasteDayInto`, `cancelCopyDay`) and Save Week then Load Saved Week, through the Plan tab's buttons, checked after reload. No application code changed.
-## AP-MP-20261224-085 · 2026-12-24 (autopilot)
-- `package.json`: new `manifest` script (`node tools/update-shell-manifest.mjs`).
-- `CLAUDE.md` Deploy: runs `npm run manifest` and stages `sw.js`.
-- `AGENTS.md` (new "Shell Manifest" section) and `TESTING.md`: when to run it, including after merges.
-- `tests/app-shell-update.spec.js`: the drift assertion message names `npm run manifest`.
-- No app code, `sw.js` or shell asset changed. Hard Rule 0 judged not to apply: no agent, workflow event, pipeline or hard rule changed.
-- Seen, not changed: `TESTING.md` "When to run them" still says the tests run against the live site.
--> status set to `review` in TASKS.md
-
-## AP-MP-20261224-086 · 2026-12-24 (autopilot)
-- `tools/update-shell-manifest.mjs`: the asset list is now exported as `SHELL_ASSETS`. The generated manifest is unchanged.
-- `tools/release-readiness-smoke.mjs`: `ASSETS` is `SHELL_ASSETS` plus `sw.js` (10 assets, was 6). New `--app-only` flag (`appOnly` in `verifyRelease`) checks the assets without a Worker URL; its report has `scope: "app-only"` and lists the Worker/OAuth checks under `notRun`. Passing both `--app-only` and `--worker`, or neither, is refused before any request.
-- `tests/release-readiness.spec.js`: 4 new cases. `RUNTIME_REF` moved to main commit `492f482`, because the old ref predates `shared/shoppingRead.js`.
-- Limit: the smoke cannot check a commit that lacks a current shell asset (for example one older than `shared/shoppingRead.js`); use the tool from that release's own checkout.
-## AP-MP-20261224-087 — ready for review (branch: auto/AP-MP-20261224-087)
-changed:
-  - STATUS.md (keeps header and the 12 entries dated 2026-12-03 to 2026-12-22; adds archive link and rotation rule)
-  - docs/STATUS_ARCHIVE.md (new; 140 `## ` entries moved unchanged, including the blocks previously appended at the bottom of STATUS.md)
-tests: none, docs only; see TEST_REPORT.md
-blockers: merging needs owner approval, because this is a one-time move under the "never edit past entries" convention
-deviations: STATUS.md is edited because the task names it, although the autopilot's general instructions say not to edit it. Other documents that cite older STATUS.md entries by date (for example workers/conversational-bridge/README.md) were not changed; follow the archive link.
-note: an entry added to STATUS.md on main after f951807 may conflict on merge; keep it in STATUS.md.
-→ status set to `review` in TASKS.md

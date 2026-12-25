@@ -1,5 +1,22 @@
 # Review
 
+## Release 2026-12-25: AP-MP-20261224-081, 082, 083, 085, 086, 087, 090, 092, 099, 100, OWN-MP-261224174522 — APPROVED, owner release approved
+
+Eleven Autopilot tasks, each approved in a separate review session with no must-fix, combined on main 492f482. App, test
+and Worker changes are the reviewed ones; log entries were put in one list and `sw.js` was regenerated.
+
+- 081, 082 Phone: larger tap targets for the cooked-meal Fridge/Freezer switch and the Price Book store and price controls.
+- 083 Phone: pinch-zoom is allowed.
+- 092 Kitchen: ingredient names stay readable at 200% text.
+- 090 Recipe-import Worker: public hostnames such as fda.gov work again, and the remaining non-public address forms are
+  blocked. The owner also approved the Worker deployment, done separately after the merge.
+- 085, 086, 087 Tools and docs: `npm run manifest`, the release smoke checks every shell asset, old STATUS entries archived.
+- 099, 100, OWN-MP-261224174522 Tests only. The last one makes the bridge duplicate-request test independent of order.
+- Evidence on the combined branch: 1346 browser passed, 27 skipped, 0 failed; bridge 796 and recipe-import 18 passed.
+- Gate: `approved` (D-032); released on the owner's approval of 2026-12-25 (Manila).
+- Rollback: revert the merge commit through a pull request; for the Worker, `wrangler rollback` to the version recorded in
+  the pull request.
+
 ## Release 2026-12-24 (fourth): AP-MP-20261224-061, 062, 064, 065, 066, 068, 071, 072, 076, 078, 079 — APPROVED, owner release approved
 
 Eleven Autopilot tasks, each approved in a separate review session with no must-fix, combined on main f951807. App and
