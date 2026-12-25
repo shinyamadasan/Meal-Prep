@@ -728,7 +728,7 @@ function saveToLocalStorage() {
     // A tab with no baseline of its own (offline start, SDK unavailable, signed out) keeps the one saved
     // with the cache: its edits are still edits against it. Never another account's.
     var signedInUid = AppState.currentUser && AppState.currentUser.uid;
-    if (!cloudBaseline && cachedBaseline && (!signedInUid || cachedBaseline.uid === signedInUid)) cloudBaseline = cachedBaseline;
+    if (!cloudBaseline && cachedBaseline && (!signedInUid || cachedBaseline.uid === signedInUid)) cloudBaseline = withTabShopBaseline(cachedBaseline);
     if (cloudBaseline) dataToSave.cloudBaseline = cloudBaseline;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToSave));
     lastLocalHousehold = householdSignature(buildFirestorePayload());
@@ -762,6 +762,11 @@ function loadFromLocalStorage() {
         Sunday: { breakfast: null, lunch: null, dinner: null, snacks: [] }
       };
       AppState.groceryList = data.groceryList || [];
+      // The Shop baseline is taken with the list it was saved with, in the same step (see shopCloudBaseline).
+      shopCloudBaseline = data.groceryList && data.cloudBaseline && Array.isArray(data.cloudBaseline.groceryList)
+        ? { uid: data.cloudBaseline.uid, rows: pantrySyncCopy(data.cloudBaseline.groceryList),
+          // seq 0: saves from before this open are no longer in flight
+          sent: (data.cloudBaseline.shopSent || []).map(function(e) { return { seq: 0, id: e.id, row: e.row }; }) } : null;
       AppState.nutritionGoals = data.nutritionGoals || {
         calories: 2000,
         protein: 150,
@@ -2258,12 +2263,15 @@ function prepareSnapshotChange(data, restoring) {
   return next;
 }
 
-function commitSnapshotChange(next) {
+function commitSnapshotChange(next, suppliedShopRows) {
   var before = snapshotData();
+  var shopBefore = shopCloudBaseline;
+  forgetShopBaselineRows(suppliedShopRows);
   Object.assign(AppState, next);
   var saving = saveData();
   if (!AppState.lastLocalSaveSucceeded) {
     Object.assign(AppState, before);
+    shopCloudBaseline = shopBefore;
     return null;
   }
   cacheInlinePhotos();
@@ -2302,7 +2310,7 @@ function restoreBackup() {
       try { next = prepareSnapshotChange(backup.data, true); } catch (e) {
         showErrorMessage('Backup is corrupted and cannot be restored.'); return;
       }
-      var saving = commitSnapshotChange(next);
+      var saving = commitSnapshotChange(next, backup.data.groceryList);
       if (!saving) return;
       var cloudSaved = await saving;
       if (!isCurrentSession()) return;
@@ -9792,7 +9800,7 @@ function importData() {
           try {
             var next = prepareSnapshotChange(importedData, false);
             if (!createBackup('Import')) return;
-            var saving = commitSnapshotChange(next);
+            var saving = commitSnapshotChange(next, importedData.groceryList);
             if (!saving) return;
             savedLocally = true;
             renderRecipes();
@@ -10064,7 +10072,8 @@ async function recheckVerification() {
 // by recording deletions as tombstones (id -> time) that sync like any other field and are honoured
 // in every merge. Deletions are detected by DIFFING the curated lists against a per-session baseline
 // (refreshed after each load/merge) — so no delete handler needs instrumenting. groceryList is
-// excluded: it's regenerated from the plan, so a "missing" grocery item isn't a real deletion.
+// excluded: it takes no tombstones. Removed Shop rows are detected by comparing with the last cloud
+// copy instead (see mergeShopRows).
 var TOMBSTONE_KEYS = ['recipes', 'pantry', 'customIngredients', 'customHacks', 'flavors', 'preparedFlavors', 'cookedMeals', 'userIngredients'];
 var _idBaseline = null; // map of collection -> ids present right after the last load/merge
 // recordLocalDeletions() treats a bigger simultaneous vanish than this as a transient
@@ -10759,6 +10768,11 @@ function pantryReadBaseline() {
 var cloudAcceptSerial = 0; // advances only when a confirmed cloud read/snapshot/commit is accepted
 function rememberPantryCloud(rows, deletions, version, readyData) {
   cloudAcceptSerial++;
+  // readyData is the accepted cloud document; none means the cloud is confirmed empty.
+  var shopSent = shopBaselineRows() && (shopCloudBaseline.sent || [])
+    .filter(function(entry) { return shopSavesInFlight.has(entry.seq); });
+  shopCloudBaseline = readyData ? { uid: AppState.currentUser.uid, rows: pantrySyncCopy(readyData.groceryList || []),
+    sent: shopSent || [] } : null;
   readyCloudBaseline = { uid: AppState.currentUser.uid, data: readySyncData(readyData || {}) };
   pantryCloudBaseline = { uid: AppState.currentUser.uid, rows: pantrySyncCopy(rows || []),
     deletions: pantrySyncCopy(normalizeDeletions(deletions).pantry), version: version || 0, confirmedVersion: version || 0 };
@@ -10773,12 +10787,123 @@ function rememberPantryCloud(rows, deletions, version, readyData) {
   }
 }
 var parkedOnLoad = false;
+
+// ── Shop rows: three-way merge (planning/SHOP-DELETION-SYNC.md, option A) ────
+// The Shop rows of the cloud copy that the list in this tab was built on. INVARIANT: it is set only
+// together with that list (an accepted cloud copy, or the cached list with its cached baseline) and
+// never re-read at save time. A baseline paired with another or an empty list would read every
+// missing row as removed, and the next merge would delete it for the whole household.
+// `sent` holds the Shop rows of this device's own saves that are not yet confirmed: { seq, id, row }
+// (row null: the save left a baseline row out). It is cached with the baseline, so a reload keeps it.
+var shopCloudBaseline = null; // { uid, rows, sent }
+var shopSaveSeq = 0;
+var shopSavesInFlight = new Set();
+function shopBaselineRows() {
+  return shopCloudBaseline && AppState.currentUser && shopCloudBaseline.uid === AppState.currentUser.uid
+    ? shopCloudBaseline.rows : undefined;
+}
+// updatedAt is ignored: sign-in stamps rows that nobody edited.
+function shopRowEqual(a, b) {
+  var plain = function(row) { if (!row) return row; var copy = Object.assign({}, row); delete copy.updatedAt; return copy; };
+  return pantrySyncEqual(plain(a), plain(b));
+}
+// Removed here, but the cloud's row is no longer the one this device last saw: the edit wins.
+function shopRowEdited(remote, before) { return !!remote && !!before && !shopRowEqual(remote, before); }
+// Records what a save is about to send, before the cloud can hold it.
+function rememberShopSent(rows, seq) {
+  var base = shopBaselineRows();
+  if (!base) return;
+  var sent = (shopCloudBaseline.sent || []).slice();
+  var add = function(id, row) {
+    var same = sent.findIndex(function(e) { return e.id === id && shopRowEqual(e.row, row); });
+    if (same >= 0) sent.splice(same, 1);
+    sent.push({ seq: seq, id: id, row: row });
+  };
+  var before = new Map(base.map(function(row) { return [String(row.id), row]; }));
+  (rows || []).forEach(function(row) {
+    if (!row || row.id == null) return;
+    var id = String(row.id);
+    // Unchanged rows matter only when an earlier unconfirmed save sent something else for them.
+    if (!shopRowEqual(row, before.get(id)) || sent.some(function(e) { return e.id === id; })) add(id, pantrySyncCopy(row));
+    before.delete(id);
+  });
+  before.forEach(function(_row, id) { add(id, null); });
+  shopCloudBaseline = { uid: shopCloudBaseline.uid, rows: shopCloudBaseline.rows, sent: sent };
+  storeShopSent(rows);
+}
+// Writes only the record into the cache: the cached list and baseline stay as they were paired.
+function storeShopSent(rows) {
+  try {
+    var cached = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (!cached || !cached.cloudBaseline || cached.cloudBaseline.uid !== shopCloudBaseline.uid ||
+        !sameShopRows(cached.groceryList, rows)) return; // another tab wrote the cache: leave its pair alone
+    cached.cloudBaseline.shopSent = shopCloudBaseline.sent;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cached));
+  } catch (error) { reportError(error, 'storeShopSent'); }
+}
+// A cloud row that is exactly what this device sent is not an edit made elsewhere: it counts as
+// last seen here, so what the device did afterwards wins.
+function shopSeenRows(remote, baseline, sent) {
+  if (!baseline || !sent || !sent.length) return baseline;
+  var byId = new Map(baseline.filter(function(row) { return row && row.id != null; })
+    .map(function(row) { return [String(row.id), row]; }));
+  var cloudRows = new Map((remote || []).filter(function(row) { return row && row.id != null; })
+    .map(function(row) { return [String(row.id), row]; }));
+  sent.forEach(function(entry) {
+    var row = cloudRows.get(entry.id);
+    if (entry.row ? !shopRowEqual(row, entry.row) : !!row) return;
+    if (row) byId.set(entry.id, row); else byId.delete(entry.id);
+  });
+  return Array.from(byId.values());
+}
+// A row unchanged here takes the cloud's version, including "gone"; a row changed or added here is
+// kept; a row removed here stays removed unless it was edited elsewhere.
+function mergeShopRows(remote, local, baseline) {
+  var byId = function(rows) { return new Map((rows || []).filter(function(row) { return row && row.id != null; })
+    .map(function(row) { return [String(row.id), row]; })); };
+  var r = byId(remote), l = byId(local), b = byId(baseline);
+  return Array.from(new Set(Array.from(r.keys()).concat(Array.from(l.keys())))).map(function(id) {
+    if (shopRowEqual(l.get(id), b.get(id))) return r.get(id);
+    if (!l.has(id)) return shopRowEdited(r.get(id), b.get(id)) ? r.get(id) : null;
+    return l.get(id);
+  }).filter(Boolean);
+}
+function sameShopRows(a, b) {
+  var sorted = function(rows) { return (rows || []).slice().sort(function(x, y) { return String(x && x.id).localeCompare(String(y && y.id)); }); };
+  var x = sorted(a), y = sorted(b);
+  return x.length === y.length && x.every(function(row, i) { return shopRowEqual(row, y[i]); });
+}
+// Restore and Import are explicit: the rows they supply count as new here, not as unchanged copies.
+function forgetShopBaselineRows(rows) {
+  if (!shopCloudBaseline || !Array.isArray(rows)) return;
+  var ids = new Set(rows.map(function(row) { return String(row && row.id); }));
+  shopCloudBaseline = { uid: shopCloudBaseline.uid,
+    rows: shopCloudBaseline.rows.filter(function(row) { return !ids.has(String(row.id)); }),
+    sent: (shopCloudBaseline.sent || []).filter(function(entry) { return !ids.has(entry.id); }) };
+}
+// A baseline kept from the cache (signed out, or no baseline of this tab's own) must carry the Shop
+// rows paired with the list this tab is about to write, or none.
+function withTabShopBaseline(cachedBaseline) {
+  var out = Object.assign({}, cachedBaseline);
+  delete out.shopSent;
+  if (shopCloudBaseline && shopCloudBaseline.uid === out.uid) {
+    out.groceryList = shopCloudBaseline.rows;
+    if (shopCloudBaseline.sent) out.shopSent = shopCloudBaseline.sent;
+  } else delete out.groceryList;
+  return out;
+}
+
 function cloudBaselineForCache() {
   var uid = AppState.currentUser && AppState.currentUser.uid;
   if (!uid || !pantryCloudBaseline || pantryCloudBaseline.uid !== uid) return null;
-  return { uid: uid, version: pantryCloudBaseline.confirmedVersion || 0,
+  var out = { uid: uid, version: pantryCloudBaseline.confirmedVersion || 0,
     pantry: pantryCloudBaseline.rows, deletions: pantryCloudBaseline.deletions,
     ready: readyCloudBaseline && readyCloudBaseline.uid === uid ? readyCloudBaseline.data : null };
+  if (shopBaselineRows()) {
+    out.groceryList = shopBaselineRows();
+    if (shopCloudBaseline.sent) out.shopSent = shopCloudBaseline.sent;
+  }
+  return out;
 }
 // Cold start: adopt the baseline saved with this device's cache, for the same account only.
 // Its version is not restored, so a confirmed cloud read is never mistaken for a stale one.
@@ -11345,11 +11470,16 @@ function generateMealConsumptionId() {
 // elsewhere is lost; scalar/object fields keep the local (being-saved) copy.
 // mealConsumptions is handled separately via mergeMealConsumptions() — see above — because
 // unionById's "local wins on id collision" precedence is wrong for immutable facts.
-function mergeCloudConflict(remote, local) {
+function mergeCloudConflict(remote, local, shopBaseline, shopSent) {
   var out = Object.assign({}, local);
   ['recipes', 'pantry', 'cookedMeals', 'userIngredients', 'groceryList', 'customIngredients', 'customHacks', 'flavors', 'preparedFlavors'].forEach(function(key) {
     out[key] = unionById(local[key] || [], remote[key] || []);
   });
+  // With a baseline, a Shop row removed on one side stays removed. Without one, every row is kept (above).
+  if (shopBaseline && Array.isArray(remote.groceryList)) {
+    out.groceryList = mergeShopRows(remote.groceryList, local.groceryList,
+      shopSeenRows(remote.groceryList, shopBaseline, shopSent));
+  }
   var consumptionResult = mergeMealConsumptions(remote.mealConsumptions || [], local.mealConsumptions || []);
   out.mealConsumptions = consumptionResult.merged;
   out.mealConsumptionConflicts = mergeMealConsumptionConflicts(
@@ -11398,7 +11528,9 @@ function reconcileCommittedFields(remote, baseline) {
     const before = local && byId(baseline[key]);
     if (before) {
       next = [...new Set([...committed.keys(), ...local.keys()])]
-        .map(id => replayHouseholdEdit(committed.get(id), local.get(id), before.get(id))).filter(Boolean);
+        .map(id => key === 'groceryList' && !local.has(id) && shopRowEdited(committed.get(id), before.get(id))
+          ? committed.get(id) // removed here, edited elsewhere: the Shop row stays
+          : replayHouseholdEdit(committed.get(id), local.get(id), before.get(id))).filter(Boolean);
     } else {
       next = replayHouseholdEdit(remote[key], current[key], baseline[key]);
     }
@@ -11505,6 +11637,13 @@ async function saveToFirestore() {
   const pantryDeletionBaseline = pantrySyncCopy(pantryReadDeletions());
   const readyRead = pantrySyncCopy(readyBaseline());
   const pendingPayload = pantrySyncCopy(buildFirestorePayload());
+  // Captured with pendingPayload: the baseline of the very list being saved.
+  const shopRead = shopBaselineRows() && pantrySyncCopy(shopBaselineRows());
+  // What earlier unconfirmed saves sent, as of now; then this save joins the record.
+  const shopSentBefore = shopRead && pantrySyncCopy(shopCloudBaseline.sent || []);
+  const shopSeq = ++shopSaveSeq;
+  shopSavesInFlight.add(shopSeq);
+  rememberShopSent(pendingPayload.groceryList, shopSeq);
   const inFlight = inFlightHouseholdSaves.get(savingUserId) || { count: 0, snapshot: null };
   inFlight.count++;
   inFlightHouseholdSaves.set(savingUserId, inFlight);
@@ -11552,7 +11691,7 @@ async function saveToFirestore() {
       if (snap.exists()) {
         if (remoteVersion > loadedVersion) {
           mergeDeletions(remote.deletions, payload); // retries never mutate local state
-          payload = mergeCloudConflict(remote, payload);
+          payload = mergeCloudConflict(remote, payload, shopRead, shopSentBefore);
           TOMBSTONE_KEYS.forEach(function (key) { // same LWW rule as applyTombstones(), including explicit restores
             payload[key] = (payload[key] || []).filter(function (it) {
               var deletedAt = it && it.id != null && ownTombstone(payload.deletions[key], it.id);
@@ -11618,6 +11757,10 @@ async function saveToFirestore() {
     snapshotIdBaseline();
     reconcileMealConsumptions(committed.mealConsumptions || [], true);
     reconcileMealConsumptionConflicts(committed.mealConsumptionConflicts || []);
+    // Confirmed: the committed copy covers this save and every earlier one.
+    if (shopCloudBaseline && shopCloudBaseline.sent) {
+      shopCloudBaseline.sent = shopCloudBaseline.sent.filter(function(entry) { return entry.seq > shopSeq; });
+    }
     rememberPantryCloud(committed.pantry || [], committed.deletions, committed.version, committed);
     AppState.dataVersion = committed.version;
     // A transaction can discover collision evidence that was not present in the
@@ -11645,6 +11788,7 @@ async function saveToFirestore() {
     AppState.syncStatus = 'local'; updateSyncIndicator();
     return false;
   } finally {
+    shopSavesInFlight.delete(shopSeq);
     if (--inFlight.count === 0) {
       inFlightHouseholdSaves.delete(savingUserId);
       inFlight.snapshot?.deliver();
@@ -11869,13 +12013,22 @@ function mergeCachedHouseholdEdits(local) {
   var before = 0;
   var localNow = new Date().toISOString();
   var mergeStats = { localWins: 0 };
+  // Shop rows: three-way against the baseline saved with this same cached list, same account only.
+  var shopBase = local.cloudBaseline && AppState.currentUser && local.cloudBaseline.uid === AppState.currentUser.uid
+    && Array.isArray(local.groceryList) ? local.cloudBaseline.groceryList : null;
+  var shopChanged = false;
   UKEYS.forEach(function (key) {
     before += (AppState[key] || []).length;
     // Union local into the cloud copy with last-write-wins on a duplicate id, so a
     // fresh local edit made offline / signed out (newer updatedAt) survives sign-in
     // instead of being overwritten by the older cloud copy. Do this BEFORE the stamp
     // below, so the synthetic localNow can't fake an edit and win the union.
-    if (key !== 'pantry' && key !== 'cookedMeals') {
+    if (key === 'groceryList' && Array.isArray(shopBase)) {
+      var cloudShop = AppState.groceryList || [];
+      AppState.groceryList = mergeShopRows(cloudShop, local.groceryList,
+        shopSeenRows(cloudShop, shopBase, local.cloudBaseline.shopSent));
+      shopChanged = !sameShopRows(cloudShop, AppState.groceryList);
+    } else if (key !== 'pantry' && key !== 'cookedMeals') {
       AppState[key] = unionByIdLWW(AppState[key] || [], local[key] || [], mergeStats);
     }
     // Stamp any still-untimestamped survivors (legacy local-only items) so LWW can
@@ -11904,7 +12057,7 @@ function mergeCachedHouseholdEdits(local) {
   applyTombstones(); // LWW: tombstone wins only if newer than item's updatedAt (D-020)
   var after = 0;
   UKEYS.forEach(function (key) { after += (AppState[key] || []).length; });
-  return { before: before, after: after, localWins: mergeStats.localWins,
+  return { before: before, after: after, localWins: mergeStats.localWins, shopChanged: shopChanged,
     consumptionsChanged: consumptionsChanged, consumptionConflictsChanged: consumptionConflictsChanged };
 }
 // D-106: the account whose sign-in (read + merge of this device's cache) has not finished. A
@@ -11967,6 +12120,7 @@ async function loadUserDataMerge(loadingUserId, providedDoc) {
       var pendingReady = { rows: AppState.cookedMeals, deletions: normalizeDeletions(AppState.deletions).cookedMeals };
       var pendingPantryDeletions = normalizeDeletions(AppState.deletions).pantry;
       loadFromLocalStorage();
+      if (status === 'empty') shopCloudBaseline = null; // no cloud rows, so nothing can count as removed
       AppState.pantry = pendingPantry;
       ensureDeletions().pantry = pendingPantryDeletions;
       acceptReady(pendingReady);
@@ -11994,7 +12148,7 @@ async function loadUserDataMerge(loadingUserId, providedDoc) {
         const local = JSON.parse(raw) || {};
         const cloudDelN = tombstoneCount(AppState.deletions);
         var merged = mergeCachedHouseholdEdits(local);
-        if (readyNeedsSync || pantryNeedsSync || merged.after !== merged.before || merged.localWins > 0 || tombstoneCount(AppState.deletions) !== cloudDelN || merged.consumptionsChanged || merged.consumptionConflictsChanged) {
+        if (readyNeedsSync || pantryNeedsSync || merged.after !== merged.before || merged.localWins > 0 || merged.shopChanged || tombstoneCount(AppState.deletions) !== cloudDelN || merged.consumptionsChanged || merged.consumptionConflictsChanged) {
           console.log('loadUserData: reconciled local data/tombstones — syncing the merged set up');
           reconciledSave = true;
           saveData(); // persist the reconciled superset to BOTH local + cloud so the account has everything
@@ -12235,7 +12389,11 @@ function setupRealtimeListeners() {
           if (document.getElementById('recipes').classList.contains('active')) renderRecipes();
         });
         AppState.weeklyPlan = data.weeklyPlan || AppState.weeklyPlan;
-        AppState.groceryList = data.groceryList || [];
+        // Merged, not replaced: rows added or removed here and not yet synced are kept.
+        AppState.groceryList = shopBaselineRows()
+          ? mergeShopRows(data.groceryList || [], AppState.groceryList,
+            shopSeenRows(data.groceryList || [], shopBaselineRows(), shopCloudBaseline.sent))
+          : unionById(data.groceryList || [], AppState.groceryList);
         AppState.nutritionGoals = data.nutritionGoals || AppState.nutritionGoals;
         AppState.customIngredients = data.customIngredients || [];
         AppState.customHacks = data.customHacks || [];

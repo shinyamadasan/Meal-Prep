@@ -3916,6 +3916,17 @@ notes:
 - Known limit: total long-task time is not at the task's 620 ms target (662 ms warm). The fix splits the work; it does not remove it.
 - When the food list is short, a deferred card can be on screen and appear one frame after the rest.
 
+## OWN-MP-261225103852 · 2026-12-25 (autopilot)
+- `app.js`: Shop rows are merged three-way against the last cloud copy the device saw (`mergeShopRows`), in the save conflict, the sign-in cache merge, the newer realtime snapshot and the after-commit reconcile. Cleared and dismissed rows stay gone; a row edited elsewhere is kept (D-109).
+- The device cache saves that copy as `cloudBaseline.groceryList`. No cloud document or Worker change.
+- A newer realtime snapshot no longer drops Shop rows added here and not yet synced.
+- Restore Backup and Import forget the baseline for the rows they supply, so those rows stay.
+- `tests/shop-deletion-sync.spec.js` (new, 45 cases). `sw.js` shell manifest regenerated.
+- Rework 1: undoing a tap, or clearing, while this device's own save is late or its reply is lost now wins. Before, the row went back to ticked and reported `synced`. The device cache also saves the sent rows (`cloudBaseline.shopSent`). `tests/shop-deletion-sync.spec.js` now has 52 cases.
+- Behaviour change from the first build: own tick saved, reply lost, then clear now clears the row (it used to stay).
+- Limits (by reading, not tested): if a save never reached the cloud and another device then writes an identical row, it is read as this device's own; a save during a slow first cloud read can lose the saved comparison copy, so a clear still waiting to sync may come back; devices on the old version can still bring rows back; the first open after the update has no comparison copy.
+- "Clear All Data" follows the same rule: a Shop row edited elsewhere survives it.
+
 ## AP-MP-20261225-120 · 2026-12-25 (autopilot)
 - `app.js` `renderGroceryListContent`: `#grocery-list` is written through `replaceListIfChanged`, so an unchanged list keeps its rows. A checkbox whose `.checked` was set without a data change forces a rewrite.
 - `app.js` `switchShopTab`: un-hiding the list uses `classList.toggle('hidden', false)`. `classList.remove` recorded a mutation on every entry and would have defeated the skip.

@@ -1,5 +1,21 @@
 # Tasks
 
+### OWN-MP-261225103852 · Shop: cleared and removed rows stay gone after a sync conflict or reload
+status: review
+owner: autopilot
+source: owner request (orchestrator chat); design option A, planning/SHOP-DELETION-SYNC.md on ready/AP-MP-20261224-107; owner decision 2026-12-25: approve option A, a row edited elsewhere during a clear is kept
+depends-on: none
+risk: High (sync; solo, held for the owner's release)
+objective: Merge Shop rows three-way against the last cloud copy this device saw, so removed rows stay removed and edited rows stay.
+files: app.js, tests/shop-deletion-sync.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] Every bug case in the design's table is a Playwright spec that fails before the change and passes after, with the tests under 'Tests the build should include'
+  - [x] Clearing the list on one device, then opening the app on a second device, does not bring the rows back
+  - [x] A row edited elsewhere during a clear is kept, whichever device saves first
+  - [x] npm test passes
+constraints: no TASK-122 work; no cloud document or Worker change; branch only; no push, merge, deploy or release.
+verification: npx playwright test --project=local tests/shop-deletion-sync.spec.js; npm test
+
 ### AP-MP-20261225-120 · Mobile Shop tab: keep an unchanged grocery list on a repeat visit
 status: review
 owner: autopilot

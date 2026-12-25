@@ -4540,3 +4540,22 @@ The exception to the D-090 freeze covers this fix only.
 **Accepted residuals.** Lots already saved as staples keep showing no limit until unticked. A counter lot with no
 storage history can be ticked and then moved to the fridge without a limit, and changing the category or storage of an
 existing staple has the same effect.
+
+## D-109 — Shop rows merge three-way against the last cloud copy (OWN-MP-261225103852, 2026-12-25)
+
+**Decision.** A Shop row that was in the cloud copy this device last saw and is gone now was removed; one that was not
+in it is new. A row removed on one side but ticked or edited on the other is kept. `updatedAt` is ignored. The cloud
+document is unchanged; the device cache gains `cloudBaseline.groceryList`. Without a baseline every row is kept.
+Owner decision 2026-12-25: option A of `planning/SHOP-DELETION-SYNC.md`; this extends past D-105 O3 for Shop rows only.
+
+**Invariant.** The baseline in memory is set only together with the list it belongs to, and is never re-read from the
+cache at save time. A mismatched pair would delete rows for the whole household.
+
+**Own unconfirmed saves.** A cloud row that is exactly what this device sent in a save it has no reply for is not an
+edit made elsewhere: it counts as last seen here, so what the device did next wins (undo, or a clear). The sent rows
+are kept beside the baseline (`cloudBaseline.shopSent`) and dropped once a cloud copy is accepted and that save is no
+longer in flight. This replaces the design's accepted limit that a lost reply leaves one row after a clear. If such a
+save never reached the cloud and another device then writes an identical row, it is also read as this device's own.
+
+**Why not tombstones.** Older app versions strip them, `MASS_DELETE_GUARD` ignores large clears, and Shop rows carry no
+edit time.

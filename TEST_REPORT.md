@@ -3479,6 +3479,20 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
 
+## OWN-MP-261225103852 · 2026-12-25 (autopilot)
+Synthetic data, fake Firebase, local server.
+- `npx playwright test --project=local tests/shop-deletion-sync.spec.js tests/grocery-clear-persistence.spec.js`: 48 passed.
+- Same new spec against the previous `app.js` (from 1dece80): 30 failed, 15 passed. Every bug case in the design's table (1a to 7d) failed. The 15 that passed are the two controls and guard cases where keeping every row was already right (keep cases, some dismiss-and-edit cases, two accounts, Restore/Import); two of the 30 are invariant checks of the new baseline.
+- Mutation check: with the Restore/Import baseline handling removed, the two "clear elsewhere not heard of" cases fail.
+- `npm test` on the final tree: 1404 passed, 27 skipped, 0 failed (12.2 min). `feature-evidence/` rewrites restored.
+- Not tested: real Firestore, real devices (owner check for case 4a), a real older app build (4c imitates its cloud write).
+
+### Rework 1 (own unconfirmed saves)
+- `npx playwright test --project=local tests/shop-deletion-sync.spec.js`: 52 passed.
+- Same spec with `abc981c`'s `app.js`, before the last case was added (51 cases): 6 failed, 45 passed. Failures: five undo cases (reply slow or lost, snapshot, reload) and "own tick ... reply lost; clear here", whose expected result changed. "Untick, then tick again" passes on both and is a control.
+- `npm test -- --workers=3` on the final tree: 1411 passed, 27 skipped, 0 failed (9.3 min). `feature-evidence/` rewrites restored.
+- Two earlier full runs at the default worker count were not clean: 1 failure, then 6 different ones, mostly timeouts. The first passed 20 of 20 when rerun alone; the six files of the second passed alone (187 passed, 27 skipped). Read as machine load, not proven.
+
 ## AP-MP-20261225-120 · 2026-12-25 (autopilot)
 suite: `npm test` (LOCAL_APP_PORT=47933), `tests/shop-tab-render.spec.js`, `tools/perf/profile.mjs` (synthetic household)
 result: npm test 1367 passed, 27 skipped, 0 failed (10.6 min); the new spec 8 passed. Rewritten `feature-evidence/` screenshots were restored.
