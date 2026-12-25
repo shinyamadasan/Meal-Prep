@@ -1858,3 +1858,18 @@ acceptance:
   - [x] sw.js shell manifest regenerated; app-shell update tests and npm test pass
 constraints: Firebase SDK imports and any CSP are out of scope. No release without a separate owner yes. Branch only; no push, merge or deploy.
 verification: npx playwright test --project=local tests/sentry-integrity.spec.js tests/app-shell-update.spec.js; npm test
+
+### AP-MP-20261225-145 · Stop the local test suite from rewriting committed screenshot files
+status: review
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (test-only)
+objective: A full local run overwrites tracked PNGs under feature-evidence/. Write screenshots to the ignored test output directory by default; update committed evidence only on explicit request.
+files: tests/support/evidence-path.js, tests/ffs-balanced-plate.spec.js, tests/ffs-cook-now-matching.spec.js, tests/ffs-expiry-deletion-safety.spec.js, tests/ffs-no-plan-grocery.spec.js, tests/ffs-stock-health.spec.js, tests/final-daily-mobile.spec.js, tests/home-favorites-air-fryer.spec.js, TESTING.md
+acceptance:
+  - [x] After a full local run, git status shows no modified tracked files
+  - [x] Committed evidence screenshots can still be regenerated through one documented opt-in setting
+  - [x] Test assertions and test count are unchanged
+constraints: no app code changes; branch only; no push, merge or deploy.
+verification: npm test then git status --porcelain

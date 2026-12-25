@@ -1,6 +1,6 @@
-const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 const { waitForAppReady } = require('./app-ready');
+const { evidencePath } = require('./support/evidence-path');
 
 const mealRecipe = {
   id: 'main', name: 'Chicken Adobo Leftovers', category: 'Main Dish', favorite: true,
@@ -95,8 +95,7 @@ for (const [label, width, height] of [['desktop', 1366, 1000], ['390px', 390, 84
     await expectSingleLine(readyHint);
     await expect(ready.getByRole('button', { name: 'Actions for Chicken Adobo Leftovers', exact: true })).toBeEnabled();
 
-    const evidence = path.join(__dirname, '..', 'feature-evidence', 'task-083');
-    await ready.screenshot({ path: path.join(evidence, `ready-to-eat-${label}.png`), animations: 'disabled' });
+    await ready.screenshot({ path: evidencePath('task-083', `ready-to-eat-${label}.png`), animations: 'disabled' });
 
     const modal = await openDetails(page);
     const modalHint = modal.locator('#recipe-name + .balanced-plate-hint');
@@ -109,7 +108,7 @@ for (const [label, width, height] of [['desktop', 1366, 1000], ['390px', 390, 84
     expect(await page.evaluate(() => structuredClone(AppState))).toEqual(before);
 
     await modal.locator('.modal-content').screenshot({
-      path: path.join(evidence, `recipe-details-${label}.png`), animations: 'disabled'
+      path: evidencePath('task-083', `recipe-details-${label}.png`), animations: 'disabled'
     });
   });
 }

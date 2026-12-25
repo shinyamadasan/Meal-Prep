@@ -3436,6 +3436,13 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - `npx playwright test --project=local --workers=4`: 1359 passed, 27 skipped, 0 failed (5.2 min).
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
+
+## AP-MP-20261225-145 · 2026-12-25 (autopilot)
+- `npm test` (`LOCAL_APP_PORT=47931`): 1359 passed, 27 skipped, 0 failed (5.6 min). `git status --porcelain` immediately afterwards was empty.
+- A first attempt did not start: port 47822 (the preset `LOCAL_APP_PORT`) was already in use. That process was left alone.
+- `UPDATE_EVIDENCE=1` with the seven changed specs: 82 passed; 24 committed PNGs under `feature-evidence/` showed as modified. They were then restored.
+- Test count and assertions: the diff changes only screenshot paths, their capture conditions and imports.
+
 ## AP-MP-20261225-126 · 2026-12-25 (autopilot)
 - `python -I .autopilot/runs/check-archive.py` (against `e02d748:TASKS.md`): 165 original entries = 34 kept + 131 archived; each entry's text identical (line endings and trailing blank lines ignored) and in order; `status:` lines, `###` headings and Risk/Execution headers accounted for. The task brief's 166 includes the `status:` line in the task template comment.
 - Same script replays two `Dispatch-Commands.ps1` lookups before and after: next action `TASK-112 blocked` and unconverted BUILD_QUEUE items `BQ-025, BQ-026`, both unchanged.

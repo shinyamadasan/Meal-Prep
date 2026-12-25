@@ -3874,6 +3874,13 @@ notes:
 - No Home content, data, sync, storage or food-safety rule change.
 - Known limit: total long-task time is not at the task's 620 ms target (662 ms warm). The fix splits the work; it does not remove it.
 - When the food list is short, a deferred card can be on screen and appear one frame after the rest.
+
+## AP-MP-20261225-145 · 2026-12-25 (autopilot)
+- Seven specs take screenshot paths from `evidencePath()` in `tests/support/evidence-path.js` (new). By default images go to the ignored `test-results/`; `UPDATE_EVIDENCE=1` rewrites the committed copies under `feature-evidence/`.
+- `UPDATE_EVIDENCE=1` replaces `CAPTURE_STOCK_HEALTH`, `CAPTURE_NO_PLAN_GROCERY`, `CAPTURE_TASK_089` and `MEAL_PREP_TASK_087_EVIDENCE`.
+- `TESTING.md` § Evidence screenshots documents the setting. No app files changed.
+-> status set to `review` in TASKS.md
+
 ## AP-MP-20261225-126 · 2026-12-25 (autopilot)
 - `TASKS.md`: the 131 `done` entries moved unchanged to `docs/TASKS_ARCHIVE.md` (new). 34 earlier entries stay (2 todo, 27 approved, 5 blocked) in their original order. Size 668 KB to 142 KB.
 - Group headers: a header whose entries are all done moved with them; a header with open and done entries stays and is repeated in the archive.

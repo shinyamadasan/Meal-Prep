@@ -34,6 +34,27 @@ npx playwright show-report
 
 ---
 
+## Evidence screenshots
+
+A normal run does not touch the committed screenshots under `feature-evidence/`. Specs that
+take screenshots write them to the ignored `test-results/` folder. To regenerate the committed
+copies, set `UPDATE_EVIDENCE=1` and run the specs you mean to update:
+
+```bash
+# bash
+UPDATE_EVIDENCE=1 npx playwright test --project=local tests/ffs-stock-health.spec.js
+```
+
+```powershell
+# PowerShell
+$env:UPDATE_EVIDENCE='1'; npx playwright test --project=local tests/ffs-stock-health.spec.js; Remove-Item Env:UPDATE_EVIDENCE
+```
+
+Review `git status` afterwards and commit only the images you intended to change. New specs
+get their screenshot path from `evidencePath()` in `tests/support/evidence-path.js`.
+
+---
+
 ## After changing an app file: refresh the shell manifest
 
 ```bash

@@ -1,6 +1,6 @@
-const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 const { waitForAppReady } = require('./app-ready');
+const { UPDATE_EVIDENCE, evidencePath } = require('./support/evidence-path');
 
 const recipe = (id, name, ingredients) => ({
   id, name, category: 'Main Dish', baseServings: 2, currentServings: 2,
@@ -316,8 +316,8 @@ for (const width of [1280, 390]) {
     expect(await cook.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
-    if (process.env.MEAL_PREP_TASK_087_EVIDENCE === '1') {
-      await cook.screenshot({ path: path.join(__dirname, '..', 'feature-evidence', 'task-087', `cook-now-${width}.png`) });
+    if (UPDATE_EVIDENCE) {
+      await cook.screenshot({ path: evidencePath('task-087', `cook-now-${width}.png`) });
     }
 
     await page.evaluate(() => {

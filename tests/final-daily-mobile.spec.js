@@ -1,5 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { waitForAppReady } = require('./app-ready');
+const { evidencePath } = require('./support/evidence-path');
 test.use({ viewport: { width: 390, height: 844 } });
 test.beforeEach(async ({ page, baseURL }) => {
   await page.route('**/*', r => r.request().url().startsWith(new URL(baseURL).origin + '/') ? r.continue() : r.abort());
@@ -118,7 +119,7 @@ test('8. Mandatory expiry resists legacy acknowledgement and direct handler call
   await page.locator('.error-message').evaluateAll(messages => messages.forEach(message => message.remove()));
   for (const tab of ['dashboard','cook','fridge','grocery']) {
     await page.locator(`.tab-nav [data-tab="${tab}"]`).click();
-    await page.screenshot({path:`feature-evidence/task-114/${tab}-390.png`, fullPage:true, animations:'disabled'});
+    await page.screenshot({path:evidencePath('task-114', `${tab}-390.png`), fullPage:true, animations:'disabled'});
   }
 });
 

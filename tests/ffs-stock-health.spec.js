@@ -1,6 +1,6 @@
-const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 const { waitForAppReady } = require('./app-ready');
+const { UPDATE_EVIDENCE, evidencePath } = require('./support/evidence-path');
 
 const TODAY = '2026-11-25';
 const lot = (name, fields = {}) => ({ id: name, name, quantity: 100, unit: 'g', ...fields });
@@ -179,8 +179,8 @@ for (const width of [1280, 390]) {
     expect(sizes.panelOverflow).toBeLessThanOrEqual(1);
     expect(sizes.pageOverflow).toBeLessThanOrEqual(1);
 
-    if (process.env.CAPTURE_STOCK_HEALTH === '1') {
-      await details.screenshot({ path: path.join(__dirname, '..', 'feature-evidence', 'task-081', `stock-health-${width}.png`) });
+    if (UPDATE_EVIDENCE) {
+      await details.screenshot({ path: evidencePath('task-081', `stock-health-${width}.png`) });
     }
     await details.getByRole('button', { name: 'Copy report' }).click();
     await expect(details.getByRole('status')).toHaveText('Report copied.');
