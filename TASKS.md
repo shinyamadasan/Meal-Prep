@@ -1,5 +1,21 @@
 # Tasks
 
+### AP-MP-20261225-129 · Mobile Home: 44px hit area for the attention header "Review" button
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md; owner approved 2026-12-25 (build and review only, no release without a separate yes)
+depends-on: none
+risk: Low (CSS only; the sw.js change is the generated shell manifest)
+objective: The Review button on Home is 54x20px inside a tappable summary row, so a near miss toggles the list. Give it a hit area of at least 44px on phones.
+files: style.css, tests/mobile-home-review-target.spec.js, sw.js (shell manifest), TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] At 390px and 320px the effective hit height of .dash-attn-review-btn is at least 44px
+  - [x] Tapping Review opens the attention view without toggling the list; tapping the rest of the header still toggles it
+  - [x] The enlarged area does not cover rows below the header when the list is open
+  - [x] A local Playwright spec covers both taps
+constraints: branch only; no push, merge, deploy or release.
+verification: npx playwright test --project=local tests/mobile-home-review-target.spec.js; npm test
+
 ### AP-MP-20261225-128 · Mobile: make the "Used 1" prepared-flavor button a 44px target
 status: review
 owner: autopilot

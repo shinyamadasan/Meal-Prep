@@ -5,6 +5,13 @@
 
 ---
 
+## AP-MP-20261225-129 · 2026-12-25 (autopilot)
+- `npm test` (local project, LOCAL_APP_PORT=47961 because the default port was in use): 1365 passed, 27 skipped, 0 failed (15.0 min). Regenerated `feature-evidence/**` restored.
+- `tests/mobile-home-review-target.spec.js` (390 and 320px): 18 passed over 3 repeats. On the old CSS the two size cases failed (20px). A vertically centred first version of the overlay failed the open-list cases (about 1px over the first row) and was corrected.
+- `tests/mobile-home-polish.spec.js` passed.
+- Rendered check (Chromium, synthetic pantry): 320 and 390px card, open and closed; `.autopilot/runs/review-*.png`, the 320 open and 390 closed images viewed. UI quick checks: pass.
+- Untested: real phones (pending human), iOS Safari. Widths over 768px keep the 20px button. Coverage unavailable.
+
 ## AP-MP-20261225-127 · 2026-12-25 (autopilot)
 - `npm test` (local project, LOCAL_APP_PORT=47931 because the configured port was in use): 1366 passed, 27 skipped, 0 failed (5.9 min). Regenerated `feature-evidence/**` restored.
 - An earlier run in this session had 11 failures (app-shell-update and rollback specs) because it ran before the shell manifest was refreshed.

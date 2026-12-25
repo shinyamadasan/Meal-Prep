@@ -5,6 +5,11 @@
 
 ---
 
+## AP-MP-20261225-129 · 2026-12-25 (autopilot)
+- `style.css` (768px and below): `.dash-attn-review-btn` has an invisible 44px hit area (`::after`). The visible button, the header and the card height are unchanged. The area leans upward so it stops above the open list.
+- `tests/mobile-home-review-target.spec.js` (new, 6 cases). `sw.js` shell manifest regenerated.
+- A tap just above or below the small pill, which used to toggle the list, now opens the attention view.
+
 ## AP-MP-20261225-127 · 2026-12-25 (autopilot)
 - `style.css` (768px and below): the footers of Edit/Add Recipe, Add meal and Bulk Add stick to the bottom of the dialog, with both buttons in one row. `scroll-padding-bottom` keeps a focused field above the bar. Recipe Details and desktop are unchanged.
 - `style.css` (768px and below, height 700px or less): the Bulk Add box is 128px high so it ends above the footer.

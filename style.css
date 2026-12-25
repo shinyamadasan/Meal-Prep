@@ -6602,6 +6602,20 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
   cursor: pointer;
 }
 .dash-attn-review-btn:hover { background: rgba(217, 119, 6, 0.12); }
+/* Phones: a 44px hit area around the small pill, without adding height. It leans
+   upward (14px, the card padding) because the open summary's bottom margin is only
+   10.5px at phone font size. top is from inside the 1px border. */
+@media (max-width: 768px) {
+  .dash-attn-review-btn { position: relative; }
+  .dash-attn-review-btn::after {
+    content: '';
+    position: absolute;
+    left: -1px;
+    right: -1px;
+    top: -15px;
+    height: 44px;
+  }
+}
 .dash-l1-block { margin-bottom: 0.1rem; }
 .dash-l1-block--sep {
   margin-top: 0.75rem;
