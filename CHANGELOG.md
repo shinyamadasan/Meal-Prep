@@ -3762,3 +3762,10 @@ notes:
 - `style.css`: a container query on `#pantry-list .pi-item` (`max-width: 17rem`, so it follows the text size) wraps `.pi-row` when text is large. The name, date and badges wrap, `.pi-badges` moves below the name, side padding is 12px, and `.pantry-fresh-badge` gets `--radius-md` corners so long safety labels are not drawn as circles.
 - `tests/kitchen-large-text.spec.js` (new, 7 cases). `sw.js` shell manifest regenerated. `app.js` unchanged; label wording, date calculations and stored data untouched.
 - Seen, not changed: at 320px and 200% text, long words in names and quantity units break mid-word.
+
+## AP-MP-20261224-090 · 2026-12-24 (autopilot)
+- `workers/recipe-import/src/index.js` `isBlockedIp()`: IPv6 prefix checks now apply to IPv6 literals only, so hostnames and CNAME names such as fda.gov are no longer blocked.
+- Now blocked: all of fe80::/10, private or reserved IPv4 carried in IPv4-compatible (`::127.0.0.1`) and NAT64 (`64:ff9b::7f00:1`) forms, and 100.64.0.0/10. Public IPv4 in those two forms stays allowed, as with mapped addresses.
+- `workers/recipe-import/test/recipe-import.node.js`: 5 new cases.
+- Not deployed; deploying the Worker is an owner decision.
+-> status set to `review` in TASKS.md
