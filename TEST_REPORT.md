@@ -3318,3 +3318,9 @@ mutation run (app.js edited temporarily, then restored with git checkout):
 - `if (local.plannedBatches) mergePlannedBatches(local.plannedBatches);` removed: 2 passed, 1 failed (sign-in planned-batch case: `pb-device` missing from AppState, localStorage and cloud).
 - `if (data.plannedBatches) mergePlannedBatches(data.plannedBatches, next);` removed: 2 passed, 1 failed (import case: `pb-file` missing).
 untested: full npm test (no app file changed), a real Firestore, the 30 s autosave timer itself (the spec calls its function), phone viewports.
+## AP-MP-20261224-100 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/plan-copy-template.spec.js`: 4/4 pass.
+- Mutation check: with `saveData()` commented out in `pasteDayInto`, the paste-then-reload case failed (Tuesday came back with its old meals); the other 3 passed. `app.js` reverted afterwards.
+- The source-snack case still passes under that mutation, because adding the snack saves the whole plan. It covers the shared-array risk, not paste persistence.
+- `npm test`: 1318 passed, 27 skipped, 0 failed (4.1 min), exit 0. Regenerated `feature-evidence/**` restored.
+- Not checked: phone-width layout of these actions, signed-in cloud sync. Coverage unavailable.

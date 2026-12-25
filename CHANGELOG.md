@@ -3778,3 +3778,5 @@ notes:
 - `tests/signin-merge-household.spec.js` (2 new cases): planned batches survive sign-in (device-only and cloud-only both kept in `AppState`, `mealPrepAppData` and the fake cloud; cloud wins a shared id) and JSON import (new batch added, existing id keeps its servings, device-only batch kept, all still there after reload). `openSignedIn` now takes optional cloud and device documents.
 - Test only; no change to `app.js`. No defect found.
 → status set to `review` in TASKS.md
+## AP-MP-20261224-100 · 2026-12-24 (autopilot)
+- `tests/plan-copy-template.spec.js` (new, 4 cases): day Copy/Paste (`copyDay`, `pasteDayInto`, `cancelCopyDay`) and Save Week then Load Saved Week, through the Plan tab's buttons, checked after reload. No application code changed.

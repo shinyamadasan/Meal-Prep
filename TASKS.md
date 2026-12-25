@@ -9009,3 +9009,20 @@ acceptance:
   - [x] No application code changes
 constraints: tests and evidence only; branch only; no push, merge or deploy.
 verification: npx playwright test --project=local tests/signin-merge-household.spec.js
+### AP-MP-20261224-100 · Test that Day Copy/Paste and Save Week persist across reload
+status: review
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (test only)
+objective: Cover copy/paste day and Save Week, which no spec exercised.
+files: tests/plan-copy-template.spec.js
+acceptance:
+  - [x] Copy Monday, paste to Tuesday through the UI buttons: Tuesday equals Monday (all slots and snacks) after a reload
+  - [x] After pasting, changing the source day's snacks does not change the pasted day
+  - [x] Cancel leaves every day unchanged and removes the Paste buttons
+  - [x] Save Week through the UI, clear the week, reload, Load Saved Week: the saved slots return
+  - [x] The persistence assertions fail when saveData() is temporarily removed from pasteDayInto (recorded in TEST_REPORT.md, then reverted)
+  - [x] No application code changes; the tests describe current paste-replaces behaviour
+constraints: no application code changes; no push, merge or deploy.
+verification: npx playwright test --project=local tests/plan-copy-template.spec.js; npm test
