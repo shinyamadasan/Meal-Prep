@@ -508,6 +508,7 @@ verification:
 
 ### TASK-120 · V2.1 authoritative recipe, flavor and shopping reads
 status: approved
+note: reconciled 2026-12-25 (AP-MP-20261225-125): code is on origin/main (PR #10, 47e97f1) and deployed. Waits for the owner's authenticated ChatGPT acceptance (planning/MEAL-PREP-V21-PRODUCTION.md); no pass is recorded.
 release: DEPLOYED 2026-12-05 under owner approval. main 47e97f1 (PR #10), Worker 249d1cc6 at
   100%, rollback 162d32de. Public smoke PASS. Owner authenticated ChatGPT acceptance pending;
   see planning/MEAL-PREP-V21-PRODUCTION.md. Feature freeze follows acceptance.
@@ -594,7 +595,8 @@ verification: private canonical snapshot and exact-bundle local replay pass97inv
   narrow production diagnostic evidence, bridge suites, actual owner-tool acceptance.
 
 ### TASK-118 · V2 blocker — stale ready-food saves must not overwrite conversation updates
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): branch tip 4da6838 is on origin/main; app released with V2 (PR #9, 967242f; bridge 162d32de); production acceptance PASS (planning/MEAL-PREP-V2-PRODUCTION.md). The older 'release: held' line is historical.
 release: held; fresh independent Spec61/61 and Standards/fixture recheck PASS after rework.
 owner: Codex builder; fresh independent Codex reviewers
 source: Owner V2 goal requires legitimate concurrent synchronization and data integrity;
@@ -627,7 +629,8 @@ verification: Root private probe-ready-food-sync.cjs reproduces actual saveToFir
   public synthetic regressions at actual app call sites, then full relevant suites/reviews.
 
 ### TASK-117 · Meal Prep V2 — conversational inventory and Free capacity
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): release commit 6e59412 is on origin/main; released with V2 (PR #9, 967242f; bridge 162d32de); production acceptance PASS (planning/MEAL-PREP-V2-PRODUCTION.md). REST token retained by the D-102 rule, no owner step requested.
 release: Technical GO after independent source/capacity/artifact reviews; production held for
   writer pause, explicit release approval and owner consent. D-102 permanently approves conditional
   REST retirement; agent verifies dependencies, candidate OAuth and rollback before removal.
@@ -659,7 +662,8 @@ verification: Request/fetch counts, safety/concurrency, bounded actual-entry clo
   full relevant suites, dry run, independent review and realistic workflow evidence.
 
 ### TASK-113 · Final build day — MCP Durable Object integration
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): integration commit 1859c61 is on origin/main; released with V2 (PR #9, 967242f; bridge 162d32de); production acceptance PASS (planning/MEAL-PREP-V2-PRODUCTION.md).
 resolution: Historical external-request blocker closed under TASK117 source556c34b request-local
   I/O repair and fresh independent actual-Free evidence review. Completed100read batches use2/1
   externalfetches cold/warm, functional write/mixed batches at most4; front/DO controls enforce50.
@@ -819,7 +823,8 @@ verification:
 > One task = one atomic, independently testable unit.
 
 ### TASK-106 · UX consolidation prototype — close independent re-review 12 findings
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): tip c19a6ef is not an ancestor, but index.html, selftest.js, selftest-results.json and AUDIT.md are identical on origin/main (8b32fd8, via PR #9); audit screenshots and audit-metrics.json stayed on the branch. Offline prototype, no deploy step.
 owner: Codex builder; fresh independent Codex reviewers
 source: Owner autonomous continuation 2026-12-01; prototype AUDIT.md; independent re-review 12
 depends-on: TASK-104 verified and reviewed on Phase 2 development track
@@ -856,7 +861,8 @@ verification:
     branch; integrate reviewed prototype development branch only, approved (held), never main/deploy.
 
 ### TASK-107 · Bridge operations documentation and historical evidence reconciliation
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): branch tip d500510 is on origin/main; documentation only, no deploy step.
 owner: Codex; fresh independent Codex review
 source: Owner authorized other unblocked work, 2026-12-01; independent TASK-066 evidence audit
 depends-on: Phase 2 development at 9fbfb92; independent historical evidence audit complete
@@ -954,7 +960,8 @@ verification:
     preparation branch only, status review/approved (held), never done or release approval.
 
 ### TASK-109 · Bounded D-090 repair R1 — concurrent pantry saves
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): branch tip 67f7d7e is on origin/main; released with V2 (PR #9, 967242f; bridge 162d32de); production acceptance PASS (planning/MEAL-PREP-V2-PRODUCTION.md).
 owner: Codex builder; fresh independent Codex review
 source: Explicit owner exception 2026-12-02 for release blocker R1
 branch: task-109-concurrent-pantry-sync from task-108 ee93d1e
@@ -984,7 +991,8 @@ verification:
     (held) only. Integration is development/release candidate only; main/deployment remain prohibited.
 
 ### TASK-110 · Bounded D-090 repair R2 — shared ground-meat safety
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): branch tip 42a97e0 is on origin/main; released with V2 (PR #9, 967242f; bridge 162d32de); production acceptance PASS (planning/MEAL-PREP-V2-PRODUCTION.md).
 owner: Codex builder; fresh independent Codex review
 source: Explicit owner exception 2026-12-02 for release blocker R2
 depends-on: TASK-109 reviewed/integrated into combined repair candidate
@@ -3034,6 +3042,7 @@ test steps:
 
 ### TASK-038 · loadWeekTemplate() should fill only empty slots, not overwrite the whole week
 status: approved
+note: reconciled 2026-12-25 (AP-MP-20261225-125): code is on origin/main (43aa739, via PR #4, e497156), but REVIEW.md still says integration approval PENDING and no later record of production acceptance was found. Waits for the owner to confirm acceptance.
 source: live UX customer-journey audit this session, Tier 1 finding #4 — approved directly by the
   human in conversation (not yet a numbered BQ item); reordered ahead of TASK-035/037 at the human's
   explicit request since this is the active data-loss-risk item
@@ -3090,6 +3099,7 @@ release readiness (2026-11-01, owner approval to integrate NOT YET GIVEN):
 
 ### TASK-035 · Grocery → Pantry auto-transfer on check, with undo
 status: approved
+note: reconciled 2026-12-25 (AP-MP-20261225-125): tip 3173f92 (origin/task-035) is NOT on origin/main. main has a different grocery-to-pantry transfer (toggleGroceryItem; unchecking undoes it, unlike this entry's acceptance). Waits for the owner to close it as superseded or re-scope it.
 blocker:
   - auto: review rework, strike 1/3 -- see REVIEW.md on task-035 for must-fix items.
 source: live UX customer-journey audit this session, Tier 1 finding #1 — approved directly by the
@@ -5484,7 +5494,8 @@ open items (recorded, deliberately NOT fixed):
      ═══════════════════════════════════════════════════════ -->
 
 ### TASK-065 · Conversational Control Bridge v1 — read/write pantry + ready-food via a new authenticated Cloudflare Worker
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): reviewed candidate 7a49a3e is on origin/main; bridge since deployed, released with V2 (PR #9, 967242f; bridge 162d32de); production acceptance PASS (planning/MEAL-PREP-V2-PRODUCTION.md).
 historical reconciliation (2026-12-01): approved (held), not a new code review or deployment.
   TASK-066 depends-on records independent STRICT PASS and main integration at 7a49a3e;
   TASK-065's review-fix test evidence records 68/68. The candidate-stage paragraphs below and
@@ -7801,7 +7812,8 @@ constraints:
      ═══════════════════════════════════════════════════════ -->
 
 ### TASK-091 · PROP-041 P1-1 Shared food-safety core (app + Worker, identical verdicts)
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): branch tip 116a3a9 is on origin/main; released with V2 (PR #9, 967242f; bridge 162d32de); production acceptance PASS (planning/MEAL-PREP-V2-PRODUCTION.md).
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (moves the app's food-safety rules; red zone because the Worker will rely on them)
 source: BQ-032 / PROP-041 P1-1
@@ -7860,7 +7872,8 @@ verification: `npm test`; `npm run test:ledger-contract`; `npm run test:bridge` 
   SELF_REVIEW.md + QA.md; CHANGELOG/TEST_REPORT entries.
 
 ### TASK-092 · PROP-041 P1-2 Truthful MCP reads: safety verdict on every inventory and ready-food item
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): branch tip 323dfd4 is on origin/main; released with V2 (PR #9, 967242f; bridge 162d32de); production acceptance PASS (planning/MEAL-PREP-V2-PRODUCTION.md).
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (Worker; what chat is allowed to recommend)
 source: BQ-032 / PROP-041 P1-2; audit C1 and C3 (planning/PROPOSALS.md PROP-041)
@@ -7902,7 +7915,8 @@ verification: `npm run test:bridge`; `npm test`; `npm run test:ledger-contract`;
   `npx wrangler deploy --dry-run` only; SELF_REVIEW + QA; CHANGELOG/TEST_REPORT.
 
 ### TASK-093 · PROP-041 P1-3 No duplicate writes: required requestId + atomic request record
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): branch tip eff5099 is on origin/main; released with V2 (PR #9, 967242f; bridge 162d32de); production acceptance PASS (planning/MEAL-PREP-V2-PRODUCTION.md). The TTL owner step was dropped (D-092, no TTL on Spark).
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (every Worker write path; Firestore commit)
 source: BQ-032 / PROP-041 P1-3; owner decisions 2 and 5
@@ -7940,7 +7954,8 @@ constraints: No change to which fields each tool changes or to its validation. N
 verification: as TASK-092.
 
 ### TASK-094 · PROP-041 P1-4 Safe purchase handling in `add_stock`
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): branch tip eff9993 is on origin/main; released with V2 (PR #9, 967242f; bridge 162d32de); production acceptance PASS (planning/MEAL-PREP-V2-PRODUCTION.md).
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (inventory write; food safety)
 source: BQ-032 / PROP-041 P1-4; audit C2; owner decision 4
@@ -7968,7 +7983,8 @@ constraints: No new tool, no lot creation (that is Phase 2). Keep `requestId` / 
 verification: as TASK-092.
 
 ### TASK-095 · PROP-041 P1-5 Recoverable chat removals: `undo_request`
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): branch tip 119c107 is on origin/main; released with V2 (PR #9, 967242f; bridge 162d32de); production acceptance PASS (planning/MEAL-PREP-V2-PRODUCTION.md).
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (restores records and clears tombstones)
 source: BQ-032 / PROP-041 P1-5; owner decisions 3 and 5
@@ -8037,7 +8053,8 @@ verification: the commands above; `git diff --check`; CHANGELOG/TEST_REPORT.
      ═══════════════════════════════════════════════════════ -->
 
 ### TASK-097 · PROP-041 P2-0a Staple parity: the bridge uses the app's `isStaple`
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): branch tip f1978ee is on origin/main; released with V2 (PR #9, 967242f; bridge 162d32de); production acceptance PASS (planning/MEAL-PREP-V2-PRODUCTION.md).
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (changes which lots the quantity and stock-level write tools accept)
 source: BQ-034 / PROP-041 Phase 2 priority 1 (stock-tracking ambiguity, 59 of 97 lots)
@@ -8074,7 +8091,8 @@ verification: `npm run test:bridge`; `npm test`; `npm run test:ledger-contract`;
   `node --check` on changed files. Claude adds a private real-export count (read-only) at review.
 
 ### TASK-098 · PROP-041 P2-3 + P2-0b Staple stock levels and items with no amount
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): branch tip aa6863f is on origin/main; released with V2 (PR #9, 967242f; bridge 162d32de); production acceptance PASS (planning/MEAL-PREP-V2-PRODUCTION.md).
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (stock-level writes; converts how an item is tracked)
 source: BQ-034 / PROP-041 Phase 2 priority 2-3; owner decision D1 (adopted 2026-11-27)
@@ -8110,7 +8128,8 @@ verification: `node --check` on changed files and `npm run test:bridge` before e
   `npm test`, `npm run test:ledger-contract`, `git diff --check`; CHANGELOG/TEST_REPORT.
 
 ### TASK-099 · PROP-041 P2-1 + P2-2 Register items (purchases, prepared ingredients) and edit storage/dates
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): branch tip d98a7b0 is on origin/main; released with V2 (PR #9, 967242f; bridge 162d32de); production acceptance PASS (planning/MEAL-PREP-V2-PRODUCTION.md).
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (creates pantry records; changes dates that drive food safety)
 source: BQ-034 / PROP-041 P2-1, P2-2; owner decisions D2-D3 (adopted 2026-11-27)
@@ -8174,7 +8193,8 @@ verification: `node --check` on changed files and `npm run test:bridge` before e
   `npm test`, `npm run test:ledger-contract`, `git diff --check`; CHANGELOG/TEST_REPORT.
 
 ### TASK-100 · PROP-041 P2-4 Convert raw to prepared, and cook with deduction, without double counting
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): accepted integration e457bd8 is on origin/main; released with V2 (PR #9, 967242f; bridge 162d32de); production acceptance PASS (planning/MEAL-PREP-V2-PRODUCTION.md).
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (multi-record atomic write: consume + create)
 source: BQ-034 / PROP-041 P2-4; owner decision D2 (adopted 2026-11-27)
@@ -8219,7 +8239,8 @@ verification: `node --check` on changed files and `npm run test:bridge` before e
   `npm test`, `npm run test:ledger-contract`, `git diff --check`; CHANGELOG/TEST_REPORT.
 
 ### TASK-101 · PROP-041 P2-6 Several routine updates in one request (`apply_changes`)
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): branch tip 3e7f827 is on origin/main; released with V2 (PR #9, 967242f; bridge 162d32de); production acceptance PASS (planning/MEAL-PREP-V2-PRODUCTION.md).
 owner: Codex (build) · independent QA/review · Claude (verdict)
 risk: High (batch writes; bulk removal confirmation)
 source: BQ-034 / PROP-041 P2-6; owner decision 6 (2026-11-26)
@@ -8260,7 +8281,8 @@ verification: `node --check` on changed files and `npm run test:bridge` before e
   `npm test`, `npm run test:ledger-contract`, `git diff --check`; CHANGELOG/TEST_REPORT.
 
 ### TASK-102 · Test-only: pin the clock in `tombstone-namespace.spec.js`
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): tip cd1c095 is not an ancestor, but its test change is on origin/main (ae2dd40, via PR #7). Test-only, no deploy step.
 owner: Claude (trivial test-fixture fix, autonomous run 2026-11-27) · independent review
 risk: Low (test file only; no app, shared or Worker code)
 source: gate failure found while verifying TASK-098 (911/912 on every branch, including `main`)
@@ -8279,7 +8301,8 @@ verification: `npx playwright test tests/tombstone-namespace.spec.js --project=l
   `git diff --check`.
 
 ### TASK-103 · D-094 storage history and thaw rules (chat bridge + shared safety rules)
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): branch tip 3361514 is on origin/main; released with V2 (PR #9, 967242f; bridge 162d32de); production acceptance PASS (planning/MEAL-PREP-V2-PRODUCTION.md).
 owner: Claude builder (Codex as fallback) · independent QA/review · Claude (verdict)
 risk: High (food-safety clock in the shared rules the app also loads; pantry writes)
 source: owner decisions 2026-11-29 (D-094 items 1-5, 7)
@@ -8328,7 +8351,8 @@ verification: `node --check`; `npm run test:bridge`; mutation per new guard (eac
   `git diff --check`; restore `feature-evidence/`.
 
 ### TASK-104 · Household scenario suite for chat (test-only)
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): branch tip 9fbfb92 is on origin/main; test-only, no deploy step.
 owner: Claude builder · independent QA/review · Claude (verdict)
 risk: Medium (tests only; no product code)
 source: owner verification rules 2026-11-29 (D-094)
@@ -8356,7 +8380,8 @@ constraints: Test files only. A scenario that exposes a product bug is recorded 
 verification: `npm run test:bridge`; `npm run test:ledger-contract`; `git diff --check`.
 
 ### TASK-105 · Test-only: `release-hardening.spec.js` expiry-plan case fails on Sundays
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): tip e1a4b3f is not an ancestor, but its test change is on origin/main (ae2dd40, via PR #7). Test-only, no deploy step.
 owner: Claude (trivial test-fixture fix, 2026-11-29) · independent review
 risk: Low (test file only)
 source: ROADMAP Known Issue (2026-11-29); owner: resolve or document the failing tests before release
@@ -8878,7 +8903,8 @@ verification: npx playwright test tests/pantry-sync-incident-20261213.spec.js te
 
 ### HOME-20261218-COMMAND-CENTER · Approved Home command center
 owner: Codex builder; fresh independent Codex reviewer
-status: approved
+status: done
+note: reconciled 2026-12-25 (AP-MP-20261225-125): merged as d158c96 (PR #18); planning/HOME-COMMAND-RELEASE.md records Pages verified, owner phone check passed, release complete.
 objective: Implement owner-approved Home prototype for common household tasks, preserving existing safety and synchronization protections.
 source: Owner approval2026-12-18; standalone sample prototype C:/Users/DevLabs-Test/Desktop/Meal-Prep-home-command-prototype.html (reference only; do not ship sample data or demo handlers).
 files: app.js, style.css, index.html, sw.js, tests/home-command-center.spec.js; narrow existing UI assertion updates when justified; CHANGELOG.md, TEST_REPORT.md. Root owns task/release records.
@@ -8917,6 +8943,7 @@ gate: done-eligible (UI rendering, reversible), but the owner-held release proce
 ### SAFETY-20261222-MEAT · App fridge limits for mince, uncategorised and sauced raw meat
 owner: Codex builder; independent Claude reviewer
 status: approved
+note: reconciled 2026-12-25 (AP-MP-20261225-125): code is on origin/main (893b5ac, via PR #21, a5091a6). Waits for the owner's phone check of the new labels (STATUS.md 2026-12-22 'Next'); no pass is recorded.
 source: Owner approval 2026-12-22 of audit item 3; ROADMAP Known Issues (raw meat with no category; "mince"; marinated or sauced raw meat). Baseline 751accc.
 objective: The app gives raw meat the same strict fridge limit the chat bridge already applies, so app and chat never disagree and a raw-meat lot never shows as having no fridge limit.
 files: shared/foodSafety.js (FRIDGE_SAFETY_LIMITS ground rule, nameWordEvidence / pantryFridgeSafety unknown-name path), app.js only if a call site must pass data; tests (shared/app unit tests and a browser test); CHANGELOG.md, TEST_REPORT.md; ROADMAP Known Issues entries removed by root after review.
@@ -9129,6 +9156,20 @@ acceptance:
   - [x] The shell manifest in sw.js is regenerated and npm test passes
 constraints: CSS only for the app; no push, merge or deploy.
 verification: npx playwright test --project=local tests/mobile-tap-targets.spec.js; npm test
+
+### AP-MP-20261225-125 · Task board: close out approved entries whose work is already on main
+owner: autopilot
+status: review
+source: discovery (workflow) proposal
+depends-on: none
+files: TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] Each of the 27 approved entries carries a note line with its git evidence
+  - [x] done only where the code is on origin/main and no owner step is recorded as outstanding (23 entries)
+  - [x] Ambiguous, missing or waiting entries stay approved with what they wait for (TASK-035, TASK-038, TASK-120, SAFETY-20261222-MEAT)
+  - [x] Only TASKS.md status and note lines change on existing entries; no branch, code or production change
+constraints: docs only; no push, merge or deploy.
+verification: diff check of TASKS.md and git ancestry checks.
 
 ### AP-MP-20261224-112 · Pin the Sentry browser bundle with Subresource Integrity
 status: review

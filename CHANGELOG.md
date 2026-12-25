@@ -3817,6 +3817,11 @@ notes:
 - `style.css` (768px tap-target rule): `.quick-serving-btn` is at least 44x44 and `.quick-servings` has an 8px gap. Desktop is unchanged.
 - `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.
+
+## AP-MP-20261225-125 · 2026-12-25 (autopilot)
+- `TASKS.md`: reconciled the 27 `approved` entries. 23 are now `done`; TASK-035, TASK-038, TASK-120 and SAFETY-20261222-MEAT stay `approved`. Each has a `note:` line with its evidence or what it waits for.
+- Docs only; no app, branch or production change.
+
 ## AP-MP-20261224-112 · 2026-12-24 (autopilot)
 - `index.html`: the injected Sentry 7.119.0 `bundle.min.js` script now has a sha384 `integrity` value; `crossOrigin='anonymous'` is unchanged. The hash and the version in the URL must be changed together.
 - `tests/sentry-integrity.spec.js` (new, 1 case). `sw.js` shell manifest regenerated.
