@@ -7800,7 +7800,7 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 }
 
 @media (max-width: 768px) {
-  .prepared-flavor-use { padding: 0.35rem 0.7rem; font-size: 0.82rem; }
+  .prepared-flavor-use { padding: 0.35rem 0.7rem; font-size: 0.82rem; min-height: 44px; }
   .prepared-flavor-card { flex-wrap: wrap; }
 }
 

@@ -1,5 +1,21 @@
 # Tasks
 
+### AP-MP-20261225-128 · Mobile: make the "Used 1" prepared-flavor button a 44px target
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md; owner approved 2026-12-25 for build and review only
+depends-on: none
+risk: Low (CSS only; the button changes stored data, but its handler is not touched)
+objective: "Used 1" on Kitchen and Flavors is 72x29px and changes stored data on one tap with no undo. Enlarge its phone tap target to at least 44px.
+files: style.css, sw.js, tests/mobile-prepared-flavor-target.spec.js
+acceptance:
+  - [x] At 390px and 320px the effective hit height of .prepared-flavor-use is at least 44px on both tabs
+  - [x] The enlarged area does not overlap another control
+  - [x] Desktop appearance and useOnePreparedFlavor() behaviour are unchanged
+  - [x] A local Playwright spec asserts the hit height
+constraints: no release without a separate owner yes. Branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/mobile-prepared-flavor-target.spec.js; npm test
+
 ### AP-MP-20261225-127 · Mobile: keep Save / Add buttons visible in three dialogs
 status: review
 owner: autopilot

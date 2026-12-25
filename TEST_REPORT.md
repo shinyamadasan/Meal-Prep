@@ -3472,6 +3472,14 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
 
+## AP-MP-20261225-128 · 2026-12-25 (autopilot)
+suite: `npm test -- --workers=2` with LOCAL_APP_PORT=47937 (default port held by another server)
+result: 1361 passed, 27 skipped, 5 failed (23.8 min). `npx playwright test --project=local --last-failed --workers=1`: all 5 passed. The failures that showed an error were 30s timeouts.
+- `tests/mobile-prepared-flavor-target.spec.js`: 7 passed with the change (in the full run). Without the style.css change, 5 failed and the 2 desktop cases passed.
+- Checked a 320px screenshot of the Kitchen section by eye.
+- `feature-evidence/**` screenshots rewritten by the run were restored.
+untested: physical phone; rendered look of the Flavors tab (measured only). Coverage unavailable.
+
 ## AP-MP-20261225-123 · 2026-12-25 (autopilot)
 - `npm test -- --workers=2` on the final code: 1331 passed, 27 skipped, 34 failed (28.8 min), mostly 30s timeouts with the machine near 93% CPU.
 - `npx playwright test --project=local --last-failed --workers=1`: all 34 passed (46s).

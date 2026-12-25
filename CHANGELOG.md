@@ -3911,6 +3911,12 @@ notes:
 - Known limit: total long-task time is not at the task's 620 ms target (662 ms warm). The fix splits the work; it does not remove it.
 - When the food list is short, a deferred card can be on screen and appear one frame after the rest.
 
+## AP-MP-20261225-128 · 2026-12-25 (autopilot)
+- `style.css` (768px rule): `.prepared-flavor-use` has `min-height: 44px`, so "Used 1" for prepared flavors is a full phone target on Kitchen and Flavors. Each card is slightly taller on phones. Desktop and `useOnePreparedFlavor()` are unchanged.
+- `tests/mobile-prepared-flavor-target.spec.js` (new, 7 cases). `sw.js` shell manifest regenerated.
+- Seen, not changed: the tap still has no confirm or undo.
+-> status set to `review` in TASKS.md. No release without a separate owner yes.
+
 ## AP-MP-20261225-123 · 2026-12-25 (autopilot)
 - `app.js`: in Browse Ingredients, × now opens a confirm (`confirmRemoveIngredientLot`) naming the lot, its quantity or stock level, storage and dates, and says when other lots share the name. Nothing changes or is tombstoned until Remove; the lot is looked up again by id at that point.
 - `style.css`: at phone width and on touch devices `.ib-remove` is at least 44x44 and sits at the right of a wrapped chip. `.confirm-dialog` (shared by all confirms) now scrolls when taller than the screen; at 320x640 with 200% text its buttons were off-screen.
