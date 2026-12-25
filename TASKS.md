@@ -1,5 +1,19 @@
 # Tasks
 
+### AP-MP-20261224-109 · CI: run the tests when tools/perf/** changes
+status: review
+owner: autopilot
+source: discovery (backlog) proposal; .autopilot/TASK.md
+depends-on: none
+risk: High (AI Dev OS / CI workflow file); owner approved build and review only, no release without a separate yes
+objective: tests/render-perf-equivalence.spec.js imports tools/perf/household-fixture.mjs, but a change to that file alone does not start CI. Add the path to both workflow filters.
+files: .github/workflows/test.yml, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] tools/perf/** is listed under both the push and pull_request paths in .github/workflows/test.yml
+  - [x] No other workflow behaviour changes
+constraints: branch only; no push, merge or deploy.
+verification: parse the workflow YAML and compare it with the base; npx playwright test --project=local tests/render-perf-equivalence.spec.js
+
 ### AP-MP-20261224-105 · CI: run the tests when chart.min.js, icon.svg or manifest.json change
 status: review
 owner: autopilot

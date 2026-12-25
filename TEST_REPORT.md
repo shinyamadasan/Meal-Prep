@@ -3347,6 +3347,12 @@ untested: full npm test (no app file changed), a real Firestore, the 30 s autosa
 - Size: STATUS.md 11482 bytes (CRLF working copy), from 336234.
 - Static check, scripts not run: `Halt-Automation` in run-claude.ps1 appends to STATUS.md with `Add-Content`, and the run prompt reads it by the same path; both still work. tools/Dispatch-Commands.ps1 only names STATUS.md in a notification message. The run-claude.ps1 commit guard and the Run-Codex-Build.ps1 deny-list do not allow `docs/STATUS_ARCHIVE.md` to be written, which the rotation rule accounts for.
 
+## AP-MP-20261224-109 · 2026-12-25 (autopilot)
+- Parsed `.github/workflows/test.yml` before and after with the YAML parser bundled in `playwright-core`: `tools/perf/**` is in both path lists, and with it removed the workflow is identical to the base.
+- `LOCAL_APP_PORT=47931 npx playwright test --project=local tests/render-perf-equivalence.spec.js`: 16 passed (the default port was already in use).
+- Full `npm test` not run: no shell asset or `shared/**` file changed.
+- Untested: the path filter triggering on GitHub (nothing pushed); actionlint not run.
+
 ## AP-MP-20261224-105 · 2026-12-25 (autopilot)
 - Before the workflow change: the new case failed, listing `chart.min.js`, `icon.svg` and `manifest.json` as missing from the push filter (6 other cases passed).
 - After: `npx playwright test --project=local` on `suite-classification` and `app-shell-update`: 17 passed.

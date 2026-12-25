@@ -3818,6 +3818,14 @@ notes:
 - `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.
 
+## AP-MP-20261224-109 - done (branch: auto/AP-MP-20261224-109)
+changed:
+  - .github/workflows/test.yml (`tools/perf/**` added to the push and pull_request path filters, 2 loc)
+tests: no new spec; see TEST_REPORT.md
+blockers: none
+deviations: none
+-> status set to `review` in TASKS.md
+
 ## AP-MP-20261224-105 - done (branch: auto/AP-MP-20261224-105)
 changed:
   - .github/workflows/test.yml (`chart.min.js`, `icon.svg` and `manifest.json` in both path filters)
