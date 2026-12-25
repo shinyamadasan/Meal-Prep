@@ -13,6 +13,9 @@ on:
       - 'style.css'
       - 'sw.js'                            # service worker: offline shell and cache
       - 'shared/**'                        # shared modules listed in the shell manifest
+      - 'chart.min.js'                     # shell manifest asset
+      - 'icon.svg'                         # shell manifest asset
+      - 'manifest.json'                    # shell manifest asset
       - 'workers/**'                       # Cloudflare Workers, tested below
       - 'tools/update-shell-manifest.mjs'  # generates the manifest the shell tests check
       - 'tests/**'
@@ -31,6 +34,9 @@ on:
       - 'style.css'
       - 'sw.js'                            # service worker: offline shell and cache
       - 'shared/**'                        # shared modules listed in the shell manifest
+      - 'chart.min.js'                     # shell manifest asset
+      - 'icon.svg'                         # shell manifest asset
+      - 'manifest.json'                    # shell manifest asset
       - 'workers/**'                       # Cloudflare Workers, tested below
       - 'tools/update-shell-manifest.mjs'  # generates the manifest the shell tests check
       - 'tests/**'

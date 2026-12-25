@@ -90,3 +90,30 @@ test('the docs-consistency check can never halt the overnight run', () => {
   expect(block).toContain('Test-Path -LiteralPath $docsCheckScript');
   expect(block).not.toContain('Halt-Automation');
 });
+
+/**
+ * sw.js refuses to install when any shell asset differs from its manifest, so a pull
+ * request that changes only that asset must still run CI (and its manifest check).
+ */
+test('every shell-manifest asset triggers CI on push and on pull requests', () => {
+  const root = path.resolve(__dirname, '..');
+  const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replaceAll('\r\n', '\n');
+
+  const block = read('sw.js').match(/\/\/ BEGIN SHELL MANIFEST([\s\S]*?)\/\/ END SHELL MANIFEST/);
+  expect(block, 'sw.js has no SHELL MANIFEST block.').not.toBeNull();
+  const assets = [...block[1].matchAll(/"\.\/([^"]+)":/g)].map((m) => m[1]);
+  expect(assets.length).toBeGreaterThan(0);
+
+  const workflow = read('.github/workflows/test.yml');
+  for (const event of ['push', 'pull_request']) {
+    // The event's own lines (indented 4+ or blank), then the list items under `paths:`.
+    const section = workflow.match(new RegExp(`^  ${event}:\n((?:(?: {4}.*)?\n|  #.*\n)*)`, 'm'));
+    const list = section && section[1].match(/^ {4}paths:\n((?: {6}.*\n)+)/m);
+    expect(list, `test.yml has no paths list under ${event}.`).not.toBeNull();
+    const filters = [...list[1].matchAll(/^ {6}- '([^']+)'/gm)].map((m) => m[1]);
+
+    const uncovered = assets.filter((asset) => !filters.some((filter) =>
+      filter === asset || (filter.endsWith('/**') && asset.startsWith(filter.slice(0, -2)))));
+    expect(uncovered, `Shell assets missing from the ${event} paths filter in test.yml.`).toEqual([]);
+  }
+});

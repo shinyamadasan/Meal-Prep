@@ -1,5 +1,21 @@
 # Tasks
 
+### AP-MP-20261224-105 · CI: run the tests when chart.min.js, icon.svg or manifest.json change
+status: review
+owner: autopilot
+source: discovery (workflow) proposal; .autopilot/TASK.md
+depends-on: none
+risk: High (CI workflow; release is gated on owner approval)
+objective: A change to chart.min.js, icon.svg or manifest.json alone gets no CI run, so a stale sw.js shell manifest can merge and block app updates. Add the three files to both path filters and guard it with a local test.
+files: .github/workflows/test.yml, tests/suite-classification.spec.js
+acceptance:
+  - [x] Both the push and pull_request paths lists in .github/workflows/test.yml include chart.min.js, icon.svg and manifest.json
+  - [x] A local-project test reads the asset keys from the SHELL_MANIFEST block in sw.js and fails if any is not covered by both paths lists
+  - [x] The new test fails against the current workflow file and passes after the change
+  - [x] No change to sw.js, app files, CI job steps or branch rules
+constraints: branch only; no push, merge or deploy; release needs a separate owner approval.
+verification: npx playwright test --project=local tests/suite-classification.spec.js tests/app-shell-update.spec.js
+
 ### AP-MP-20261224-107 · Design: keep cleared and removed Shop rows from coming back
 status: review
 owner: autopilot

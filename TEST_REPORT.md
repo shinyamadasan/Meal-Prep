@@ -3346,6 +3346,15 @@ untested: full npm test (no app file changed), a real Firestore, the 30 s autosa
 - Compared with `git show f951807:STATUS.md`: 5024 original lines = 173 kept + 4851 moved, identical and in order (line endings ignored); 152 `## ` headings = 12 + 140.
 - Size: STATUS.md 11482 bytes (CRLF working copy), from 336234.
 - Static check, scripts not run: `Halt-Automation` in run-claude.ps1 appends to STATUS.md with `Add-Content`, and the run prompt reads it by the same path; both still work. tools/Dispatch-Commands.ps1 only names STATUS.md in a notification message. The run-claude.ps1 commit guard and the Run-Codex-Build.ps1 deny-list do not allow `docs/STATUS_ARCHIVE.md` to be written, which the rotation rule accounts for.
+
+## AP-MP-20261224-105 · 2026-12-25 (autopilot)
+- Before the workflow change: the new case failed, listing `chart.min.js`, `icon.svg` and `manifest.json` as missing from the push filter (6 other cases passed).
+- After: `npx playwright test --project=local` on `suite-classification` and `app-shell-update`: 17 passed.
+- Failure check: with `icon.svg` removed from the pull_request list only, the new case failed naming it; the line was then restored.
+- `npm test`: 1347 passed, 27 skipped, 0 failed (5.4 min), exit 0. Regenerated `feature-evidence/**` restored.
+- Run with `LOCAL_APP_PORT=47905` because the default port was in use.
+- Untested: the workflow on GitHub Actions (no push allowed). Coverage unavailable.
+
 ## AP-MP-20261224-107 · 2026-12-25 (autopilot)
 - `node planning/SHOP-DELETION-REPRODUCTION.js`: every case as recorded, exit 0 (about 15 s). 17 sync cases, each run on the current app, the proposed merge and simple deletion records, plus one low-stock check on the current app.
 - Current app: rows return in all 11 bug cases; both controls stay clear.

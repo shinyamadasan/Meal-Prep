@@ -3817,6 +3817,20 @@ notes:
 - `style.css` (768px tap-target rule): `.quick-serving-btn` is at least 44x44 and `.quick-servings` has an 8px gap. Desktop is unchanged.
 - `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.
+
+## AP-MP-20261224-105 - done (branch: auto/AP-MP-20261224-105)
+changed:
+  - .github/workflows/test.yml (`chart.min.js`, `icon.svg` and `manifest.json` in both path filters)
+  - tests/suite-classification.spec.js (1 case: every `SHELL_MANIFEST` key in `sw.js` is covered by the push and pull_request paths lists)
+tests: tests/suite-classification.spec.js (7 cases, all pass)
+blockers: none
+deviations: none
+notes:
+- The guard understands exact entries and `dir/**` entries only, the two forms the shell assets use today. Any other glob form would be reported as uncovered.
+- AI-DEV-OS.md and SYSTEM-OVERVIEW.md not updated: only path filters changed, no agent, workflow event, pipeline step or hard rule.
+- Release needs a separate owner approval. Merging to `main` changes test.yml, so it starts the workflow, including the production smokes.
+-> status set to `review` in TASKS.md
+
 ## AP-MP-20261224-107 · 2026-12-25 (autopilot)
 - `planning/SHOP-DELETION-SYNC.md` (new): why cleared or dismissed Shop rows come back, the proposed fix, and the owner decision it needs.
 - `planning/SHOP-DELETION-REPRODUCTION.js` (new): runs the cases against the current app and against two candidate fixes patched into the test page. It is not part of `npm test`, because it records current bugs. Not in the task's file list; added because the acceptance asks for a script.
