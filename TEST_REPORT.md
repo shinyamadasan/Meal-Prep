@@ -3289,3 +3289,10 @@ untested: an actual GitHub Actions run, including the `workers/**` path trigger 
 - Rendered check at 360px, light mode: `.autopilot/runs/zoom-360-a.png`, `.autopilot/runs/zoom-360-b.png`.
 - Not covered by the spec: the prepared-flavor, stock-correction and signed-in dialogs. The CSS rule applies to every field, so they should match.
 - Pending owner: on a real iPhone and a real Android phone, pinch-zoom works, and tapping a field (Kitchen add row, Price Book, Settings name) does not zoom the page by itself. Dark mode and 200% text were not looked at. Coverage unavailable.
+
+## AP-MP-20261224-092 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/kitchen-large-text.spec.js`: before the style.css change 4 failed (200% text, name width 0) and 3 passed (100% text); after it, 7 passed.
+- One-off before/after geometry comparison of every row element at 100% text, 320/360/375/390/430/768/1280px, normal and selecting: identical. 200% at 1280px: identical.
+- `npm test`: 1321 passed, 27 skipped, 0 failed (6.2 min). Regenerated feature-evidence screenshots were restored.
+- Rendered check: viewed 200% rows at 320, 360 and 390px (synthetic pantry), including the ground-meat safety and check labels.
+- Not checked: physical phone, dark mode. Coverage unavailable.

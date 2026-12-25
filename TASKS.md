@@ -8950,3 +8950,18 @@ acceptance:
   - [x] The prepared-flavor storage toggle is not regressed
 constraints: CSS only for the app; branch only; no push, merge or deploy.
 verification: npx playwright test --project=local tests/cooked-storage-toggle-tap-target.spec.js; npm test
+### AP-MP-20261224-092 · Mobile Kitchen at 200% text: keep ingredient names visible
+status: review
+owner: autopilot
+source: discovery (backlog) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (CSS only)
+objective: At 200% text on a phone the quantity and freshness badge took the whole Kitchen row and the ingredient name had zero width. Let the row wrap so the name stays readable.
+files: style.css, tests/kitchen-large-text.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] At 360px and 390px with 200% root text every Kitchen row shows its full name, quantity and freshness badge, with no horizontal page overflow
+  - [x] At 100% text on phone and desktop the row layout is unchanged
+  - [x] A local spec fails before the change and passes after; rows stay at least 44px tall
+  - [x] No change to food-safety labels, date calculations or stored data; shell manifest regenerated
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/kitchen-large-text.spec.js; npm test

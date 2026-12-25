@@ -3757,3 +3757,8 @@ notes:
 - `style.css`: at 768px and below, and on any touch-only device (phones held sideways, tablets), every `input`, `select` and `textarea` is 16px. It uses `!important` because component classes were overriding the existing 16px rule.
 - `style.css`, same widths: wider Qty/Unit, cooked protein and browse-quantity fields so the larger text is not cut off; the date-type caret no longer overlaps its text. Desktop is unchanged.
 - `tests/mobile-zoom.spec.js` (new, 5 cases). `sw.js` shell manifest regenerated.
+
+## AP-MP-20261224-092 — ready for review (branch: auto/AP-MP-20261224-092)
+- `style.css`: a container query on `#pantry-list .pi-item` (`max-width: 17rem`, so it follows the text size) wraps `.pi-row` when text is large. The name, date and badges wrap, `.pi-badges` moves below the name, side padding is 12px, and `.pantry-fresh-badge` gets `--radius-md` corners so long safety labels are not drawn as circles.
+- `tests/kitchen-large-text.spec.js` (new, 7 cases). `sw.js` shell manifest regenerated. `app.js` unchanged; label wording, date calculations and stored data untouched.
+- Seen, not changed: at 320px and 200% text, long words in names and quantity units break mid-word.
