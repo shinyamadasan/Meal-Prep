@@ -1,5 +1,21 @@
 # Tasks
 
+### AP-MP-20261225-144 · De-flake service-worker and sync tests that fail only under the full parallel suite
+status: review
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (test-only)
+objective: Four tests (three in app-shell-update, one in pantry-sync-recheck5 round 6 #2) failed with timeouts or 5 s polls in one full local run but pass alone. Make them wait reliably under load.
+files: tests/app-shell-update.spec.js, tests/pantry-sync-recheck5-20261216.spec.js, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] Root cause recorded for each of the four tests (slow under load versus ordering race); a real app defect is reported, not hidden
+  - [x] Three consecutive full local runs show none of the four failing
+  - [x] No assertion is weakened or skipped, and no global retries are added
+  - [x] Full-run duration does not grow materially (measured baseline 17.2 minutes)
+constraints: test files and evidence only; branch only; no push, merge or deploy.
+verification: npx playwright test --project=local (three consecutive full runs)
+
 ### AP-MP-20261225-142 · Food-safety storage-history parity test nearly times out
 status: review
 owner: autopilot

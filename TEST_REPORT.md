@@ -3437,6 +3437,32 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
 
+## AP-MP-20261225-144: de-flake service-worker and sync tests · 2026-12-25
+**Root cause: slow under load, not an ordering race.** No app defect was found in these tests. The original failing log was not available in this worktree, so the three `app-shell-update` tests in it are not identified; the whole file is covered. Reproduced with CPU load added on purpose, using the original budgets:
+
+| Test | Seen under load | Cause |
+|---|---|---|
+| `installed old app updates to a complete repaired shell` | 5 s poll: old cache `meal-prep-v5` still present, in some attempts beside the new one; 60 s test timeout | worker install (fetch and hash of the whole shell) still running |
+| `update then offline launch` (subpath and root variants) | 10 s poll for an active worker; 5 s poll for no installing/waiting worker | same install and activation still running |
+| `round 6 #2` (pantry sync) | 30 s test timeout in `newPage` / `goto` | three full app loads in one test (about 3 s unloaded) |
+
+**Three consecutive full local runs** (`npx playwright test --project=local`, default workers, other agents using the machine):
+
+| Run | Result | Duration | app-shell-update (10) and round 6 #2 (3) |
+|---|---|---|---|
+| 1 | 1351 passed, 8 failed, 27 skipped | 18.7 min | all passed (slowest 34 s) |
+| 2 | 1359 passed, 27 skipped | 5.8 min | all passed |
+| 3 | 1357 passed, 2 failed, 27 skipped | 8.5 min | all passed |
+
+- Baseline before the change: 1358 passed, 1 failed, 27 skipped, 10.5 min. The task's measured baseline is 17.2 min. Load differed between runs, so these durations are not a controlled comparison. The budgets only add time when a wait is slow.
+- **The full suite is still not reliably green under load.** Failures outside this task:
+  - Run 1, 30 s timeouts: `final-daily-mobile:150`, `flavor-library:430`, `food-attention-notifications:238`, `food-safety-parity:116`, `grocery-tap-targets:35` (360px), `pantry-sync-incident-20261213:209`, `pantry-sync-recheck5-20261216:146` (finding 2), `pantry-sync-tabs-20261213:177`.
+  - Run 3, 30 s timeouts: `pantry-sync-recheck5-20261216:789` (round 10 #5), `starter-pack:152`.
+  - Baseline: `render-perf-equivalence:202` (5 s poll, card 6318 px off centre).
+  - All of these re-run alone with `--workers=2`: 12 passed (the line filter also picks up the 390px grocery case). That points to load, but their causes were not analyzed; `render-perf-equivalence:202` in particular is worth its own look.
+- Not run: the loaded reproduction was not repeated after the change. In the three full runs `round 6 #2` took at most 7 s, so they do not show the 120 s budget being needed.
+- No `npm test` shell-manifest step: no app or shell file changed.
+
 ## AP-MP-20261225-142 · 2026-12-25 (autopilot)
 suite: `npx playwright test --project=local` (Windows, shared PC with other test runs active)
 

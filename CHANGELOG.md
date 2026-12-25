@@ -3875,6 +3875,13 @@ notes:
 - Known limit: total long-task time is not at the task's 620 ms target (662 ms warm). The fix splits the work; it does not remove it.
 - When the food list is short, a deferred card can be on screen and appear one frame after the rest.
 
+## AP-MP-20261225-144 · 2026-12-25 (autopilot)
+- Test-only. No app, shell or manifest change.
+- `tests/app-shell-update.spec.js`: service-worker polls wait up to 60 s (`SW_WAIT`); the per-test timeout for the file is 180 s. This replaces the 5 s, 10 s, 30 s and 60 s budgets. Assertions and expected values are unchanged; no retries or skips added.
+- `tests/pantry-sync-recheck5-20261216.spec.js`: the three `round 6 #2` variants get a 120 s timeout.
+- Trade-off: a real hang in these tests now takes up to 60 s per poll (180 s or 120 s per test) to show as a failure.
+-> status set to `review` in TASKS.md.
+
 ## AP-MP-20261225-142 · 2026-12-25 (autopilot)
 - `tests/food-safety-parity.spec.js`: the TASK-103 storage-history browser test is now one test per fixture date, and compares each date's verdicts with one label-keyed `toEqual` instead of 5,427 separate `expect` calls (603 cases, 3 dates, 3 paths). A key-count check stops a repeated case id from dropping a comparison.
 - Same fixture, cases, dates and API paths. No app or `shared/foodSafety.js` change.

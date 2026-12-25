@@ -8,6 +8,10 @@ const { getRepairedRollbackAssets } = require('./support/repaired-rollback');
 
 // Exercise actual SW install/update/offline behavior; the normal local project blocks SWs.
 test.use({ serviceWorkers: 'allow', viewport: { width: 390, height: 844 } });
+// A worker install fetches and hashes the whole shell. That takes a second or two alone, but far
+// longer than the default 5 s poll / 30 s test timeout when other suites share the machine.
+const SW_WAIT = { timeout: 60000 };
+test.describe.configure({ timeout: 180000 });
 const root = path.resolve(__dirname, '..');
 const prior = '0aaa27064dfa05039a77adf0f2574b62dfaf5a89';
 const files = ['index.html', 'app.js', 'style.css', 'sw.js', 'chart.min.js',
@@ -37,7 +41,6 @@ async function expectCachedShell(page, assets, shellFiles = files, cacheName) {
 
 test('installed old app updates to a complete repaired shell and reloads offline', async ({ page, context }) => {
   const { shellAssetBytes } = await import('../tools/update-shell-manifest.mjs');
-  test.setTimeout(60000);
   let stage = 'prior';
   const priorAssets = new Map();
   for (const file of files.filter(file => file !== 'shared/foodSafety.js')) {
@@ -67,11 +70,11 @@ test('installed old app updates to a complete repaired shell and reloads offline
     });
     await page.goto(origin + '/index.html');
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-    await expect.poll(() => page.evaluate(() => caches.keys())).toContain('meal-prep-v5');
+    await expect.poll(() => page.evaluate(() => caches.keys()), SW_WAIT).toContain('meal-prep-v5');
 
     stage = 'candidate';
     await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
-    await expect.poll(() => page.evaluate(() => caches.keys())).not.toContain('meal-prep-v5');
+    await expect.poll(() => page.evaluate(() => caches.keys()), SW_WAIT).not.toContain('meal-prep-v5');
     await page.reload();
     await page.waitForFunction(() => typeof AppState === 'object' && typeof saveData === 'function');
     await expectCachedShell(page, file => shellAssetBytes(localAsset(file)), currentFiles);
@@ -84,7 +87,7 @@ test('installed old app updates to a complete repaired shell and reloads offline
     await expect(page.locator('#pantry-list')).toBeVisible();
     expect(await page.evaluate(() => typeof window.Chart)).toBe('undefined');
     await page.evaluate(() => showTab('nutrition'));
-    await expect.poll(() => page.evaluate(() => !!window.nutritionChart)).toBe(true);
+    await expect.poll(() => page.evaluate(() => !!window.nutritionChart), SW_WAIT).toBe(true);
 
     const saved = await page.evaluate(async () => {
       AppState.pantry = [{ id: 'rollback-history', name: 'Chicken Breast', category: 'Protein',
@@ -98,7 +101,7 @@ test('installed old app updates to a complete repaired shell and reloads offline
     await context.setOffline(false);
     stage = 'rollback';
     await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
-    await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(['meal-prep-v7-rollback']);
+    await expect.poll(() => page.evaluate(() => caches.keys()), SW_WAIT).toEqual(['meal-prep-v7-rollback']);
     await page.reload();
     await page.waitForFunction(() => typeof MealPrepFoodSafety === 'object' && typeof saveData === 'function');
     await expectCachedShell(page, file => rollbackAssets.get(file));
@@ -174,21 +177,21 @@ test('mixed shell is rejected and a complete release activates without rewinding
     });
     stage = mixed;
     await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
-    await expect.poll(() => mixedAppRequests).toBeGreaterThan(0);
+    await expect.poll(() => mixedAppRequests, SW_WAIT).toBeGreaterThan(0);
     await expect.poll(() => page.evaluate(async () => {
       const reg = await navigator.serviceWorker.ready;
       return !reg.installing && !reg.waiting;
-    })).toBe(true);
+    }), SW_WAIT).toBe(true);
     expect(await page.evaluate(() => caches.keys())).not.toContain(newCache);
     stage = floor;
     await page.reload();
-    await expect.poll(() => page.evaluate(() => caches.keys())).toContain(newCache);
+    await expect.poll(() => page.evaluate(() => caches.keys()), SW_WAIT).toContain(newCache);
     await expect.poll(() => page.evaluate(async ({ version, newCache }) => !!await caches.match('./index.html?shell=' + version,
-      { cacheName: newCache }), { version, newCache })).toBe(true);
+      { cacheName: newCache }), { version, newCache }), SW_WAIT).toBe(true);
     await expect.poll(() => page.evaluate(async () => {
       const reg = await navigator.serviceWorker.ready;
       return !reg.installing && !reg.waiting;
-    })).toBe(true);
+    }), SW_WAIT).toBe(true);
     await page.reload();
     await page.waitForFunction(() => typeof mergeReadyCopies === 'function');
     expect(await page.locator('script[src^="app.js"]').getAttribute('src')).toBe('app.js?shell=' + version);
@@ -234,10 +237,10 @@ test('the shell installs and caches intact assets from a CRLF checkout', async (
   try {
     await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
     await page.goto(origin + '/index.html', { waitUntil: 'domcontentloaded' });
-    await expect.poll(() => page.evaluate(() => caches.keys()), { timeout: 5000 })
+    await expect.poll(() => page.evaluate(() => caches.keys()), SW_WAIT)
       .toEqual([expect.stringMatching(/^meal-prep-shell-/)]);
     await expect.poll(() => page.evaluate(async () =>
-      Boolean((await navigator.serviceWorker.getRegistration())?.active)), { timeout: 10000 }).toBe(true);
+      Boolean((await navigator.serviceWorker.getRegistration())?.active)), SW_WAIT).toBe(true);
     await expectCachedShell(page, file => assets.get(file), currentFiles);
   } finally {
     await page.close();
@@ -261,9 +264,9 @@ test('the installed shell serves only the app page, not other pages in scope', a
     await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
     await page.goto(origin + '/index.html', { waitUntil: 'domcontentloaded' });
     await expect.poll(() => page.evaluate(async () =>
-      Boolean((await navigator.serviceWorker.getRegistration())?.active)), { timeout: 10000 }).toBe(true);
+      Boolean((await navigator.serviceWorker.getRegistration())?.active)), SW_WAIT).toBe(true);
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { timeout: 10000 }).toBe(true);
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), SW_WAIT).toBe(true);
     await page.goto(origin + '/other.html', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#other')).toHaveText('not the app');
     await page.goto(origin + '/', { waitUntil: 'domcontentloaded' });
@@ -308,7 +311,6 @@ async function appScriptSrc(page) {
 for (const [label, prefix] of [['root', '/'], ['project subpath', '/Meal-Prep/']]) {
   for (const [qLabel, query] of [['plain URL', ''], ['query string', '?utm_source=test&shell=bogus']]) {
     test(`update then offline launch serves the new shell: ${label}, ${qLabel}`, async ({ page, context }) => {
-      test.setTimeout(60000);
       const { v1, v2, ver1, ver2 } = await twoReleases();
       let current = v1;
       const server = await startPrefixedServer(prefix, () => current);
@@ -319,23 +321,23 @@ for (const [label, prefix] of [['root', '/'], ['project subpath', '/Meal-Prep/']
           ? route.continue() : route.abort());
         await page.goto(base + 'index.html' + query, { waitUntil: 'domcontentloaded' });
         await expect.poll(() => page.evaluate(async () =>
-          Boolean((await navigator.serviceWorker.getRegistration())?.active)), { timeout: 10000 }).toBe(true);
+          Boolean((await navigator.serviceWorker.getRegistration())?.active)), SW_WAIT).toBe(true);
         // The worker's scope is the project directory, not the origin.
         expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).scope))
           .toBe(base);
-        await expect.poll(() => page.evaluate(() => caches.keys())).toContain('meal-prep-shell-' + ver1);
+        await expect.poll(() => page.evaluate(() => caches.keys()), SW_WAIT).toContain('meal-prep-shell-' + ver1);
 
         current = v2;
         await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
-        await expect.poll(() => page.evaluate(() => caches.keys())).toContain('meal-prep-shell-' + ver2);
+        await expect.poll(() => page.evaluate(() => caches.keys()), SW_WAIT).toContain('meal-prep-shell-' + ver2);
         await expect.poll(() => page.evaluate(async () => {
           const reg = await navigator.serviceWorker.ready;
           return !reg.installing && !reg.waiting;
-        })).toBe(true);
+        }), SW_WAIT).toBe(true);
 
         // Online launch through the scope root (with or without query) pins the new version.
         await page.goto(base + query, { waitUntil: 'domcontentloaded' });
-        await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+        await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), SW_WAIT).toBe(true);
         await page.goto(base + query, { waitUntil: 'domcontentloaded' });
         expect(await appScriptSrc(page)).toBe('app.js?shell=' + ver2);
 
@@ -371,9 +373,9 @@ test('subpath shell serves only the app page and not a sibling page in scope', a
     await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
     await page.goto(origin + '/Meal-Prep/index.html', { waitUntil: 'domcontentloaded' });
     await expect.poll(() => page.evaluate(async () =>
-      Boolean((await navigator.serviceWorker.getRegistration())?.active)), { timeout: 10000 }).toBe(true);
+      Boolean((await navigator.serviceWorker.getRegistration())?.active)), SW_WAIT).toBe(true);
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), SW_WAIT).toBe(true);
     await page.goto(origin + '/Meal-Prep/other.html?x=1', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#other')).toHaveText('not the app');
   } finally {

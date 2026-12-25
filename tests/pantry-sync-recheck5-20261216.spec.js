@@ -298,6 +298,7 @@ test('round 6 #1: a refused park during a save never replaces the device edit', 
 for (const [label, stamp] of [['equal timestamps', '2026-12-16T10:00:00.000Z'], ['no device timestamp', null],
   ['device clock 30 s ahead', '2026-12-16T10:00:30.000Z']]) {
   test(`round 6 #2: a stale pantry replay never reaches the cloud (${label})`, async ({ context }) => {
+    test.setTimeout(120000); // three full app loads in one test: ~3 s alone, over 30 s on a busy machine
     const a = await openLocal(context, baseCloud(), true);
     await signIn(a);
     const b = await openLocal(context, baseCloud());
