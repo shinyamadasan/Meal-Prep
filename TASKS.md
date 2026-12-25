@@ -1,5 +1,23 @@
 # Tasks
 
+### AP-MP-20261225-120 · Mobile Shop tab: keep an unchanged grocery list on a repeat visit
+status: review
+owner: autopilot
+source: discovery (performance) proposal; .autopilot/TASK.md; owner approved 2026-12-25 for build and review only
+depends-on: none
+risk: Medium (render path only; no data, storage or sync change)
+objective: Bring a repeat visit to Shop toward the <100 ms mobile navigation target by skipping the #grocery-list DOM write when nothing changed, with the existing replaceListIfChanged helper.
+files: app.js, sw.js, tests/shop-tab-render.spec.js
+acceptance:
+  - [x] Mobile 'tab grocery' median and the renderGroceryList share recorded before changing code
+  - [x] A second visit with no data change keeps the same row nodes (local Playwright test)
+  - [x] Check/uncheck, add, dismiss, pantry stock flip, price change, Clear List, empty state and a DOM-only checkbox change all show on the next render
+  - [x] Cost summary and budget still update on each entry; switching tabs writes nothing
+  - [x] Median is lower after the change; <100 ms is load-dependent (see TEST_REPORT.md)
+  - [x] npm test passes and the sw.js shell manifest is refreshed
+constraints: branch only; no push, merge or deploy. No release without a separate owner yes.
+verification: npx playwright test --project=local tests/shop-tab-render.spec.js; npm test; node tools/perf/profile.mjs --profiles mobile
+
 ### AP-MP-20261225-129 · Mobile Home: 44px hit area for the attention header "Review" button
 status: review
 owner: autopilot

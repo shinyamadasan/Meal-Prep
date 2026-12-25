@@ -6,13 +6,13 @@ const SHELL_MANIFEST = {
   "./shared/readyFoodContract.js": "832706a6e70da71e43e137eb43ab0f93a307384abd5d620caed9a9c0a1461226",
   "./shared/foodSafety.js": "78de998a79dbdb7ae5db895a3c355531d4cab81aade52a74fb254b8865c240a2",
   "./shared/shoppingRead.js": "3f48f60c03d68aa1ad068a95e59dddbc838c03da890e84b657eb5cd3adb67f1f",
-  "./app.js": "68320892ad7d74339b02486ad2fef4d793bd0b89831cb236bfaf40799d253685",
+  "./app.js": "ecbd8bb2719e5b8e059a64a9c76156f1662ec19109b39c3641b76845c5bb0728",
   "./style.css": "e2fd10b75455ae82e6002d76079b70073685ba2b1744342572590ade69e302ec",
   "./chart.min.js": "9653a0813db743bbe78332a3896e28c7bc7546e4fff51e7e979e908d1f0471d1",
   "./icon.svg": "e4f62edd71b3db60ee0d4293ecb10256533191576c83648019b11cda924f56aa",
   "./manifest.json": "d863a5c268b4f1c7fd4bce9d885167fd75a6b316aec252b9f0ccdfbc6035e904"
 };
-const CACHE = CACHE_PREFIX + "06cef6055e9b9c2297650c5d99491d2a44fb51123bd18c7514ebea69e5417ef1";
+const CACHE = CACHE_PREFIX + "7bbc38cf15d2c4e8587d3495edf15adccfbb111181733cff545cc58df8ca4e37";
 // END SHELL MANIFEST
 const STATIC = Object.keys(SHELL_MANIFEST);
 const shellURLs = new Set(STATIC.map(path => new URL(path, self.registration.scope).href));

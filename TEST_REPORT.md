@@ -3479,6 +3479,22 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
 
+## AP-MP-20261225-120 · 2026-12-25 (autopilot)
+suite: `npm test` (LOCAL_APP_PORT=47933), `tests/shop-tab-render.spec.js`, `tools/perf/profile.mjs` (synthetic household)
+result: npm test 1367 passed, 27 skipped, 0 failed (10.6 min); the new spec 8 passed. Rewritten `feature-evidence/` screenshots were restored.
+
+Before changing code (mobile, `--runs 3`): 'tab grocery' median 92 ms (max 305, n=9). A temporary instrumented copy of the profiler (not committed; 59-60 rows, n=24) timed a repeat switch from Home: 77 ms, of which `renderGroceryList` script 25.5 ms and the following forced layout 26 ms. With only the list's DOM write suppressed: 61 ms (script 14.5, layout 24).
+
+Median 'tab grocery', unchanged app -> change:
+| run | before | after |
+|---|---:|---:|
+| `--runs 3` (n=9) | 92 | 84 |
+| `--runs 4`, `--ref HEAD` then working, pair 1 (n=12) | 154 | 137 |
+| `--runs 4`, pair 2 (n=12) | 151 | 126 |
+
+<100 ms: met in the first run only (and the unchanged app was also under it there). Not met in the two later pairs, which ran slower on both sides. Treat the target as **not reliably met**.
+untested: physical phone. The switch-time share was not re-measured with the instrumented copy after the change.
+
 ## AP-MP-20261225-128 · 2026-12-25 (autopilot)
 suite: `npm test -- --workers=2` with LOCAL_APP_PORT=47937 (default port held by another server)
 result: 1361 passed, 27 skipped, 5 failed (23.8 min). `npx playwright test --project=local --last-failed --workers=1`: all 5 passed. The failures that showed an error were 30s timeouts.

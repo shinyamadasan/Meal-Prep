@@ -8045,7 +8045,7 @@ function renderGroceryListContent() {
     return a.localeCompare(b);
   });
 
-  groceryListEl.innerHTML = stockBar + sortedCats.map(category => {
+  const html = stockBar + sortedCats.map(category => {
     const categoryTotal = categories[category].reduce((total, item) => total + groceryItemCost(item), 0);
 
     return `
@@ -8096,7 +8096,12 @@ function renderGroceryListContent() {
     </div>
     `;
   }).join('');
-  
+
+  // A box ticked without a data change (.checked set directly) leaves no mutation record.
+  if ([...groceryListEl.querySelectorAll('.grocery-checkbox')].some(box => box.checked !== box.defaultChecked)) {
+    groceryListEl.dispatchEvent(new Event('input'));
+  }
+  replaceListIfChanged(groceryListEl, [html], () => { groceryListEl.innerHTML = html; });
   updateBudgetDisplay();
 }
 
@@ -8270,7 +8275,8 @@ function switchShopTab(subTab) {
   } else {
     priceEl.classList.add('hidden');
     if (summaryEl) summaryEl.classList.remove('hidden');
-    listEl.classList.remove('hidden');
+    // Not remove(): that records a mutation even with nothing to remove, forcing a list rebuild.
+    listEl.classList.toggle('hidden', false);
     if (noPlanCard?.open && !listBtn?.classList.contains('active')) renderNoPlanGrocery();
     if (pricesBtn) pricesBtn.classList.remove('active');
     if (listBtn) listBtn.classList.add('active');

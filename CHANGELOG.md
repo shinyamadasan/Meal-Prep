@@ -3916,6 +3916,13 @@ notes:
 - Known limit: total long-task time is not at the task's 620 ms target (662 ms warm). The fix splits the work; it does not remove it.
 - When the food list is short, a deferred card can be on screen and appear one frame after the rest.
 
+## AP-MP-20261225-120 · 2026-12-25 (autopilot)
+- `app.js` `renderGroceryListContent`: `#grocery-list` is written through `replaceListIfChanged`, so an unchanged list keeps its rows. A checkbox whose `.checked` was set without a data change forces a rewrite.
+- `app.js` `switchShopTab`: un-hiding the list uses `classList.toggle('hidden', false)`. `classList.remove` recorded a mutation on every entry and would have defeated the skip.
+- `tests/shop-tab-render.spec.js` (new, 8 cases). `sw.js` shell manifest regenerated.
+- The gain is modest (about 8 to 25 ms on the mobile profile). The HTML string is still built on each entry, and the tab still has to be laid out when it becomes visible.
+-> status set to `review` in TASKS.md. No release without a separate owner yes.
+
 ## AP-MP-20261225-128 · 2026-12-25 (autopilot)
 - `style.css` (768px rule): `.prepared-flavor-use` has `min-height: 44px`, so "Used 1" for prepared flavors is a full phone target on Kitchen and Flavors. Each card is slightly taller on phones. Desktop and `useOnePreparedFlavor()` are unchanged.
 - `tests/mobile-prepared-flavor-target.spec.js` (new, 7 cases). `sw.js` shell manifest regenerated.
