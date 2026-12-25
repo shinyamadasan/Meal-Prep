@@ -48,7 +48,7 @@ test('imported markup in servings stays inert in the Cook confirmation, before a
   await (await chooser).setFiles({
     name: 'hostile.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file))
   });
-  await page.getByRole('button', { name: 'Import', exact: true }).last().click();
+  await page.locator('.confirm-overlay').getByRole('button', { name: 'Import', exact: true }).click();
   const imported = () => AppState.recipes.filter(r => String(r.id).startsWith('xss-')).length === 3;
   await page.waitForFunction(imported);
 

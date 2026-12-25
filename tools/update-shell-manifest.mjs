@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = new URL('../', import.meta.url);
-const assets = ['index.html', 'shared/readyFoodContract.js', 'shared/foodSafety.js',
+export const SHELL_ASSETS = ['index.html', 'shared/readyFoodContract.js', 'shared/foodSafety.js',
   'shared/shoppingRead.js', 'app.js', 'style.css', 'chart.min.js', 'icon.svg', 'manifest.json'];
 const block = /\/\/ BEGIN SHELL MANIFEST[\s\S]*?\/\/ END SHELL MANIFEST/;
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -15,7 +15,7 @@ export function shellAssetBytes(bytes) {
 
 export function updateShellManifest(source, readAsset) {
   if (!block.test(source)) throw new Error('Missing shell manifest block in sw.js');
-  const manifest = Object.fromEntries(assets.map(path => ['./' + path, sha(shellAssetBytes(readAsset(path)))]));
+  const manifest = Object.fromEntries(SHELL_ASSETS.map(path => ['./' + path, sha(shellAssetBytes(readAsset(path)))]));
   return source.replace(block, [
     '// BEGIN SHELL MANIFEST',
     'const SHELL_MANIFEST = ' + JSON.stringify(manifest, null, 2) + ';',

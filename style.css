@@ -4969,6 +4969,15 @@ select.form-control {
   background: var(--color-success);
   color: var(--color-btn-primary-text);
 }
+/* One tap saves, so a phone gets full-height segments. They may shrink and wrap
+   their labels at large text sizes instead of widening the page. */
+@media (max-width: 768px) {
+  .cooked-storage-toggle { max-width: 100%; }
+  .cooked-storage-toggle button { min-width: 0; min-height: 44px; }
+  /* The badge drops to its own line rather than running off the screen. */
+  .cooked-card-main { flex-wrap: wrap; }
+  .cooked-card-main .cooked-name { flex: 1 1 7em; }
+}
 .cooked-remove {
   font: inherit;
   font-size: 0.8rem;
@@ -5537,6 +5546,17 @@ select.form-control {
   .ingcat-price-input {
     flex: 1;
     max-width: 60%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  /* The chip grows to hold a 44px remove button, so neighbouring targets cannot overlap */
+  .ingcat-store-tag { padding: 0 0 0 0.75rem; }
+  .ingcat-store-remove {
+    min-width: 44px;
+    min-height: 44px;
+    margin-left: 0;
+    font-size: 1.25rem;
   }
 
   .ingcat-col-actions { justify-content: flex-end; gap: 0.4rem; }
@@ -5985,11 +6005,20 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 /* ════════════════════════════════════════════════════════════════════════
    MOBILE PASS — phone-first refinements (≤768px)
    ════════════════════════════════════════════════════════════════════════ */
-@media (max-width: 768px) {
-  /* Stop iOS auto-zoom on focus (inputs must be ≥16px) */
-  input, select, textarea, .form-control,
-  .pi-expand input, .pi-expand select { font-size: 16px; }
+/* Stop iOS auto-zoom on focus: every field must be at least 16px, because the viewport
+   allows zoom. !important so a component's smaller size cannot win. The touch query
+   covers phones held sideways and tablets, which are wider than 768px. */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  input, select, textarea { font-size: 16px !important; }
 
+  /* Room for the larger text in the narrow fields */
+  .pad-field:not(.pad-field--date) .form-control { width: 6.75rem; }
+  .pantry-add-detail #pantry-printed-date-kind { padding-right: var(--space-32); }
+  .cooked-field.cooked-protein-field select { max-width: 12.5rem; }
+  .ib-chip .ib-qty { width: 64px; }
+}
+
+@media (max-width: 768px) {
   /* Roomier tap targets */
   .btn { min-height: 44px; }
   .grocery-item { padding: 12px 10px; }
@@ -6666,6 +6695,18 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
   .pantry-fresh-badge.fresh-safety { max-width: 9rem; }
   .pi-row:has(.fresh-check) .pi-name { white-space: normal; overflow-wrap: anywhere; }
   .dash-keep-btn, .dash-remove-btn { min-height: 34px; padding: 0.35rem 0.7rem; }
+}
+
+/* Kitchen rows at large text: quantity and freshness badge move below the name instead of
+   squeezing it to nothing. A container query in rem follows the text size, so it matches
+   large text on a phone and leaves the single-line row alone at normal size. */
+#pantry-list .pi-item { container-type: inline-size; }
+@container (max-width: 17rem) {
+  .pi-row { flex-wrap: wrap; padding-inline: 12px; }
+  .pi-row .pi-name, .pi-row .pi-date { white-space: normal; overflow-wrap: anywhere; }
+  .pi-row .pi-badges { order: 1; flex-basis: 100%; flex-wrap: wrap; min-width: 0; }
+  .pi-row .pi-qty, .pi-row .pantry-fresh-badge { white-space: normal; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .pi-row .pantry-fresh-badge { border-radius: var(--radius-md); }
 }
 
 /* ── LEVEL 2: What can I do? ────────────────────────────────────────────────── */
@@ -7398,7 +7439,6 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 
 @media (max-width: 768px) {
   .cooked-use-one { padding: 0.35rem 0.7rem; font-size: 0.82rem; }
-  .cooked-protein-field select { max-width: 9rem; }
   .dash-ready-use { padding: 0.35rem 0.7rem; }
   .dash-ready-name { font-size: 0.9rem; }
   .meal-lego-chip { min-height: 34px; }

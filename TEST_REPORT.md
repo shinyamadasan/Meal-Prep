@@ -3271,3 +3271,72 @@ untested: an actual GitHub Actions run, including the `workers/**` path trigger 
 - `npm test`: 1269 passed, 27 skipped, 0 failed (8.8 min). Regenerated feature-evidence screenshots were restored.
 - Rendered check: viewed the servings controls at 390px; five 44x44 pills on one row. At 320px they also stay on one row.
 - Not checked: physical phone. Coverage unavailable.
+## AP-MP-20261224-082 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local price-book-mobile-targets`: 6/6 pass. On the old CSS, 5 failed: the four size tests on size (remove button 7.4px wide, fields 21px high) and the persistence test on an error in the test itself (`waitForRestored` had no predicate), since fixed. The desktop test passed both before and after.
+- `npm test`: 1271 passed, 27 skipped, 0 failed (7.3 min). `feature-evidence/**` restored afterwards.
+- Price Book screenshots before and after with synthetic stores: 1280px and 769px byte-identical; 390px and 360px viewed after the change.
+- Not checked: physical phone, dark theme. Coverage unavailable.
+## AP-MP-20261224-081 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/cooked-storage-toggle-tap-target.spec.js`: on the old CSS 2 failed (100%: button 25.6px high; 200%: 40px page overflow), 2 passed; after the change 4 passed.
+- `npm test`: 1318 passed, 27 skipped, 0 failed, exit 0 (4.7 min). Regenerated feature-evidence screenshots restored.
+- Rendered check: viewed the cooked card at 390px, 100% and 200% text, light mode.
+- The prepared-flavor toggle uses a different class that no changed selector matches; it was not separately rendered.
+- Not checked: physical phone, dark mode. Coverage unavailable.
+## AP-MP-20261224-083 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/mobile-zoom.spec.js`: 5 passed. With the old style.css, 3 failed (tabs, modals, sideways phone; fields measured 11.2-14px).
+- `npm test`: 1319 passed, 27 skipped, 0 failed (5.4 min). Regenerated feature-evidence screenshots were restored.
+- Covered at 390x844 with synthetic data: all 12 tabs, every `.modal`, Price Book, expanded Kitchen rows, select mode, and four dialogs built in app.js. No horizontal page overflow on any tab.
+- Rendered check at 360px, light mode: `.autopilot/runs/zoom-360-a.png`, `.autopilot/runs/zoom-360-b.png`.
+- Not covered by the spec: the prepared-flavor, stock-correction and signed-in dialogs. The CSS rule applies to every field, so they should match.
+- Pending owner: on a real iPhone and a real Android phone, pinch-zoom works, and tapping a field (Kitchen add row, Price Book, Settings name) does not zoom the page by itself. Dark mode and 200% text were not looked at. Coverage unavailable.
+
+## AP-MP-20261224-092 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/kitchen-large-text.spec.js`: before the style.css change 4 failed (200% text, name width 0) and 3 passed (100% text); after it, 7 passed.
+- One-off before/after geometry comparison of every row element at 100% text, 320/360/375/390/430/768/1280px, normal and selecting: identical. 200% at 1280px: identical.
+- `npm test`: 1321 passed, 27 skipped, 0 failed (6.2 min). Regenerated feature-evidence screenshots were restored.
+- Rendered check: viewed 200% rows at 320, 360 and 390px (synthetic pantry), including the ground-meat safety and check labels.
+- Not checked: physical phone, dark mode. Coverage unavailable.
+
+## AP-MP-20261224-090 · 2026-12-24 (autopilot)
+- `npm run test:worker` (Node 24.19.0): 18 passed, 0 failed. Before the source change, with the new cases added: 14 passed, 4 failed. The fifth new case (public neighbours of the blocked ranges) passed both times.
+- One-off comparison of old and new `isBlockedIp()` over 327680 sampled IPv4 and IPv6 spellings: nothing the old code blocked is now allowed.
+- Not run: full `npm test` (no app shell file changed), a deployed Worker, live DNS. Coverage unavailable.
+
+## OWN-MP-261224174522 · 2026-12-24 (autopilot)
+suite: npm run test:bridge (Node v24.19.0)
+result: 796 passed, 0 failed. Coverage unavailable.
+repeat runs of the changed test: 30/30 in sequence; the whole file 64/64 in 4 batches of 16 parallel processes.
+other winner: a temporary copy of the test delayed the first payload's hash, so the second won (24 ok); it passed.
+failure check (temporary edits to src, reverted): the test failed with the argsHash comparison removed from replayResult, with singleflight followers resolved as success, and with singleflight disabled.
+setup: the worktree has no bridge node_modules; a temporary junction to the main checkout's copy (same pinned versions) was used and removed. Nothing was installed.
+untested: an actual CI run. npm test (Playwright) was not run: no app file changed.
+
+## AP-MP-20261224-099 · 2026-12-24 (autopilot)
+suite: npx playwright test --project=local tests/signin-merge-household.spec.js (synthetic data, fake Firebase)
+result: 3 passed, 0 failed; with --repeat-each=5: 15 passed.
+mutation run (app.js edited temporarily, then restored with git checkout):
+- `if (local.plannedBatches) mergePlannedBatches(local.plannedBatches);` removed: 2 passed, 1 failed (sign-in planned-batch case: `pb-device` missing from AppState, localStorage and cloud).
+- `if (data.plannedBatches) mergePlannedBatches(data.plannedBatches, next);` removed: 2 passed, 1 failed (import case: `pb-file` missing).
+untested: full npm test (no app file changed), a real Firestore, the 30 s autosave timer itself (the spec calls its function), phone viewports.
+## AP-MP-20261224-100 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local tests/plan-copy-template.spec.js`: 4/4 pass.
+- Mutation check: with `saveData()` commented out in `pasteDayInto`, the paste-then-reload case failed (Tuesday came back with its old meals); the other 3 passed. `app.js` reverted afterwards.
+- The source-snack case still passes under that mutation, because adding the snack saves the whole plan. It covers the shared-array risk, not paste persistence.
+- `npm test`: 1318 passed, 27 skipped, 0 failed (4.1 min), exit 0. Regenerated `feature-evidence/**` restored.
+- Not checked: phone-width layout of these actions, signed-in cloud sync. Coverage unavailable.
+## AP-MP-20261224-085 · 2026-12-24 (autopilot)
+- `npm run manifest`: runs, leaves `sw.js` unchanged.
+- `npx playwright test --project=local tests/app-shell-update.spec.js`: 10/10 pass.
+- Full `npm test` not run: no shell asset or `shared/**` file changed. Coverage unavailable.
+
+## AP-MP-20261224-086 · 2026-12-24 (autopilot)
+- `npx playwright test --project=local` on `release-readiness`, `app-shell-update` and `task-121-rollback` specs: 23 passed.
+- Full local suite (`npx playwright test --project=local`, the command behind `npm test`): 1318 passed, 27 skipped, 0 failed (4.1 min). Regenerated `feature-evidence/**` restored.
+- Failure check: with the old six-entry `ASSETS` list put back, 3 cases failed (Worker run request count, asset list, stale `shared/shoppingRead.js`) and 9 passed; the tool was then restored.
+- `node tools/update-shell-manifest.mjs` leaves `sw.js` unchanged.
+- Untested: a run against the live app or Worker (not authorized). Coverage unavailable.
+## AP-MP-20261224-087 · 2026-12-24 (autopilot)
+- Docs only; `npm test` not run (no app, test or shared file changed).
+- Compared with `git show f951807:STATUS.md`: 5024 original lines = 173 kept + 4851 moved, identical and in order (line endings ignored); 152 `## ` headings = 12 + 140.
+- Size: STATUS.md 11482 bytes (CRLF working copy), from 336234.
+- Static check, scripts not run: `Halt-Automation` in run-claude.ps1 appends to STATUS.md with `Add-Content`, and the run prompt reads it by the same path; both still work. tools/Dispatch-Commands.ps1 only names STATUS.md in a notification message. The run-claude.ps1 commit guard and the Run-Codex-Build.ps1 deny-list do not allow `docs/STATUS_ARCHIVE.md` to be written, which the rotation rule accounts for.

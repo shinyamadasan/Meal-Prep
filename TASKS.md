@@ -1,5 +1,187 @@
 # Tasks
 
+### AP-MP-20261224-082 · Mobile Price Book: tappable store remove button and price fields
+status: done
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md
+risk: Low (CSS only)
+objective: On phones, give the Price Book store-remove button a 44px hit area and make the price and unit fields at least 44px high with 16px text.
+files: style.css, tests/price-book-mobile-targets.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] At 390x844 each .ingcat-store-remove has a hit area of at least 44x44px that does not overlap a neighbouring chip's remove button or the + Add Store button
+  - [x] At phone width .ingcat-price-input and .ingcat-unit-select are at least 44px high with at least 16px text
+  - [x] Desktop layout of the Price Book is unchanged; no horizontal overflow at 390px
+  - [x] A local Playwright test asserts the sizes and fails on the old CSS; saving a price and removing a store still persist through saveData()
+constraints: CSS only for the app; no push, merge or deploy.
+verification: npx playwright test --project=local price-book-mobile-targets; npm test
+
+### AP-MP-20261224-081 · Kitchen: 44px cooked-meal Fridge/Freezer toggle on phones
+status: done
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (CSS only)
+objective: The Fridge/Freezer segments on a cooked-meal card are 22px high and save on one tap. Make each at least 44px high on phones.
+files: style.css, tests/cooked-storage-toggle-tap-target.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] At 390x844 both .cooked-storage-toggle buttons on every cooked-meal card are at least 44px high; the local spec fails on the old CSS
+  - [x] The date input, protein select, Used 1 and Done do not overlap the toggle; no horizontal overflow at 390px, also at 200% text
+  - [x] Active button and what a tap saves are unchanged; no JS change
+  - [x] The prepared-flavor storage toggle is not regressed
+constraints: CSS only for the app; branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/cooked-storage-toggle-tap-target.spec.js; npm test
+
+### AP-MP-20261224-083 · Allow pinch-zoom on phones and keep every field at 16px
+status: done
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (viewport meta and CSS only)
+objective: Remove the viewport zoom lock without introducing iOS focus auto-zoom.
+files: index.html, style.css, tests/mobile-zoom.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] The viewport meta has no user-scalable=no or maximum-scale=1.0
+  - [x] At 390x844 every visible text, number and date input, select and textarea on all tabs and modals computes to at least 16px
+  - [x] No horizontal overflow at 390px on any tab
+  - [x] A local Playwright test covers both; sw.js shell manifest regenerated and npm test passes
+  - [ ] Owner verification: pinch-zoom and field focus on a real iPhone and a real Android phone
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/mobile-zoom.spec.js; npm test
+
+### AP-MP-20261224-092 · Mobile Kitchen at 200% text: keep ingredient names visible
+status: done
+owner: autopilot
+source: discovery (backlog) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (CSS only)
+objective: At 200% text on a phone the quantity and freshness badge took the whole Kitchen row and the ingredient name had zero width. Let the row wrap so the name stays readable.
+files: style.css, tests/kitchen-large-text.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] At 360px and 390px with 200% root text every Kitchen row shows its full name, quantity and freshness badge, with no horizontal page overflow
+  - [x] At 100% text on phone and desktop the row layout is unchanged
+  - [x] A local spec fails before the change and passes after; rows stay at least 44px tall
+  - [x] No change to food-safety labels, date calculations or stored data; shell manifest regenerated
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/kitchen-large-text.spec.js; npm test
+
+### AP-MP-20261224-090 · Recipe-import Worker: allow public fc*/fd* hostnames and block the remaining non-public address forms
+status: done
+owner: autopilot
+source: discovery (backlog) proposal; .autopilot/TASK.md
+depends-on: none
+risk: High (Worker URL safety check)
+objective: Apply IPv6 range checks to IPv6 literals only, and block fe80::/10, ::127.0.0.1, 64:ff9b::7f00:1 and 100.64.0.0/10.
+files: workers/recipe-import/src/index.js, workers/recipe-import/test/recipe-import.node.js
+acceptance:
+  - [x] fda.gov, fdc.nal.usda.gov and fcbarcelona.com pass validation when they resolve to public addresses
+  - [x] A CNAME answer beginning with fc or fd does not block a host whose A/AAAA records are public
+  - [x] fc00::/7, fe80::/10, ::127.0.0.1, 64:ff9b::7f00:1 and 100.64.0.0/10 are blocked as URL literals and as DNS results
+  - [x] Previously blocked addresses stay blocked; existing public cases stay allowed
+  - [x] New Worker tests fail before the fix and pass after it; the Worker suite passes
+  - [x] No deployment
+constraints: branch only; no push, merge or deploy.
+verification: npm run test:worker
+
+### OWN-MP-261224174522 · Bridge duplicate-request test: independent of request order
+status: done
+owner: autopilot
+source: owner request (orchestrator chat); .autopilot/TASK.md
+depends-on: none
+risk: Low (test only)
+objective: The duplicate-requestId test assumed the first payload always wins. It failed once on a busy PC, and CI now runs this suite.
+files: workers/conversational-bridge/test/request-capacity.node.js
+acceptance:
+  - [x] Either payload may win; the test still asserts one stored request, one real write, replays for the winner's callers and request_id_reused for every caller of the losing payload
+  - [x] The test fails if the hash check is removed, or if both payloads are accepted
+  - [x] The test passes 30 times in a row, including runs in parallel, and npm run test:bridge passes
+  - [x] No file outside the test and the task logs changes
+constraints: test only, no Worker code; branch only; no push, merge or deploy.
+verification: npm run test:bridge
+
+### AP-MP-20261224-099 · Test that planned batches survive sign-in and JSON import merges
+owner: autopilot
+status: done
+source: discovery (test-gaps) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (tests only)
+objective: Guard the two mergePlannedBatches() calls (mergeCachedHouseholdEdits and prepareSnapshotChange).
+files: tests/signin-merge-household.spec.js
+acceptance:
+  - [x] Sign-in: a device-only and a cloud-only batch are both in AppState, localStorage and the fake cloud after the autosave
+  - [x] For a batch id on both sides with different servings, the cloud value wins
+  - [x] Import: a file with one new batch and one existing id keeps the existing servings, adds the new one, and both survive a reload
+  - [x] The sign-in and import assertions each fail when the matching mergePlannedBatches call is removed (recorded in TEST_REPORT.md, then reverted)
+  - [x] No application code changes
+constraints: tests and evidence only; branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/signin-merge-household.spec.js
+
+### AP-MP-20261224-100 · Test that Day Copy/Paste and Save Week persist across reload
+status: done
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (test only)
+objective: Cover copy/paste day and Save Week, which no spec exercised.
+files: tests/plan-copy-template.spec.js
+acceptance:
+  - [x] Copy Monday, paste to Tuesday through the UI buttons: Tuesday equals Monday (all slots and snacks) after a reload
+  - [x] After pasting, changing the source day's snacks does not change the pasted day
+  - [x] Cancel leaves every day unchanged and removes the Paste buttons
+  - [x] Save Week through the UI, clear the week, reload, Load Saved Week: the saved slots return
+  - [x] The persistence assertions fail when saveData() is temporarily removed from pasteDayInto (recorded in TEST_REPORT.md, then reverted)
+  - [x] No application code changes; the tests describe current paste-replaces behaviour
+constraints: no application code changes; no push, merge or deploy.
+verification: npx playwright test --project=local tests/plan-copy-template.spec.js; npm test
+
+### AP-MP-20261224-085 · Shell manifest: npm script and deploy steps that include sw.js
+status: done
+owner: autopilot
+source: discovery (workflow) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (docs, one npm script, one assertion message)
+objective: Make shell manifest regeneration one named command and put it in the instructions agents and the operator follow.
+files: package.json, CLAUDE.md, AGENTS.md, TESTING.md, tests/app-shell-update.spec.js
+acceptance:
+  - [x] package.json has a `manifest` script that runs node tools/update-shell-manifest.mjs
+  - [x] CLAUDE.md Deploy section runs the script and stages sw.js
+  - [x] AGENTS.md and TESTING.md say when to run it, including after merging branches that both changed shell assets
+  - [x] The drift assertion message in tests/app-shell-update.spec.js names the npm script
+  - [x] npx playwright test --project=local tests/app-shell-update.spec.js passes
+constraints: branch only; no push, merge or deploy.
+verification: npm run manifest leaves sw.js unchanged; npx playwright test --project=local tests/app-shell-update.spec.js
+
+### AP-MP-20261224-086 · Release smoke: verify every shell asset and allow an app-only run
+status: done
+owner: autopilot
+source: discovery (workflow) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (release tooling and tests only)
+objective: Make a passing release smoke cover every shell asset, and let it run without a Worker URL.
+files: tools/release-readiness-smoke.mjs, tools/update-shell-manifest.mjs, tests/release-readiness.spec.js
+acceptance:
+  - [x] The checked asset list comes from the list in tools/update-shell-manifest.mjs plus sw.js
+  - [x] An explicit app-only option needs no Worker URL and reports the Worker/OAuth checks as not run; the Worker checks are unchanged by default
+  - [x] Explicit read-only authorization is still required; requests stay GET-only with credentials omitted
+  - [x] tests/release-readiness.spec.js covers a stale shared/shoppingRead.js and the app-only run with a fake fetch; no live URL is contacted
+constraints: branch only; no push, merge or deploy; no live smoke run.
+verification: npx playwright test --project=local tests/release-readiness.spec.js; npm test
+
+### AP-MP-20261224-087 · Archive old STATUS.md entries so session startup reads only current state
+status: done
+owner: autopilot
+source: discovery (workflow) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (docs only; one-time move under the "never edit past entries" convention, needs owner approval to merge)
+objective: Keep STATUS.md to the header and recent entries; move older entries verbatim to docs/STATUS_ARCHIVE.md.
+files: STATUS.md, docs/STATUS_ARCHIVE.md
+acceptance:
+  - [x] STATUS.md keeps the header and the most recent entries and is under 30 KB
+  - [x] All older entries are moved unchanged to docs/STATUS_ARCHIVE.md, linked from STATUS.md; old plus new content accounts for every original line
+  - [x] STATUS.md header states when and how to rotate
+  - [x] run-claude.ps1 and Dispatch-Commands.ps1 are not run; their STATUS.md readers are checked statically
+constraints: branch only; no push, merge or deploy.
+verification: line-for-line reconstruction of the original from the two files; byte size; static search of the scripts.
+
 ### AP-MP-20261224-079 · Test that Price Book, hack, ingredient and nutrition-goal edits survive an immediate reload
 status: done
 owner: autopilot
