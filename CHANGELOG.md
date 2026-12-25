@@ -3823,3 +3823,8 @@ notes:
 - If the CDN ever serves different bytes, the app still boots but error reporting is off, with only a console error to show it.
 - Firebase SDK imports and Content-Security-Policy are unchanged (out of scope).
 -> status set to `review` in TASKS.md. No release without a separate owner yes.
+
+## AP-MP-20261224-108 · 2026-12-25 (autopilot)
+- `style.css` `.recipes-grid`: column minimum is `min(320px, 100%)` (was `320px`), so Recipes cards are 288px on a 320px phone and the page no longer scrolls sideways. 390, 768 and 1280px are unchanged.
+- `tests/recipes-header-mobile.spec.js`: 4 width cases added. `sw.js` shell manifest regenerated.
+- Side effect at 320px: on the narrower card the quick-serving pills wrap, with "8" on a second row. All stay 44px and inside the card.

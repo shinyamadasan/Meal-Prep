@@ -3354,3 +3354,9 @@ untested: full npm test (no app file changed), a real Firestore, the 30 s autosa
 - `npm test`, first run: 1346 passed, 27 skipped, 1 failed (`app-shell-update` "mixed shell is rejected...", 30 s test timeout). Second run, no code change: 1347 passed, 27 skipped, 0 failed (4.9 min). Regenerated `feature-evidence/**` restored.
 - Runs used `LOCAL_APP_PORT=47961` because the preset port was held by another process.
 - Untested: Firefox, Safari and phones; the deployed site. Coverage unavailable.
+
+## AP-MP-20261224-108 · 2026-12-25 (autopilot)
+- `npx playwright test --project=local recipes-header-mobile`: old `style.css` 1 failed (320px, scrollWidth 336) and 6 passed; new 7 passed.
+- Full `npm test`: 1350 passed, 27 skipped, 0 failed (6.9 min), exit 0, with `LOCAL_APP_PORT=47961`. Regenerated `feature-evidence/**` restored.
+- Rendered check: screenshot of the first Recipes card at 320x900 in headless Chromium.
+- Untested: a real phone; browsers other than Chromium. Coverage unavailable.

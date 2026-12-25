@@ -14,6 +14,21 @@ acceptance:
   - [x] Desktop layout is unchanged; a local Playwright test asserts the hit area
 constraints: CSS only for the app; branch only; no push, merge, deploy or release without a separate owner yes.
 verification: npx playwright test --project=local tests/mobile-tap-targets.spec.js; npm test
+### AP-MP-20261224-108 · Recipes at 320px: stop the 16px sideways overflow from the card grid
+status: review
+owner: autopilot
+source: discovery (backlog) proposal; .autopilot/TASK.md; owner approved 2026-12-25 (build and review only, no release without a separate yes)
+depends-on: none
+risk: Low (CSS only; the sw.js change is the generated shell manifest)
+objective: On a 320px phone the Recipes cards reach 336px and the page scrolls sideways. Make the cards fit, with no change at wider widths.
+files: style.css, tests/recipes-header-mobile.spec.js, sw.js (shell manifest), TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] At 320px on Recipes, documentElement.scrollWidth does not exceed innerWidth and every .recipe-card ends within the viewport
+  - [x] Card widths and column counts at 390, 768 and 1280px are unchanged
+  - [x] A local Playwright spec covers 320px and fails on the old style.css
+  - [x] Shell manifest regenerated with tools/update-shell-manifest.mjs
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/recipes-header-mobile.spec.js; npm test
 
 ### AP-MP-20261224-082 · Mobile Price Book: tappable store remove button and price fields
 status: done
