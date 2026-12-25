@@ -5,6 +5,13 @@
 
 ---
 
+## AP-MP-20261225-122 · 2026-12-25 (autopilot)
+- `app.js` `renderIngredientBrowserContent`: a lot's quantity is labelled with the lot's stored unit, not the ingredient database's default (a 500 g lot read "500 kg"). A lot with no stored unit reads "no unit".
+- Display only: no stored unit or quantity is rewritten or converted, and the save path is unchanged.
+- `tests/ingredient-browser-units.spec.js` (new, 3 cases). `sw.js` shell manifest regenerated.
+- Seen, not changed: at desktop width a four-digit quantity is slightly clipped by the narrow input.
+- Quantities typed while the wrong unit was shown are not detected or corrected.
+
 ## AP-MP-20261224-103 · 2026-12-25 (autopilot)
 - `style.css` (768px and below): `.slot-cooked-btn` is at least 44px high (was 21px). Filled By day slots grow to fit it. Text size and desktop are unchanged.
 - `style.css` (768px tap-target rule): `.meal-slot::after` (the press shimmer) has `pointer-events: none`. Without it a 150ms press on the button opened the recipe picker instead of the portions dialog.

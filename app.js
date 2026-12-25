@@ -15513,13 +15513,14 @@ function renderIngredientBrowserContent(filter) {
                  '</span>';
         }
         var qty = pItem.quantity != null ? pItem.quantity : '';
-        var unit = escapeHtml(item.unit || pItem.unit || '');
+        // The saved number is in the lot's own unit, never the database's default.
+        var unit = escapeHtml(String(pItem.unit || '').trim() || 'no unit');
         return '<span class="ib-chip ib-chip--active" data-name="' + escapeHtml(item.name) + '">' +
                '<span class="ib-chip-name">' + escapeHtml(item.name) + '</span>' +
                '<input class="ib-qty" type="number" min="0" step="any" placeholder="qty" value="' + qty + '"' +
                ' onchange="updateBrowserItemQty(this.parentElement.dataset.name, this.value)"' +
                ' onclick="event.stopPropagation()">' +
-               (unit ? '<span class="ib-unit">' + unit + '</span>' : '') +
+               '<span class="ib-unit">' + unit + '</span>' +
                '<button class="ib-remove" onclick="toggleIngredientFromBrowser(this.parentElement.dataset.name)" title="Remove">×</button>' +
                '</span>';
       }

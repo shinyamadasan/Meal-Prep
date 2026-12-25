@@ -1,5 +1,21 @@
 # Tasks
 
+### AP-MP-20261225-122 · Ingredient browser: show each pantry lot's own unit
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md; owner approved 2026-12-25 (build and review only, no release without a separate yes)
+depends-on: none
+risk: Medium (display of synced pantry data; no stored data, sync or storage code changes)
+objective: Browse Ingredients labels a lot's quantity with the database's default unit but saves the number against the stored unit, so a 500 g lot reads "500 kg". Show the stored unit.
+files: app.js, tests/ingredient-browser-units.spec.js, sw.js (shell manifest), TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] A lot stored as 500 g shows 500 with unit g in the ingredient browser, at 390px and desktop
+  - [x] Editing the quantity changes only the quantity, and the label matches the stored unit before and after
+  - [x] A lot with no stored unit reads "no unit"; no stored unit is rewritten or converted on open
+  - [x] A local Playwright spec with synthetic data fails on the old code and passes after; shell manifest refreshed
+constraints: branch only; no push, merge, deploy or release.
+verification: npx playwright test --project=local tests/ingredient-browser-units.spec.js; npm test
+
 ### AP-MP-20261224-096 · Conversational bridge: update MCP SDK and zod past high-severity advisories
 status: review
 owner: autopilot

@@ -5,6 +5,12 @@
 
 ---
 
+## AP-MP-20261225-122 · 2026-12-25 (autopilot)
+- `npm test` (local project, LOCAL_APP_PORT=47957 because the inherited port 47821 was in use): 1358 passed, 4 failed, 27 skipped (18.4 min). The 4 failures passed when rerun alone (`--last-failed --workers=1`, 4/4): `flavor-library` UI add/edit/delete, `food-safety-parity` storage history, `recipe-delete` card Delete (three 30 s timeouts) and `pantry-sync-incident-20261213` two-tab parked copies (assertion mismatch). None opens the ingredient browser. Likely load or timing flakiness; not proven. Regenerated `feature-evidence/**` restored.
+- `tests/ingredient-browser-units.spec.js`: 3 passed. With `app.js` from the base commit 1dece80 all 3 failed (label `kg` where `g` or `no unit` was expected).
+- Rendered check (Chromium, synthetic data): 390px and 1280px show `g` and `no unit`; active chips stay inside the viewport. Screenshots viewed, not committed.
+- Untested: real phones, iOS Safari. Coverage unavailable.
+
 ## AP-MP-20261224-103 · 2026-12-25 (autopilot)
 - `npm test` (local project, LOCAL_APP_PORT=47931 because the default port was in use): 1352 passed, 27 skipped, 0 failed (6.6 min). Regenerated `feature-evidence/**` restored.
 - New cases in `tests/mobile-tap-targets.spec.js`: 6 passed. On the old CSS the 390px size case failed (20.875px). With the button enlarged but without `pointer-events: none`, the 150ms press case failed.
