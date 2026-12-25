@@ -115,7 +115,8 @@ test('a JSON import adds the missing planned batch and leaves existing ones alon
   await (await chooser).setFiles({ name: 'synthetic.json', mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ version: '1.6',
       plannedBatches: [batch('pb-shared', 'device-dinner', 8), batch('pb-file', 'cloud-dinner', 2)] })) });
-  await page.getByRole('button', { name: 'Import', exact: true }).last().click();
+  // Inside the dialog: the page has its own Import button, which the dialog covers once it opens.
+  await page.locator('.confirm-overlay').getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.getByText('Imported and merged into your data.')).toBeVisible();
 
   const expected = ['pb-device device-lunch x5', 'pb-file cloud-dinner x2', 'pb-shared device-dinner x3'];

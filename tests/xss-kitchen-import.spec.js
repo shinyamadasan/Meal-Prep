@@ -87,7 +87,7 @@ test('an imported file with hostile ids and dates does not execute in Kitchen, b
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ pantry, cookedMeals }))
   });
-  await page.getByRole('button', { name: 'Import', exact: true }).last().click();
+  await page.locator('.confirm-overlay').getByRole('button', { name: 'Import', exact: true }).click();
   await page.waitForFunction(() => AppState.pantry.some(p => p.name === 'Delta'));
 
   const stored = () => page.evaluate(() => ({

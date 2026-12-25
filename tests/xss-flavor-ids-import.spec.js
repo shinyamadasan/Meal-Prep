@@ -29,7 +29,7 @@ async function importFile(page, data) {
   await (await chooser).setFiles({
     name: 'flavors.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data))
   });
-  await page.getByRole('button', { name: 'Import', exact: true }).last().click();
+  await page.locator('.confirm-overlay').getByRole('button', { name: 'Import', exact: true }).click();
 }
 
 const records = (flavorIds, preparedIds) => ({
