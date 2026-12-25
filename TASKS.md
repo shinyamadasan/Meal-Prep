@@ -1,5 +1,21 @@
 # Tasks
 
+### AP-MP-20261224-107 · Design: keep cleared and removed Shop rows from coming back
+status: review
+owner: autopilot
+source: discovery (backlog) proposal; .autopilot/TASK.md; owner approved 2026-12-25 (build and review only)
+depends-on: none
+risk: Low (docs and a reproduction script; the fix it proposes is High / red zone)
+objective: Reproduce, with synthetic data and fake Firebase, how cleared or removed Shop rows return after another device saved first or after a signed-in reload, then propose the smallest fix for owner approval.
+files: planning/SHOP-DELETION-SYNC.md, planning/SHOP-DELETION-REPRODUCTION.js, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] A local script reproduces both cases (other device saved first; clear not yet in the cloud at a signed-in reload), or records that one does not reproduce
+  - [x] Covers Clear List and single-row removal/dismissal, and how checkAndReplenishLowStock() re-adding low staples differs from resurrection
+  - [x] Design states the data-shape change, behaviour with older clients and the bridge Worker, rollback, and the owner decision required
+  - [x] No app.js, shared/** or workers/** change
+constraints: branch only; no sync-path code change (red zone, D-090 freeze); no push, merge or deploy.
+verification: node planning/SHOP-DELETION-REPRODUCTION.js; git diff --stat against the base shows no app.js, shared/** or workers/** change
+
 ### AP-MP-20261225-126 · Archive completed task entries so TASKS.md holds only open work
 status: review
 owner: autopilot
@@ -36,6 +52,7 @@ acceptance:
   - [x] Desktop layout is unchanged; a local Playwright test asserts the hit area
 constraints: CSS only for the app; branch only; no push, merge, deploy or release without a separate owner yes.
 verification: npx playwright test --project=local tests/mobile-tap-targets.spec.js; npm test
+
 ### AP-MP-20261224-108 · Recipes at 320px: stop the 16px sideways overflow from the card grid
 status: review
 owner: autopilot

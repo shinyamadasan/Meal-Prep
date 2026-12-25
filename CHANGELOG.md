@@ -3817,6 +3817,19 @@ notes:
 - `style.css` (768px tap-target rule): `.quick-serving-btn` is at least 44x44 and `.quick-servings` has an 8px gap. Desktop is unchanged.
 - `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.
+## AP-MP-20261224-107 · 2026-12-25 (autopilot)
+- `planning/SHOP-DELETION-SYNC.md` (new): why cleared or dismissed Shop rows come back, the proposed fix, and the owner decision it needs.
+- `planning/SHOP-DELETION-REPRODUCTION.js` (new): runs the cases against the current app and against two candidate fixes patched into the test page. It is not part of `npm test`, because it records current bugs. Not in the task's file list; added because the acceptance asks for a script.
+- Also found: a list cleared on one device returns when another device that was closed at the time is opened.
+- No change to `app.js`, `shared/**` or `workers/**`.
+## AP-MP-20261224-107 rework 1 · 2026-12-25 (autopilot)
+- `planning/SHOP-DELETION-REPRODUCTION.js`: cases 6a and 6b (app reopened with no signal, then clear), three more "keep" cases, and an optional case filter. The option A prototype now carries the Shop baseline together with the list the tab holds.
+- `planning/SHOP-DELETION-SYNC.md`: when the saved Shop baseline is restored and may be reused, one rule covering failed cloud reads and two tabs. Results, option B and the build's test list updated. Counted items leaving the list on restock are now mentioned.
+- No change to `app.js`, `shared/**` or `workers/**`.
+## AP-MP-20261224-107 rework 2 · 2026-12-25 (autopilot)
+- `planning/SHOP-DELETION-SYNC.md`: option A now keeps a row that was removed here but changed in the cloud since the baseline, so an edited row survives a clear whichever device saves first. Added: how this differs from `replayHouseholdEdit()` / `reconcileCommittedFields()` and the change that path needs, the cost of each choice in owner decision 2, and the missing mass-delete guard.
+- `planning/SHOP-DELETION-REPRODUCTION.js`: new cases 1d, 7a to 7d and "cost". Results now show ticks and changed quantities. The prototype takes the conflict baseline when the save starts, as the design says.
+- No change to `app.js`, `shared/**` or `workers/**`.
 
 ## AP-MP-20261225-125 · 2026-12-25 (autopilot)
 - `TASKS.md`: reconciled the 27 `approved` entries. 23 are now `done`; TASK-035, TASK-038, TASK-120 and SAFETY-20261222-MEAT stay `approved`. Each has a `note:` line with its evidence or what it waits for.

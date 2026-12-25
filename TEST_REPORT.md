@@ -3346,6 +3346,29 @@ untested: full npm test (no app file changed), a real Firestore, the 30 s autosa
 - Compared with `git show f951807:STATUS.md`: 5024 original lines = 173 kept + 4851 moved, identical and in order (line endings ignored); 152 `## ` headings = 12 + 140.
 - Size: STATUS.md 11482 bytes (CRLF working copy), from 336234.
 - Static check, scripts not run: `Halt-Automation` in run-claude.ps1 appends to STATUS.md with `Add-Content`, and the run prompt reads it by the same path; both still work. tools/Dispatch-Commands.ps1 only names STATUS.md in a notification message. The run-claude.ps1 commit guard and the Run-Codex-Build.ps1 deny-list do not allow `docs/STATUS_ARCHIVE.md` to be written, which the rotation rule accounts for.
+## AP-MP-20261224-107 · 2026-12-25 (autopilot)
+- `node planning/SHOP-DELETION-REPRODUCTION.js`: every case as recorded, exit 0 (about 15 s). 17 sync cases, each run on the current app, the proposed merge and simple deletion records, plus one low-stock check on the current app.
+- Current app: rows return in all 11 bug cases; both controls stay clear.
+- Proposed merge (page prototype): all 11 stay fixed and the 4 "keep" cases lose nothing wanted. Simple deletion records: 3 of the 11 still fail (2c, 4c, 5).
+- `npm test` not run: no app, shared or test file changed. Coverage unavailable.
+- Untested: real Firestore and devices, two tabs, two accounts, Restore and Import, a real older app build.
+## AP-MP-20261224-107 rework 1 · 2026-12-25 (autopilot)
+Replaces the case counts in the entry above.
+- `node planning/SHOP-DELETION-REPRODUCTION.js`: every case as recorded. The final script was run in three parts that together cover every case (`control 1 2 3`, `4 5 6`, `keep low-stock`), each exit 0 (147 s, 58 s and 125 s, side by side on a busy PC). A single full run also passed (96 s), before a last change to page-load waiting only. One earlier run with 8 pages open stopped on a browser page crash, with no case result; the default stays at 4 pages. 22 sync cases (13 bug, 2 controls, 7 "keep"), each run on the current app, the proposed merge and simple deletion records, plus one low-stock check on the current app.
+- Current app: rows return in all 13 bug cases; both controls stay clear.
+- Proposed merge (page prototype): all 13 fixed, including 6a and 6b, and the 7 "keep" cases lose nothing wanted. Simple deletion records: 4 of the 13 still fail (2c, 4c, 5, 6b).
+- Scratch copy that re-reads the saved baseline at save time instead of carrying it: 6a and 6b pass, but two "keep" cases fail with an empty list on the device and in the cloud (a second tab saved; a save during a slow first read). Copy deleted.
+- `npm test` not run: no app, shared or test file changed. Coverage unavailable.
+- Untested: real Firestore and devices, two real tabs, two accounts, signed-out use, Restore and Import, a real older app build.
+## AP-MP-20261224-107 rework 2 · 2026-12-25 (autopilot)
+Replaces the case counts in the entries above.
+- `node planning/SHOP-DELETION-REPRODUCTION.js`: every case as recorded, run as two parallel parts that together cover every case (`control 1 2 3 4 low-stock` and `5 6 7 keep cost`), both exit 0 (163 s and 180 s, 3 pages each). Not run as one single command after this change.
+- 28 sync cases (14 bug, 2 controls, 7 "keep", 4 edited-elsewhere 7a to 7d, 1 "cost"), each on the current app, the proposed merge and simple deletion records, plus one low-stock check on the current app.
+- Current app: rows return in all 14 bug cases; 7a to 7c keep every row; 7d loses the row ticked elsewhere.
+- Proposed merge (page prototype): all 14 fixed; the 7 "keep" cases lose nothing wanted; 7a to 7d keep the edited row and drop the rest; "cost" leaves one ticked row, as the design states. Simple deletion records: 4 of the 14 still fail (2c, 4c, 5, 6b); 7a, 7c and 7d lose the edit, 7b brings every row back.
+- Failure check in temporary copies (deleted): with the previous rule, 7a, 7b and 7c end empty on the device and in the cloud; without the change after a commit, 7d ends empty.
+- `npm test` not run: no app, shared or test file changed. Coverage unavailable.
+- Untested: real Firestore and devices, two real tabs, two accounts, signed-out use, Restore and Import, a real older app build.
 
 ## AP-MP-20261225-125 · 2026-12-25
 suite: `git merge-base --is-ancestor` on the cited commits, branch-to-main content comparison, `git diff --check`; `npm test` not run (no app, test or shared file changed).
