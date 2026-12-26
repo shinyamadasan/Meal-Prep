@@ -1,5 +1,44 @@
 # Tasks
 
+### AP-MP-20261225-117 · JSON import and Restore Backup upload recipe photos to the photo documents
+status: review
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md; owner approved 2026-12-25 for build and review only
+depends-on: none
+risk: High (sync/storage, Firestore writes; solo, red zone)
+objective: A signed-in import or restore keeps a recipe photo only on that device, because the household document strips it and no photo document is written. Write the photo documents for the recipes the import or restore supplies.
+files: app.js, tests/import-photo-sync.spec.js, sw.js, docs/FEATURES.md
+acceptance:
+  - [x] A stubbed-Firebase spec imports a recipe with a photo while signed in; a fresh second browser shows the photo (fails before the fix)
+  - [x] A spec deletes a recipe with a photo, restores a backup that holds it, and the second browser shows the photo
+  - [x] Import keeps local-wins: a file photo for an existing recipe id never overwrites that recipe's photo document
+  - [x] The household document contains no inline photos after import or restore
+  - [x] A failed photo write is not reported as a fully synced import
+  - [x] No change to merge, tombstone or transaction logic
+constraints: DEFERRED-RECIPE-PHOTO-SYNC concurrency cases are out of scope. No release without a separate owner yes. Branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/import-photo-sync.spec.js; npm test
+known limitations:
+  - A photo that failed to upload on import is not retried automatically. The message names the recipes; saving one again before a reload uploads it. After a reload, sign-in takes the cloud's photo-less copy of the recipe, so that device no longer shows the photo and it has to be added again (existing merge behaviour, unchanged).
+  - Importing the same file again does not retry: the recipes already exist, and existing recipes never get a file photo.
+  - A signed-out import writes no photo documents, and a later sign-in does not upload them (not changed by this task).
+  - A restore whose household save does not reach the cloud writes no photo documents; restoring again does.
+
+### OWN-MP-261225103852 · Shop: cleared and removed rows stay gone after a sync conflict or reload
+status: review
+owner: autopilot
+source: owner request (orchestrator chat); design option A, planning/SHOP-DELETION-SYNC.md on ready/AP-MP-20261224-107; owner decision 2026-12-25: approve option A, a row edited elsewhere during a clear is kept
+depends-on: none
+risk: High (sync; solo, held for the owner's release)
+objective: Merge Shop rows three-way against the last cloud copy this device saw, so removed rows stay removed and edited rows stay.
+files: app.js, tests/shop-deletion-sync.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] Every bug case in the design's table is a Playwright spec that fails before the change and passes after, with the tests under 'Tests the build should include'
+  - [x] Clearing the list on one device, then opening the app on a second device, does not bring the rows back
+  - [x] A row edited elsewhere during a clear is kept, whichever device saves first
+  - [x] npm test passes
+constraints: no TASK-122 work; no cloud document or Worker change; branch only; no push, merge, deploy or release.
+verification: npx playwright test --project=local tests/shop-deletion-sync.spec.js; npm test
+
 ### AP-MP-20261225-120 · Mobile Shop tab: keep an unchanged grocery list on a repeat visit
 status: review
 owner: autopilot
