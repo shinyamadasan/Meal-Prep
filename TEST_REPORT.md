@@ -3479,6 +3479,11 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
 
+## AP-MP-20261226-195 · 2026-12-26
+suite: npm test; both touched specs in a temporary copy of tests/ that starts every page at a shifted date
+result: npm test 1359 passed, 27 skipped, 0 failed. Both specs, old and new copies together: unshifted 178 passed; 2027-01-01 176 passed, 2 failed; 2027-02-20 and 2027-03-01 175 passed, 3 failed. Every failure was in the old copy (the three named tests); the new copy had none.
+untested: the full suite under a shifted date. Coverage unavailable.
+
 ## AP-MP-20261225-117 · 2026-12-25 (autopilot)
 suite: `npx playwright test --project=local tests/import-photo-sync.spec.js`, then `npm test -- --workers=4` (LOCAL_APP_PORT=47891; the default port was in use)
 result: new spec 5 passed; the same spec against the base app.js 5 failed. Full local suite 1364 passed, 27 skipped, 0 failed (9.8 min). Coverage unavailable.
@@ -3632,3 +3637,24 @@ untested: `npm test` has no clean full pass in this session. No app file changed
 - Readers of `TASKS.md`, checked by reading the code, none run: no test, package script or workflow reads it. `Dispatch-Commands.ps1`, `Run-Codex-Build.ps1`, `Run-Claude-Review.ps1`, `Generate-Codex-Notice.ps1` and `run-claude.ps1` act on open entries, which are unchanged; `Dispatch-Commands.ps1` dependency checks use merged branches. `Generate-Ops-State.ps1` will report a lower `done` count. `Run-Merge.ps1` on an archived id now says it is not in `TASKS.md`.
 - `LOCAL_APP_PORT=47839 npm test`: 1346 passed, 27 skipped, 0 failed (4.3 min). A first attempt did not start because port 47821 was in use.
 - Untested: the PowerShell scripts, and any reader outside this repository (including the autopilot supervisor).
+
+## AP-MP-20261226-175 · 2026-12-26 (autopilot)
+- Failing first (before the `app.js` change): `tests/cook-deduction-matching.spec.js` 8 failed, 8 passed. Failures: the five substring pairs (no missing-ingredient dialog), the Scallions/Green Onion alias, Rice behind Jasmine Rice, and a nameless record (TypeError).
+- After the change: that spec with `cook-depletion-tombstones.spec.js` and `tombstone-namespace.spec.js`: 47 passed.
+- `node tools/update-shell-manifest.mjs`, then `LOCAL_APP_PORT=47871 npm test`: 1438 passed, 28 skipped, 0 failed (5.6 min). The preset port 47821 was in use. `feature-evidence/` unchanged.
+- Name-pair comparison (old substring rule against `ingredientNamesMatch()`) ran once in the browser from a temporary spec, since removed; results in CHANGELOG.md.
+- Untested: production, a real device, and multi-device sync beyond the local tombstone assertions.
+
+## AP-MP-20261225-136 · 2026-12-26 (autopilot)
+- Bundle fixture: downloaded from `https://browser.sentry-cdn.com/7.119.0/bundle.min.js`; its sha384 equals the `integrity` value in `index.html`. The test answers every `sentry.io` request itself.
+- Before the fix (unchanged `index.html`): the new test failed. The outgoing envelope held the Shop item name, the recipe names, the console arguments and the USDA search text.
+- The item name appears when the tap lands on the Shop row itself; a tap on the inner name text did not include it (the SDK caps the element path length).
+- After the fix: `tests/sentry-breadcrumbs.spec.js`, `tests/sentry-integrity.spec.js`, `tests/app-shell-update.spec.js`: 12 passed.
+- `LOCAL_APP_PORT=47936 npm test`: 1423 passed, 28 skipped, 0 failed (5.0 min). No tracked files modified afterwards.
+- Untested: real devices, browsers other than the Playwright Chromium, and events received by the live Sentry project (none were sent).
+
+## AP-MP-20261225-138 · 2026-12-26
+suite: npm test (local project, LOCAL_APP_PORT=47961 because the preset port was in use)
+result: 1426 passed, 0 failed, 28 skipped
+before the fix: tests/xss-history-goal.spec.js with the original app.js failed the hostile-value case (servings rendered as markup); with only the calorie line reverted it failed on the goal note. The three valid/fallback cases pass both ways.
+untested: the spec stores the values through `saveData()` and reloads; it does not click Restore Backup (needs a signed-in cloud account). No real device or production check.

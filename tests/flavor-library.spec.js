@@ -566,6 +566,8 @@ test('deleting a flavor while signed in tombstones it through the normal save pa
 });
 
 test('a tombstoned flavor is not resurrected by a cloud copy that still has it', async ({ page }) => {
+  // Pinned inside the 180-day window: later, purgeOldTombstones() drops this marker.
+  await page.clock.setFixedTime(new Date('2026-08-25T12:00:00'));
   await loadSignedIn(page, {
     cloudDoc: {
       version: 3, lastSaved: '2026-08-02T00:00:00.000Z', recipes: [],

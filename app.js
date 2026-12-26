@@ -7538,7 +7538,7 @@ function renderDashboardContent() {
       var dateStr = isNaN(d) ? '—' : formatLocalDate(d, undefined, fullDateOptions);
       return '<div class="dash-history-row">' +
         '<span class="dash-history-name">' + escapeHtml(entry.recipeName) + '</span>' +
-        '<span class="dash-history-meta">' + escapeHtml(dateStr) + ' &bull; ' + (entry.servings || '?') + ' servings</span>' +
+        '<span class="dash-history-meta">' + escapeHtml(dateStr) + ' &bull; ' + escapeHtml(String(entry.servings || '?')) + ' servings</span>' +
         '</div>';
     }).join('');
     // Secondary by design — a log to glance back at, not something needed to
@@ -9093,7 +9093,7 @@ function renderDailyNutritionBreakdown() {
   if (!el) return;
 
   const days = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
-  const goalCal = AppState.nutritionGoals.calories || 2000;
+  const goalCal = Number(AppState.nutritionGoals.calories) || 2000;
 
   const rows = days.map(day => {
     const n = calculateDayNutrition(AppState.weeklyPlan[day]);
@@ -15874,16 +15874,21 @@ function isStaple(p) {
   return MealPrepFoodSafety.isStaple(p);
 }
 
-// Fuzzy-match a recipe ingredient name to a pantry item (same matching style as
-// findIngredientNutrition).
+// Which pantry record a recipe line means, for cook deduction and the pre-cook
+// missing check. Same identity rule as the read paths (ingredientNamesMatch, never
+// raw substring — D-086). The exact name wins, then the same name in another form
+// (plural, prep words), then a looser match; pantry order only breaks ties.
 function findPantryMatch(ingredientName) {
-  var n = (ingredientName || '').toLowerCase().trim();
-  var norm = normalizeIngredientName(ingredientName);
-  function m(pn, term) { return term && (pn.includes(term) || term.includes(pn)); }
-  return AppState.pantry.find(function(p) {
-    var pn = p.name.toLowerCase();
-    return m(pn, n) || m(pn, norm);
-  }) || null;
+  var exact = (ingredientName || '').toLowerCase().trim();
+  if (!exact) return null;
+  var named = AppState.pantry.filter(function(p) {
+    return typeof p.name === 'string' && p.name.trim();
+  });
+  var sameName = ingredientMatchWords(ingredientName).join(' ');
+  return named.find(function(p) { return p.name.toLowerCase().trim() === exact; }) ||
+    named.find(function(p) { return sameName && ingredientMatchWords(p.name).join(' ') === sameName; }) ||
+    named.find(function(p) { return ingredientNamesMatch(ingredientName, p.name); }) ||
+    null;
 }
 
 function capList(arr, max) {

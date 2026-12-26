@@ -139,8 +139,9 @@ such as white, steamed, and short-grain are ignored for names headed by rice. Em
 unavailable. Non-empty staples count as available. For non-staples, a finite quantity of zero or
 less or a valid printed use-by date (`dateMode: 'expiry'`) before today makes the lot unavailable.
 Lots past an estimated shelf-life window or a printed best-before date still count as available.
-`getExpirySuggestions()` limits its source lots to today through three days out. The cooking
-write path uses its own `findPantryMatch()` rules under D-086.
+`getExpirySuggestions()` limits its source lots to today through three days out. Cook deduction
+and the pre-cook missing check pick one lot with `findPantryMatch()`, which applies the same rule and
+prefers the exact name, then the same name in another form, over a looser match (D-086).
 
 ## No-plan grocery
 

@@ -3921,6 +3921,13 @@ notes:
 - Known limit: total long-task time is not at the task's 620 ms target (662 ms warm). The fix splits the work; it does not remove it.
 - When the food list is short, a deferred card can be on screen and appear one frame after the rest.
 
+## AP-MP-20261226-195 · 2026-12-26 (autopilot)
+- `tests/bulk-add-date-truth.spec.js`: cases 1 and 13b pin the clock to `AFTER_AUG_8_2026`, so the chip stays `Expires Aug 8` after 2026.
+- `tests/flavor-library.spec.js`: the tombstoned-flavor case pins the clock to 2026-08-25, inside the 180-day window of `purgeOldTombstones`.
+- No assertion and no app code changed.
+- Seen, not changed: the next case (flavor re-added after its tombstone) still runs on the real clock. It keeps passing once the marker is purged, but then no longer tests last-write-wins.
+-> status set to `review` in TASKS.md
+
 ## AP-MP-20261225-117 · 2026-12-25 (autopilot)
 - `app.js`: a signed-in JSON import now writes the photo documents for the recipes it adds, and Restore Backup writes those of the backup's recipes once the household restore reaches the cloud. New `uploadRecipePhotos()`; `savePhotoDoc()` now resolves true or false (other callers ignore it). No write before the cloud is read.
 - A photo write that fails or is not confirmed within 30 seconds replaces the success message; an import names the affected recipes.
@@ -4011,3 +4018,155 @@ notes:
 - A note at the top of `TASKS.md` points to the archive (depends-on ids, task ids, `source:`). It also lists the archived `source: BQ-<id>` values, because `tools/Dispatch-Commands.ps1` `Get-UnconvertedBQCount` searches `TASKS.md` for them.
 - Not done: no rule for archiving future `done` entries, and no change to `CLAUDE.md`, `AGENTS.md`, `AI-DEV-OS.md` or `SYSTEM-OVERVIEW.md`. Owner or reviewer decision.
 -> status set to `review` in TASKS.md
+
+## AP-MP-20261226-175 · 2026-12-26 (autopilot)
+- `app.js` `findPantryMatch()`: replaced raw substring matching with `ingredientNamesMatch()`. Order of preference: exact name, same name in another form (plural, prep words), looser match. Records with a blank or non-string name are skipped. Used by `deductIngredientsForRecipe()` and `checkMissingIngredients()` only.
+- `tests/cook-deduction-matching.spec.js` (new, synthetic data); `docs/DECISIONS.md` D-086 and `docs/ARCHITECTURE.md` updated; `sw.js` manifest regenerated.
+
+**For the owner before merge.** Pairs are recipe ingredient: pantry name, over the ingredient lines of the 40 starter recipes, against every INGREDIENT_DB name and alias plus the starter ingredient names (staple names excluded). A user's own pantry names are not covered.
+
+Stop matching (76 pairs). Cooking no longer deducts these; the pre-cook check lists the ingredient as missing. Some are arguably real matches (a lot named just "chicken", "pork" or "beef" for a specific cut; "sili"; "bagoong alamang" for Shrimp Paste):
+  - Garlic (Bawang): garlic granules
+  - Salt: unsalted butter, salted butter
+  - Green Onion (Sibuyas Dahon): sibuyas
+  - Chicken Thigh: chicken
+  - Onion (Sibuyas): onion granules
+  - Black Pepper: black peppercorn
+  - Talong (Eggplant): egg
+  - Corned Beef (Canned): corn
+  - Tomato (Kamatis): tomato puree, tomato concentrate, del Monte tomato paste, del Monte tomato sauce, tomato ketchup
+  - Pork Ribs: pork
+  - Tamarind (Sampalok): tamarind paste, tamarind concentrate
+  - Bangus (Milkfish): milk
+  - Beef Sirloin: beef
+  - Peppercorn: corn
+  - Chili (Siling Labuyo): Siling Haba (Long Green Chili), chili sauce, sweet chili sauce, Korean chili paste
+  - Bagoong: bagoong hipon, Shrimp Paste (Bagoong Alamang)
+  - Coconut Milk: coconut, milk
+  - Siling Haba (Long Green Chili): chili, sili
+  - Glutinous Rice (Malagkit): rice
+  - Evaporated Milk: milk
+  - Beef Shank: beef
+  - Corn (Mais): corned beef, cornbeef, palm corned beef, corn starch, cornflour, whole peppercorn, black peppercorn
+  - Butter: butter fruit, butter spread, Peanut Butter, smooth peanut butter, crunchy peanut butter
+  - Siling Haba: sili
+  - Miki Noodles (Fresh): miki noodles dry
+  - Cornstarch: corn
+  - Tomato Sauce: tomato
+  - Tomato Paste: tomato
+  - Pork Shoulder (Kasim): pork
+  - Coconut Milk (Gata): coconut, milk
+  - Coconut Cream (Kakang Gata): coconut, cream, gata
+  - Shrimp Paste (Bagoong Alamang): shrimp, Bagoong, bagoong alamang
+  - Lemongrass (Tanglad): lemon
+  - Water: water spinach
+  - Pechay: pechay baguio
+  - Chicken Leg: chicken
+  - Garlic Powder: garlic
+  - Chicken Broth / Stock: chicken
+  - Beef Brisket: beef
+  - Milk (Gatas): Bangus (Milkfish), milkfish, sweet condensed milk, thin coconut milk, canned coconut milk, thick coconut milk, Coconut Milk (Gata)
+  - Peanut Butter: Butter
+  - Banana (Saging): banana catsup, Jufran banana ketchup
+
+Also new: the shared rule matches 172 pairs that substring matching did not, so cooking now deducts them. Check these in particular, because they look wrong and come from the shared rule in `shared/shoppingRead.js` (not changed here):
+  - Chicken Leg deducts "drumstick leaves" (moringa): the trailing word "leaves" is dropped, leaving the chicken alias "drumstick".
+  - Coconut Milk deducts "gatas" (the word for milk).
+  - Bangus and Tuna deduct a lot named "isda" (any fish); Black Pepper, Peppercorn and Bell Pepper deduct "whole pepper"; Chicken Breast deducts "whole chicken".
+
+All newly matching pairs:
+  - White Rice (Bigas): kanin, regular rice, whole grain rice, sweet rice
+  - Cooking Oil: vegetable oil, mantika, palm oil, canola oil, Baguio oil
+  - Salt: asin
+  - Green Onion (Sibuyas Dahon): onions, spring onion, scallion, dahon ng sibuyas, scallions
+  - Chicken Thigh: manok, dark meat chicken
+  - Ginger (Luya): gengibre
+  - Fish Sauce (Patis): fish patis, nam pla
+  - Black Pepper: paminta, ground pepper, freshly ground pepper, whole pepper
+  - Talong (Eggplant): aubergine, brinjal
+  - Eggs: itlog, chicken egg
+  - Corned Beef (Canned): minced beef, cornbeef, karne norte
+  - Soy Sauce (Toyo): toyomansi
+  - Vinegar (Suka): sukang paombong
+  - Bay Leaves: laurel, dahon ng laurel, bay leaf
+  - Pork Ribs: baboy, baby back ribs
+  - Tamarind (Sampalok): sambag
+  - Kangkong: water spinach, swamp cabbage, morning glory
+  - Sitaw (String Beans): green beans, habichuelas, yard long beans
+  - Chayote (Sayote): vegetable pear, mirliton
+  - Malunggay (Moringa): drumstick, drumstick leaves, malungay
+  - Mung Beans: monggo, munggo, mung dal
+  - Pork Belly (Liempo): baboy, minced pork
+  - Ampalaya (Bitter Melon): bitter gourd, amplaya, amargoso
+  - Ground Pork: minced pork, pork giniling, giniling na baboy
+  - Oyster Sauce: oyster gravy
+  - Bangus (Milkfish): isda
+  - Beef Sirloin: baka, sirloin steak
+  - Calamansi: calamondin, Philippine lime, kalamansi
+  - Peppercorn: whole pepper, buo na paminta
+  - Sardines (Canned): ligo, sardinas
+  - Okra: ladyfinger, lady finger, ladies fingers
+  - Kalabasa (Squash): pumpkin
+  - Bagoong: fermented shrimp paste
+  - Coconut Milk: gatas, gata, kakang gata
+  - Siling Haba (Long Green Chili): long chili, sili haba, finger chili
+  - Sugar: asukal
+  - Longganisa: longanisa, Filipino sausage, sweet sausage
+  - Glutinous Rice (Malagkit): sticky rice, sweet rice
+  - Evaporated Milk: carnation, Alaska evap, evap milk
+  - Corn (Mais): maize
+  - Cabbage: repolyo
+  - Chicken Breast: manok, raw chicken, chicken fillet, minced chicken, whole chicken
+  - Celery: kintsay, kinchay
+  - Butter: mantequilla, mantekilya
+  - Siling Haba: long chili, long green chili, sili haba, finger chili
+  - Miki Noodles (Fresh): egg noodles, fresh noodles, fresh egg noodles
+  - Cornstarch: corn starch, gawgaw, maizena, cornflour
+  - Bell Pepper (Kampanilya): capsicum, sweet pepper, whole pepper
+  - Tomato Sauce: salsa de tomate, pasta sauce
+  - Tomato Paste: tomato puree, tomato concentrate
+  - Pork Shoulder (Kasim): baboy, pork kasim
+  - Hotdog: hot dog, franks, sausage
+  - Coconut Milk (Gata): gatas, kakang gata
+  - Coconut Cream (Kakang Gata): thick coconut milk
+  - Shrimp Paste (Bagoong Alamang): bagoong hipon, terasi, belacan
+  - Lemongrass (Tanglad): salay, lemon grass
+  - Water: tubig
+  - Sesame Oil: sesame seed oil
+  - Pechay: bok choy, Chinese cabbage, petsay
+  - Mushroom: kabute, shiitake
+  - Broccoli: brokoli, brocolli
+  - Chicken Leg: manok, drumstick, chicken drumstick, drumstick leaves
+  - Honey: pulot
+  - Red Bell Pepper: red capsicum, red pepper, whole pepper, Bell Pepper (Kampanilya)
+  - Garlic Powder: bawang powder, garlic granules
+  - Chicken Broth / Stock: chicken stock, sabaw ng manok, chicken bouillon, Knorr cubes
+  - Beef Brisket: baka
+  - Cucumber: pipino
+  - Tuna (Canned): isda
+  - Lettuce: litsugas, romaine
+  - Mayonnaise: Best Foods mayo, Lady's Choice
+  - Rolled Oats: oatmeal, quick oats, old fashioned oats
+  - Peanut Butter: peanut spread, mantikilyang mani
+  - Banana (Saging): lakatan, latundan
+
+- Also: a line such as "Pork or Chicken" now matches only its first choice.
+- An exact-name lot is preferred even when it is empty, expired or has no quantity and a looser lot is in stock.
+-> status set to `review` in TASKS.md
+
+## AP-MP-20261225-136 · 2026-12-26 (autopilot)
+- `index.html`: `Sentry.init()` now sets `beforeBreadcrumb: scrubBreadcrumb`. Console breadcrumbs are dropped. Click and keypress breadcrumbs keep only the target's tag name. `url`/`from`/`to` in breadcrumb data lose their query string and hash (the USDA lookup put the typed food name there). SDK version and integrity hash unchanged.
+- `tests/sentry-breadcrumbs.spec.js` (new, 1 case) with the exact 7.119.0 bundle, gzipped, in `tests/fixtures/`. `sw.js` shell manifest regenerated.
+- Trade-off: error reports no longer show console lines or element classes and ids in the click trail.
+- Not covered: text inside an error's own message or in `extra`; only breadcrumbs are filtered.
+-> status set to `review` in TASKS.md
+
+## AP-MP-20261225-138 — done (branch: auto/AP-MP-20261225-138)
+changed:
+  - app.js (`renderDashboardContent` Cook History row escapes `entry.servings` with `escapeHtml`; `renderDailyNutritionBreakdown` coerces `nutritionGoals.calories` with `Number(...) || 2000`)
+  - sw.js (shell manifest regenerated)
+  - tests/xss-history-goal.spec.js (new)
+tests: tests/xss-history-goal.spec.js (4 cases, all pass)
+blockers: none
+deviations: none. Stored data, saveData, sync and merge are unchanged.
+→ status set to `review` in TASKS.md

@@ -1,5 +1,57 @@
 # Tasks
 
+### AP-MP-20261226-175 · Cook deduction matches ingredients by identity, not substring
+status: review
+owner: autopilot
+source: discovery (backlog) proposal; .autopilot/TASK.md; owner approved 2026-12-26 for build only
+depends-on: none
+risk: High (stock write path, tombstones, sync; solo)
+objective: Cooking a recipe must not deduct or delete a different pantry item whose name is a substring of the ingredient.
+files: app.js, sw.js, tests/cook-deduction-matching.spec.js, docs/DECISIONS.md, docs/ARCHITECTURE.md
+acceptance:
+  - [x] Rice Vinegar/Rice, Egg/Eggplant, Rice/Rice Noodles, Butter/Peanut Butter, Milk/Coconut Milk: the other lot is unchanged, no tombstone, ingredient listed as missing before cooking
+  - [x] Same name, plural/singular, Jasmine Rice for Rice and INGREDIENT_DB aliases are still deducted
+  - [x] An exact-name lot is deducted over a looser match regardless of pantry order
+  - [x] A blank or missing pantry name is never matched and does not throw
+  - [x] Staples and lots with no quantity are never deducted; depletion tombstones unchanged
+  - [x] Starter-recipe name pairs that stop matching are reported
+  - [x] Local suite passes; D-086 consequence note updated
+constraints: Held (red zone): release needs another owner yes. Branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/cook-deduction-matching.spec.js tests/cook-depletion-tombstones.spec.js; npm test
+
+### AP-MP-20261225-136 · Keep household names out of Sentry breadcrumbs
+status: review
+owner: autopilot
+source: discovery (security) proposal; .autopilot/TASK.md; owner approved 2026-12-26 for build only (release needs another yes)
+depends-on: AP-MP-20261224-112
+risk: High (error reporting in the live app shell; solo)
+objective: Sentry's default breadcrumbs must not send item or recipe names, console arguments or typed search text.
+files: index.html, sw.js, tests/sentry-breadcrumbs.spec.js, tests/fixtures/sentry-browser-7.119.0.bundle.min.js.gz
+acceptance:
+  - [x] A local test serves the pinned 7.119.0 bundle, clicks a Shop row with a synthetic name, raises a synthetic error and inspects the outgoing envelope; no event reaches sentry.io
+  - [x] The unchanged configuration is first recorded as putting the synthetic name in the envelope
+  - [x] After the change the envelope has the error and stack but no synthetic item name, recipe name or console argument text
+  - [x] reportError() context strings still arrive
+  - [x] sw.js shell manifest refreshed
+constraints: branch only; no push, merge or deploy. SDK version and integrity hash unchanged.
+verification: npx playwright test --project=local tests/sentry-breadcrumbs.spec.js tests/sentry-integrity.spec.js tests/app-shell-update.spec.js; npm test
+
+### AP-MP-20261226-195 · Tests: pin the clock in three date-dependent local tests
+status: review
+owner: autopilot
+source: discovery (backlog) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (test files only)
+objective: Keep the local suite from going red because the calendar moved (two bulk-add tests from 2027-01-01, one flavor tombstone test from February 2027).
+files: tests/bulk-add-date-truth.spec.js, tests/flavor-library.spec.js, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] The three named tests pass with the browser date set to today, 2027-01-01 and 2027-03-01
+  - [x] Assertions are unchanged in strength: chip text, stored expiryDate and empty-flavor-list expectations stay exact
+  - [x] Each touched test pins its own clock
+  - [x] Only test files and the task evidence entries change; npm test passes
+constraints: no app change; branch only; no push, merge or deploy.
+verification: the three tests under a shifted browser date; npm test
+
 ### AP-MP-20261225-117 · JSON import and Restore Backup upload recipe photos to the photo documents
 status: review
 owner: autopilot
@@ -2160,3 +2212,20 @@ acceptance:
   - [x] Test assertions and test count are unchanged
 constraints: no app code changes; branch only; no push, merge or deploy.
 verification: npm test then git status --porcelain
+
+### AP-MP-20261225-138 · Escape cook-history servings and the calorie goal before innerHTML
+status: review
+owner: autopilot
+source: discovery (security) proposal; .autopilot/TASK.md; owner approved 2026-12-26 for build only (release needs a separate yes)
+depends-on: none
+risk: High (stored XSS; renders synced/restored data; solo)
+objective: Stop stored cookHistory[].servings and nutritionGoals.calories from reaching innerHTML as markup.
+files: app.js, tests/xss-history-goal.spec.js, sw.js
+acceptance:
+  - [x] A hostile string in cookHistory[].servings renders as inert text or the '?' fallback on Home, before and after reload
+  - [x] A hostile string in nutritionGoals.calories runs no script on the Nutrition tab, before and after reload; a non-numeric goal falls back to 2000
+  - [x] Valid numeric servings and calorie goals display as before
+  - [x] A local Playwright spec covers both sinks with synthetic data and fails on the current code
+  - [x] No change to stored data shapes, saveData, sync or merge behaviour; sw.js shell manifest refreshed
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/xss-history-goal.spec.js tests/app-shell-update.spec.js; npm test

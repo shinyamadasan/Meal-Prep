@@ -71,6 +71,9 @@ test.use({ viewport: { width: 1280, height: 1600 } });
 //                than being a hard-coded range that happens to match today
 const FIXED_2026 = '2026-06-15T12:00:00';
 const FIXED_2030 = '2030-06-15T12:00:00';
+// For the four-digit `aug 8 2026` cases that also assert the chip text: the chip drops
+// the year only while the clock is in 2026, and 13b needs Aug 8 2026 to be in the past.
+const AFTER_AUG_8_2026 = '2026-12-01T12:00:00';
 
 async function loadLocalApp(page, { fixedTime = null } = {}) {
   await page.route('**/firebasejs/**', (r) => r.abort());
@@ -120,7 +123,7 @@ const only = (r) => { expect(r.items).toHaveLength(1); return r.items[0]; };
 // ── 1-3. The reported input, in its three spellings ─────────────────────────
 
 test('1. "eggs 12 pcs aug 8 2026" becomes four separate fields', async ({ page }) => {
-  await loadLocalApp(page);
+  await loadLocalApp(page, { fixedTime: AFTER_AUG_8_2026 });
   const it = only(await bulkAdd(page, 'eggs 12 pcs aug 8 2026'));
   expect(it.name).toBe('eggs');              // the name is ONLY the name
   expect(it.quantity).toBe(12);
@@ -707,10 +710,10 @@ test('13. the card shows the D-066 absolute date plus the relative badge', async
 });
 
 test('13b. the production repro no longer produces a derived 3-day guess', async ({ page }) => {
-  await loadLocalApp(page);
+  await loadLocalApp(page, { fixedTime: AFTER_AUG_8_2026 });
   const r = await bulkAdd(page, 'eggs 12 pcs aug 8 2026');
   const it = only(r);
-  // Aug 8 2026 is in the past relative to the suite's clock, so the honest result is
+  // Aug 8 2026 is in the past relative to the pinned clock, so the honest result is
   // expired — never the "Best by <today+3> · 3d left" the Protein fallback produced.
   expect(it.chip).toBe('Expires Aug 8');
   expect(it.chip.startsWith('Best by')).toBe(false);
