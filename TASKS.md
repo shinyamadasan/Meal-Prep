@@ -1,5 +1,20 @@
 # Tasks
 
+### AP-MP-20261226-160 · Direct test: no save writes to the cloud while the first cloud read is pending
+status: review
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (test only)
+objective: Hard Rule 6 / D-010 lacked a direct test. Call saveData() while the first cloud read is still unresolved.
+files: tests/concurrent-pantry-save.spec.js
+acceptance:
+  - [x] With getDoc held unresolved, saveData() and the 'online' event path make zero transaction or setDoc writes and the local cache still holds the edit
+  - [x] After the read resolves, the edit reaches the synthetic cloud without losing cloud records
+  - [x] The new test fails when the cloudReady guard is removed (recorded in TEST_REPORT.md, then reverted)
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/concurrent-pantry-save.spec.js
+
 ### AP-MP-20261226-159 · Intermittent failure: "two tabs never overwrite each other's parked copies"
 status: review
 owner: autopilot

@@ -3437,6 +3437,13 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
 
+## AP-MP-20261226-160 · 2026-12-25 (autopilot)
+Local server on 127.0.0.1 (LOCAL_APP_PORT=47961; the preset 47822 was already in use), synthetic data only.
+- `npx playwright test --project=local tests/concurrent-pantry-save.spec.js`: 47 passed.
+- Same file with the `if (!AppState.cloudReady)` line in `saveToFirestore` temporarily removed: 45 passed, 2 failed. The new case failed with 1 transaction attempt where 0 was expected; the existing `error cloud outcome` case also failed. `app.js` then restored with `git checkout app.js`.
+- New case alone with `--repeat-each=20`: 20 passed.
+- Not run: full `npm test` (no app, shell or manifest file changed). Not covered: the 30-second autosave timer.
+
 ## AP-MP-20261226-159 · 2026-12-25 (autopilot)
 Command: `LOCAL_APP_PORT=47931 npx playwright test --project=local tests/pantry-sync-incident-20261213.spec.js`
 

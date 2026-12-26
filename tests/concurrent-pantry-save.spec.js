@@ -650,3 +650,51 @@ for (const oldOutcome of ['existing', 'empty']) {
     expect(result.saved).toBe(true); expect(result.version).toBe(13);
   });
 }
+
+test('saveData and reconnect write nothing while the first cloud read is pending', async ({ page }) => {
+  const pending = await page.evaluate(async () => {
+    // A returning device: cached data exists, and another device added records since.
+    saveToLocalStorage();
+    window.syncCloud.version++;
+    window.syncCloud.pantry.push({ id: 'cloud-only-rice', name: 'Rice', quantity: 4, unit: 'kg' });
+    window.syncCloud.recipes = [{ id: 'cloud-only-recipe', name: 'Synthetic soup', ingredients: [] }];
+    const before = JSON.stringify(window.syncCloud);
+
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    window.releaseRead = release;
+    window.heldReads = 0;
+    window.writeAttempts = { transaction: 0, setDoc: 0 };
+    window.firebase.getDoc = async () => { window.heldReads++; await held; return window.syncSnapshot(); };
+    const transact = window.firebase.runTransaction;
+    window.firebase.runTransaction = (db, callback) => { window.writeAttempts.transaction++; return transact(db, callback); };
+    window.firebase.setDoc = async () => { window.writeAttempts.setDoc++; };
+
+    AppState.cloudReady = false;
+    window.firstLoad = loadUserData(); // not awaited: the read stays unresolved
+    AppState.pantry.push({ id: 'loading-flour', name: 'Flour', quantity: 3, unit: 'kg' });
+    const saved = await saveData();
+    const readsBeforeOnline = window.heldReads;
+    window.dispatchEvent(new Event('online'));
+    await new Promise(resolve => setTimeout(resolve, 50));
+    return { saved, readsBeforeOnline, readsAfterOnline: window.heldReads, ready: AppState.cloudReady,
+      attempts: window.writeAttempts, writes: window.syncWrites, cloudUnchanged: JSON.stringify(window.syncCloud) === before,
+      cached: JSON.parse(localStorage.getItem(STORAGE_KEY)).pantry.map(row => row.id) };
+  });
+  expect(pending.readsBeforeOnline).toBe(1);
+  expect(pending.readsAfterOnline).toBeGreaterThan(1); // the reconnect handler ran and chose to read
+  expect(pending.attempts).toEqual({ transaction: 0, setDoc: 0 });
+  expect(pending.saved).toBe(false);
+  expect(pending.ready).toBe(false);
+  expect(pending.writes).toBe(0);
+  expect(pending.cloudUnchanged).toBe(true);
+  expect(pending.cached).toContain('loading-flour');
+
+  await page.evaluate(async () => { window.releaseRead(); await window.firstLoad; });
+  await expect.poll(() => page.evaluate(() => window.syncCloud.pantry.map(row => row.id).sort()))
+    .toEqual(['cloud-only-rice', 'loading-flour', 'sync-lot']);
+  const cloud = await page.evaluate(() => window.syncCloud);
+  expect(cloud.recipes.map(row => row.id)).toEqual(['cloud-only-recipe']);
+  expect(cloud.pantry.find(row => row.id === 'loading-flour').quantity).toBe(3);
+  expect(cloud.pantry.find(row => row.id === 'cloud-only-rice').quantity).toBe(4);
+});
