@@ -3875,6 +3875,12 @@ notes:
 - Known limit: total long-task time is not at the task's 620 ms target (662 ms warm). The fix splits the work; it does not remove it.
 - When the food list is short, a deferred card can be on screen and appear one frame after the rest.
 
+## AP-MP-20261226-159 · 2026-12-25 (autopilot)
+- `tests/pantry-sync-incident-20261213.spec.js`: "two tabs never overwrite each other's parked copies" now waits for the other tab's `storage` event before reading, in both directions (`awaitParkedWriteFromOtherTab`). Assertions unchanged; no retries, polling or sleeps added.
+- Same file: new `test.fixme` "two tabs parking at the same instant keep both parked copies" reproduces an app defect.
+- **App defect, not fixed:** `updatePantryConflictStore` reads and rewrites `mealPrepPantryConflicts` with no cross-tab lock. Two tabs writing at the same instant lose one parked copy. The code comment above `pantryConflictStore` ("two tabs never overwrite each other's entries") is only true for writes far enough apart to have reached the other tab. Needs a separate task.
+- No app change.
+
 ## AP-MP-20261225-150 · 2026-12-25 (autopilot)
 - `OPERATOR.md` "At the keyboard (PC cheat sheet)": removed the `cd` into the other PC's folder from all five PowerShell blocks. One instruction now says to open PowerShell in the repo folder. No new machine-specific path; D-100 warnings unchanged.
 -> status set to `review` in TASKS.md

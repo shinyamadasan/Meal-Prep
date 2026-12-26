@@ -3437,6 +3437,24 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
 
+## AP-MP-20261226-159 · 2026-12-25 (autopilot)
+Command: `LOCAL_APP_PORT=47931 npx playwright test --project=local tests/pantry-sync-incident-20261213.spec.js`
+
+**Root cause of the intermittent failure: test timing.** A localStorage write in one tab reaches another tab's renderer asynchronously, and the test read tab A straight after tab B wrote.
+- Unchanged test, `-g "two tabs never overwrite" --repeat-each=100`: 99 passed, 1 failed (discovery had 2 of 30).
+- Temporary probe (deleted), 60 runs: the immediate read in tab A was stale once. Both entries were there when checked again, 37 ms after the write returned; tab B had both, and tab A got one `storage` event. Late, not lost.
+
+**Separate app defect found: simultaneous writes lose a parked copy.**
+- Same probe, 60 runs with both tabs calling `pantryConflictParker().commit()` for different lots at the same instant: 60 of 60 kept only one of the two new entries, in both tabs, 500 ms later (tab A's in 16, tab B's in 44).
+- Reproduction: change `test.fixme` to `test` on "two tabs parking at the same instant keep both parked copies", then `-g "same instant" --repeat-each=20`: 20 of 20 failed.
+- The overlap is forced with a busy wait. How often real use produces it was not measured.
+
+**After the test change.**
+- `-g "two tabs never overwrite" --repeat-each=300`: 300 passed.
+- Whole spec file: 16 passed, 1 skipped (the `fixme`).
+- `npm test` not run: only this spec and docs changed.
+- Seen, not changed: "another tab still holding the device copy..." also reads tab A right after tab B acts, so a stale read there would pass rather than fail.
+
 ## AP-MP-20261225-150 · 2026-12-25 (autopilot)
 suite: text checks only (docs-only change); `npm test` not run, no app or test file changed and no file under tests/ or tools/ names OPERATOR.md
 result: `git grep` finds no `Users/Admin` or `Users\\Admin` in OPERATOR.md; the lines containing "D-100" are identical to HEAD; the diff removes five `cd` lines and rewrites the one instruction above them

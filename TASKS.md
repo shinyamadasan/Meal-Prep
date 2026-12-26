@@ -1,5 +1,20 @@
 # Tasks
 
+### AP-MP-20261226-159 · Intermittent failure: "two tabs never overwrite each other's parked copies"
+status: review
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (test-only)
+objective: Find whether the intermittent failure is cross-tab localStorage delay in the test or a lost/late parked copy in the app, then make the test reliable or report the defect.
+files: tests/pantry-sync-incident-20261213.spec.js
+acceptance:
+  - [x] Root cause recorded: test timing versus app defect, with evidence
+  - [x] If test timing: the test passes 100 consecutive --repeat-each runs without weakening assertions or adding retries
+  - [x] If an app defect: reported with a reproduction and not hidden by the test change
+constraints: test-only; no app change. Branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/pantry-sync-incident-20261213.spec.js -g "two tabs never overwrite" --repeat-each=100; the whole spec file
+
 ### AP-MP-20261225-150 · OPERATOR.md: remove the other-PC folder path from the copy-paste commands
 status: review
 owner: autopilot

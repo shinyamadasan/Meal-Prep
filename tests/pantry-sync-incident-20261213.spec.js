@@ -65,6 +65,19 @@ const state = page => page.evaluate(() => ({ pantry: AppState.pantry, cookedMeal
     document.getElementById('sync-conflict-banner').textContent }));
 const row = (rows, id) => rows.find(r => String(r.id) === String(id));
 
+// Another tab's localStorage write reaches this tab asynchronously. Call this BEFORE the other
+// tab writes, then await the returned function: the storage event fires once the write is visible.
+async function awaitParkedWriteFromOtherTab(page) {
+  await page.evaluate(() => {
+    window.parkedWrite = new Promise(done => window.addEventListener('storage', function seen(event) {
+      if (event.key !== PANTRY_CONFLICTS_KEY) return;
+      window.removeEventListener('storage', seen);
+      done();
+    }));
+  });
+  return () => page.evaluate(() => window.parkedWrite);
+}
+
 // Chat (MCP bridge) writes: same shape as workers/conversational-bridge markOutOfStock /
 // add stock: the lot is stamped (updatedAt) or removed with a tombstone, version + 1.
 function chatMarksKimchiOut(cloud, at = '2026-12-13T09:00:00.000Z') {
@@ -387,17 +400,44 @@ test.describe('P0 2026-12-13 review round 1', () => {
     await tabB.goto(tabA.url());
     await tabB.waitForFunction(() => typeof saveData === 'function');
     // Tab B (already open, same storage) parks another lot through its own sync.
+    const tabAHearsB = await awaitParkedWriteFromOtherTab(tabA);
     await tabB.evaluate(uid => {
       AppState.currentUser = { uid };
       const parker = pantryConflictParker();
       parker.take('rice-lot', { id: 'rice-lot', name: 'Rice', quantity: 1 }, { id: 'rice-lot', name: 'Rice', quantity: 9 }, null);
       parker.commit();
     }, UID);
+    await tabAHearsB();
     const ids = await tabA.evaluate(() => loadPantryConflicts().map(e => e.id).sort());
     expect(ids).toEqual([String(KIMCHI_ID), 'rice-lot']);
     // Tab A resolves kimchi; tab B's rice entry survives.
+    const tabBHearsA = await awaitParkedWriteFromOtherTab(tabB);
     await tabA.locator('#sync-conflict-banner button', { hasText: 'Keep saved' }).first().click();
+    await tabBHearsA();
     expect(await tabB.evaluate(() => loadPantryConflicts().map(e => e.id))).toEqual(['rice-lot']);
+  });
+
+  // Known defect (AP-MP-20261226-159), not fixed here. The store is a read-modify-write of
+  // localStorage with no cross-tab lock, so two tabs parking at the same instant each write a
+  // list without the other's entry and one parked copy is lost. Remove fixme with the app fix.
+  test.fixme('two tabs parking at the same instant keep both parked copies', async ({ context }) => {
+    const { reopened: tabA } = await parkedKimchi(context);
+    const tabB = await context.newPage();
+    await tabB.goto(tabA.url());
+    await tabB.waitForFunction(() => typeof saveData === 'function');
+    // Date is frozen in tabA, so both tabs start on the performance clock.
+    const startAt = await tabA.evaluate(() => performance.timeOrigin + performance.now()) + 500;
+    const park = (page, id) => page.evaluate(([uid, id, startAt]) => {
+      AppState.currentUser = { uid };
+      while (performance.timeOrigin + performance.now() < startAt) { /* start together */ }
+      const parker = pantryConflictParker();
+      parker.take(id, { id, name: id, quantity: 1 }, { id, name: id, quantity: 9 }, null);
+      parker.commit();
+    }, [UID, id, startAt]);
+    await Promise.all([park(tabA, 'from-a'), park(tabB, 'from-b')]);
+    await tabA.waitForTimeout(500); // let both writes reach both tabs
+    expect(await tabA.evaluate(() => loadPantryConflicts().map(e => e.id).sort()))
+      .toEqual([String(KIMCHI_ID), 'from-a', 'from-b']);
   });
 
   test('another tab still holding the device copy never clears the parked entry (re-check round 2)', async ({ context }) => {
