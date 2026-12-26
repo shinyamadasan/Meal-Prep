@@ -2246,6 +2246,7 @@ constraints: branch only; no push, merge or deploy.
 verification: npx playwright test --project=local tests/xss-history-goal.spec.js tests/app-shell-update.spec.js; npm test
 
 ### AP-MP-20261226-167 · Keep Kitchen rows readable on 320-390px phones
+### AP-MP-20261226-191 · Home attention list: reach every expired item, keep its summary below the header
 status: review
 owner: autopilot
 source: discovery (usability) proposal; .autopilot/TASK.md; owner approved 2026-12-26 for build only (release needs a separate yes)
@@ -2261,3 +2262,14 @@ acceptance:
   - [x] A local Playwright spec covers name width and date truncation at 320 and 360px
 constraints: branch only; no push, merge or deploy.
 verification: npx playwright test --project=local tests/kitchen-narrow-rows.spec.js tests/kitchen-large-text.spec.js; npm test
+risk: High (red zone by proposal; the change is display and scroll only; solo)
+objective: Let the hidden expired items be expanded with their Remove action, and land View / Review below the sticky header.
+files: app.js, style.css, sw.js, tests/mobile-attention-expired.spec.js
+acceptance:
+  - [x] With more than 4 expired items, a control of at least 44px replaces the plain '+ N more' text and reveals every remaining expired item with its Remove action
+  - [x] With 4 or fewer expired items the section looks as it does today
+  - [x] After View or Review at 390x844, the card's summary line is fully visible below the sticky header
+  - [x] Food-safety classification, labels and which items 'Remove expired (N)' deletes are unchanged
+  - [x] A local Playwright spec with synthetic data covers both behaviours
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/mobile-attention-expired.spec.js tests/mobile-home-polish.spec.js; npm test

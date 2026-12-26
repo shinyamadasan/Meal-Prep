@@ -6664,6 +6664,7 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 }
 .dash-expiry-more { font-size: 0.77rem; color: var(--color-text-secondary); padding: 0.2rem 0; }
 .dash-l1-cta { display: block; margin-top: 0.5rem; font-size: 0.82rem; }
+.dash-expired-more > summary { cursor: pointer; min-height: 44px; line-height: 44px; font-size: 0.82rem; font-weight: 650; color: var(--color-text-secondary); }
 
 /* Action rows wrap to keep the named record and its buttons readable. */
 .dash-attn-row--expired,

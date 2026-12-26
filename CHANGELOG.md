@@ -4188,3 +4188,13 @@ tests: tests/kitchen-narrow-rows.spec.js (8 cases, all pass)
 blockers: none
 deviations: rows are taller where the badge is long; a name longer than 2 lines now ends in an ellipsis on these widths, including "check" rows that previously wrapped in full
 → status set to `review` in TASKS.md
+## AP-MP-20261226-191 — done (branch: auto/AP-MP-20261226-191)
+changed:
+  - app.js (`renderDashboardContent`: expired items beyond the first 4 sit in `#dash-expired-more`, a native details control that stays open across re-renders; `openAttentionView` sets the card's scroll margin from the measured `.app-header` height)
+  - style.css (`.dash-expired-more > summary`, 44px)
+  - sw.js (shell manifest regenerated)
+  - tests/mobile-attention-expired.spec.js (new; a new file instead of adding to mobile-home-polish.spec.js)
+tests: tests/mobile-attention-expired.spec.js (4 cases, all pass)
+blockers: none
+deviations: none. Classification, labels, Remove and 'Remove expired (N)' logic are unchanged. The Use soon and Running low '+ N more' lines are still plain text.
+-> status set to `review` in TASKS.md

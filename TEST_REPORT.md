@@ -3668,3 +3668,10 @@ suite: npm test; npx playwright test --project=local tests/kitchen-narrow-rows.s
 result: npm test 1508 passed, 0 failed, 28 skipped; focused 15 passed, coverage not measured. The new spec failed 8 of 8 on the previous style.css.
 measured: synthetic household at 320/360/375/390x844; narrowest name 91px, at most 2 lines, no truncated date, no page overflow, staple button 56x44 tap area.
 untested: real devices, dark theme, Safari/iOS. The discovery measurement scripts named in the task were not in this worktree, so an equivalent synthetic household was used.
+## AP-MP-20261226-191 · 2026-12-26
+suite: npm test (local project, LOCAL_APP_PORT=47973 because the preset port was in use)
+result: 1504 passed, 0 failed, 28 skipped
+targeted: tests/mobile-attention-expired.spec.js and tests/mobile-home-polish.spec.js: 16 passed
+before the fix: with the original app.js and style.css, 3 of the 4 new cases failed (View, Review, expand); the 4-item case passes both ways.
+rendered check: 390x844 Chromium screenshots, closed and expanded, synthetic data.
+untested: no real device; large text and dark mode not viewed.

@@ -7340,12 +7340,19 @@ function renderDashboardContent() {
     var expiredSection = '';
     if (hasExpired) {
       var bulkCount = attention.expired.filter(e => !e.safety).length;
-      var expiredRows = attention.expired.slice(0, 4).map(function(e) {
+      var expiredRow = function(e) {
         var days = Math.abs(e.daysLeft);
         var when = days === 1 ? 'Expired yesterday' : 'Expired ' + days + 'd ago';
         return attentionActionRow(e, false, e.safety ? pantrySafetyLabel(e) : when);
-      }).join('') + (attention.expired.length > 4
-        ? '<div class="dash-expiry-more">+ ' + (attention.expired.length - 4) + ' more</div>' : '');
+      };
+      // Expanded state survives re-render, so removing one hidden item keeps the rest in view.
+      var prevMore = document.getElementById('dash-expired-more');
+      var expiredRows = attention.expired.slice(0, 4).map(expiredRow).join('') + (attention.expired.length > 4
+        ? '<details class="dash-expired-more" id="dash-expired-more"' + (prevMore && prevMore.open ? ' open' : '') + '>' +
+          '<summary>+ ' + (attention.expired.length - 4) + ' more</summary>' +
+          attention.expired.slice(4).map(expiredRow).join('') +
+          '</details>'
+        : '');
       expiredSection = '<div class="dash-l1-block">' +
         '<div class="dash-l1-sublabel">' + icon('triangle-alert') + ' Expired</div>' +
         expiredRows +
@@ -17385,7 +17392,12 @@ function openAttentionView() {
   showTab('dashboard');
   var card = document.querySelector('.dash-card--warn');
   if (card && 'open' in card) card.open = true; // compact by default; a notification always reveals detail
-  if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (card && card.scrollIntoView) {
+    // The sticky header's height varies with viewport and text size, so measure it.
+    var header = document.querySelector('.app-header');
+    card.style.scrollMarginTop = ((header ? header.offsetHeight : 0) + 8) + 'px';
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 // Android Chrome forbids the page-side `new Notification()` constructor and
