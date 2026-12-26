@@ -6732,6 +6732,20 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
   .pi-row .pantry-fresh-badge { border-radius: var(--radius-md); }
 }
 
+/* Narrow phones at normal text size: the row stays side by side, but the name and date keep a
+   readable column and the quantity and badge wrap inside what is left. Starts where the
+   stacked large-text layout above stops. */
+@container (min-width: 17.01rem) and (max-width: 24rem) {
+  .pi-row .pi-main { min-width: 6.5rem; }
+  .pi-row .pi-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+  .pi-row .pi-date { white-space: normal; }
+  .pi-row .pi-badges { flex-shrink: 1; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+  /* When the staple button stacks above the badge, its 44px tap area must not cover the badge. */
+  .pi-row .pi-badges { row-gap: 12px; }
+  .pi-row .pi-qty, .pi-row .pantry-fresh-badge { white-space: normal; min-width: 0; max-width: 100%; overflow-wrap: anywhere; text-align: right; }
+  .pi-row .pantry-fresh-badge { border-radius: var(--radius-md); }
+}
+
 /* ── LEVEL 2: What can I do? ────────────────────────────────────────────────── */
 .dash-l2-split {
   display: flex;

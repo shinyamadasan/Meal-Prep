@@ -4180,4 +4180,11 @@ changed:
 tests: tests/mobile-tap-targets.spec.js (20 cases, all pass); npm test (1504 passed, 28 skipped)
 blockers: none
 deviations: none
+## AP-MP-20261226-167 — done (branch: auto/AP-MP-20261226-167)
+changed:
+  - style.css (container query for pantry rows between 17rem and 24rem: name/date column at least 6.5rem, name up to 2 lines, date wraps, quantity and badge wrap; 12px row gap keeps the staple tap area off the badge)
+  - sw.js (shell manifest)
+tests: tests/kitchen-narrow-rows.spec.js (8 cases, all pass)
+blockers: none
+deviations: rows are taller where the badge is long; a name longer than 2 lines now ends in an ellipsis on these widths, including "check" rows that previously wrapped in full
 → status set to `review` in TASKS.md

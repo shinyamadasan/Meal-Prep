@@ -3663,3 +3663,8 @@ untested: the spec stores the values through `saveData()` and reloads; it does n
 suite: LOCAL_APP_PORT=47933 npx playwright test --project=local tests/mobile-tap-targets.spec.js; LOCAL_APP_PORT=47933 npm test
 result: 20 passed, 0 failed; full suite 1504 passed, 28 skipped, 0 failed (coverage not measured)
 untested: real phone or screen reader; landscape phones and tablets wider than 768px keep the compact height
+## AP-MP-20261226-167 · 2026-12-26
+suite: npm test; npx playwright test --project=local tests/kitchen-narrow-rows.spec.js tests/kitchen-large-text.spec.js
+result: npm test 1508 passed, 0 failed, 28 skipped; focused 15 passed, coverage not measured. The new spec failed 8 of 8 on the previous style.css.
+measured: synthetic household at 320/360/375/390x844; narrowest name 91px, at most 2 lines, no truncated date, no page overflow, staple button 56x44 tap area.
+untested: real devices, dark theme, Safari/iOS. The discovery measurement scripts named in the task were not in this worktree, so an equivalent synthetic household was used.

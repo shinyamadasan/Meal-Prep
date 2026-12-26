@@ -2244,3 +2244,20 @@ acceptance:
   - [x] No change to stored data shapes, saveData, sync or merge behaviour; sw.js shell manifest refreshed
 constraints: branch only; no push, merge or deploy.
 verification: npx playwright test --project=local tests/xss-history-goal.spec.js tests/app-shell-update.spec.js; npm test
+
+### AP-MP-20261226-167 · Keep Kitchen rows readable on 320-390px phones
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md; owner approved 2026-12-26 for build only (release needs a separate yes)
+depends-on: none
+risk: Low (CSS only; sw.js manifest hash)
+objective: At normal text size on narrow phones, a quantity or staple control plus a long freshness badge must not squeeze the ingredient name and date column.
+files: style.css, tests/kitchen-narrow-rows.spec.js, sw.js
+acceptance:
+  - [x] With synthetic data at 320x844 and 360x844, no #pantry-list .pi-name is narrower than 60px or spans 3 or more lines
+  - [x] At 320, 360, 375 and 390px no #pantry-list .pi-date is truncated
+  - [x] No horizontal page overflow at those widths; 200% text behaviour unchanged
+  - [x] The pt-level tap area stays at least 44x44px; food-safety badge wording unchanged
+  - [x] A local Playwright spec covers name width and date truncation at 320 and 360px
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/kitchen-narrow-rows.spec.js tests/kitchen-large-text.spec.js; npm test
