@@ -3817,6 +3817,53 @@ notes:
 - `style.css` (768px tap-target rule): `.quick-serving-btn` is at least 44x44 and `.quick-servings` has an 8px gap. Desktop is unchanged.
 - `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.
+
+## AP-MP-20261224-096 · 2026-12-25 (autopilot)
+- `workers/conversational-bridge`: `@modelcontextprotocol/server` 2.2.0 -> 2.6.0 and `zod` 4.6.5 -> 4.6.7 (`package.json`, `package-lock.json`).
+- The new SDK release adds one transitive dependency, `@opentelemetry/api` 1.9.1, and `@modelcontextprotocol/core` moves to 2.6.0. Both MCP packages are now licensed Apache-2.0 (were MIT).
+- `test/mcp-transport-limits.node.js` (new, 5 cases): every tool's `securitySchemes`, the 8 KiB body cap, Host and Origin validation. All 5 also passed on the old versions.
+- `src/mcp.js`: comment in `addToolSecuritySchemes` only; no behaviour change.
+- **Not deployed.** The live Worker keeps server 2.2.0 and zod 4.6.5 until the owner deploys it, which needs a separate yes.
+
+## AP-MP-20261224-109 - done (branch: auto/AP-MP-20261224-109)
+changed:
+  - .github/workflows/test.yml (`tools/perf/**` added to the push and pull_request path filters, 2 loc)
+tests: no new spec; see TEST_REPORT.md
+blockers: none
+deviations: none
+-> status set to `review` in TASKS.md
+
+## AP-MP-20261224-105 - done (branch: auto/AP-MP-20261224-105)
+changed:
+  - .github/workflows/test.yml (`chart.min.js`, `icon.svg` and `manifest.json` in both path filters)
+  - tests/suite-classification.spec.js (1 case: every `SHELL_MANIFEST` key in `sw.js` is covered by the push and pull_request paths lists)
+tests: tests/suite-classification.spec.js (7 cases, all pass)
+blockers: none
+deviations: none
+notes:
+- The guard understands exact entries and `dir/**` entries only, the two forms the shell assets use today. Any other glob form would be reported as uncovered.
+- AI-DEV-OS.md and SYSTEM-OVERVIEW.md not updated: only path filters changed, no agent, workflow event, pipeline step or hard rule.
+- Release needs a separate owner approval. Merging to `main` changes test.yml, so it starts the workflow, including the production smokes.
+-> status set to `review` in TASKS.md
+
+## AP-MP-20261224-107 · 2026-12-25 (autopilot)
+- `planning/SHOP-DELETION-SYNC.md` (new): why cleared or dismissed Shop rows come back, the proposed fix, and the owner decision it needs.
+- `planning/SHOP-DELETION-REPRODUCTION.js` (new): runs the cases against the current app and against two candidate fixes patched into the test page. It is not part of `npm test`, because it records current bugs. Not in the task's file list; added because the acceptance asks for a script.
+- Also found: a list cleared on one device returns when another device that was closed at the time is opened.
+- No change to `app.js`, `shared/**` or `workers/**`.
+## AP-MP-20261224-107 rework 1 · 2026-12-25 (autopilot)
+- `planning/SHOP-DELETION-REPRODUCTION.js`: cases 6a and 6b (app reopened with no signal, then clear), three more "keep" cases, and an optional case filter. The option A prototype now carries the Shop baseline together with the list the tab holds.
+- `planning/SHOP-DELETION-SYNC.md`: when the saved Shop baseline is restored and may be reused, one rule covering failed cloud reads and two tabs. Results, option B and the build's test list updated. Counted items leaving the list on restock are now mentioned.
+- No change to `app.js`, `shared/**` or `workers/**`.
+## AP-MP-20261224-107 rework 2 · 2026-12-25 (autopilot)
+- `planning/SHOP-DELETION-SYNC.md`: option A now keeps a row that was removed here but changed in the cloud since the baseline, so an edited row survives a clear whichever device saves first. Added: how this differs from `replayHouseholdEdit()` / `reconcileCommittedFields()` and the change that path needs, the cost of each choice in owner decision 2, and the missing mass-delete guard.
+- `planning/SHOP-DELETION-REPRODUCTION.js`: new cases 1d, 7a to 7d and "cost". Results now show ticks and changed quantities. The prototype takes the conflict baseline when the save starts, as the design says.
+- No change to `app.js`, `shared/**` or `workers/**`.
+
+## AP-MP-20261225-125 · 2026-12-25 (autopilot)
+- `TASKS.md`: reconciled the 27 `approved` entries. 23 are now `done`; TASK-035, TASK-038, TASK-120 and SAFETY-20261222-MEAT stay `approved`. Each has a `note:` line with its evidence or what it waits for.
+- Docs only; no app, branch or production change.
+
 ## AP-MP-20261224-112 · 2026-12-24 (autopilot)
 - `index.html`: the injected Sentry 7.119.0 `bundle.min.js` script now has a sha384 `integrity` value; `crossOrigin='anonymous'` is unchanged. The hash and the version in the URL must be changed together.
 - `tests/sentry-integrity.spec.js` (new, 1 case). `sw.js` shell manifest regenerated.
@@ -3834,3 +3881,54 @@ notes:
 - No Home content, data, sync, storage or food-safety rule change.
 - Known limit: total long-task time is not at the task's 620 ms target (662 ms warm). The fix splits the work; it does not remove it.
 - When the food list is short, a deferred card can be on screen and appear one frame after the rest.
+
+## AP-MP-20261226-181 · 2026-12-25 (autopilot)
+- `tests/recipe-photo-sync.spec.js` (new, 1 case): with a synthetic Firebase stub, a photo held only in `users/{uid}/photos` reaches a photo-less recipe and its card on an empty device, stays after a newer realtime snapshot, and is not written into the household document by a later save.
+- No product code change; no skipped test re-enabled.
+-> status set to `review` in TASKS.md
+
+## AP-MP-20261226-160 · 2026-12-25 (autopilot)
+- `tests/concurrent-pantry-save.spec.js`: 1 case added. It holds the first cloud read open, calls `saveData()`, fires `online`, and expects no transaction or `setDoc` write and the edit kept in the local cache; after the read resolves, the edit and the cloud-only records are both in the synthetic cloud. No app code change.
+- The `online` handler checks `cloudReady` itself and reloads instead of saving, so the guard in `saveToFirestore` is exercised through `saveData()`.
+
+## AP-MP-20261226-159 · 2026-12-25 (autopilot)
+- `tests/pantry-sync-incident-20261213.spec.js`: "two tabs never overwrite each other's parked copies" now waits for the other tab's `storage` event before reading, in both directions (`awaitParkedWriteFromOtherTab`). Assertions unchanged; no retries, polling or sleeps added.
+- Same file: new `test.fixme` "two tabs parking at the same instant keep both parked copies" reproduces an app defect.
+- **App defect, not fixed:** `updatePantryConflictStore` reads and rewrites `mealPrepPantryConflicts` with no cross-tab lock. Two tabs writing at the same instant lose one parked copy. The code comment above `pantryConflictStore` ("two tabs never overwrite each other's entries") is only true for writes far enough apart to have reached the other tab. Needs a separate task.
+- No app change.
+
+## AP-MP-20261225-150 · 2026-12-25 (autopilot)
+- `OPERATOR.md` "At the keyboard (PC cheat sheet)": removed the `cd` into the other PC's folder from all five PowerShell blocks. One instruction now says to open PowerShell in the repo folder. No new machine-specific path; D-100 warnings unchanged.
+-> status set to `review` in TASKS.md
+
+## AP-MP-20261225-149 · 2026-12-25 (autopilot)
+- `TESTING.md`: `npm test` (local) is now described as the pre-merge gate; `test:smoke`, `test:functional` and `test:prod` as checks of the deployed site. The "push first, then test" line is gone.
+- The new-test template is now a self-contained local spec run with `--project=local`; tests added to `tests/buttons-functional.spec.js` are noted as running only after deploy.
+- The local project is described as served from `http://127.0.0.1` (`tests/static-server.js`), not `file://`.
+- Docs only; no test, config or app file changed.
+-> status set to `review` in TASKS.md.
+
+## AP-MP-20261225-144 · 2026-12-25 (autopilot)
+- Test-only. No app, shell or manifest change.
+- `tests/app-shell-update.spec.js`: service-worker polls wait up to 60 s (`SW_WAIT`); the per-test timeout for the file is 180 s. This replaces the 5 s, 10 s, 30 s and 60 s budgets. Assertions and expected values are unchanged; no retries or skips added.
+- `tests/pantry-sync-recheck5-20261216.spec.js`: the three `round 6 #2` variants get a 120 s timeout.
+- Trade-off: a real hang in these tests now takes up to 60 s per poll (180 s or 120 s per test) to show as a failure.
+-> status set to `review` in TASKS.md.
+
+## AP-MP-20261225-142 · 2026-12-25 (autopilot)
+- `tests/food-safety-parity.spec.js`: the TASK-103 storage-history browser test is now one test per fixture date, and compares each date's verdicts with one label-keyed `toEqual` instead of 5,427 separate `expect` calls (603 cases, 3 dates, 3 paths). A key-count check stops a repeated case id from dropping a comparison.
+- Same fixture, cases, dates and API paths. No app or `shared/foodSafety.js` change.
+-> status set to `review` in TASKS.md.
+
+## AP-MP-20261225-145 · 2026-12-25 (autopilot)
+- Seven specs take screenshot paths from `evidencePath()` in `tests/support/evidence-path.js` (new). By default images go to the ignored `test-results/`; `UPDATE_EVIDENCE=1` rewrites the committed copies under `feature-evidence/`.
+- `UPDATE_EVIDENCE=1` replaces `CAPTURE_STOCK_HEALTH`, `CAPTURE_NO_PLAN_GROCERY`, `CAPTURE_TASK_089` and `MEAL_PREP_TASK_087_EVIDENCE`.
+- `TESTING.md` § Evidence screenshots documents the setting. No app files changed.
+-> status set to `review` in TASKS.md
+
+## AP-MP-20261225-126 · 2026-12-25 (autopilot)
+- `TASKS.md`: the 131 `done` entries moved unchanged to `docs/TASKS_ARCHIVE.md` (new). 34 earlier entries stay (2 todo, 27 approved, 5 blocked) in their original order. Size 668 KB to 142 KB.
+- Group headers: a header whose entries are all done moved with them; a header with open and done entries stays and is repeated in the archive.
+- A note at the top of `TASKS.md` points to the archive (depends-on ids, task ids, `source:`). It also lists the archived `source: BQ-<id>` values, because `tools/Dispatch-Commands.ps1` `Get-UnconvertedBQCount` searches `TASKS.md` for them.
+- Not done: no rule for archiving future `done` entries, and no change to `CLAUDE.md`, `AGENTS.md`, `AI-DEV-OS.md` or `SYSTEM-OVERVIEW.md`. Owner or reviewer decision.
+-> status set to `review` in TASKS.md

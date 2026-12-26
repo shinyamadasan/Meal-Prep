@@ -1,5 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { waitForAppReady, waitForRestored } = require('./app-ready');
+const { evidencePath } = require('./support/evidence-path');
 
 const makeRecipe = (id, name, extra = {}) => ({ id, name, category: 'Main Dish',
   baseServings: 2, currentServings: 2, basePrepTime: 5, baseCookTime: 15,
@@ -49,7 +50,7 @@ for (const width of [1280, 390]) {
     expect(bounds.every(b => b.left >= 0 && b.right <= width)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (width === 390) expect(new Set(bounds.map(b => Math.round(b.left))).size).toBe(1);
-    await page.screenshot({ path: `feature-evidence/task-079/home-${width}.png`, fullPage: true, animations: 'disabled' });
+    await page.screenshot({ path: evidencePath('task-079', `home-${width}.png`), fullPage: true, animations: 'disabled' });
   });
 
   test(`Air Fryer chip filters explicit tags without relabeling ovens at ${width}px`, async ({ page }) => {
@@ -60,7 +61,7 @@ for (const width of [1280, 390]) {
     await airChip(page).click();
     await expect(page.locator('#recipes-grid .recipe-title')).toHaveText(['Air Fryer Carrots']);
     expect(await page.evaluate(() => AppState.recipes.find(r => r.id === 'oven').equipment)).toEqual(['oven']);
-    await page.screenshot({ path: `feature-evidence/task-079/air-fryer-${width}.png`, fullPage: true, animations: 'disabled' });
+    await page.screenshot({ path: evidencePath('task-079', `air-fryer-${width}.png`), fullPage: true, animations: 'disabled' });
     await airChip(page).click();
     await expect(page.locator('#recipes-grid .recipe-card')).toHaveCount(5);
   });

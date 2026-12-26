@@ -7,19 +7,21 @@ Quick reference for the automated button tests. (Tool: [Playwright](https://play
 ## Run the tests
 
 ```bash
-npm test                 # the branch gate -- same as test:local
+npm test                 # the pre-merge gate -- same as test:local
 npm run test:local       # this checkout, offline, deterministic
 npm run test:prod        # the DEPLOYED site (only meaningful after a deploy)
 npm run test:all         # both, in one run
-npm run test:smoke       # just the crash check (fast, broad)
-npm run test:functional  # just the "did it actually work" checks
+npm run test:smoke       # DEPLOYED site: just the crash check (fast, broad)
+npm run test:functional  # DEPLOYED site: just the "did it actually work" checks
 ```
 
-**The split matters (D-065).** `test:local` loads `index.html` from your checkout over
-`file://`, so it tests the code you are about to push and never touches the network.
-`test:prod` fetches the live GitHub Pages site, so it can only tell you about what is
-already deployed -- it cannot validate a branch, and it goes red when the network hiccups.
-Mixing them into one number is why several "failures" turned out to be neither.
+**The split matters (D-065).** `test:local` serves your checkout from `http://127.0.0.1`
+(`tests/static-server.js`), so it tests your unmerged code and does not depend on the internet.
+It is the gate to pass before merging: a merge into `main` deploys.
+`test:smoke`, `test:functional` and `test:prod` fetch the live GitHub Pages site, so they can
+only tell you about what is already deployed -- they cannot validate a branch, and they go red
+when the network hiccups. Mixing them into one number is why several "failures" turned out to
+be neither.
 
 **First time on a new computer only:**
 ```bash
@@ -31,6 +33,27 @@ See a nice visual report after a run:
 ```bash
 npx playwright show-report
 ```
+
+---
+
+## Evidence screenshots
+
+A normal run does not touch the committed screenshots under `feature-evidence/`. Specs that
+take screenshots write them to the ignored `test-results/` folder. To regenerate the committed
+copies, set `UPDATE_EVIDENCE=1` and run the specs you mean to update:
+
+```bash
+# bash
+UPDATE_EVIDENCE=1 npx playwright test --project=local tests/ffs-stock-health.spec.js
+```
+
+```powershell
+# PowerShell
+$env:UPDATE_EVIDENCE='1'; npx playwright test --project=local tests/ffs-stock-health.spec.js; Remove-Item Env:UPDATE_EVIDENCE
+```
+
+Review `git status` afterwards and commit only the images you intended to change. New specs
+get their screenshot path from `evidencePath()` in `tests/support/evidence-path.js`.
 
 ---
 
@@ -54,6 +77,7 @@ conflict. Otherwise `sw.js` holds stale hashes and `tests/app-shell-update.spec.
 | | Smoke test | Functional test |
 |---|---|---|
 | **File** | `tests/button-smoke.spec.js` | `tests/buttons-functional.spec.js` |
+| **Runs against** | The deployed site | The deployed site |
 | **Asks** | "Does clicking anything **crash**?" | "Did the button **actually do its job**?" |
 | **Catches** | Errors, broken/dead buttons, crashed tabs | "It ran but did nothing" bugs |
 | **Misses** | Silent no-ops (e.g. Print that prints nothing) | Buttons it doesn't have a test for |
@@ -64,6 +88,8 @@ conflict. Otherwise `sw.js` holds stale hashes and `tests/app-shell-update.spec.
 ---
 
 ## What the functional tests check
+
+These run against the deployed site, after a merge.
 
 - **Tabs** — every nav tab opens its panel
 - **Modals** — Help, Add Recipe, Paste Recipe, Nutrition Goals open *and* close
@@ -76,8 +102,9 @@ conflict. Otherwise `sw.js` holds stale hashes and `tests/app-shell-update.spec.
 ## When to run them
 
 - **After changing `app.js`, `index.html`, or `style.css`** — especially anything with buttons.
-- **Before you commit/push** a change you're unsure about.
-- They run against the **live site** (`shinyamadasan.github.io/Meal-Prep`), so push first, wait ~1 min for GitHub Pages to deploy, then test.
+- **Before you merge:** run `npm test`. It tests your checkout, so nothing has to be pushed or deployed first.
+- **After a merge has deployed** (GitHub Pages takes ~1 min): `npm run test:prod` checks the live site
+  (`shinyamadasan.github.io/Meal-Prep`). `test:smoke` and `test:functional` each run one part of it.
 
 ---
 
@@ -95,12 +122,24 @@ that broke is named in the test (e.g. `Grocery list › Print builds...`).
 
 ## Adding a new functional test (copy–paste template)
 
-In `tests/buttons-functional.spec.js`:
+To test a change before it merges, write a **local** spec: a new file such as
+`tests/my-new-thing.spec.js`. Any spec not listed in `PROD_SPECS` in `playwright.config.js`
+belongs to the `local` project.
 
 ```js
+const { test, expect } = require('@playwright/test');
+const { waitForAppReady } = require('./app-ready');
+
 test('My new thing works', async ({ page }) => {
-  await loadApp(page);              // opens the app, skips the help popup
-  await openTab(page, 'grocery');   // switch tab if needed
+  await page.route('**/firebasejs/**', r => r.abort());   // no Firebase: local data only
+  await page.addInitScript(() => {                        // skip the first-run popups
+    localStorage.setItem('mealPrepHelpSeen', '1');
+    localStorage.setItem('pantryOnboardingDone', '1');
+    localStorage.setItem('mealPrepStartDone', '1');
+  });
+  await page.goto('/index.html');                         // your checkout, not the live site
+  await waitForAppReady(page);
+  await page.locator('.tab-nav .tab-btn[data-tab="grocery"]').click();   // switch tab if needed
 
   await page.getByRole('button', { name: 'My Button' }).click();
 
@@ -109,7 +148,14 @@ test('My new thing works', async ({ page }) => {
 });
 ```
 
-Then run `npm run test:functional` to check it.
+Then run it against your checkout:
+
+```bash
+npx playwright test --project=local tests/my-new-thing.spec.js
+```
+
+Tests added to `tests/buttons-functional.spec.js` are different: that file is in `PROD_SPECS`,
+so it fetches the live site and can only check your change **after it is deployed**.
 
 ---
 
@@ -124,7 +170,7 @@ don't have to do anything.
 - ✅ green check = everything passed. ❌ red X = something broke (click in to
   see which test + why; the Playwright report is attached on failure).
 - It runs `test:local` FIRST (fast, offline -- a real regression shows up in about a
-  minute), then waits ~90s for GitHub Pages to redeploy your push, then runs
+  minute), then waits ~90s for GitHub Pages to redeploy the merge, then runs
   `test:prod` against the freshly deployed site.
 - On a **pull request** it runs `test:local` only: the PR's code is not deployed yet,
   so the production smokes are skipped and run after the merge instead.
@@ -145,8 +191,8 @@ don't have to do anything.
 
 | File | What it is |
 |---|---|
-| `tests/button-smoke.spec.js` | Clicks every button, catches crashes |
-| `tests/buttons-functional.spec.js` | Asserts buttons do their job |
+| `tests/button-smoke.spec.js` | Clicks every button, catches crashes (deployed site) |
+| `tests/buttons-functional.spec.js` | Asserts buttons do their job (deployed site) |
 | `package.json` → `scripts` | The `npm test` shortcuts |
 | `playwright.config.js` | Defines the `local` and `prod` projects (which specs each gate runs) |
 | `tests/suite-classification.spec.js` | Fails if a spec is filed in the wrong gate |

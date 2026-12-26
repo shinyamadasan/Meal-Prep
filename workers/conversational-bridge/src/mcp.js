@@ -1826,7 +1826,7 @@ const TOOL_SECURITY_SCHEMES = {
 };
 
 async function addToolSecuritySchemes(response) {
-  // @modelcontextprotocol/server 2.2 emits the compatibility mirror in `_meta` but its standard
+  // @modelcontextprotocol/server (2.2 through 2.6) emits the compatibility mirror in `_meta` but its standard
   // Tool schema drops OpenAI's top-level extension. Decorate only tools/list wire responses so
   // ChatGPT receives both forms without replacing the reviewed MCP transport.
   const contentType = response.headers.get('Content-Type') || '';

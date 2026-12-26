@@ -1,6 +1,6 @@
-const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 const { waitForAppReady, waitForRestored } = require('./app-ready');
+const { UPDATE_EVIDENCE, evidencePath } = require('./support/evidence-path');
 
 const lot = (name, fields = {}) => ({
   id: name, name, category: 'Fruit', storage: 'counter', quantity: 100, unit: 'g', staple: false, ...fields
@@ -289,15 +289,10 @@ for (const width of [390, 1280]) {
       Math.max(el.scrollWidth - el.clientWidth, document.documentElement.scrollWidth - innerWidth));
     expect(overflow).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => JSON.parse(JSON.stringify(AppState)))).toEqual(before);
-    const screenshotTasks = [
-      ['CAPTURE_NO_PLAN_GROCERY', 'task-082'],
-      ['CAPTURE_TASK_089', 'task-089']
-    ];
-    for (const [flag, task] of screenshotTasks) {
-      if (process.env[flag] !== '1') continue;
+    for (const task of UPDATE_EVIDENCE ? ['task-082', 'task-089'] : []) {
       await page.screenshot({
         fullPage: true,
-        path: path.join(__dirname, '..', 'feature-evidence', task, `fill-the-gaps-${width}.png`)
+        path: evidencePath(task, `fill-the-gaps-${width}.png`)
       });
     }
   });

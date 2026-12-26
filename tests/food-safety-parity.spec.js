@@ -113,9 +113,10 @@ test('index.html loads the shared rules before app.js and the offline cache incl
   expect(files).toEqual(expect.arrayContaining(['./shared/readyFoodContract.js', './shared/foodSafety.js', './app.js']));
 });
 
-test('TASK-103: storage-history cases give the fixture verdict through the app names and the shared module in the browser', async ({ page }) => {
-  await openApp(page);
-  for (const today of historyFixture.todays) {
+// One test per fixture date: all dates in one test ran close to the default 30s timeout.
+for (const today of historyFixture.todays) {
+  test(`TASK-103: storage-history cases give the fixture verdict through the app names and the shared module in the browser @ ${today}`, async ({ page }) => {
+    await openApp(page);
     await page.clock.setFixedTime(new Date(today + 'T12:00:00'));
     const results = await page.evaluate(({ cases, today }) => {
       if (todayISO() !== today) throw new Error('clock not fixed: ' + todayISO());
@@ -129,10 +130,18 @@ test('TASK-103: storage-history cases give the fixture verdict through the app n
         shared: FoodSafetyParity.evaluateCase(MealPrepFoodSafety, testCase, today)
       }));
     }, { cases: historyFixture.cases, today });
+    // One comparison per date, keyed by case and path: thousands of separate expect() calls took
+    // nearly the whole test timeout. A failure still names the case, date and path.
+    const actual = {};
+    const expected = {};
     historyFixture.cases.forEach((testCase, i) => {
-      expect(results[i].app, `${testCase.id} @ ${today} (app names)`).toEqual(testCase.expected[today]);
-      expect(results[i].appStorage, `${testCase.id} @ ${today} (app storage)`).toEqual(testCase.expected[today]);
-      expect(results[i].shared, `${testCase.id} @ ${today} (default storage)`).toEqual(testCase.expected[today]);
+      for (const [key, label] of [['app', 'app names'], ['appStorage', 'app storage'], ['shared', 'default storage']]) {
+        actual[`${testCase.id} @ ${today} (${label})`] = results[i][key];
+        expected[`${testCase.id} @ ${today} (${label})`] = testCase.expected[today];
+      }
     });
-  }
-});
+    // A repeated case id would overwrite a key and silently drop a comparison.
+    expect(Object.keys(actual)).toHaveLength(historyFixture.cases.length * 3);
+    expect(actual).toEqual(expected);
+  });
+}

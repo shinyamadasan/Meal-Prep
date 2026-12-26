@@ -3346,6 +3346,59 @@ untested: full npm test (no app file changed), a real Firestore, the 30 s autosa
 - Compared with `git show f951807:STATUS.md`: 5024 original lines = 173 kept + 4851 moved, identical and in order (line endings ignored); 152 `## ` headings = 12 + 140.
 - Size: STATUS.md 11482 bytes (CRLF working copy), from 336234.
 - Static check, scripts not run: `Halt-Automation` in run-claude.ps1 appends to STATUS.md with `Add-Content`, and the run prompt reads it by the same path; both still work. tools/Dispatch-Commands.ps1 only names STATUS.md in a notification message. The run-claude.ps1 commit guard and the Run-Codex-Build.ps1 deny-list do not allow `docs/STATUS_ARCHIVE.md` to be written, which the rotation rule accounts for.
+
+## AP-MP-20261224-096 · 2026-12-25 (autopilot)
+Node 24.19.0, npm 11.17.0, synthetic data only.
+- Before (server 2.2.0, zod 4.6.5): `npm run test:bridge` 796 passed, 0 failed. `npm audit --omit=dev`: 2 high (`@modelcontextprotocol/server`: GHSA-jm63-cq47-j5jp, GHSA-46jr-4wx8-v453, GHSA-rvq5-wwqv-78pq; `zod`: GHSA-mrhx-c7xc-m3w5).
+- After: `npm ci --ignore-scripts` in `workers/conversational-bridge` succeeded. `npm audit --omit=dev` output: `found 0 vulnerabilities` (JSON: info 0, low 0, moderate 0, high 0, critical 0, total 0).
+- After: `npm run test:bridge` 801 passed, 0 failed, 0 skipped (796 + 5 new).
+- After, with `NODE_OPTIONS=--conditions=workerd` (loads the SDK's `shimsWorkerd`): 801 passed, 0 failed.
+- Full `npm test` (Playwright) not run: no app, shell or `shared/**` file changed.
+- Untested: a `workerd` bundle or runtime (`wrangler` is not installed and nothing was deployed), a real MCP client such as ChatGPT against the new SDK, and CI's Node 22. Coverage unavailable.
+
+## AP-MP-20261224-109 · 2026-12-25 (autopilot)
+- Parsed `.github/workflows/test.yml` before and after with the YAML parser bundled in `playwright-core`: `tools/perf/**` is in both path lists, and with it removed the workflow is identical to the base.
+- `LOCAL_APP_PORT=47931 npx playwright test --project=local tests/render-perf-equivalence.spec.js`: 16 passed (the default port was already in use).
+- Full `npm test` not run: no shell asset or `shared/**` file changed.
+- Untested: the path filter triggering on GitHub (nothing pushed); actionlint not run.
+
+## AP-MP-20261224-105 · 2026-12-25 (autopilot)
+- Before the workflow change: the new case failed, listing `chart.min.js`, `icon.svg` and `manifest.json` as missing from the push filter (6 other cases passed).
+- After: `npx playwright test --project=local` on `suite-classification` and `app-shell-update`: 17 passed.
+- Failure check: with `icon.svg` removed from the pull_request list only, the new case failed naming it; the line was then restored.
+- `npm test`: 1347 passed, 27 skipped, 0 failed (5.4 min), exit 0. Regenerated `feature-evidence/**` restored.
+- Run with `LOCAL_APP_PORT=47905` because the default port was in use.
+- Untested: the workflow on GitHub Actions (no push allowed). Coverage unavailable.
+
+## AP-MP-20261224-107 · 2026-12-25 (autopilot)
+- `node planning/SHOP-DELETION-REPRODUCTION.js`: every case as recorded, exit 0 (about 15 s). 17 sync cases, each run on the current app, the proposed merge and simple deletion records, plus one low-stock check on the current app.
+- Current app: rows return in all 11 bug cases; both controls stay clear.
+- Proposed merge (page prototype): all 11 stay fixed and the 4 "keep" cases lose nothing wanted. Simple deletion records: 3 of the 11 still fail (2c, 4c, 5).
+- `npm test` not run: no app, shared or test file changed. Coverage unavailable.
+- Untested: real Firestore and devices, two tabs, two accounts, Restore and Import, a real older app build.
+## AP-MP-20261224-107 rework 1 · 2026-12-25 (autopilot)
+Replaces the case counts in the entry above.
+- `node planning/SHOP-DELETION-REPRODUCTION.js`: every case as recorded. The final script was run in three parts that together cover every case (`control 1 2 3`, `4 5 6`, `keep low-stock`), each exit 0 (147 s, 58 s and 125 s, side by side on a busy PC). A single full run also passed (96 s), before a last change to page-load waiting only. One earlier run with 8 pages open stopped on a browser page crash, with no case result; the default stays at 4 pages. 22 sync cases (13 bug, 2 controls, 7 "keep"), each run on the current app, the proposed merge and simple deletion records, plus one low-stock check on the current app.
+- Current app: rows return in all 13 bug cases; both controls stay clear.
+- Proposed merge (page prototype): all 13 fixed, including 6a and 6b, and the 7 "keep" cases lose nothing wanted. Simple deletion records: 4 of the 13 still fail (2c, 4c, 5, 6b).
+- Scratch copy that re-reads the saved baseline at save time instead of carrying it: 6a and 6b pass, but two "keep" cases fail with an empty list on the device and in the cloud (a second tab saved; a save during a slow first read). Copy deleted.
+- `npm test` not run: no app, shared or test file changed. Coverage unavailable.
+- Untested: real Firestore and devices, two real tabs, two accounts, signed-out use, Restore and Import, a real older app build.
+## AP-MP-20261224-107 rework 2 · 2026-12-25 (autopilot)
+Replaces the case counts in the entries above.
+- `node planning/SHOP-DELETION-REPRODUCTION.js`: every case as recorded, run as two parallel parts that together cover every case (`control 1 2 3 4 low-stock` and `5 6 7 keep cost`), both exit 0 (163 s and 180 s, 3 pages each). Not run as one single command after this change.
+- 28 sync cases (14 bug, 2 controls, 7 "keep", 4 edited-elsewhere 7a to 7d, 1 "cost"), each on the current app, the proposed merge and simple deletion records, plus one low-stock check on the current app.
+- Current app: rows return in all 14 bug cases; 7a to 7c keep every row; 7d loses the row ticked elsewhere.
+- Proposed merge (page prototype): all 14 fixed; the 7 "keep" cases lose nothing wanted; 7a to 7d keep the edited row and drop the rest; "cost" leaves one ticked row, as the design states. Simple deletion records: 4 of the 14 still fail (2c, 4c, 5, 6b); 7a, 7c and 7d lose the edit, 7b brings every row back.
+- Failure check in temporary copies (deleted): with the previous rule, 7a, 7b and 7c end empty on the device and in the cloud; without the change after a commit, 7d ends empty.
+- `npm test` not run: no app, shared or test file changed. Coverage unavailable.
+- Untested: real Firestore and devices, two real tabs, two accounts, signed-out use, Restore and Import, a real older app build.
+
+## AP-MP-20261225-125 · 2026-12-25
+suite: `git merge-base --is-ancestor` on the cited commits, branch-to-main content comparison, `git diff --check`; `npm test` not run (no app, test or shared file changed).
+result: 28 cited commits are ancestors of origin/main (e02d748); TASK-035 tip 3173f92 is not; `git diff --check` clean.
+untested: live site and Worker were not contacted; deploy and acceptance status comes from the repository records only.
+
 ## AP-MP-20261224-112 · 2026-12-24 (autopilot)
 - Hash: `sha384-N/+t7zuoySxu9rbUlySpn5qv9w/rBT0D7HE35N2dXNy/1W68iV8i6hc13TPJnKOB`. Computed from https://browser.sentry-cdn.com/7.119.0/bundle.min.js (`openssl dgst -sha384 -binary | openssl base64 -A`) and identical to `files["bundle.min.js"].checksums["sha384-base64"]` in Sentry's release registry: https://release-registry.services.sentry.io/sdks/sentry.javascript.browser/7.119.0
 - Real bundle, one-off script (not committed), Chromium, local server confirmed to serve this worktree's `index.html`: `Sentry.SDK_VERSION` 7.119.0, client created by `Sentry.init` with a DSN, no integrity errors. `*.sentry.io` was unresolvable and routed to abort; 0 requests to it were attempted.
@@ -3392,3 +3445,106 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - `npx playwright test --project=local --workers=4`: 1359 passed, 27 skipped, 0 failed (5.2 min).
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
+
+## AP-MP-20261226-181 · 2026-12-25
+suite: `npx playwright test --project=local recipe-photo-sync` (`LOCAL_APP_PORT=47999`)
+- Unchanged app.js, `--repeat-each=10`: 10 passed.
+- app.js with the `if (data && data.data) { recipePhotoCache[d.id] = ... }` line in `loadPhotoDocsIntoCache` removed: 1 failed (recipe photo `undefined` after sign-in). app.js restored afterwards.
+- app.js with only the `recipePhotoCache[d.id] = data.data;` assignment removed: 1 failed, same assertion. Restored.
+- `npx playwright test --project=local suite-classification`: 6 passed.
+untested: full `npm test` not run (no app or shell file changed). Firebase is a stub; no real Firestore, rules or second physical device. The mutations stop the test at its first assertion, so the realtime and save steps are not separately mutation-checked. Coverage unavailable.
+
+## AP-MP-20261226-160 · 2026-12-25 (autopilot)
+Local server on 127.0.0.1 (LOCAL_APP_PORT=47961; the preset 47822 was already in use), synthetic data only.
+- `npx playwright test --project=local tests/concurrent-pantry-save.spec.js`: 47 passed.
+- Same file with the `if (!AppState.cloudReady)` line in `saveToFirestore` temporarily removed: 45 passed, 2 failed. The new case failed with 1 transaction attempt where 0 was expected; the existing `error cloud outcome` case also failed. `app.js` then restored with `git checkout app.js`.
+- New case alone with `--repeat-each=20`: 20 passed.
+- Not run: full `npm test` (no app, shell or manifest file changed). Not covered: the 30-second autosave timer.
+
+## AP-MP-20261226-159 · 2026-12-25 (autopilot)
+Command: `LOCAL_APP_PORT=47931 npx playwright test --project=local tests/pantry-sync-incident-20261213.spec.js`
+
+**Root cause of the intermittent failure: test timing.** A localStorage write in one tab reaches another tab's renderer asynchronously, and the test read tab A straight after tab B wrote.
+- Unchanged test, `-g "two tabs never overwrite" --repeat-each=100`: 99 passed, 1 failed (discovery had 2 of 30).
+- Temporary probe (deleted), 60 runs: the immediate read in tab A was stale once. Both entries were there when checked again, 37 ms after the write returned; tab B had both, and tab A got one `storage` event. Late, not lost.
+
+**Separate app defect found: simultaneous writes lose a parked copy.**
+- Same probe, 60 runs with both tabs calling `pantryConflictParker().commit()` for different lots at the same instant: 60 of 60 kept only one of the two new entries, in both tabs, 500 ms later (tab A's in 16, tab B's in 44).
+- Reproduction: change `test.fixme` to `test` on "two tabs parking at the same instant keep both parked copies", then `-g "same instant" --repeat-each=20`: 20 of 20 failed.
+- The overlap is forced with a busy wait. How often real use produces it was not measured.
+
+**After the test change.**
+- `-g "two tabs never overwrite" --repeat-each=300`: 300 passed.
+- Whole spec file: 16 passed, 1 skipped (the `fixme`).
+- `npm test` not run: only this spec and docs changed.
+- Seen, not changed: "another tab still holding the device copy..." also reads tab A right after tab B acts, so a stale read there would pass rather than fail.
+
+## AP-MP-20261225-150 · 2026-12-25 (autopilot)
+suite: text checks only (docs-only change); `npm test` not run, no app or test file changed and no file under tests/ or tools/ names OPERATOR.md
+result: `git grep` finds no `Users/Admin` or `Users\\Admin` in OPERATOR.md; the lines containing "D-100" are identical to HEAD; the diff removes five `cd` lines and rewrites the one instruction above them
+untested: the PowerShell blocks were not executed (they push, merge or run automation)
+
+## AP-MP-20261225-149 · 2026-12-25
+suite: `LOCAL_APP_PORT=47961 npx playwright test --project=local tests/zz-template-tmp.spec.js tests/suite-classification.spec.js`
+result: 7 passed, 0 failed
+- `zz-template-tmp.spec.js` was a temporary copy of the `TESTING.md` new-test template with the placeholders replaced (grocery `Print` button, `#grocery`); deleted after the run.
+- A first run on the default port 47813 did not start because the port was in use.
+untested: full `npm test` not run (docs-only change); no production spec run. Coverage unavailable.
+
+## AP-MP-20261225-144: de-flake service-worker and sync tests · 2026-12-25
+**Root cause: slow under load, not an ordering race.** No app defect was found in these tests. The original failing log was not available in this worktree, so the three `app-shell-update` tests in it are not identified; the whole file is covered. Reproduced with CPU load added on purpose, using the original budgets:
+
+| Test | Seen under load | Cause |
+|---|---|---|
+| `installed old app updates to a complete repaired shell` | 5 s poll: old cache `meal-prep-v5` still present, in some attempts beside the new one; 60 s test timeout | worker install (fetch and hash of the whole shell) still running |
+| `update then offline launch` (subpath and root variants) | 10 s poll for an active worker; 5 s poll for no installing/waiting worker | same install and activation still running |
+| `round 6 #2` (pantry sync) | 30 s test timeout in `newPage` / `goto` | three full app loads in one test (about 3 s unloaded) |
+
+**Three consecutive full local runs** (`npx playwright test --project=local`, default workers, other agents using the machine):
+
+| Run | Result | Duration | app-shell-update (10) and round 6 #2 (3) |
+|---|---|---|---|
+| 1 | 1351 passed, 8 failed, 27 skipped | 18.7 min | all passed (slowest 34 s) |
+| 2 | 1359 passed, 27 skipped | 5.8 min | all passed |
+| 3 | 1357 passed, 2 failed, 27 skipped | 8.5 min | all passed |
+
+- Baseline before the change: 1358 passed, 1 failed, 27 skipped, 10.5 min. The task's measured baseline is 17.2 min. Load differed between runs, so these durations are not a controlled comparison. The budgets only add time when a wait is slow.
+- **The full suite is still not reliably green under load.** Failures outside this task:
+  - Run 1, 30 s timeouts: `final-daily-mobile:150`, `flavor-library:430`, `food-attention-notifications:238`, `food-safety-parity:116`, `grocery-tap-targets:35` (360px), `pantry-sync-incident-20261213:209`, `pantry-sync-recheck5-20261216:146` (finding 2), `pantry-sync-tabs-20261213:177`.
+  - Run 3, 30 s timeouts: `pantry-sync-recheck5-20261216:789` (round 10 #5), `starter-pack:152`.
+  - Baseline: `render-perf-equivalence:202` (5 s poll, card 6318 px off centre).
+  - All of these re-run alone with `--workers=2`: 12 passed (the line filter also picks up the 390px grocery case). That points to load, but their causes were not analyzed; `render-perf-equivalence:202` in particular is worth its own look.
+- Not run: the loaded reproduction was not repeated after the change. In the three full runs `round 6 #2` took at most 7 s, so they do not show the 120 s budget being needed.
+- No `npm test` shell-manifest step: no app or shell file changed.
+
+## AP-MP-20261225-142 · 2026-12-25 (autopilot)
+suite: `npx playwright test --project=local` (Windows, shared PC with other test runs active)
+
+Storage-history test run alone, 1 worker:
+- Before, same session: 26.3 s (also seen: 54 s and 1.4 m when the machine was busier).
+- After: 4.4, 4.7 and 2.9 s for the three dates.
+
+`tests/food-safety-parity.spec.js` at 6 workers:
+- With raw-meat-fridge-limits, ready-food-home, plan-persistence-and-picker, prepared-flavors and ffs-release-blockers, 3 consecutive runs: 122 passed each; storage-history parts 3.3 to 6.0 s.
+- Inside the full local suite, 3 consecutive runs: all 7 tests of this file passed each time; slowest part 5.1 s, 14.5 s and 5.8 s.
+
+Full local suite results (not all green):
+- Run 1: 1360 passed, 27 skipped, 1 failed (`ffs-release-blockers` "Cook Now and Fill the gaps consolidate with plans"). That spec passed in the 3 later group runs.
+- Run 2 (machine heavily loaded, 39.5 min): 1319 passed, 27 skipped, the rest failed, mostly 30 s timeouts in other specs. None in this file.
+- Run 3: stopped by the session's 1 hour background limit after about 900 tests. Not a full-suite result.
+
+Failure output: with one fixture verdict deliberately altered (then restored), the test failed and named the case, date and path.
+untested: `npm test` has no clean full pass in this session. No app file changed, so the shell manifest was not regenerated. Coverage unavailable.
+
+## AP-MP-20261225-145 · 2026-12-25 (autopilot)
+- `npm test` (`LOCAL_APP_PORT=47931`): 1359 passed, 27 skipped, 0 failed (5.6 min). `git status --porcelain` immediately afterwards was empty.
+- A first attempt did not start: port 47822 (the preset `LOCAL_APP_PORT`) was already in use. That process was left alone.
+- `UPDATE_EVIDENCE=1` with the seven changed specs: 82 passed; 24 committed PNGs under `feature-evidence/` showed as modified. They were then restored.
+- Test count and assertions: the diff changes only screenshot paths, their capture conditions and imports.
+
+## AP-MP-20261225-126 · 2026-12-25 (autopilot)
+- `python -I .autopilot/runs/check-archive.py` (against `e02d748:TASKS.md`): 165 original entries = 34 kept + 131 archived; each entry's text identical (line endings and trailing blank lines ignored) and in order; `status:` lines, `###` headings and Risk/Execution headers accounted for. The task brief's 166 includes the `status:` line in the task template comment.
+- Same script replays two `Dispatch-Commands.ps1` lookups before and after: next action `TASK-112 blocked` and unconverted BUILD_QUEUE items `BQ-025, BQ-026`, both unchanged.
+- Readers of `TASKS.md`, checked by reading the code, none run: no test, package script or workflow reads it. `Dispatch-Commands.ps1`, `Run-Codex-Build.ps1`, `Run-Claude-Review.ps1`, `Generate-Codex-Notice.ps1` and `run-claude.ps1` act on open entries, which are unchanged; `Dispatch-Commands.ps1` dependency checks use merged branches. `Generate-Ops-State.ps1` will report a lower `done` count. `Run-Merge.ps1` on an archived id now says it is not in `TASKS.md`.
+- `LOCAL_APP_PORT=47839 npm test`: 1346 passed, 27 skipped, 0 failed (4.3 min). A first attempt did not start because port 47821 was in use.
+- Untested: the PowerShell scripts, and any reader outside this repository (including the autopilot supervisor).

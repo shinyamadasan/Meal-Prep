@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises');
-const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 const { waitForAppReady } = require('./app-ready');
+const { evidencePath } = require('./support/evidence-path');
 
 const today = '2026-11-26';
 const yesterday = '2026-11-25';
@@ -218,7 +218,6 @@ test('the printed-date selector round-trips through reload, Firestore payload an
 for (const [label, width, height] of [['desktop', 1366, 1000], ['390px', 390, 844]]) {
   test(`captures the three TASK-088 views at ${label} with no horizontal overflow`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    const evidence = path.join(__dirname, '..', 'feature-evidence', 'task-088');
     await seed(page, {
       pantry: [useBy, legacy, spinach, bestBefore, chicken, tuna, carrot], cookedMeals: [cooked, frozen], recipes: [spinachRecipe]
     });
@@ -227,11 +226,11 @@ for (const [label, width, height] of [['desktop', 1366, 1000], ['390px', 390, 84
     await attention(page).evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
     expect(await fits()).toBe(true);
-    await attention(page).screenshot({ path: path.join(evidence, `home-attention-${label}.png`), animations: 'disabled' });
+    await attention(page).screenshot({ path: evidencePath('task-088', `home-attention-${label}.png`), animations: 'disabled' });
 
     await attention(page).getByRole('button', { name: 'Remove expired (3)' }).click();
     expect(await fits()).toBe(true);
-    await confirmDialog(page).screenshot({ path: path.join(evidence, `bulk-confirm-${label}.png`), animations: 'disabled' });
+    await confirmDialog(page).screenshot({ path: evidencePath('task-088', `bulk-confirm-${label}.png`), animations: 'disabled' });
     await confirmDialog(page).getByRole('button', { name: 'Cancel' }).click();
 
     await page.locator('.tab-btn[data-tab="fridge"]').click();
@@ -239,6 +238,6 @@ for (const [label, width, height] of [['desktop', 1366, 1000], ['390px', 390, 84
     await item.locator('.pi-row').click();
     await expect(item.getByLabel('Printed date type')).toHaveValue('best-before');
     expect(await fits()).toBe(true);
-    await item.screenshot({ path: path.join(evidence, `pantry-date-select-${label}.png`), animations: 'disabled' });
+    await item.screenshot({ path: evidencePath('task-088', `pantry-date-select-${label}.png`), animations: 'disabled' });
   });
 }
