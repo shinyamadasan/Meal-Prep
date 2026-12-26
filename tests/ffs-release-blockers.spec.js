@@ -46,6 +46,8 @@ async function seed(page, state) {
 async function addManual(page, name, quantity, unit) {
   await page.locator('#add-custom-item').click();
   const modal = page.locator('#custom-item-modal');
+  // The app focuses the name field 50 ms after opening; filling earlier can lose the race.
+  await expect(modal.locator('#custom-item-name')).toBeFocused();
   await modal.locator('#custom-item-name').fill(name);
   await modal.locator('#custom-item-qty').fill(String(quantity));
   await modal.locator('#custom-item-unit').fill(unit);

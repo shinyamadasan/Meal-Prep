@@ -8183,7 +8183,8 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 }
 
 /* Short phones: the 8-row Bulk Add box would end behind the footer, and focusing a
-   partly visible field does not scroll it. */
+   partly visible field does not scroll it. 96px leaves room for a phone whose font
+   wraps the instructions onto one more line. */
 @media (max-width: 768px) and (max-height: 700px) {
-  #bulk-add-textarea { height: 128px; }
+  #bulk-add-textarea { height: 96px; }
 }
