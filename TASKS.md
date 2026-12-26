@@ -1,5 +1,123 @@
 # Tasks
 
+### AP-MP-20261225-120 · Mobile Shop tab: keep an unchanged grocery list on a repeat visit
+status: review
+owner: autopilot
+source: discovery (performance) proposal; .autopilot/TASK.md; owner approved 2026-12-25 for build and review only
+depends-on: none
+risk: Medium (render path only; no data, storage or sync change)
+objective: Bring a repeat visit to Shop toward the <100 ms mobile navigation target by skipping the #grocery-list DOM write when nothing changed, with the existing replaceListIfChanged helper.
+files: app.js, sw.js, tests/shop-tab-render.spec.js
+acceptance:
+  - [x] Mobile 'tab grocery' median and the renderGroceryList share recorded before changing code
+  - [x] A second visit with no data change keeps the same row nodes (local Playwright test)
+  - [x] Check/uncheck, add, dismiss, pantry stock flip, price change, Clear List, empty state and a DOM-only checkbox change all show on the next render
+  - [x] Cost summary and budget still update on each entry; switching tabs writes nothing
+  - [x] Median is lower after the change; <100 ms is load-dependent (see TEST_REPORT.md)
+  - [x] npm test passes and the sw.js shell manifest is refreshed
+constraints: branch only; no push, merge or deploy. No release without a separate owner yes.
+verification: npx playwright test --project=local tests/shop-tab-render.spec.js; npm test; node tools/perf/profile.mjs --profiles mobile
+
+### AP-MP-20261225-129 · Mobile Home: 44px hit area for the attention header "Review" button
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md; owner approved 2026-12-25 (build and review only, no release without a separate yes)
+depends-on: none
+risk: Low (CSS only; the sw.js change is the generated shell manifest)
+objective: The Review button on Home is 54x20px inside a tappable summary row, so a near miss toggles the list. Give it a hit area of at least 44px on phones.
+files: style.css, tests/mobile-home-review-target.spec.js, sw.js (shell manifest), TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] At 390px and 320px the effective hit height of .dash-attn-review-btn is at least 44px
+  - [x] Tapping Review opens the attention view without toggling the list; tapping the rest of the header still toggles it
+  - [x] The enlarged area does not cover rows below the header when the list is open
+  - [x] A local Playwright spec covers both taps
+constraints: branch only; no push, merge, deploy or release.
+verification: npx playwright test --project=local tests/mobile-home-review-target.spec.js; npm test
+
+### AP-MP-20261225-128 · Mobile: make the "Used 1" prepared-flavor button a 44px target
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md; owner approved 2026-12-25 for build and review only
+depends-on: none
+risk: Low (CSS only; the button changes stored data, but its handler is not touched)
+objective: "Used 1" on Kitchen and Flavors is 72x29px and changes stored data on one tap with no undo. Enlarge its phone tap target to at least 44px.
+files: style.css, sw.js, tests/mobile-prepared-flavor-target.spec.js
+acceptance:
+  - [x] At 390px and 320px the effective hit height of .prepared-flavor-use is at least 44px on both tabs
+  - [x] The enlarged area does not overlap another control
+  - [x] Desktop appearance and useOnePreparedFlavor() behaviour are unchanged
+  - [x] A local Playwright spec asserts the hit height
+constraints: no release without a separate owner yes. Branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/mobile-prepared-flavor-target.spec.js; npm test
+
+### AP-MP-20261225-127 · Mobile: keep Save / Add buttons visible in three dialogs
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md; owner approved 2026-12-25 (build and review only, no release without a separate yes)
+depends-on: none
+risk: Low (CSS only; the sw.js change is the generated shell manifest)
+objective: On phones the Edit Recipe, Add meal and Bulk Add dialog footers sit at the end of the scrolled content. Keep the primary action reachable without scrolling.
+files: style.css, tests/mobile-modal-footer.spec.js, sw.js (shell manifest), TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] At 390x844 and 390x667, on open and without scrolling, "Save Recipe", "Add meal" and "Add Items" are fully inside the viewport and are the element hit at their centre
+  - [x] The last form field in each dialog can still be scrolled fully above the footer
+  - [x] A focused input is not hidden behind the footer
+  - [x] Other dialogs and desktop width are unchanged
+  - [x] A local Playwright spec covers the three dialogs
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/mobile-modal-footer.spec.js; npm test
+
+### AP-MP-20261224-102 · Home food Actions: no dead-end use button, and the amount can be corrected
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md; owner approved 2026-12-25 (build and review only, no release)
+depends-on: none
+risk: High (red zone: pantry/prepared-flavor writes through saveData()); hold for owner, never auto-merge
+objective: In the Home food Actions dialog, hide Confirm use for food that cannot be used, say why, and let its amount be corrected without loosening the use rules.
+files: app.js, sw.js (shell manifest), tests/home-command-center.spec.js
+acceptance:
+  - [x] Unusable pantry lot or prepared flavor: no active Confirm use; a reason matching its state
+  - [x] Correct quantity succeeds for frozen and past-safe-time non-staple lots, changing only quantity and update stamps
+  - [x] Use stays refused in every case refused before; usable lots behave as before
+  - [x] Correction keeps the existing guards and records no consumption fact
+  - [x] Unknown-quantity coverage is stated
+  - [x] Local Playwright tests at 390px; tests/home-command-center.spec.js passes
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/home-command-center.spec.js; npm test
+
+### AP-MP-20261225-123 · Ingredient browser: confirm before × removes a pantry lot
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md; owner approved 2026-12-25 for build and review only
+depends-on: none
+risk: High (pantry removal and deletion tombstones; solo)
+objective: In Browse Ingredients one tap on the small × deletes a pantry lot and tombstones it. Make removal deliberate, give the control a phone-sized hit area, and fix the hint text.
+files: app.js, style.css, index.html, tests/ingredient-browser-remove.spec.js, sw.js (shell manifest)
+acceptance:
+  - [x] At 390x844 and 320px each .ib-remove is at least 44x44, overlaps neither the quantity input nor level buttons, and nothing overflows horizontally
+  - [x] A confirm naming the item precedes removal
+  - [x] Cancel leaves the lot unchanged with no tombstone; a confirmed removal still tombstones
+  - [x] With several lots of one name the dialog says which one is removed
+  - [x] Hint text describes the real gesture; a local synthetic-data spec covers cancel and confirm
+constraints: branch only; no push, merge or deploy. No release without a separate owner yes.
+verification: npx playwright test --project=local tests/ingredient-browser-remove.spec.js tests/mobile-zoom.spec.js; npm test
+
+### AP-MP-20261225-122 · Ingredient browser: show each pantry lot's own unit
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md; owner approved 2026-12-25 (build and review only, no release without a separate yes)
+depends-on: none
+risk: Medium (display of synced pantry data; no stored data, sync or storage code changes)
+objective: Browse Ingredients labels a lot's quantity with the database's default unit but saves the number against the stored unit, so a 500 g lot reads "500 kg". Show the stored unit.
+files: app.js, tests/ingredient-browser-units.spec.js, sw.js (shell manifest), TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] A lot stored as 500 g shows 500 with unit g in the ingredient browser, at 390px and desktop
+  - [x] Editing the quantity changes only the quantity, and the label matches the stored unit before and after
+  - [x] A lot with no stored unit reads "no unit"; no stored unit is rewritten or converted on open
+  - [x] A local Playwright spec with synthetic data fails on the old code and passes after; shell manifest refreshed
+constraints: branch only; no push, merge, deploy or release.
+verification: npx playwright test --project=local tests/ingredient-browser-units.spec.js; npm test
+
 ### AP-MP-20261224-096 · Conversational bridge: update MCP SDK and zod past high-severity advisories
 status: review
 owner: autopilot

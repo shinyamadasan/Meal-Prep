@@ -5,6 +5,37 @@
 
 ---
 
+### 2026-12-26 - Release check for AP-MP-20261225-127
+- `style.css`: the Bulk Add text box is 96px (was 128px) on phones up to 700px high. On the Linux check runner the instructions wrap one line more and the box ended behind the new footer.
+- `tests/ffs-release-blockers.spec.js`: wait for the add-item form to focus its name field before filling it.
+- `sw.js`: shell manifest regenerated.
+
+## AP-MP-20261225-129 · 2026-12-25 (autopilot)
+- `style.css` (768px and below): `.dash-attn-review-btn` has an invisible 44px hit area (`::after`). The visible button, the header and the card height are unchanged. The area leans upward so it stops above the open list.
+- `tests/mobile-home-review-target.spec.js` (new, 6 cases). `sw.js` shell manifest regenerated.
+- A tap just above or below the small pill, which used to toggle the list, now opens the attention view.
+
+## AP-MP-20261225-127 · 2026-12-25 (autopilot)
+- `style.css` (768px and below): the footers of Edit/Add Recipe, Add meal and Bulk Add stick to the bottom of the dialog, with both buttons in one row. `scroll-padding-bottom` keeps a focused field above the bar. Recipe Details and desktop are unchanged.
+- `style.css` (768px and below, height 700px or less): the Bulk Add box is 128px high so it ends above the footer.
+- `tests/mobile-modal-footer.spec.js` (new, 7 cases). `sw.js` shell manifest regenerated.
+- Seen, not changed: at 200% text Edit Recipe scrolls sideways (55px at 390px wide), the same as before this change. At 320x568 Bulk Add opens scrolled to its auto-focused box, with the title out of view.
+-> status set to `review` in TASKS.md. No release without a separate owner yes.
+
+## AP-MP-20261225-127 · 2026-12-25 · rework 1 (autopilot)
+- Fixes the review finding: the Bulk Add reasons for rejected lines were hidden behind the sticky footer.
+- `style.css` (768px and below): a non-empty `#bulk-add-warnings` sticks just above the footer, at most 96px high and scrollable. While it has content, the text box is 128px high and `scroll-padding-bottom` is 176px.
+- `tests/mobile-modal-footer.spec.js`: 8 cases added (390x844, 390x701, 390x667, 360x640; 1 and 6 rejected lines). `sw.js` shell manifest regenerated.
+- Known limit: on short phones the list can cover the lower part of the text box until the sheet is scrolled (about 62px at 390x667; at 360x640 the box opens below the list). It can always be scrolled clear.
+-> status `review`.
+
+## AP-MP-20261225-122 · 2026-12-25 (autopilot)
+- `app.js` `renderIngredientBrowserContent`: a lot's quantity is labelled with the lot's stored unit, not the ingredient database's default (a 500 g lot read "500 kg"). A lot with no stored unit reads "no unit".
+- Display only: no stored unit or quantity is rewritten or converted, and the save path is unchanged.
+- `tests/ingredient-browser-units.spec.js` (new, 3 cases). `sw.js` shell manifest regenerated.
+- Seen, not changed: at desktop width a four-digit quantity is slightly clipped by the narrow input.
+- Quantities typed while the wrong unit was shown are not detected or corrected.
+
 ## AP-MP-20261224-103 · 2026-12-25 (autopilot)
 - `style.css` (768px and below): `.slot-cooked-btn` is at least 44px high (was 21px). Filled By day slots grow to fit it. Text size and desktop are unchanged.
 - `style.css` (768px tap-target rule): `.meal-slot::after` (the press shimmer) has `pointer-events: none`. Without it a 150ms press on the button opened the recipe picker instead of the portions dialog.
@@ -3817,6 +3848,14 @@ notes:
 - `style.css` (768px tap-target rule): `.quick-serving-btn` is at least 44x44 and `.quick-servings` has an 8px gap. Desktop is unchanged.
 - `tests/mobile-tap-targets.spec.js` (new, 4 cases). `sw.js` shell manifest regenerated.
 - Seen, not changed: the Recipes tab overflows horizontally by 16px at 320px, with or without this change. The Reset button beside the pills is still small.
+## AP-MP-20261224-102 · 2026-12-25 (autopilot)
+- `app.js`, `openHomeFoodActions`: a pantry lot or prepared flavor that cannot be used hides Confirm use and the amount field and shows why (new `homeUseBlock`). Correct quantity no longer goes through the use-safety rules; it changes the amount and update stamps only.
+- Unknown-quantity lots are covered: Confirm use is hidden and Correct quantity can record an amount. Empty (0) lots can be corrected too.
+- Expired prepared flavors can also be corrected (0 removes them, as before for usable ones).
+- A blank correction field is now refused; before, it saved 0.
+- Unitless lots keep Confirm use (refused with "Correct unit" advice); their quantity can now be corrected.
+- `sw.js` shell manifest regenerated. `tests/home-command-center.spec.js`: new cases at 390px.
+- Not changed: cooked-meal dialogs, staple lots, and Move storage, which is still offered on expired food and on pantry-shelf lots and refuses there (existing tests tap it on expired food).
 
 ## AP-MP-20261224-096 · 2026-12-25 (autopilot)
 - `workers/conversational-bridge`: `@modelcontextprotocol/server` 2.2.0 -> 2.6.0 and `zod` 4.6.5 -> 4.6.7 (`package.json`, `package-lock.json`).
@@ -3881,6 +3920,27 @@ notes:
 - No Home content, data, sync, storage or food-safety rule change.
 - Known limit: total long-task time is not at the task's 620 ms target (662 ms warm). The fix splits the work; it does not remove it.
 - When the food list is short, a deferred card can be on screen and appear one frame after the rest.
+
+## AP-MP-20261225-120 · 2026-12-25 (autopilot)
+- `app.js` `renderGroceryListContent`: `#grocery-list` is written through `replaceListIfChanged`, so an unchanged list keeps its rows. A checkbox whose `.checked` was set without a data change forces a rewrite.
+- `app.js` `switchShopTab`: un-hiding the list uses `classList.toggle('hidden', false)`. `classList.remove` recorded a mutation on every entry and would have defeated the skip.
+- `tests/shop-tab-render.spec.js` (new, 8 cases). `sw.js` shell manifest regenerated.
+- The gain is modest (about 8 to 25 ms on the mobile profile). The HTML string is still built on each entry, and the tab still has to be laid out when it becomes visible.
+-> status set to `review` in TASKS.md. No release without a separate owner yes.
+
+## AP-MP-20261225-128 · 2026-12-25 (autopilot)
+- `style.css` (768px rule): `.prepared-flavor-use` has `min-height: 44px`, so "Used 1" for prepared flavors is a full phone target on Kitchen and Flavors. Each card is slightly taller on phones. Desktop and `useOnePreparedFlavor()` are unchanged.
+- `tests/mobile-prepared-flavor-target.spec.js` (new, 7 cases). `sw.js` shell manifest regenerated.
+- Seen, not changed: the tap still has no confirm or undo.
+-> status set to `review` in TASKS.md. No release without a separate owner yes.
+
+## AP-MP-20261225-123 · 2026-12-25 (autopilot)
+- `app.js`: in Browse Ingredients, × now opens a confirm (`confirmRemoveIngredientLot`) naming the lot, its quantity or stock level, storage and dates, and says when other lots share the name. Nothing changes or is tombstoned until Remove; the lot is looked up again by id at that point.
+- `style.css`: at phone width and on touch devices `.ib-remove` is at least 44x44 and sits at the right of a wrapped chip. `.confirm-dialog` (shared by all confirms) now scrolls when taller than the screen; at 320x640 with 200% text its buttons were off-screen.
+- `index.html`: hint is now "Tap to add · Tap × to remove". `sw.js` shell manifest regenerated.
+- `tests/ingredient-browser-remove.spec.js` (new, 6 cases).
+- Seen, not changed: the browser chip shows and removes the first lot of a name only; other lots appear after it is removed.
+-> status set to `review` in TASKS.md. No release without a separate owner yes.
 
 ## AP-MP-20261226-181 · 2026-12-25 (autopilot)
 - `tests/recipe-photo-sync.spec.js` (new, 1 case): with a synthetic Firebase stub, a photo held only in `users/{uid}/photos` reaches a photo-less recipe and its card on an empty device, stays after a newer realtime snapshot, and is not written into the household document by a later save.

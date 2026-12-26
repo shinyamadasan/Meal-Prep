@@ -444,3 +444,119 @@ test('Home and Kitchen agree on when a pantry lot shows Use by', async ({ page }
   }
   expect(await page.evaluate(() => JSON.stringify(AppState.pantry))).toBe(stored);
 });
+
+// AP-MP-20261224-102: unusable food offers no Confirm use, but its recorded amount can be corrected.
+const unusableLots = {
+  expired: { reason: 'Past safe fridge time', lot: { storage: 'fridge', purchaseDate: '2020-01-01' } },
+  frozen: { reason: 'Frozen. Thaw it with Move storage', lot: { storage: 'freezer', fridgeDaysUsed: 0, frozenOn: 'TODAY', historyAt: 'STAMP', updatedAt: 'STAMP' } },
+  'unknown amount': { reason: 'Amount unknown', lot: { storage: 'fridge', quantity: null } },
+  'none left': { reason: 'None left', lot: { storage: 'fridge', quantity: 0 } },
+  'printed date passed': { reason: 'Past its printed expiry date', lot: { storage: 'fridge', dateMode: 'expiry', expiryDate: '2020-01-01' } }
+};
+
+async function openLot(page, lot) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await boot(page);
+  await page.evaluate(lot => {
+    const item = Object.assign({ id: 'lot', name: 'Chicken Breast', category: 'Protein', quantity: 5, unit: 'kg', purchaseDate: todayISO(), shelfLifeDays: 2 }, lot);
+    if (item.frozenOn === 'TODAY') item.frozenOn = todayISO();
+    if (item.historyAt === 'STAMP') item.historyAt = item.updatedAt = '2026-01-01T00:00:00.000Z';
+    AppState.pantry = [item]; renderDashboard();
+  }, lot);
+  await page.getByRole('button', { name: 'Ingredients & prep', exact: true }).click();
+  await page.getByRole('button', { name: 'Actions for Chicken Breast', exact: true }).click();
+}
+
+const lotState = page => page.evaluate(() => {
+  const { quantity, updatedAt, historyAt, ...rest } = AppState.pantry[0];
+  const signal = pantryDateSignal(AppState.pantry[0]);
+  return { quantity, updatedAt, historyAt, rest, safety: signal.safety, kind: signal.kind, facts: AppState.mealConsumptions.length };
+});
+
+for (const [name, { reason, lot }] of Object.entries(unusableLots)) {
+  test('unusable pantry lot says why and corrects only its amount: ' + name, async ({ page }) => {
+    await openLot(page, lot);
+    const dialog = page.locator('#home-food-dialog');
+    await expect(dialog).toContainText(reason);
+    await expect(page.locator('#home-confirm-use')).toBeHidden();
+    await expect(page.locator('#home-use-amount')).toBeHidden();
+    const before = await lotState(page);
+    await page.getByRole('button', { name: 'Correct quantity', exact: true }).click();
+    await page.getByLabel('Correct amount').fill('');
+    await page.getByRole('button', { name: 'Confirm correction', exact: true }).click();
+    await expect(page.locator('#home-food-error')).toContainText('Correction refused');
+    await page.getByLabel('Correct amount').fill('-1');
+    await page.getByRole('button', { name: 'Confirm correction', exact: true }).click();
+    await expect(page.locator('#home-food-error')).toContainText('Correction refused');
+    expect(await lotState(page)).toEqual(before);
+    await page.getByLabel('Correct amount').fill('2');
+    await page.getByRole('button', { name: 'Confirm correction', exact: true }).click();
+    await expect(dialog).not.toBeVisible();
+    const after = await lotState(page);
+    expect(after.quantity).toBe(2);
+    expect(after.rest).toEqual(before.rest);
+    expect(after.safety).toEqual(before.safety);
+    expect(after.facts).toBe(before.facts);
+    expect(after.updatedAt).not.toBe(before.updatedAt);
+    // Current thaw history stays current; a lot without history gains none.
+    expect(after.historyAt).toBe(before.historyAt ? after.updatedAt : undefined);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem(STORAGE_KEY)).pantry[0].quantity)).toBe(2);
+  });
+}
+
+test('a fresh pantry lot keeps Confirm use and both use and correction work', async ({ page }) => {
+  await openLot(page, { storage: 'fridge' });
+  await expect(page.locator('#home-food-dialog')).toContainText('Use the recorded unit.');
+  await page.getByLabel('Amount used').fill('6');
+  await page.getByRole('button', { name: 'Confirm use', exact: true }).click();
+  await expect(page.locator('#home-food-error')).toContainText('no more than what is left');
+  await page.getByLabel('Amount used').fill('1');
+  await page.getByRole('button', { name: 'Confirm use', exact: true }).click();
+  expect((await lotState(page)).quantity).toBe(4);
+  await page.getByRole('button', { name: 'Actions for Chicken Breast', exact: true }).click();
+  await page.getByRole('button', { name: 'Correct quantity', exact: true }).click();
+  await page.getByLabel('Correct amount').fill('3');
+  await page.getByRole('button', { name: 'Confirm correction', exact: true }).click();
+  expect((await lotState(page)).quantity).toBe(3);
+});
+
+for (const scenario of ['account-switch', 'cloud-not-ready', 'tombstone', 'duplicate-id', 'changed-record', 'failed-save']) {
+  test('correcting an expired lot keeps its guards: ' + scenario, async ({ page }) => {
+    await openLot(page, unusableLots.expired.lot);
+    await page.getByRole('button', { name: 'Correct quantity', exact: true }).click();
+    await page.getByLabel('Correct amount').fill('2');
+    await page.evaluate(scenario => {
+      if (scenario === 'account-switch') { AppState.currentUser = { uid: 'other' }; AppState.cloudReady = true; }
+      if (scenario === 'cloud-not-ready') { AppState.currentUser = { uid: 'other' }; AppState.cloudReady = false; }
+      if (scenario === 'tombstone') ensureDeletions().pantry.lot = new Date().toISOString();
+      if (scenario === 'duplicate-id') AppState.pantry.push({ ...AppState.pantry[0] });
+      if (scenario === 'changed-record') AppState.pantry[0].name = 'Chicken Thigh';
+      if (scenario === 'failed-save') {
+        const original = Storage.prototype.setItem;
+        Storage.prototype.setItem = function(k, v) { if (k === STORAGE_KEY) throw new DOMException('Quota', 'QuotaExceededError'); return original.call(this, k, v); };
+      }
+    }, scenario);
+    const before = await page.evaluate(() => JSON.stringify(AppState.pantry));
+    await page.getByRole('button', { name: 'Confirm correction', exact: true }).click();
+    await expect(page.locator('#home-food-error')).not.toBeEmpty();
+    expect(await page.evaluate(() => JSON.stringify(AppState.pantry))).toBe(before);
+  });
+}
+
+test('an expired prepared flavor offers no use, and its amount can be corrected', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await boot(page);
+  await page.evaluate(() => {
+    AppState.flavors = [{ id: 'flv', name: 'Old sauce' }];
+    AppState.preparedFlavors = [{ id: 'pf', flavorId: 'flv', portionsInitial: 4, portionsRemaining: 4, storage: 'fridge', preparedAt: '2020-01-01', expiresAt: '2020-01-05' }];
+    renderDashboard();
+  });
+  await page.getByRole('button', { name: 'Ingredients & prep', exact: true }).click();
+  await page.getByRole('button', { name: 'Actions for Old sauce', exact: true }).click();
+  await expect(page.locator('#home-food-dialog')).toContainText('recorded expiry (2020-01-05) has passed');
+  await expect(page.locator('#home-confirm-use')).toBeHidden();
+  await page.getByRole('button', { name: 'Correct quantity', exact: true }).click();
+  await page.getByLabel('Correct amount').fill('2');
+  await page.getByRole('button', { name: 'Confirm correction', exact: true }).click();
+  expect(await page.evaluate(() => ({ left: AppState.preparedFlavors[0].portionsRemaining, expiry: AppState.preparedFlavors[0].expiresAt, facts: AppState.mealConsumptions.length }))).toEqual({ left: 2, expiry: '2020-01-05', facts: 0 });
+});

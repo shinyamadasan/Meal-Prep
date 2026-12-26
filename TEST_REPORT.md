@@ -5,6 +5,32 @@
 
 ---
 
+## AP-MP-20261225-129 · 2026-12-25 (autopilot)
+- `npm test` (local project, LOCAL_APP_PORT=47961 because the default port was in use): 1365 passed, 27 skipped, 0 failed (15.0 min). Regenerated `feature-evidence/**` restored.
+- `tests/mobile-home-review-target.spec.js` (390 and 320px): 18 passed over 3 repeats. On the old CSS the two size cases failed (20px). A vertically centred first version of the overlay failed the open-list cases (about 1px over the first row) and was corrected.
+- `tests/mobile-home-polish.spec.js` passed.
+- Rendered check (Chromium, synthetic pantry): 320 and 390px card, open and closed; `.autopilot/runs/review-*.png`, the 320 open and 390 closed images viewed. UI quick checks: pass.
+- Untested: real phones (pending human), iOS Safari. Widths over 768px keep the 20px button. Coverage unavailable.
+
+## AP-MP-20261225-127 · 2026-12-25 (autopilot)
+- `npm test` (local project, LOCAL_APP_PORT=47931 because the configured port was in use): 1366 passed, 27 skipped, 0 failed (5.9 min). Regenerated `feature-evidence/**` restored.
+- An earlier run in this session had 11 failures (app-shell-update and rollback specs) because it ran before the shell manifest was refreshed.
+- `tests/mobile-modal-footer.spec.js`: 7 passed. With the old `style.css`, the 6 dialog cases failed.
+- Rendered check (Chromium, synthetic data): screenshots viewed for Edit Recipe and Add meal at 390x667 and Bulk Add at 320x568. At 200% root text (390x844, 360x740) both footer buttons stay on screen with no clipped labels. UI quick checks: pass for the footers.
+- Untested: real phones and the on-screen keyboard (pending human), iOS Safari. Widths over 768px, including phones in landscape, keep the old footer. Coverage unavailable.
+
+## AP-MP-20261225-127 · 2026-12-25 · rework 1 (autopilot)
+- `tests/mobile-modal-footer.spec.js`: 15 passed. With the previous `style.css`, the 8 new cases failed and the 7 older ones passed.
+- `npm test` (local project, LOCAL_APP_PORT=47957 because the configured port was in use): 1374 passed, 27 skipped, 0 failed (6.1 min). Regenerated `feature-evidence/**` restored.
+- Rendered check (Chromium, synthetic data, 3 rejected lines): the list ends above the footer at 390x844, 390x667, 360x640, 360x740, 390x780, 375x812 and 412x915, and at 390x844 with 32px root text. Screenshots viewed at 390x844 and 390x667.
+- Untested: real phones, on-screen keyboard, iOS Safari. Coverage unavailable.
+
+## AP-MP-20261225-122 · 2026-12-25 (autopilot)
+- `npm test` (local project, LOCAL_APP_PORT=47957 because the inherited port 47821 was in use): 1358 passed, 4 failed, 27 skipped (18.4 min). The 4 failures passed when rerun alone (`--last-failed --workers=1`, 4/4): `flavor-library` UI add/edit/delete, `food-safety-parity` storage history, `recipe-delete` card Delete (three 30 s timeouts) and `pantry-sync-incident-20261213` two-tab parked copies (assertion mismatch). None opens the ingredient browser. Likely load or timing flakiness; not proven. Regenerated `feature-evidence/**` restored.
+- `tests/ingredient-browser-units.spec.js`: 3 passed. With `app.js` from the base commit 1dece80 all 3 failed (label `kg` where `g` or `no unit` was expected).
+- Rendered check (Chromium, synthetic data): 390px and 1280px show `g` and `no unit`; active chips stay inside the viewport. Screenshots viewed, not committed.
+- Untested: real phones, iOS Safari. Coverage unavailable.
+
 ## AP-MP-20261224-103 · 2026-12-25 (autopilot)
 - `npm test` (local project, LOCAL_APP_PORT=47931 because the default port was in use): 1352 passed, 27 skipped, 0 failed (6.6 min). Regenerated `feature-evidence/**` restored.
 - New cases in `tests/mobile-tap-targets.spec.js`: 6 passed. On the old CSS the 390px size case failed (20.875px). With the button enlarged but without `pointer-events: none`, the 150ms press case failed.
@@ -3346,6 +3372,13 @@ untested: full npm test (no app file changed), a real Firestore, the 30 s autosa
 - Compared with `git show f951807:STATUS.md`: 5024 original lines = 173 kept + 4851 moved, identical and in order (line endings ignored); 152 `## ` headings = 12 + 140.
 - Size: STATUS.md 11482 bytes (CRLF working copy), from 336234.
 - Static check, scripts not run: `Halt-Automation` in run-claude.ps1 appends to STATUS.md with `Add-Content`, and the run prompt reads it by the same path; both still work. tools/Dispatch-Commands.ps1 only names STATUS.md in a notification message. The run-claude.ps1 commit guard and the Run-Codex-Build.ps1 deny-list do not allow `docs/STATUS_ARCHIVE.md` to be written, which the rotation rule accounts for.
+## AP-MP-20261224-102 · 2026-12-25 (autopilot)
+- `npx playwright test --project=local tests/home-command-center.spec.js`: 46 passed, 1 failed (a wrong expected phrase in a new case; the test was corrected, and the full run below includes it).
+- `npm test` (`LOCAL_APP_PORT=47891`; the default port was taken by another process): 1354 passed, 5 failed, 27 skipped (18.8 min). Failed: 3 cases in `app-shell-update`, 1 in `food-safety-parity`, 1 in `render-perf-equivalence`, all timeouts or timed waits.
+- Re-run of those three spec files: 31 passed, 0 failed. The full suite was not re-run, so there is no single clean full run.
+- Checked by eye at 390px: the expired-lot dialog before and during a correction.
+- Regenerated `feature-evidence/**` restored.
+- Untested: real devices, a signed-in cloud round trip, 200% text for this dialog. Coverage unavailable.
 
 ## AP-MP-20261224-096 · 2026-12-25 (autopilot)
 Node 24.19.0, npm 11.17.0, synthetic data only.
@@ -3445,6 +3478,38 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - `npx playwright test --project=local --workers=4`: 1359 passed, 27 skipped, 0 failed (5.2 min).
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
+
+## AP-MP-20261225-120 · 2026-12-25 (autopilot)
+suite: `npm test` (LOCAL_APP_PORT=47933), `tests/shop-tab-render.spec.js`, `tools/perf/profile.mjs` (synthetic household)
+result: npm test 1367 passed, 27 skipped, 0 failed (10.6 min); the new spec 8 passed. Rewritten `feature-evidence/` screenshots were restored.
+
+Before changing code (mobile, `--runs 3`): 'tab grocery' median 92 ms (max 305, n=9). A temporary instrumented copy of the profiler (not committed; 59-60 rows, n=24) timed a repeat switch from Home: 77 ms, of which `renderGroceryList` script 25.5 ms and the following forced layout 26 ms. With only the list's DOM write suppressed: 61 ms (script 14.5, layout 24).
+
+Median 'tab grocery', unchanged app -> change:
+| run | before | after |
+|---|---:|---:|
+| `--runs 3` (n=9) | 92 | 84 |
+| `--runs 4`, `--ref HEAD` then working, pair 1 (n=12) | 154 | 137 |
+| `--runs 4`, pair 2 (n=12) | 151 | 126 |
+
+<100 ms: met in the first run only (and the unchanged app was also under it there). Not met in the two later pairs, which ran slower on both sides. Treat the target as **not reliably met**.
+untested: physical phone. The switch-time share was not re-measured with the instrumented copy after the change.
+
+## AP-MP-20261225-128 · 2026-12-25 (autopilot)
+suite: `npm test -- --workers=2` with LOCAL_APP_PORT=47937 (default port held by another server)
+result: 1361 passed, 27 skipped, 5 failed (23.8 min). `npx playwright test --project=local --last-failed --workers=1`: all 5 passed. The failures that showed an error were 30s timeouts.
+- `tests/mobile-prepared-flavor-target.spec.js`: 7 passed with the change (in the full run). Without the style.css change, 5 failed and the 2 desktop cases passed.
+- Checked a 320px screenshot of the Kitchen section by eye.
+- `feature-evidence/**` screenshots rewritten by the run were restored.
+untested: physical phone; rendered look of the Flavors tab (measured only). Coverage unavailable.
+
+## AP-MP-20261225-123 · 2026-12-25 (autopilot)
+- `npm test -- --workers=2` on the final code: 1331 passed, 27 skipped, 34 failed (28.8 min), mostly 30s timeouts with the machine near 93% CPU.
+- `npx playwright test --project=local --last-failed --workers=1`: all 34 passed (46s).
+- `tests/ingredient-browser-remove.spec.js`: 6 passed (390px, 320px, cancel, confirm, staple, 200% text).
+- Rendered screenshots viewed (synthetic data): 390, 320 and 1280px, and 200% text at 390px. These were taken before the final two CSS edits; the spec covers the 320px layout and dialog scrolling after them.
+- `tests/food-safety-parity.spec.js` storage-history case runs about 29s of its 30s limit even alone.
+- Not checked: physical phone, screen reader, a live two-device sync. UI quick checks: pass.
 
 ## AP-MP-20261226-181 · 2026-12-25
 suite: `npx playwright test --project=local recipe-photo-sync` (`LOCAL_APP_PORT=47999`)
