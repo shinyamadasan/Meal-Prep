@@ -3479,6 +3479,11 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
 
+## AP-MP-20261226-195 · 2026-12-26
+suite: npm test; both touched specs in a temporary copy of tests/ that starts every page at a shifted date
+result: npm test 1359 passed, 27 skipped, 0 failed. Both specs, old and new copies together: unshifted 178 passed; 2027-01-01 176 passed, 2 failed; 2027-02-20 and 2027-03-01 175 passed, 3 failed. Every failure was in the old copy (the three named tests); the new copy had none.
+untested: the full suite under a shifted date. Coverage unavailable.
+
 ## AP-MP-20261225-117 · 2026-12-25 (autopilot)
 suite: `npx playwright test --project=local tests/import-photo-sync.spec.js`, then `npm test -- --workers=4` (LOCAL_APP_PORT=47891; the default port was in use)
 result: new spec 5 passed; the same spec against the base app.js 5 failed. Full local suite 1364 passed, 27 skipped, 0 failed (9.8 min). Coverage unavailable.

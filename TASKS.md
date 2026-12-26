@@ -1,5 +1,21 @@
 # Tasks
 
+### AP-MP-20261226-195 · Tests: pin the clock in three date-dependent local tests
+status: review
+owner: autopilot
+source: discovery (backlog) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (test files only)
+objective: Keep the local suite from going red because the calendar moved (two bulk-add tests from 2027-01-01, one flavor tombstone test from February 2027).
+files: tests/bulk-add-date-truth.spec.js, tests/flavor-library.spec.js, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] The three named tests pass with the browser date set to today, 2027-01-01 and 2027-03-01
+  - [x] Assertions are unchanged in strength: chip text, stored expiryDate and empty-flavor-list expectations stay exact
+  - [x] Each touched test pins its own clock
+  - [x] Only test files and the task evidence entries change; npm test passes
+constraints: no app change; branch only; no push, merge or deploy.
+verification: the three tests under a shifted browser date; npm test
+
 ### AP-MP-20261225-117 · JSON import and Restore Backup upload recipe photos to the photo documents
 status: review
 owner: autopilot

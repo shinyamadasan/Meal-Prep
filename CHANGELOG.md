@@ -3921,6 +3921,13 @@ notes:
 - Known limit: total long-task time is not at the task's 620 ms target (662 ms warm). The fix splits the work; it does not remove it.
 - When the food list is short, a deferred card can be on screen and appear one frame after the rest.
 
+## AP-MP-20261226-195 · 2026-12-26 (autopilot)
+- `tests/bulk-add-date-truth.spec.js`: cases 1 and 13b pin the clock to `AFTER_AUG_8_2026`, so the chip stays `Expires Aug 8` after 2026.
+- `tests/flavor-library.spec.js`: the tombstoned-flavor case pins the clock to 2026-08-25, inside the 180-day window of `purgeOldTombstones`.
+- No assertion and no app code changed.
+- Seen, not changed: the next case (flavor re-added after its tombstone) still runs on the real clock. It keeps passing once the marker is purged, but then no longer tests last-write-wins.
+-> status set to `review` in TASKS.md
+
 ## AP-MP-20261225-117 · 2026-12-25 (autopilot)
 - `app.js`: a signed-in JSON import now writes the photo documents for the recipes it adds, and Restore Backup writes those of the backup's recipes once the household restore reaches the cloud. New `uploadRecipePhotos()`; `savePhotoDoc()` now resolves true or false (other callers ignore it). No write before the cloud is read.
 - A photo write that fails or is not confirmed within 30 seconds replaces the success message; an import names the affected recipes.
