@@ -5,6 +5,11 @@
 
 ---
 
+### 2026-12-26 - Release check for AP-MP-20261225-127
+- `style.css`: the Bulk Add text box is 96px (was 128px) on phones up to 700px high. On the Linux check runner the instructions wrap one line more and the box ended behind the new footer.
+- `tests/ffs-release-blockers.spec.js`: wait for the add-item form to focus its name field before filling it.
+- `sw.js`: shell manifest regenerated.
+
 ## AP-MP-20261225-129 · 2026-12-25 (autopilot)
 - `style.css` (768px and below): `.dash-attn-review-btn` has an invisible 44px hit area (`::after`). The visible button, the header and the card height are unchanged. The area leans upward so it stops above the open list.
 - `tests/mobile-home-review-target.spec.js` (new, 6 cases). `sw.js` shell manifest regenerated.
