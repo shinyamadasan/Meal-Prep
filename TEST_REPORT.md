@@ -3638,6 +3638,13 @@ untested: `npm test` has no clean full pass in this session. No app file changed
 - `LOCAL_APP_PORT=47839 npm test`: 1346 passed, 27 skipped, 0 failed (4.3 min). A first attempt did not start because port 47821 was in use.
 - Untested: the PowerShell scripts, and any reader outside this repository (including the autopilot supervisor).
 
+## AP-MP-20261226-175 · 2026-12-26 (autopilot)
+- Failing first (before the `app.js` change): `tests/cook-deduction-matching.spec.js` 8 failed, 8 passed. Failures: the five substring pairs (no missing-ingredient dialog), the Scallions/Green Onion alias, Rice behind Jasmine Rice, and a nameless record (TypeError).
+- After the change: that spec with `cook-depletion-tombstones.spec.js` and `tombstone-namespace.spec.js`: 47 passed.
+- `node tools/update-shell-manifest.mjs`, then `LOCAL_APP_PORT=47871 npm test`: 1438 passed, 28 skipped, 0 failed (5.6 min). The preset port 47821 was in use. `feature-evidence/` unchanged.
+- Name-pair comparison (old substring rule against `ingredientNamesMatch()`) ran once in the browser from a temporary spec, since removed; results in CHANGELOG.md.
+- Untested: production, a real device, and multi-device sync beyond the local tombstone assertions.
+
 ## AP-MP-20261225-136 · 2026-12-26 (autopilot)
 - Bundle fixture: downloaded from `https://browser.sentry-cdn.com/7.119.0/bundle.min.js`; its sha384 equals the `integrity` value in `index.html`. The test answers every `sentry.io` request itself.
 - Before the fix (unchanged `index.html`): the new test failed. The outgoing envelope held the Shop item name, the recipe names, the console arguments and the USDA search text.

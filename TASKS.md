@@ -1,5 +1,24 @@
 # Tasks
 
+### AP-MP-20261226-175 · Cook deduction matches ingredients by identity, not substring
+status: review
+owner: autopilot
+source: discovery (backlog) proposal; .autopilot/TASK.md; owner approved 2026-12-26 for build only
+depends-on: none
+risk: High (stock write path, tombstones, sync; solo)
+objective: Cooking a recipe must not deduct or delete a different pantry item whose name is a substring of the ingredient.
+files: app.js, sw.js, tests/cook-deduction-matching.spec.js, docs/DECISIONS.md, docs/ARCHITECTURE.md
+acceptance:
+  - [x] Rice Vinegar/Rice, Egg/Eggplant, Rice/Rice Noodles, Butter/Peanut Butter, Milk/Coconut Milk: the other lot is unchanged, no tombstone, ingredient listed as missing before cooking
+  - [x] Same name, plural/singular, Jasmine Rice for Rice and INGREDIENT_DB aliases are still deducted
+  - [x] An exact-name lot is deducted over a looser match regardless of pantry order
+  - [x] A blank or missing pantry name is never matched and does not throw
+  - [x] Staples and lots with no quantity are never deducted; depletion tombstones unchanged
+  - [x] Starter-recipe name pairs that stop matching are reported
+  - [x] Local suite passes; D-086 consequence note updated
+constraints: Held (red zone): release needs another owner yes. Branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/cook-deduction-matching.spec.js tests/cook-depletion-tombstones.spec.js; npm test
+
 ### AP-MP-20261225-136 · Keep household names out of Sentry breadcrumbs
 status: review
 owner: autopilot

@@ -3577,6 +3577,11 @@ own solo High-risk task later (audit F3/F4/F9). No stored record is modified.
 Consequence: the app may show slightly FEWER items as available than before; that is the intended
 correction. Deduction and display can briefly disagree on fuzzy matches until the deferred write
 task aligns them — documented, accepted.
+Update 2026-12-26 (AP-MP-20261226-175): cook deduction and the pre-cook missing check are now
+aligned. `findPantryMatch()` uses `ingredientNamesMatch()`, preferring the exact name, then the same
+name in another form, then a looser match. Quantity merge, staple replenish and the
+conversational-bridge worker keep their own rules. Because writes now share the read rule, its alias
+and trailing-unit-word matches also deduct stock (see the task's CHANGELOG entry).
 Owner gate: all FFS-V1 tasks land at `approved` (held). Nothing merges to `main` or deploys
 without explicit owner approval (owner instruction 2026-11-25).
 
