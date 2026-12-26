@@ -7538,7 +7538,7 @@ function renderDashboardContent() {
       var dateStr = isNaN(d) ? '—' : formatLocalDate(d, undefined, fullDateOptions);
       return '<div class="dash-history-row">' +
         '<span class="dash-history-name">' + escapeHtml(entry.recipeName) + '</span>' +
-        '<span class="dash-history-meta">' + escapeHtml(dateStr) + ' &bull; ' + (entry.servings || '?') + ' servings</span>' +
+        '<span class="dash-history-meta">' + escapeHtml(dateStr) + ' &bull; ' + escapeHtml(String(entry.servings || '?')) + ' servings</span>' +
         '</div>';
     }).join('');
     // Secondary by design — a log to glance back at, not something needed to
@@ -9093,7 +9093,7 @@ function renderDailyNutritionBreakdown() {
   if (!el) return;
 
   const days = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
-  const goalCal = AppState.nutritionGoals.calories || 2000;
+  const goalCal = Number(AppState.nutritionGoals.calories) || 2000;
 
   const rows = days.map(day => {
     const n = calculateDayNutrition(AppState.weeklyPlan[day]);

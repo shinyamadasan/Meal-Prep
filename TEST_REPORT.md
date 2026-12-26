@@ -3637,3 +3637,9 @@ untested: `npm test` has no clean full pass in this session. No app file changed
 - Readers of `TASKS.md`, checked by reading the code, none run: no test, package script or workflow reads it. `Dispatch-Commands.ps1`, `Run-Codex-Build.ps1`, `Run-Claude-Review.ps1`, `Generate-Codex-Notice.ps1` and `run-claude.ps1` act on open entries, which are unchanged; `Dispatch-Commands.ps1` dependency checks use merged branches. `Generate-Ops-State.ps1` will report a lower `done` count. `Run-Merge.ps1` on an archived id now says it is not in `TASKS.md`.
 - `LOCAL_APP_PORT=47839 npm test`: 1346 passed, 27 skipped, 0 failed (4.3 min). A first attempt did not start because port 47821 was in use.
 - Untested: the PowerShell scripts, and any reader outside this repository (including the autopilot supervisor).
+
+## AP-MP-20261225-138 · 2026-12-26
+suite: npm test (local project, LOCAL_APP_PORT=47961 because the preset port was in use)
+result: 1426 passed, 0 failed, 28 skipped
+before the fix: tests/xss-history-goal.spec.js with the original app.js failed the hostile-value case (servings rendered as markup); with only the calorie line reverted it failed on the goal note. The three valid/fallback cases pass both ways.
+untested: the spec stores the values through `saveData()` and reloads; it does not click Restore Backup (needs a signed-in cloud account). No real device or production check.

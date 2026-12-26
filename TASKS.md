@@ -2176,3 +2176,20 @@ acceptance:
   - [x] Test assertions and test count are unchanged
 constraints: no app code changes; branch only; no push, merge or deploy.
 verification: npm test then git status --porcelain
+
+### AP-MP-20261225-138 · Escape cook-history servings and the calorie goal before innerHTML
+status: review
+owner: autopilot
+source: discovery (security) proposal; .autopilot/TASK.md; owner approved 2026-12-26 for build only (release needs a separate yes)
+depends-on: none
+risk: High (stored XSS; renders synced/restored data; solo)
+objective: Stop stored cookHistory[].servings and nutritionGoals.calories from reaching innerHTML as markup.
+files: app.js, tests/xss-history-goal.spec.js, sw.js
+acceptance:
+  - [x] A hostile string in cookHistory[].servings renders as inert text or the '?' fallback on Home, before and after reload
+  - [x] A hostile string in nutritionGoals.calories runs no script on the Nutrition tab, before and after reload; a non-numeric goal falls back to 2000
+  - [x] Valid numeric servings and calorie goals display as before
+  - [x] A local Playwright spec covers both sinks with synthetic data and fails on the current code
+  - [x] No change to stored data shapes, saveData, sync or merge behaviour; sw.js shell manifest refreshed
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/xss-history-goal.spec.js tests/app-shell-update.spec.js; npm test

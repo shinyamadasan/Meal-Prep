@@ -4018,3 +4018,13 @@ notes:
 - A note at the top of `TASKS.md` points to the archive (depends-on ids, task ids, `source:`). It also lists the archived `source: BQ-<id>` values, because `tools/Dispatch-Commands.ps1` `Get-UnconvertedBQCount` searches `TASKS.md` for them.
 - Not done: no rule for archiving future `done` entries, and no change to `CLAUDE.md`, `AGENTS.md`, `AI-DEV-OS.md` or `SYSTEM-OVERVIEW.md`. Owner or reviewer decision.
 -> status set to `review` in TASKS.md
+
+## AP-MP-20261225-138 — done (branch: auto/AP-MP-20261225-138)
+changed:
+  - app.js (`renderDashboardContent` Cook History row escapes `entry.servings` with `escapeHtml`; `renderDailyNutritionBreakdown` coerces `nutritionGoals.calories` with `Number(...) || 2000`)
+  - sw.js (shell manifest regenerated)
+  - tests/xss-history-goal.spec.js (new)
+tests: tests/xss-history-goal.spec.js (4 cases, all pass)
+blockers: none
+deviations: none. Stored data, saveData, sync and merge are unchanged.
+→ status set to `review` in TASKS.md
