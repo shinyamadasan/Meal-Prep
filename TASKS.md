@@ -1,5 +1,22 @@
 # Tasks
 
+### AP-MP-20261226-181 · Test that a cloud photo document's photo appears on another device
+status: review
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (test only)
+objective: No active test covers loadPhotoDocsIntoCache(), the only way a recipe photo reaches a second or reinstalled device. Add one, testing current behaviour.
+files: tests/recipe-photo-sync.spec.js, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] Sign-in on an empty device puts the photo document's data URL on the photo-less recipe and renders it on the recipe card
+  - [x] After a newer realtime household snapshot (photo-less recipes) the photo is still shown
+  - [x] A subsequent save writes no photo data into the household document
+  - [x] The test fails without the line in loadPhotoDocsIntoCache() that fills recipePhotoCache, and passes on unchanged code
+  - [x] No product code changes; no skipped test re-enabled
+constraints: deferred recipe/photo sync items (DEFERRED-RECIPE-PHOTO-SYNC) stay deferred; branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/recipe-photo-sync.spec.js
+
 ### AP-MP-20261226-160 · Direct test: no save writes to the cloud while the first cloud read is pending
 status: review
 owner: autopilot

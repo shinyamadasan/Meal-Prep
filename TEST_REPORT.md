@@ -3437,6 +3437,14 @@ d158c96 renders them open, beside the new "Your food" card. Which single element
 - The live Sentry 7.119.0 bundle was downloaded and its sha384 matches the pinned hash.
 - Not checked: a physical phone.
 
+## AP-MP-20261226-181 · 2026-12-25
+suite: `npx playwright test --project=local recipe-photo-sync` (`LOCAL_APP_PORT=47999`)
+- Unchanged app.js, `--repeat-each=10`: 10 passed.
+- app.js with the `if (data && data.data) { recipePhotoCache[d.id] = ... }` line in `loadPhotoDocsIntoCache` removed: 1 failed (recipe photo `undefined` after sign-in). app.js restored afterwards.
+- app.js with only the `recipePhotoCache[d.id] = data.data;` assignment removed: 1 failed, same assertion. Restored.
+- `npx playwright test --project=local suite-classification`: 6 passed.
+untested: full `npm test` not run (no app or shell file changed). Firebase is a stub; no real Firestore, rules or second physical device. The mutations stop the test at its first assertion, so the realtime and save steps are not separately mutation-checked. Coverage unavailable.
+
 ## AP-MP-20261226-160 · 2026-12-25 (autopilot)
 Local server on 127.0.0.1 (LOCAL_APP_PORT=47961; the preset 47822 was already in use), synthetic data only.
 - `npx playwright test --project=local tests/concurrent-pantry-save.spec.js`: 47 passed.

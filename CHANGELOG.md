@@ -3875,6 +3875,11 @@ notes:
 - Known limit: total long-task time is not at the task's 620 ms target (662 ms warm). The fix splits the work; it does not remove it.
 - When the food list is short, a deferred card can be on screen and appear one frame after the rest.
 
+## AP-MP-20261226-181 · 2026-12-25 (autopilot)
+- `tests/recipe-photo-sync.spec.js` (new, 1 case): with a synthetic Firebase stub, a photo held only in `users/{uid}/photos` reaches a photo-less recipe and its card on an empty device, stays after a newer realtime snapshot, and is not written into the household document by a later save.
+- No product code change; no skipped test re-enabled.
+-> status set to `review` in TASKS.md
+
 ## AP-MP-20261226-160 · 2026-12-25 (autopilot)
 - `tests/concurrent-pantry-save.spec.js`: 1 case added. It holds the first cloud read open, calls `saveData()`, fires `online`, and expects no transaction or `setDoc` write and the edit kept in the local cache; after the read resolves, the edit and the cloud-only records are both in the synthetic cloud. No app code change.
 - The `online` handler checks `cloudReady` itself and reloads instead of saving, so the guard in `saveToFirestore` is exercised through `saveData()`.
