@@ -3638,6 +3638,14 @@ untested: `npm test` has no clean full pass in this session. No app file changed
 - `LOCAL_APP_PORT=47839 npm test`: 1346 passed, 27 skipped, 0 failed (4.3 min). A first attempt did not start because port 47821 was in use.
 - Untested: the PowerShell scripts, and any reader outside this repository (including the autopilot supervisor).
 
+## AP-MP-20261225-136 · 2026-12-26 (autopilot)
+- Bundle fixture: downloaded from `https://browser.sentry-cdn.com/7.119.0/bundle.min.js`; its sha384 equals the `integrity` value in `index.html`. The test answers every `sentry.io` request itself.
+- Before the fix (unchanged `index.html`): the new test failed. The outgoing envelope held the Shop item name, the recipe names, the console arguments and the USDA search text.
+- The item name appears when the tap lands on the Shop row itself; a tap on the inner name text did not include it (the SDK caps the element path length).
+- After the fix: `tests/sentry-breadcrumbs.spec.js`, `tests/sentry-integrity.spec.js`, `tests/app-shell-update.spec.js`: 12 passed.
+- `LOCAL_APP_PORT=47936 npm test`: 1423 passed, 28 skipped, 0 failed (5.0 min). No tracked files modified afterwards.
+- Untested: real devices, browsers other than the Playwright Chromium, and events received by the live Sentry project (none were sent).
+
 ## AP-MP-20261225-138 · 2026-12-26
 suite: npm test (local project, LOCAL_APP_PORT=47961 because the preset port was in use)
 result: 1426 passed, 0 failed, 28 skipped

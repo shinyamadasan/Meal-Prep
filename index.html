@@ -19,6 +19,20 @@
          Uses the DSN directly rather than the hosted Loader Script, which no-op'd. -->
     <script>
       (function () {
+        // Breadcrumbs must not carry household text: item and recipe names sit in element
+        // attributes, console arguments and search query strings.
+        function scrubBreadcrumb(crumb, hint) {
+          if (crumb.category === 'console') return null;
+          if (String(crumb.category).indexOf('ui.') === 0) {
+            var el = hint && hint.event && hint.event.target;
+            crumb.message = el && el.tagName ? el.tagName.toLowerCase() : '';
+          }
+          var data = crumb.data;
+          if (data) ['url', 'from', 'to'].forEach(function (key) {
+            if (typeof data[key] === 'string') data[key] = data[key].split(/[?#]/)[0];
+          });
+          return crumb;
+        }
         var s = document.createElement('script');
         s.src = 'https://browser.sentry-cdn.com/7.119.0/bundle.min.js';
         // SRI for exactly this bundle: change the hash together with the version in the URL.
@@ -27,7 +41,8 @@
         s.onload = function () {
           if (window.Sentry) window.Sentry.init({
             dsn: 'https://63e0a7f3bfdb20825f08cfc7c2604891@o4511700847230976.ingest.us.sentry.io/4511700879867904',
-            tracesSampleRate: 0
+            tracesSampleRate: 0,
+            beforeBreadcrumb: scrubBreadcrumb
           });
         };
         document.head.appendChild(s);

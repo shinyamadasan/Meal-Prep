@@ -1,5 +1,22 @@
 # Tasks
 
+### AP-MP-20261225-136 · Keep household names out of Sentry breadcrumbs
+status: review
+owner: autopilot
+source: discovery (security) proposal; .autopilot/TASK.md; owner approved 2026-12-26 for build only (release needs another yes)
+depends-on: AP-MP-20261224-112
+risk: High (error reporting in the live app shell; solo)
+objective: Sentry's default breadcrumbs must not send item or recipe names, console arguments or typed search text.
+files: index.html, sw.js, tests/sentry-breadcrumbs.spec.js, tests/fixtures/sentry-browser-7.119.0.bundle.min.js.gz
+acceptance:
+  - [x] A local test serves the pinned 7.119.0 bundle, clicks a Shop row with a synthetic name, raises a synthetic error and inspects the outgoing envelope; no event reaches sentry.io
+  - [x] The unchanged configuration is first recorded as putting the synthetic name in the envelope
+  - [x] After the change the envelope has the error and stack but no synthetic item name, recipe name or console argument text
+  - [x] reportError() context strings still arrive
+  - [x] sw.js shell manifest refreshed
+constraints: branch only; no push, merge or deploy. SDK version and integrity hash unchanged.
+verification: npx playwright test --project=local tests/sentry-breadcrumbs.spec.js tests/sentry-integrity.spec.js tests/app-shell-update.spec.js; npm test
+
 ### AP-MP-20261226-195 · Tests: pin the clock in three date-dependent local tests
 status: review
 owner: autopilot

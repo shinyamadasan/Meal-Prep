@@ -4019,6 +4019,13 @@ notes:
 - Not done: no rule for archiving future `done` entries, and no change to `CLAUDE.md`, `AGENTS.md`, `AI-DEV-OS.md` or `SYSTEM-OVERVIEW.md`. Owner or reviewer decision.
 -> status set to `review` in TASKS.md
 
+## AP-MP-20261225-136 · 2026-12-26 (autopilot)
+- `index.html`: `Sentry.init()` now sets `beforeBreadcrumb: scrubBreadcrumb`. Console breadcrumbs are dropped. Click and keypress breadcrumbs keep only the target's tag name. `url`/`from`/`to` in breadcrumb data lose their query string and hash (the USDA lookup put the typed food name there). SDK version and integrity hash unchanged.
+- `tests/sentry-breadcrumbs.spec.js` (new, 1 case) with the exact 7.119.0 bundle, gzipped, in `tests/fixtures/`. `sw.js` shell manifest regenerated.
+- Trade-off: error reports no longer show console lines or element classes and ids in the click trail.
+- Not covered: text inside an error's own message or in `extra`; only breadcrumbs are filtered.
+-> status set to `review` in TASKS.md
+
 ## AP-MP-20261225-138 — done (branch: auto/AP-MP-20261225-138)
 changed:
   - app.js (`renderDashboardContent` Cook History row escapes `entry.servings` with `escapeHtml`; `renderDailyNutritionBreakdown` coerces `nutritionGoals.calories` with `Number(...) || 2000`)

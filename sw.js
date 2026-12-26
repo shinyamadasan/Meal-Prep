@@ -2,7 +2,7 @@
 const CACHE_PREFIX = 'meal-prep-shell-';
 // BEGIN SHELL MANIFEST
 const SHELL_MANIFEST = {
-  "./index.html": "248632599cc57252341c7ac2015ec000ed7decc44569d80a74aa4ee3ec17ce92",
+  "./index.html": "ba392cc120d08bdcf9b5290f45d9929f11a78c51e006116b71f98381fc8ac303",
   "./shared/readyFoodContract.js": "832706a6e70da71e43e137eb43ab0f93a307384abd5d620caed9a9c0a1461226",
   "./shared/foodSafety.js": "78de998a79dbdb7ae5db895a3c355531d4cab81aade52a74fb254b8865c240a2",
   "./shared/shoppingRead.js": "3f48f60c03d68aa1ad068a95e59dddbc838c03da890e84b657eb5cd3adb67f1f",
@@ -12,7 +12,7 @@ const SHELL_MANIFEST = {
   "./icon.svg": "e4f62edd71b3db60ee0d4293ecb10256533191576c83648019b11cda924f56aa",
   "./manifest.json": "d863a5c268b4f1c7fd4bce9d885167fd75a6b316aec252b9f0ccdfbc6035e904"
 };
-const CACHE = CACHE_PREFIX + "d1e203a9e9fa63052266a08efcd78c75a0d38b46386d96f3e1fc488b961f59ca";
+const CACHE = CACHE_PREFIX + "a92ac2b7af32c3ea699747af0c06e434fcbe241e25806a5019f1d2ef80ce5596";
 // END SHELL MANIFEST
 const STATIC = Object.keys(SHELL_MANIFEST);
 const shellURLs = new Set(STATIC.map(path => new URL(path, self.registration.scope).href));
