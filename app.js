@@ -16968,7 +16968,7 @@ function renderCookedMeals() {
     // Occasional correction, not a logging chore: it sits with the other in-place
     // card fields (date, storage) and is never prompted for. Blank stays blank.
     h += '<label class="cooked-field cooked-protein-field" title="Protein — used to suggest flavours to try">' + icon('drumstick') +
-         ' <select onchange="setCookedProteinType(\'' + idArg + '\', this.value)">' +
+         ' <select aria-label="Protein for ' + escapeHtml(m.name) + '" onchange="setCookedProteinType(\'' + idArg + '\', this.value)">' +
          cookedProteinOptionsHtml(cookedProteinAutoLabel(m), isCookedProteinChoice(m.proteinType) ? m.proteinType : '') +
          '</select></label>';
     if (cookedMealTracksPortions(m)) {

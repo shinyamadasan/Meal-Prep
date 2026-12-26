@@ -3658,3 +3658,8 @@ suite: npm test (local project, LOCAL_APP_PORT=47961 because the preset port was
 result: 1426 passed, 0 failed, 28 skipped
 before the fix: tests/xss-history-goal.spec.js with the original app.js failed the hostile-value case (servings rendered as markup); with only the calorie line reverted it failed on the goal note. The three valid/fallback cases pass both ways.
 untested: the spec stores the values through `saveData()` and reloads; it does not click Restore Backup (needs a signed-in cloud account). No real device or production check.
+
+## AP-MP-20261225-133 · 2026-12-26
+suite: LOCAL_APP_PORT=47933 npx playwright test --project=local tests/mobile-tap-targets.spec.js; LOCAL_APP_PORT=47933 npm test
+result: 20 passed, 0 failed; full suite 1504 passed, 28 skipped, 0 failed (coverage not measured)
+untested: real phone or screen reader; landscape phones and tablets wider than 768px keep the compact height

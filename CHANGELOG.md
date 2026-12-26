@@ -4170,3 +4170,14 @@ tests: tests/xss-history-goal.spec.js (4 cases, all pass)
 blockers: none
 deviations: none. Stored data, saveData, sync and merge are unchanged.
 → status set to `review` in TASKS.md
+
+## AP-MP-20261225-133 — done (branch: auto/AP-MP-20261225-133)
+changed:
+  - app.js (`buildCookedCard` in `renderCookedMeals()`: protein select gets `aria-label="Protein for <meal name>"`)
+  - style.css (at <=768px `.cooked-protein-field select` has `min-height: 44px`)
+  - sw.js (shell manifest refreshed)
+  - tests/mobile-tap-targets.spec.js (4 cases)
+tests: tests/mobile-tap-targets.spec.js (20 cases, all pass); npm test (1504 passed, 28 skipped)
+blockers: none
+deviations: none
+→ status set to `review` in TASKS.md

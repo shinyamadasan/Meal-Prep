@@ -7474,6 +7474,7 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
   .dash-ready-use { padding: 0.35rem 0.7rem; }
   .dash-ready-name { font-size: 0.9rem; }
   .meal-lego-chip { min-height: 34px; }
+  .cooked-protein-field select { min-height: 44px; }
 }
 
 /* Meal Lego v1 — "Try with" on a Ready Food card ---------------------------

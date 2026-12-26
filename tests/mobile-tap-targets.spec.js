@@ -330,3 +330,67 @@ test.describe('Plan "By day" Cooked button (AP-MP-20261224-103)', () => {
     expect(r.height).toBeLessThan(30);
   });
 });
+
+test.describe('Ready Food card protein selector (AP-MP-20261225-133)', () => {
+  // Synthetic batches: one with a pinned protein, one long quoted name with none.
+  const longName = 'Extra long native "sweet potato leaves" soup with garlic & chili';
+
+  async function load(page, width, height) {
+    await page.setViewportSize({ width, height });
+    await page.route('**/firebasejs/**', r => r.abort());
+    await page.addInitScript(() => {
+      localStorage.setItem('mealPrepHelpSeen', '1');
+      localStorage.setItem('pantryOnboardingDone', '1');
+      localStorage.setItem('mealPrepStartDone', '1');
+    });
+    await page.goto('/index.html');
+    await waitForAppReady(page);
+    await page.evaluate(name => {
+      const meal = (id, n, extra) => ({ id, name: n, storage: 'fridge', cookedDate: todayISO(),
+        initialPortions: 4, portionsRemaining: 4, ...extra });
+      AppState.cookedMeals = [meal('m1', 'Test stew', { proteinType: 'chicken' }), meal('m2', name)];
+      showTab('fridge');
+      renderCookedMeals();
+    }, longName);
+    await expect(page.locator('.cooked-protein-field select')).toHaveCount(2);
+  }
+
+  for (const width of [320, 390]) {
+    test(`is named and 44px high without overflow (${width}px)`, async ({ page }) => {
+      await load(page, width, 844);
+      for (const name of ['Test stew', longName]) {
+        const select = page.getByRole('combobox', { name: `Protein for ${name}`, exact: true });
+        await select.evaluate(el => el.scrollIntoView({ block: 'center' }));
+        const r = await select.evaluate(el => {
+          const b = el.getBoundingClientRect();
+          const x = b.left + b.width / 2;
+          return {
+            height: b.height,
+            hits: [b.top + 2, b.bottom - 2].every(y => document.elementFromPoint(x, y) === el),
+            insideCard: b.right <= el.closest('.cooked-card').getBoundingClientRect().right
+          };
+        });
+        expect(r.height).toBeGreaterThanOrEqual(43.5);
+        expect(r).toMatchObject({ hits: true, insideCard: true });
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('choosing a protein still stores proteinType, and the blank option clears it', async ({ page }) => {
+    await load(page, 390, 844);
+    const select = page.getByRole('combobox', { name: 'Protein for Test stew', exact: true });
+    const stored = () => page.evaluate(() => AppState.cookedMeals.find(m => m.id === 'm1').proteinType);
+    await expect(select).toHaveValue('chicken');
+    await select.selectOption('pork');
+    expect(await stored()).toBe('pork');
+    await select.selectOption('');
+    expect(await stored()).toBeUndefined();
+  });
+
+  test('desktop keeps the compact selector (1280px)', async ({ page }) => {
+    await load(page, 1280, 800);
+    const box = await page.locator('.cooked-protein-field select').first().boundingBox();
+    expect(box.height).toBeLessThan(32);
+  });
+});

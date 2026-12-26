@@ -1,5 +1,20 @@
 # Tasks
 
+### AP-MP-20261225-133 · Ready Food card: name the protein selector and make it 44px on phones
+status: review
+owner: autopilot
+source: discovery (backlog) proposal; .autopilot/TASK.md; owner approved 2026-12-26 for build only (release needs another yes); REVIEW.md P3-3
+depends-on: none
+risk: Low (markup attribute and phone CSS; no data path change)
+objective: The protein select on a Ready Food card has an accessible name and a 44px tap target on phones.
+files: app.js, style.css, sw.js, tests/mobile-tap-targets.spec.js
+acceptance:
+  - [x] The select on each Ready Food card has an accessible name that includes "Protein"
+  - [x] At 320px and 390px its tap target is at least 44px high, with no horizontal overflow
+  - [x] Stored proteinType behaviour is unchanged; a local Playwright spec covers name and height
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/mobile-tap-targets.spec.js; npm test
+
 ### AP-MP-20261226-175 · Cook deduction matches ingredients by identity, not substring
 status: review
 owner: autopilot
