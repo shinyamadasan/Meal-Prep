@@ -4211,3 +4211,9 @@ tests: tests/pantry-sync-recheck5-20261216.spec.js; full npm test
 blockers: none
 deviations: none. No assertion or app code changed. The failing orders and other failing cases stay skipped.
 → status set to `review` in TASKS.md
+## OWN-MP-261226151302 — design (branch auto/OWN-MP-261226151302)
+changed: planning/AUTOMATIC_BACKUPS.md compares three free options and proposes device history with guarded recovery.
+tests: static source checks and synthetic design walkthroughs only
+blockers: none
+deviations: none
+Status set to review in TASKS.md.

@@ -2304,3 +2304,15 @@ acceptance:
   - [x] The spec passes 3 consecutive runs; no app code changes
 constraints: no app code changes; branch only; no push, merge or deploy.
 verification: npx playwright test --project=local tests/pantry-sync-recheck5-20261216.spec.js (3 times); npm test
+### OWN-MP-261226151302 · Compare free automatic household backups
+status: review
+owner: autopilot
+source: owner request in .autopilot/TASK.md
+objective: Recommend a dated recovery option that protects newer household edits.
+files: planning/AUTOMATIC_BACKUPS.md, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] Compare device, cloud and combined options including trigger, retention, photos, Cook History, failure modes and rules.
+  - [x] Show yesterday recovery across devices and separate build steps with owner and live gates.
+  - [x] Design only, synthetic examples only.
+constraints: No app, rules, live data or service changes. No paid plan or new account.
+verification: Check against repository sync, backup and rules sources, walk synthetic recovery scenarios and run git diff --check.

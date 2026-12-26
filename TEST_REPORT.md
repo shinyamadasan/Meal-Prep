@@ -3695,3 +3695,7 @@ suite: local project, LOCAL_APP_PORT=47983
 - The three re-enabled cases alone, `--repeat-each=3`: 9 passed.
 - `npm test`: 1503 passed, 25 skipped, 0 failed (4.4 min). No tracked files modified by the run.
 untested: no mutation check that each re-enabled case fails when its behaviour is broken; no real device or production check.
+## OWN-MP-261226151302 · 2026-12-26
+suite: Node assertions against app.js, both firestore-security-rules text files and planning/AUTOMATIC_BACKUPS.md, plus git diff --check
+result: Static checks passed for snapshotData, buildFirestorePayload, exportData, backup path absence, design coverage and size arithmetic. Synthetic walkthroughs (expected outcomes only) — restore missing soup while retaining new salad, concurrent version change cancels confirmation, pending offline edits require reconciliation, storage failure preserves earlier dates and blocks unsafe restore.
+untested: Design only. No implementation or applicable browser spec. No npm test, live rules or household access.
