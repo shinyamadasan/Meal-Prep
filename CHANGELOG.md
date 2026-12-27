@@ -4265,3 +4265,15 @@ blockers: none
 - `app.js`, merged without conflict: export 1.7, `mergeCookHistory()`, history validation and the import union sit beside main's photo upload, Shop-row and session checks.
 - `docs/FEATURES.md`: kept main's JSON export/import line (with the photo upload) and added the 1.7 sentences.
 - `sw.js`: shell manifest regenerated. Logs: main's text plus the fix's entries.
+## OWN-MP-261227-RENAME — done (branch: auto/OWN-MP-261227-RENAME)
+changed:
+  - app.js: `saveRecipe()` calls `stampUpdated()` on the saved recipe (slice 1 only; favourites are not stamped)
+  - sw.js: shell manifest regenerated
+  - tests/recipe-offline-rename.spec.js: new; offline rename, close, reopen online
+  - tests/pantry-sync-recheck5-20261216.spec.js: both round 20 #1 older-offline-removal cases re-enabled
+  - tests/recipe-edit-preservation.spec.js: a form edit now expects a newer `updatedAt`, not the unchanged one
+  - docs/DECISIONS.md: D-110 records the side effect
+tests: new spec, sync spec, full npm test
+blockers: held for the owner's yes before release
+deviations: tests/recipe-edit-preservation.spec.js was not in the task's file list; one assertion there contradicted the requested stamp.
+-> status set to `review` in TASKS.md

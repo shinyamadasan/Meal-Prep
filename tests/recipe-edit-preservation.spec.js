@@ -129,7 +129,8 @@ test('an unrelated edit preserves favorite, highlights, provenance and metadata'
   expect(after.sourceSite).toBe('panlasangpinoy.com');
   expect(after.importedAt).toBe('2026-08-01T00:00:00.000Z');
   // updatedAt drives tombstone last-write-wins; losing it made a stale tombstone win.
-  expect(after.updatedAt).toBe('2026-08-02T00:00:00.000Z');
+  // A form save stamps it (D-110), so it is never lost and never older than before.
+  expect(after.updatedAt > '2026-08-02T00:00:00.000Z').toBe(true);
 
   // Low-effort metadata round-trips through the form.
   expect(after.equipment).toEqual(['instant-pot', 'pressure-cooker']);

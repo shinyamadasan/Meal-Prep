@@ -1452,7 +1452,7 @@ async function otherDevice(browser, cloud) {
 }
 for (const reconnectFirst of [false, true]) {
   for (const removal of [false, true]) {
-    (reconnectFirst || removal ? test.skip : test)(`round 20 #1: a rename saved in the recipe form on another device beats an older offline ${removal ? 'removal' : 'rename'} (${reconnectFirst ? 'reconnect first' : 'snapshot first'})`, async ({ context, browser }) => {
+    (reconnectFirst && !removal ? test.skip : test)(`round 20 #1: a rename saved in the recipe form on another device beats an older offline ${removal ? 'removal' : 'rename'} (${reconnectFirst ? 'reconnect first' : 'snapshot first'})`, async ({ context, browser }) => {
       const a = await openLocal(context, sinCloud(), true);
       await signIn(a);
       const b = await otherDevice(browser, await cloudOf(a));

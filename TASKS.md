@@ -1,5 +1,21 @@
 # Tasks
 
+### OWN-MP-261227-RENAME · A recipe renamed offline keeps its new name after the app reopens
+status: review
+owner: autopilot
+source: owner request 2026-12-27; .autopilot/TASK.md; slice 1 of planning/DEFERRED-RECIPE-PHOTO-TRIAGE.md (branch ready/AP-MP-20261227-231)
+depends-on: none
+risk: Medium (sync ordering); held for the owner's yes before release
+objective: A recipe form save is stamped with updatedAt, so sign-in no longer keeps the older cloud copy on a tie.
+files: app.js, sw.js, tests/recipe-offline-rename.spec.js, tests/pantry-sync-recheck5-20261216.spec.js, tests/recipe-edit-preservation.spec.js, docs/DECISIONS.md, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] A local test renames offline, closes before sync, reopens online: new name stays and reaches the fake cloud; it fails without the fix
+  - [x] The two round 20 #1 older-offline-removal cases pass
+  - [x] The side effect (a later form save wins over another device's edit or deletion) is recorded in docs/DECISIONS.md
+  - [x] sw.js shell manifest regenerated; full npm test passes
+constraints: synthetic data only; do not stamp favourites; no slices 2-5; branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/recipe-offline-rename.spec.js tests/pantry-sync-recheck5-20261216.spec.js; npm test
+
 ### AP-MP-20261225-133 · Ready Food card: name the protein selector and make it 44px on phones
 status: review
 owner: autopilot

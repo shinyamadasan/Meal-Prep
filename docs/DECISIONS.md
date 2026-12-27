@@ -4579,3 +4579,19 @@ tombstones, so a union would bring back removed entries; comparing with the comm
 **Accepted residuals.** Listed under the task in `TASKS.md`.
 
 Verify: app.js contains "function mergeUntrackedLists(out, remote, local, baseline)"
+## D-110 — A recipe form save stamps updatedAt (OWN-MP-261227-RENAME, 2026-12-27)
+
+**Decision.** `saveRecipe()` calls `stampUpdated()` on the recipe it saves. This is slice 1 of
+`planning/DEFERRED-RECIPE-PHOTO-TRIAGE.md` (branch `ready/AP-MP-20261227-231`). `toggleFavorite()` and the other
+recipe writers are unchanged.
+
+**Why.** Sign-in keeps the cloud copy of a recipe on a tied `updatedAt` (`unionByIdLWW()`), so a recipe renamed
+offline went back to its old name if the app closed before it synced.
+
+**Side effect.** A recipe form save made after another device's edit or deletion of that recipe now wins over it. This
+includes a save on a device that had not yet received that edit or deletion, and a save that changes nothing. The whole
+recipe is replaced, not single fields.
+
+**Not fixed.** Offline favourites are still lost on reopen, and an offline rename that is older than a rename made
+elsewhere can still overwrite it on reconnect. Favourites must not be stamped without the field-by-field merge
+(slice 2): a stale offline favourite would then overwrite a newer rename.

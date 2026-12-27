@@ -3734,3 +3734,10 @@ untested: real Firestore and two real devices; the known limits listed under AP-
 - Targeted local specs (export-import-roundtrip, xss-history-goal, import-photo-sync, shop-deletion-sync, reliability-recovery-v1, home-favorites-air-fryer, meal-consumption-events, signin-merge-household, app-shell-update): 152 passed.
 - `npm test`: 1525 passed, 25 skipped, 0 failed (4.7 min). Worktree clean afterwards.
 - Not checked: a physical phone, real cloud sync, a real household's export file.
+## OWN-MP-261227-RENAME · 2026-12-27 (autopilot)
+suite: local project, synthetic data, mocked Firestore
+- With the app.js line removed: the new spec and both round 20 #1 older-offline-removal cases failed (3 failed).
+- With the fix: tests/recipe-offline-rename.spec.js passed; in the sync spec no case failed.
+- First full `npm test`: 1521 passed, 23 skipped, 1 failed (recipe-edit-preservation expected an unchanged `updatedAt`).
+- After updating that assertion, full `npm test`: 1522 passed, 23 skipped, 0 failed (4.8 min). feature-evidence unchanged.
+untested: real Firestore offline queue, real device, production. No separate test for a form save winning over another device's deletion (D-110).

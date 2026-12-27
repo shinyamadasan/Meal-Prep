@@ -4909,6 +4909,7 @@ function saveRecipe(e) {
 
   readRecipeMetaFromForm(recipe); // optional low-effort metadata
 
+  stampUpdated(recipe); // a form save is a real edit: sign-in keeps the cloud copy on a tie (D-110)
   persistRecipe(recipe);
   closeRecipeModal();
 }
