@@ -5,6 +5,9 @@
 
 ---
 
+### 2026-12-27 - Release check for PR 35
+- `workers/conversational-bridge/test/mcp-undo.node.js`: one undo test mixed a fixed date with the machine clock and failed from 2026-12-27 on (`undo_expired`, 30 days). It now pins the clock. Test only; no Worker code changed.
+
 ### 2026-12-26 - Release check for AP-MP-20261225-127
 - `style.css`: the Bulk Add text box is 96px (was 128px) on phones up to 700px high. On the Linux check runner the instructions wrap one line more and the box ended behind the new footer.
 - `tests/ffs-release-blockers.spec.js`: wait for the add-item form to focus its name field before filling it.
@@ -4170,3 +4173,50 @@ tests: tests/xss-history-goal.spec.js (4 cases, all pass)
 blockers: none
 deviations: none. Stored data, saveData, sync and merge are unchanged.
 → status set to `review` in TASKS.md
+
+## AP-MP-20261225-133 — done (branch: auto/AP-MP-20261225-133)
+changed:
+  - app.js (`buildCookedCard` in `renderCookedMeals()`: protein select gets `aria-label="Protein for <meal name>"`)
+  - style.css (at <=768px `.cooked-protein-field select` has `min-height: 44px`)
+  - sw.js (shell manifest refreshed)
+  - tests/mobile-tap-targets.spec.js (4 cases)
+tests: tests/mobile-tap-targets.spec.js (20 cases, all pass); npm test (1504 passed, 28 skipped)
+blockers: none
+deviations: none
+## AP-MP-20261226-167 — done (branch: auto/AP-MP-20261226-167)
+changed:
+  - style.css (container query for pantry rows between 17rem and 24rem: name/date column at least 6.5rem, name up to 2 lines, date wraps, quantity and badge wrap; 12px row gap keeps the staple tap area off the badge)
+  - sw.js (shell manifest)
+tests: tests/kitchen-narrow-rows.spec.js (8 cases, all pass)
+blockers: none
+deviations: rows are taller where the badge is long; a name longer than 2 lines now ends in an ellipsis on these widths, including "check" rows that previously wrapped in full
+→ status set to `review` in TASKS.md
+## AP-MP-20261226-191 — done (branch: auto/AP-MP-20261226-191)
+changed:
+  - app.js (`renderDashboardContent`: expired items beyond the first 4 sit in `#dash-expired-more`, a native details control that stays open across re-renders; `openAttentionView` sets the card's scroll margin from the measured `.app-header` height)
+  - style.css (`.dash-expired-more > summary`, 44px)
+  - sw.js (shell manifest regenerated)
+  - tests/mobile-attention-expired.spec.js (new; a new file instead of adding to mobile-home-polish.spec.js)
+tests: tests/mobile-attention-expired.spec.js (4 cases, all pass)
+blockers: none
+deviations: none. Classification, labels, Remove and 'Remove expired (N)' logic are unchanged. The Use soon and Running low '+ N more' lines are still plain text.
+-> status set to `review` in TASKS.md
+## AP-MP-20261227-226 — done (branch: auto/AP-MP-20261227-226)
+changed:
+  - tests/pantry-sync-recheck5-20261216.spec.js: the shared `settle` sleep (1200 ms) and 22 inline sleeps that ran are now condition waits. `idle` waits for household boot, sign-in merge, held snapshot and in-flight saves. `settle` also waits for the app's delayed `setTimeout(saveToFirestore, 800)`, counted by a test-side `setTimeout` wrapper. `cachedDeletion` waits for another tab's deletion to appear in this tab's localStorage (round 11 #1, round 12 #1). One 50 ms timestamp-ordering sleep now waits for the clock to pass the other device's time.
+tests: tests/pantry-sync-recheck5-20261216.spec.js (79 pass, 27 skipped)
+blockers: none
+deviations: 15 inline `waitForTimeout` calls remain, all inside `test.skip` bodies. They never run, so a replacement could not be verified.
+## AP-MP-20261227-232 — done (branch: auto/AP-MP-20261227-232)
+changed:
+  - tests/pantry-sync-recheck5-20261216.spec.js (three cases re-enabled, 3 lines): round 19 #2 (snapshot first), round 20 #1 offline rename (snapshot first), round 20 #3b
+tests: tests/pantry-sync-recheck5-20261216.spec.js; full npm test
+blockers: none
+deviations: none. No assertion or app code changed. The failing orders and other failing cases stay skipped.
+→ status set to `review` in TASKS.md
+## OWN-MP-261226151302 — design (branch auto/OWN-MP-261226151302)
+changed: planning/AUTOMATIC_BACKUPS.md compares three free options and proposes device history with guarded recovery.
+tests: static source checks and synthetic design walkthroughs only
+blockers: none
+deviations: none
+Status set to review in TASKS.md.

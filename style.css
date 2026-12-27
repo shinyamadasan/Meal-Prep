@@ -6664,6 +6664,7 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
 }
 .dash-expiry-more { font-size: 0.77rem; color: var(--color-text-secondary); padding: 0.2rem 0; }
 .dash-l1-cta { display: block; margin-top: 0.5rem; font-size: 0.82rem; }
+.dash-expired-more > summary { cursor: pointer; min-height: 44px; line-height: 44px; font-size: 0.82rem; font-weight: 650; color: var(--color-text-secondary); }
 
 /* Action rows wrap to keep the named record and its buttons readable. */
 .dash-attn-row--expired,
@@ -6729,6 +6730,20 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
   .pi-row .pi-name, .pi-row .pi-date { white-space: normal; overflow-wrap: anywhere; }
   .pi-row .pi-badges { order: 1; flex-basis: 100%; flex-wrap: wrap; min-width: 0; }
   .pi-row .pi-qty, .pi-row .pantry-fresh-badge { white-space: normal; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .pi-row .pantry-fresh-badge { border-radius: var(--radius-md); }
+}
+
+/* Narrow phones at normal text size: the row stays side by side, but the name and date keep a
+   readable column and the quantity and badge wrap inside what is left. Starts where the
+   stacked large-text layout above stops. */
+@container (min-width: 17.01rem) and (max-width: 24rem) {
+  .pi-row .pi-main { min-width: 6.5rem; }
+  .pi-row .pi-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+  .pi-row .pi-date { white-space: normal; }
+  .pi-row .pi-badges { flex-shrink: 1; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+  /* When the staple button stacks above the badge, its 44px tap area must not cover the badge. */
+  .pi-row .pi-badges { row-gap: 12px; }
+  .pi-row .pi-qty, .pi-row .pantry-fresh-badge { white-space: normal; min-width: 0; max-width: 100%; overflow-wrap: anywhere; text-align: right; }
   .pi-row .pantry-fresh-badge { border-radius: var(--radius-md); }
 }
 
@@ -7474,6 +7489,7 @@ button.pt-level.pt-level--low { color: var(--color-error); border-color: var(--c
   .dash-ready-use { padding: 0.35rem 0.7rem; }
   .dash-ready-name { font-size: 0.9rem; }
   .meal-lego-chip { min-height: 34px; }
+  .cooked-protein-field select { min-height: 44px; }
 }
 
 /* Meal Lego v1 — "Try with" on a Ready Food card ---------------------------

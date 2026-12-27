@@ -1,5 +1,34 @@
 # Tasks
 
+### AP-MP-20261225-133 · Ready Food card: name the protein selector and make it 44px on phones
+status: review
+owner: autopilot
+source: discovery (backlog) proposal; .autopilot/TASK.md; owner approved 2026-12-26 for build only (release needs another yes); REVIEW.md P3-3
+depends-on: none
+risk: Low (markup attribute and phone CSS; no data path change)
+objective: The protein select on a Ready Food card has an accessible name and a 44px tap target on phones.
+files: app.js, style.css, sw.js, tests/mobile-tap-targets.spec.js
+acceptance:
+  - [x] The select on each Ready Food card has an accessible name that includes "Protein"
+  - [x] At 320px and 390px its tap target is at least 44px high, with no horizontal overflow
+  - [x] Stored proteinType behaviour is unchanged; a local Playwright spec covers name and height
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/mobile-tap-targets.spec.js; npm test
+### AP-MP-20261227-232 · Re-enable the three skipped recipe-sync tests that now pass
+status: review
+owner: autopilot
+source: discovery (backlog) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (test-only)
+objective: Make round 19 #2 (snapshot first), round 20 #1 offline rename (snapshot first) and round 20 #3b active; keep the failing orders skipped.
+files: tests/pantry-sync-recheck5-20261216.spec.js, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] The three named cases run as normal tests; every failing case stays skipped
+  - [x] Each passes with --repeat-each=3
+  - [x] No assertion is weakened and no app code changes; full local suite passes
+constraints: no app code changes; branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/pantry-sync-recheck5-20261216.spec.js --repeat-each=3; npm test
+
 ### AP-MP-20261226-175 · Cook deduction matches ingredients by identity, not substring
 status: review
 owner: autopilot
@@ -2229,3 +2258,61 @@ acceptance:
   - [x] No change to stored data shapes, saveData, sync or merge behaviour; sw.js shell manifest refreshed
 constraints: branch only; no push, merge or deploy.
 verification: npx playwright test --project=local tests/xss-history-goal.spec.js tests/app-shell-update.spec.js; npm test
+
+### AP-MP-20261226-167 · Keep Kitchen rows readable on 320-390px phones
+### AP-MP-20261226-191 · Home attention list: reach every expired item, keep its summary below the header
+status: review
+owner: autopilot
+source: discovery (usability) proposal; .autopilot/TASK.md; owner approved 2026-12-26 for build only (release needs a separate yes)
+depends-on: none
+risk: Low (CSS only; sw.js manifest hash)
+objective: At normal text size on narrow phones, a quantity or staple control plus a long freshness badge must not squeeze the ingredient name and date column.
+files: style.css, tests/kitchen-narrow-rows.spec.js, sw.js
+acceptance:
+  - [x] With synthetic data at 320x844 and 360x844, no #pantry-list .pi-name is narrower than 60px or spans 3 or more lines
+  - [x] At 320, 360, 375 and 390px no #pantry-list .pi-date is truncated
+  - [x] No horizontal page overflow at those widths; 200% text behaviour unchanged
+  - [x] The pt-level tap area stays at least 44x44px; food-safety badge wording unchanged
+  - [x] A local Playwright spec covers name width and date truncation at 320 and 360px
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/kitchen-narrow-rows.spec.js tests/kitchen-large-text.spec.js; npm test
+risk: High (red zone by proposal; the change is display and scroll only; solo)
+objective: Let the hidden expired items be expanded with their Remove action, and land View / Review below the sticky header.
+files: app.js, style.css, sw.js, tests/mobile-attention-expired.spec.js
+acceptance:
+  - [x] With more than 4 expired items, a control of at least 44px replaces the plain '+ N more' text and reveals every remaining expired item with its Remove action
+  - [x] With 4 or fewer expired items the section looks as it does today
+  - [x] After View or Review at 390x844, the card's summary line is fully visible below the sticky header
+  - [x] Food-safety classification, labels and which items 'Remove expired (N)' deletes are unchanged
+  - [x] A local Playwright spec with synthetic data covers both behaviours
+constraints: branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/mobile-attention-expired.spec.js tests/mobile-home-polish.spec.js; npm test
+### AP-MP-20261227-226 · Replace fixed sleeps in the slowest sync spec with condition waits
+status: review
+owner: autopilot
+source: discovery (workflow) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (test-only)
+objective: tests/pantry-sync-recheck5-20261216.spec.js spends most of its time in fixed sleeps. Wait on the awaited condition instead, so the local gate is shorter and less dependent on machine speed.
+files: tests/pantry-sync-recheck5-20261216.spec.js
+acceptance:
+  - [x] Summed test time of the spec falls by at least 30%, before and after on the same machine, both recorded in TEST_REPORT.md
+  - [x] Each removed sleep is replaced by a wait on an observable state, not a shorter sleep
+  - [x] Sleeps that assert nothing happens are replaced by a completion signal that comes after the window of the unwanted write
+  - [x] Same pass and skip counts (79 / 27); no assertion weakened or removed
+  - [x] A sample of data-safety tests still fails when the guarded behaviour is temporarily broken
+  - [x] The spec passes 3 consecutive runs; no app code changes
+constraints: no app code changes; branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/pantry-sync-recheck5-20261216.spec.js (3 times); npm test
+### OWN-MP-261226151302 · Compare free automatic household backups
+status: review
+owner: autopilot
+source: owner request in .autopilot/TASK.md
+objective: Recommend a dated recovery option that protects newer household edits.
+files: planning/AUTOMATIC_BACKUPS.md, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] Compare device, cloud and combined options including trigger, retention, photos, Cook History, failure modes and rules.
+  - [x] Show yesterday recovery across devices and separate build steps with owner and live gates.
+  - [x] Design only, synthetic examples only.
+constraints: No app, rules, live data or service changes. No paid plan or new account.
+verification: Check against repository sync, backup and rules sources, walk synthetic recovery scenarios and run git diff --check.

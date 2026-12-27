@@ -5,6 +5,10 @@
 
 ---
 
+### 2026-12-27 - Release check for PR 35
+- `npm run test:bridge`: 801 passed, 0 failed. Same result with the machine date shifted 45 and 400 days ahead, so no other test in this suite expires in that way.
+- Before the fix, the pull request run had 1519 local tests passed and this one Worker test failed.
+
 ## AP-MP-20261225-129 · 2026-12-25 (autopilot)
 - `npm test` (local project, LOCAL_APP_PORT=47961 because the default port was in use): 1365 passed, 27 skipped, 0 failed (15.0 min). Regenerated `feature-evidence/**` restored.
 - `tests/mobile-home-review-target.spec.js` (390 and 320px): 18 passed over 3 repeats. On the old CSS the two size cases failed (20px). A vertically centred first version of the overlay failed the open-list cases (about 1px over the first row) and was corrected.
@@ -3658,3 +3662,44 @@ suite: npm test (local project, LOCAL_APP_PORT=47961 because the preset port was
 result: 1426 passed, 0 failed, 28 skipped
 before the fix: tests/xss-history-goal.spec.js with the original app.js failed the hostile-value case (servings rendered as markup); with only the calorie line reverted it failed on the goal note. The three valid/fallback cases pass both ways.
 untested: the spec stores the values through `saveData()` and reloads; it does not click Restore Backup (needs a signed-in cloud account). No real device or production check.
+
+## AP-MP-20261225-133 · 2026-12-26
+suite: LOCAL_APP_PORT=47933 npx playwright test --project=local tests/mobile-tap-targets.spec.js; LOCAL_APP_PORT=47933 npm test
+result: 20 passed, 0 failed; full suite 1504 passed, 28 skipped, 0 failed (coverage not measured)
+untested: real phone or screen reader; landscape phones and tablets wider than 768px keep the compact height
+## AP-MP-20261226-167 · 2026-12-26
+suite: npm test; npx playwright test --project=local tests/kitchen-narrow-rows.spec.js tests/kitchen-large-text.spec.js
+result: npm test 1508 passed, 0 failed, 28 skipped; focused 15 passed, coverage not measured. The new spec failed 8 of 8 on the previous style.css.
+measured: synthetic household at 320/360/375/390x844; narrowest name 91px, at most 2 lines, no truncated date, no page overflow, staple button 56x44 tap area.
+untested: real devices, dark theme, Safari/iOS. The discovery measurement scripts named in the task were not in this worktree, so an equivalent synthetic household was used.
+## AP-MP-20261226-191 · 2026-12-26
+suite: npm test (local project, LOCAL_APP_PORT=47973 because the preset port was in use)
+result: 1504 passed, 0 failed, 28 skipped
+targeted: tests/mobile-attention-expired.spec.js and tests/mobile-home-polish.spec.js: 16 passed
+before the fix: with the original app.js and style.css, 3 of the 4 new cases failed (View, Review, expand); the 4-item case passes both ways.
+rendered check: 390x844 Chromium screenshots, closed and expanded, synthetic data.
+untested: no real device; large text and dark mode not viewed.
+## AP-MP-20261227-226 · 2026-12-26
+suite: tests/pantry-sync-recheck5-20261216.spec.js (local project, JSON reporter, same machine), then npm test
+summed test time before: 139.6 s (wall 141.9 s), 79 passed, 27 skipped
+summed test time after: 44.3 s (wall 46.6 s), 79 passed, 27 skipped: 68% less
+3 further consecutive runs: 44.9 s, 44.4 s, 44.7 s; each 79 passed, 27 skipped, 0 flaky
+npm test: 1500 passed, 28 skipped, 0 failed (3.5 min)
+break-the-guard check (.autopilot/mutate.js; app.js changed temporarily, then restored; original and converted spec run against each). Failing tests were identical in both:
+  - "saved copy changed again" check in resolvePantryConflict removed: 2 and 2
+  - parked-on-load cache rewrite removed: 1 and 1
+  - unseenPantryDeletions returns nothing: 8 and 8
+  - restoreCloudBaseline does nothing: 14 and 14
+  - SDK-cache sign-in read accepted as a server read: 1 and 1
+untested: not run on a slower or loaded machine; whole-suite wall-clock saving was not measured; skipped tests are unchanged and not run. `settle` finds the delayed save by the function name `saveToFirestore`: if the app wraps or renames that callback, settle stops waiting for it.
+## AP-MP-20261227-232 · 2026-12-26 (autopilot)
+suite: local project, LOCAL_APP_PORT=47983
+- Before the edit, a temporary copy with every `test.skip` turned on (`-g "round (17|18|19|20|21|22|23) #|shared round 19 #5" --repeat-each=3 --workers=4`): 57 passed, 72 failed. Of the skipped cases only the three named ones passed (3/3 each); the other 24 failed 3/3. The copy was deleted.
+- `tests/pantry-sync-recheck5-20261216.spec.js --repeat-each=3 --workers=4`: 246 passed, 72 skipped, 0 failed.
+- The three re-enabled cases alone, `--repeat-each=3`: 9 passed.
+- `npm test`: 1503 passed, 25 skipped, 0 failed (4.4 min). No tracked files modified by the run.
+untested: no mutation check that each re-enabled case fails when its behaviour is broken; no real device or production check.
+## OWN-MP-261226151302 · 2026-12-26
+suite: Node assertions against app.js, both firestore-security-rules text files and planning/AUTOMATIC_BACKUPS.md, plus git diff --check
+result: Static checks passed for snapshotData, buildFirestorePayload, exportData, backup path absence, design coverage and size arithmetic. Synthetic walkthroughs (expected outcomes only) — restore missing soup while retaining new salad, concurrent version change cancels confirmation, pending offline edits require reconciliation, storage failure preserves earlier dates and blocks unsafe restore.
+untested: Design only. No implementation or applicable browser spec. No npm test, live rules or household access.
