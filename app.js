@@ -9744,10 +9744,10 @@ function mergeWeeklyPlan(imported, state = AppState) {
 }
 
 // ── Planned batches (meal-prep plan with no day required) ───────────────────
-// A batch is "make N servings of this recipe this week". It is plan state, like
-// weeklyPlan: a whole top-level field, local-wins in mergeCloudConflict(), NOT a
+// A batch is "make N servings of this recipe this week". It is plan state, NOT a
 // TOMBSTONE_KEYS collection (a union merge without tombstones would resurrect a batch
-// the user removed). Prepping a batch turns it into a cookedMeals record and removes it
+// the user removed): a stale save merges it against the last cloud copy seen, see
+// mergeUntrackedLists(). Prepping a batch turns it into a cookedMeals record and removes it
 // from the plan — see completePlannedBatch().
 function normalizePlannedBatch(b) {
   if (!b || typeof b !== 'object') return null;
@@ -11491,8 +11491,10 @@ function generateMealConsumptionId() {
 // elsewhere is lost; scalar/object fields keep the local (being-saved) copy.
 // mealConsumptions is handled separately via mergeMealConsumptions() — see above — because
 // unionById's "local wins on id collision" precedence is wrong for immutable facts.
-function mergeCloudConflict(remote, local, shopBaseline, shopSent) {
+// baseline (optional) is the cloud copy this device's edits started from; see mergeUntrackedLists().
+function mergeCloudConflict(remote, local, shopBaseline, shopSent, baseline) {
   var out = Object.assign({}, local);
+  if (baseline) mergeUntrackedLists(out, remote, local, baseline);
   ['recipes', 'pantry', 'cookedMeals', 'userIngredients', 'groceryList', 'customIngredients', 'customHacks', 'flavors', 'preparedFlavors'].forEach(function(key) {
     out[key] = unionById(local[key] || [], remote[key] || []);
   });
@@ -11508,6 +11510,49 @@ function mergeCloudConflict(remote, local, shopBaseline, shopSent) {
     consumptionResult.conflicts
   );
   return out;
+}
+
+// Planned batches, cook history, stores and prices have no tombstones, so a union would
+// bring back removed entries. Compare both copies with the baseline instead: an addition on
+// either side is kept, a removal on either side stays removed, and where both sides changed
+// the same value the copy being saved wins. A list the cloud doc lacks is left as it is.
+function mergeUntrackedLists(out, remote, local, baseline) {
+  const has = key => remote[key] !== undefined && remote[key] !== null;
+  const rows = (mine, theirs, before, keyOf) => {
+    const index = list => new Map((list || []).map(row => [keyOf(row), row]));
+    const l = index(mine), r = index(theirs), b = index(before);
+    return [...new Set([...l.keys(), ...r.keys()])]
+      .map(key => replayHouseholdEdit(r.get(key), l.get(key), b.get(key)))
+      .filter(row => row !== undefined);
+  };
+  if (has('plannedBatches')) {
+    out.plannedBatches = rows(normalizePlannedBatches(local.plannedBatches),
+      normalizePlannedBatches(remote.plannedBatches), normalizePlannedBatches(baseline.plannedBatches), batch => batch.id);
+  }
+  if (has('cookHistory')) { // entries carry no id: the whole entry is its identity
+    out.cookHistory = rows(local.cookHistory, remote.cookHistory, baseline.cookHistory, canonicalSyncJSON)
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+      .slice(0, 100);
+  }
+  if (has('myStores')) {
+    if (pantrySyncEqual(local.myStores, baseline.myStores)) out.myStores = remote.myStores;
+    else if (!pantrySyncEqual(remote.myStores, baseline.myStores)) {
+      // An empty list is shown as the default stores (getMyStores), so compare it as that.
+      const shown = list => list && list.length ? list : DEFAULT_MY_STORES;
+      out.myStores = rows(shown(local.myStores), shown(remote.myStores), shown(baseline.myStores), name => name);
+    }
+  }
+  if (has('ingredientPrices')) {
+    const isMap = value => value && typeof value === 'object' && !Array.isArray(value);
+    const merge = (mine, theirs, before) => {
+      if (pantrySyncEqual(mine, before)) return theirs;
+      if (pantrySyncEqual(theirs, before) || !isMap(mine) || !isMap(theirs)) return mine;
+      return Object.fromEntries([...new Set([...Object.keys(mine), ...Object.keys(theirs)])]
+        .map(key => [key, merge(mine[key], theirs[key], before?.[key])])
+        .filter(([, value]) => value !== undefined));
+    };
+    out.ingredientPrices = merge(local.ingredientPrices || {}, remote.ingredientPrices, baseline.ingredientPrices || {});
+  }
 }
 
 // ── Committed-household reconciliation (TASK-121 R1/F1/F5/G5/H6) ───────────────
@@ -11547,7 +11592,13 @@ function reconcileCommittedFields(remote, baseline) {
     const committed = ID_SYNC_FIELDS.has(key) && byId(remote[key]);
     const local = committed && byId(current[key]);
     const before = local && byId(baseline[key]);
-    if (before) {
+    if (key === 'cookHistory' || key === 'myStores') {
+      // Replaying the whole array would drop the other device's entries when this list was
+      // also edited while the save was in flight, so merge it entry by entry.
+      const merged = { ...current };
+      mergeUntrackedLists(merged, remote, current, baseline);
+      next = merged[key];
+    } else if (before) {
       next = [...new Set([...committed.keys(), ...local.keys()])]
         .map(id => key === 'groceryList' && !local.has(id) && shopRowEdited(committed.get(id), before.get(id))
           ? committed.get(id) // removed here, edited elsewhere: the Shop row stays
@@ -11665,7 +11716,8 @@ async function saveToFirestore() {
   const shopSeq = ++shopSaveSeq;
   shopSavesInFlight.add(shopSeq);
   rememberShopSent(pendingPayload.groceryList, shopSeq);
-  const inFlight = inFlightHouseholdSaves.get(savingUserId) || { count: 0, snapshot: null };
+  const listBaseline = lastCloudHousehold?.uid === savingUserId ? lastCloudHousehold.data : null;
+  const inFlight = inFlightHouseholdSaves.get(savingUserId) || { count: 0, snapshot: null, sent: [] };
   inFlight.count++;
   inFlightHouseholdSaves.set(savingUserId, inFlight);
   let observedPantry = null;
@@ -11712,7 +11764,10 @@ async function saveToFirestore() {
       if (snap.exists()) {
         if (remoteVersion > loadedVersion) {
           mergeDeletions(remote.deletions, payload); // retries never mutate local state
-          payload = mergeCloudConflict(remote, payload, shopRead, shopSentBefore);
+          // If the newer doc is this device's own overlapping save, what that save sent is the
+          // baseline: something added and then removed here must not come back.
+          const own = inFlight.sent.find(sent => sent.version === remoteVersion && sent.lastSaved === remote.lastSaved);
+          payload = mergeCloudConflict(remote, payload, shopRead, shopSentBefore, own ? own.payload : listBaseline);
           TOMBSTONE_KEYS.forEach(function (key) { // same LWW rule as applyTombstones(), including explicit restores
             payload[key] = (payload[key] || []).filter(function (it) {
               var deletedAt = it && it.id != null && ownTombstone(payload.deletions[key], it.id);
@@ -11737,6 +11792,7 @@ async function saveToFirestore() {
       // deep-merges maps and never drops absent keys, so a cleared tombstone would silently persist
       // and re-delete the re-imported item on the next sync. See DECISIONS D-031 (reverses D-030).
       tx.set(userDocRef, JSON.parse(JSON.stringify(payload)));
+      inFlight.sent.push({ version: payload.version, lastSaved: payload.lastSaved, payload: pendingPayload });
       committed = payload;
     });
     if (!AppState.currentUser || AppState.currentUser.uid !== savingUserId) return false;

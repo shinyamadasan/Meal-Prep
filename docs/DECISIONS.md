@@ -4564,3 +4564,18 @@ save never reached the cloud and another device then writes an identical row, it
 
 **Why not tombstones.** Older app versions strip them, `MASS_DELETE_GUARD` ignores large clears, and Shop rows carry no
 edit time.
+
+## D-110 — A stale save merges batches, cook history, stores and prices against the last cloud copy (AP-MP-20261226-158, 2026-12-26)
+
+**Decision.** `plannedBatches`, `cookHistory`, `myStores` and `ingredientPrices` are merged three ways against the last
+cloud copy this device saw (`mergeUntrackedLists()`), both when `saveToFirestore()` finds a newer cloud version and,
+for `cookHistory` and `myStores`, when `reconcileCommittedFields()` applies a committed copy over edits made during the
+save. This amends the "local-wins in `mergeCloudConflict()`" point of D-076 for `plannedBatches`. `weeklyPlan` is
+unchanged.
+
+**Why.** A stale save erased the other device's additions to all four lists and reported success. They have no
+tombstones, so a union would bring back removed entries; comparing with the common copy keeps both.
+
+**Accepted residuals.** Listed under the task in `TASKS.md`.
+
+Verify: app.js contains "function mergeUntrackedLists(out, remote, local, baseline)"

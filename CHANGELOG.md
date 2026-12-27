@@ -4220,3 +4220,34 @@ tests: static source checks and synthetic design walkthroughs only
 blockers: none
 deviations: none
 Status set to review in TASKS.md.
+
+## AP-MP-20261226-158 — done (branch: auto/AP-MP-20261226-158)
+changed:
+  - app.js (mergeUntrackedLists(), new: three-way merge of plannedBatches, cookHistory, myStores and ingredientPrices against the last cloud copy seen; mergeCloudConflict() takes it as an optional baseline; saveToFirestore() passes it, or the payload of this device's own overlapping save)
+  - sw.js (shell manifest)
+tests: tests/concurrent-pantry-save.spec.js (5 new cases, all pass)
+blockers: none
+deviations: none. weeklyPlan merge unchanged. Known limits are listed under the task in TASKS.md.
+→ status set to `review` in TASKS.md; held for owner approval (sync code)
+
+## AP-MP-20261226-158 — rework 1 (branch: auto/AP-MP-20261226-158)
+changed:
+  - app.js (reconcileCommittedFields() merges cookHistory and myStores entry by entry, so edits made while a stale save is in flight keep the other device's entries; normalizePlannedBatch() comment corrected)
+  - docs/DATA_MODEL.md, docs/DECISIONS.md (D-110, amends the local-wins point of D-076)
+  - TASKS.md (added the overlapping-saves limit and the customStores/recentRecipes follow-up)
+  - sw.js (shell manifest)
+tests: tests/concurrent-pantry-save.spec.js (1 new case)
+blockers: none
+
+## OWN-MP-261227-UPD158 — done (branch: auto/OWN-MP-261227-UPD158)
+changed:
+  - re-applied 3e217ff (AP-MP-20261226-158) on main at 30f52be; app.js, sw.js, tests/concurrent-pantry-save.spec.js, docs
+  - app.js conflicts:
+    1. mergeCloudConflict() signature: main added (shopBaseline, shopSent), the fix added (baseline). Kept main's order and added the fix's baseline as a fifth argument. Both merges run.
+    2. saveToFirestore() setup: kept main's Shop baseline capture and unconfirmed-send record, added the fix's listBaseline, and gave inFlight main's count and snapshot plus the fix's sent list.
+    3. saveToFirestore() newer-version branch: one mergeCloudConflict() call now passes shopRead, shopSentBefore and then this device's own overlapping payload or listBaseline.
+  - reconcileCommittedFields() merged without a conflict: main's Shop-row rule and the fix's cookHistory/myStores branch are both present
+  - the fix's decision is renumbered D-109 -> D-110 (main already uses D-109 for Shop rows), also in docs/DATA_MODEL.md and the AP-MP-20261226-158 entries
+  - sw.js shell manifest regenerated
+blockers: none
+-> status set to `review` in TASKS.md; held for owner approval (sync code)

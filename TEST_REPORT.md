@@ -3703,3 +3703,23 @@ untested: no mutation check that each re-enabled case fails when its behaviour i
 suite: Node assertions against app.js, both firestore-security-rules text files and planning/AUTOMATIC_BACKUPS.md, plus git diff --check
 result: Static checks passed for snapshotData, buildFirestorePayload, exportData, backup path absence, design coverage and size arithmetic. Synthetic walkthroughs (expected outcomes only) — restore missing soup while retaining new salad, concurrent version change cancels confirmation, pending offline edits require reconciliation, storage failure preserves earlier dates and blocks unsafe restore.
 untested: Design only. No implementation or applicable browser spec. No npm test, live rules or household access.
+
+## AP-MP-20261226-158 · 2026-12-26
+suite: npm test (local project, synthetic cloud)
+result: 1427 passed, 0 failed, 28 skipped
+before fix: with app.js at HEAD, 4 of the 5 new cases fail; the in-flight case passes there and fails when the own-save baseline is removed from the fix
+untested: real Firestore and two real devices; the known limits listed in TASKS.md
+
+## AP-MP-20261226-158 rework 1 · 2026-12-26
+suite: npm test -- --workers=3 --timeout=120000 (local project, synthetic cloud)
+result: 1428 passed, 0 failed, 28 skipped (14.8 min)
+note: workers and per-test timeout were set because other suites were running on this PC; two earlier attempts with default settings were stopped unfinished and give no verdict
+before fix: with the new cookHistory/myStores branch disabled, the new in-flight case fails ('b-cook' and 'Remote Store' missing)
+untested: real Firestore and two real devices; the known limits listed in TASKS.md
+
+## OWN-MP-261227-UPD158 · 2026-12-27
+suite: npm test (local project, synthetic cloud)
+result: 1525 passed, 0 failed, 25 skipped (11.1 min)
+targeted: concurrent-pantry-save, shop-deletion-sync, import-photo-sync, pantry-sync-recheck5, plan-persistence-and-picker: 220 passed, 24 skipped
+before fix: with app.js at 30f52be, 5 of the 6 AP-MP-20261226-158 cases fail; the own-save-in-flight removal case passes there, as recorded originally
+untested: real Firestore and two real devices; the known limits listed under AP-MP-20261226-158

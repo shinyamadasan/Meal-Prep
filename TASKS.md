@@ -2316,3 +2316,41 @@ acceptance:
   - [x] Design only, synthetic examples only.
 constraints: No app, rules, live data or service changes. No paid plan or new account.
 verification: Check against repository sync, backup and rules sources, walk synthetic recovery scenarios and run git diff --check.
+
+### AP-MP-20261226-158 · Stale save erases another device's planned batches, cook history, stores and prices
+status: review
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md; owner approved 2026-12-26 for build only, release needs another yes
+depends-on: none
+risk: High (sync code, red zone; solo)
+objective: When saveToFirestore() finds a newer cloud version, keep the other device's changes to plannedBatches, cookHistory, myStores and ingredientPrices.
+files: app.js, sw.js, tests/concurrent-pantry-save.spec.js, docs/DATA_MODEL.md, docs/DECISIONS.md
+acceptance:
+  - [x] Rework 1: cook history and stores edited during a stale save keep the other device's entries; docs match (D-110)
+  - [x] A stale save keeps a remote planned batch, cook entry, store and price in the cloud and in AppState beside the local edits; fails without the fix
+  - [x] A planned batch or store removed on either device is not resurrected by the save, with a test for each direction; other paths are written down as limits
+  - [x] weeklyPlan behaviour is unchanged (TASK-122 T6b)
+  - [x] Full local suite passes; held for owner approval
+constraints: no release without a separate owner yes. Branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/concurrent-pantry-save.spec.js; npm test
+known limits (not changed by this task, found by reading the code):
+  - Sign-in merge (mergeCachedHouseholdEdits()) can restore a planned batch or store removed elsewhere from this device's cache, and takes the cloud cook history over the cached one.
+  - A newer realtime snapshot replaces these four lists, so an edit to them that has not reached the cloud yet is lost there.
+  - If a save commits but its reconciliation fails, the next save compares against the older copy, so an entry removed in between can return.
+  - If another device writes between two overlapping saves from this device, a batch added in the first save and removed before the second comes back.
+possible follow-up (not probed): customStores and recentRecipes are not merged on a stale save either.
+
+### OWN-MP-261227-UPD158 · Re-apply the AP-MP-20261226-158 stale-save fix on current main
+status: review
+owner: autopilot
+source: owner request (orchestrator chat), 2026-12-27; .autopilot/TASK.md
+depends-on: none
+risk: High (sync code, red zone; solo)
+objective: Apply the reviewed commit on `ready/AP-MP-20261226-158` to current main without losing behaviour merged since.
+files: app.js, sw.js, tests/concurrent-pantry-save.spec.js, docs/DECISIONS.md, docs/DATA_MODEL.md
+acceptance:
+  - [x] Every regression test from `ready/AP-MP-20261226-158` is kept and passes
+  - [x] No behaviour merged to main since that branch was made is lost; each app.js conflict is recorded
+  - [x] The sw.js shell manifest is regenerated and the full npm test passes
+constraints: no redesign; synthetic data only; branch only; held for the owner's yes before release.
+verification: npm test

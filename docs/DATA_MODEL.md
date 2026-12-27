@@ -41,7 +41,8 @@ AppState.inventoryVerifiedAt // ISO string or null. A manual "I physically check
                             // scalar, not a collection, absent from TOMBSTONE_KEYS.
 AppState.plannedBatches     // [] this week's meal-prep batches, NO day required (D-076). See
                             // "Planned batch" below. Plan state persisted whole like weeklyPlan:
-                            // NOT in TOMBSTONE_KEYS, local-wins in mergeCloudConflict().
+                            // NOT in TOMBSTONE_KEYS; a stale save merges it against the last
+                            // cloud copy seen (D-110).
 ```
 
 ## Recipe object
@@ -130,8 +131,14 @@ A real clear arrives as `[]`.
 creates a normal `cookedMeals` record through `_doMarkCooked()` and removes the batch. There is
 no "prepared" state on the batch itself: once prepped, the Fridge record is the only truth.
 
-**Known, accepted limitation:** whole-field, local-wins. Two devices editing the plan offline at
-the same time: the last save wins for the whole plan (the same behavior as `weeklyPlan`).
+**Stale save (D-110).** When `saveToFirestore()` finds a newer cloud copy, `mergeUntrackedLists()`
+compares `plannedBatches`, `cookHistory`, `myStores` and `ingredientPrices` with the last cloud copy
+this device saw: an addition on either side is kept, a removal on either side stays removed, and
+where both sides changed the same value the copy being saved wins.
+
+**Known limitation:** this covers the save path only. A newer realtime snapshot still replaces these
+lists, so an edit that has not reached the cloud yet is lost there, and sign-in can restore a batch
+or store removed elsewhere from this device's cache. `weeklyPlan` stays whole-field, local-wins.
 
 ## Cooked meal object
 ```js

@@ -698,3 +698,122 @@ test('saveData and reconnect write nothing while the first cloud read is pending
   expect(cloud.pantry.find(row => row.id === 'loading-flour').quantity).toBe(3);
   expect(cloud.pantry.find(row => row.id === 'cloud-only-rice').quantity).toBe(4);
 });
+
+// AP-MP-20261226-158: lists with no tombstones are merged against the last cloud copy seen.
+async function loadSharedLists(page) {
+  await page.evaluate(async () => {
+    Object.assign(window.syncCloud, {
+      plannedBatches: [{ id: 'old-batch', recipeId: 'r1', servings: 2, addedAt: null }],
+      cookHistory: [{ recipeId: 'r1', recipeName: 'Old Cook', date: '2026-11-30T12:00:00.000Z', servings: 2 }],
+      myStores: ['Old Store', 'Kept Store'],
+      ingredientPrices: { Egg: { unit: 'pc', prices: { 'Old Store': 9 } } } });
+    if (await loadFromFirestore() !== 'loaded') throw new Error('shared lists not read');
+    window.addElsewhere = () => {
+      const cloud = window.syncCloud;
+      cloud.version++;
+      cloud.plannedBatches.push({ id: 'b-batch', recipeId: 'r2', servings: 4, addedAt: null });
+      cloud.cookHistory.unshift({ recipeId: 'r2', recipeName: 'b-cook', date: '2026-12-02T10:00:00.000Z', servings: 4 });
+      cloud.myStores.push('Remote Store');
+      cloud.ingredientPrices.Rice = { unit: 'kg', prices: { 'Remote Store': 60 } };
+      cloud.ingredientPrices.Egg.prices['Remote Store'] = 10;
+    };
+    window.listState = source => ({ batches: source.plannedBatches.map(row => row.id).sort(),
+      cooks: source.cookHistory.map(row => row.recipeName), stores: [...source.myStores].sort(),
+      prices: source.ingredientPrices });
+    window.bothListStates = () => [listState(window.syncCloud), listState(AppState)];
+  });
+}
+
+test('stale save keeps batches, cook history, stores and prices added on another device', async ({ page }) => {
+  await loadSharedLists(page);
+  const result = await page.evaluate(async () => {
+    window.addElsewhere();
+    AppState.plannedBatches.push({ id: 'a-batch', recipeId: 'r3', servings: 1, addedAt: null });
+    AppState.cookHistory.unshift({ recipeId: 'r3', recipeName: 'a-cook', date: '2026-12-02T11:00:00.000Z', servings: 1 });
+    AppState.myStores.push('Local Store');
+    AppState.ingredientPrices.Egg.prices['Old Store'] = 11;
+    const saved = await saveData();
+    return { saved, states: window.bothListStates() };
+  });
+  expect(result.saved).toBe(true);
+  for (const state of result.states) expect(state).toEqual({ batches: ['a-batch', 'b-batch', 'old-batch'],
+    cooks: ['a-cook', 'b-cook', 'Old Cook'], stores: ['Kept Store', 'Local Store', 'Old Store', 'Remote Store'],
+    prices: { Egg: { unit: 'pc', prices: { 'Old Store': 11, 'Remote Store': 10 } }, Rice: { unit: 'kg', prices: { 'Remote Store': 60 } } } });
+});
+
+test('stale save does not resurrect a batch or store removed on the saving device', async ({ page }) => {
+  await loadSharedLists(page);
+  const result = await page.evaluate(async () => {
+    window.addElsewhere();
+    removePlannedBatch('old-batch');
+    removeMyStore('Old Store'); // both save through saveData()
+    await saveData();
+    return window.bothListStates();
+  });
+  for (const state of result) expect(state).toMatchObject({ batches: ['b-batch'], stores: ['Kept Store', 'Remote Store'] });
+});
+
+test('stale save does not resurrect a batch or store removed on the other device', async ({ page }) => {
+  await loadSharedLists(page);
+  const result = await page.evaluate(async () => {
+    window.syncCloud.version++;
+    window.syncCloud.plannedBatches = [];
+    window.syncCloud.myStores = ['Kept Store'];
+    AppState.plannedBatches.push({ id: 'a-batch', recipeId: 'r3', servings: 1, addedAt: null });
+    AppState.myStores.push('Local Store');
+    await saveData();
+    return window.bothListStates();
+  });
+  for (const state of result) expect(state).toMatchObject({ batches: ['a-batch'], stores: ['Kept Store', 'Local Store'] });
+});
+
+test('a removal made while this device\'s own save is in flight stays removed', async ({ page }) => {
+  await loadSharedLists(page);
+  const result = await page.evaluate(async () => {
+    const transact = window.firebase.runTransaction;
+    let queue = Promise.resolve();
+    window.firebase.runTransaction = (db, callback) => (queue = queue.then(() => transact(db, callback)));
+    AppState.plannedBatches.push({ id: 'quick-batch', recipeId: 'r3', servings: 1, addedAt: null });
+    const first = saveData();
+    AppState.plannedBatches = AppState.plannedBatches.filter(row => row.id !== 'quick-batch');
+    const second = saveData();
+    await Promise.all([first, second]);
+    return window.bothListStates();
+  });
+  for (const state of result) expect(state.batches).toEqual(['old-batch']);
+});
+
+test('cook history and stores edited while a stale save is in flight keep the other device\'s entries', async ({ page }) => {
+  await loadSharedLists(page);
+  const result = await page.evaluate(async () => {
+    const transact = window.firebase.runTransaction;
+    let calls = 0;
+    window.firebase.runTransaction = (db, callback) =>
+      ++calls === 2 ? Promise.reject(new Error('synthetic network error')) : transact(db, callback);
+    window.addElsewhere();
+    const first = saveData();
+    AppState.myStores.push('Late');
+    AppState.cookHistory.unshift({ recipeId: 'r3', recipeName: 'late-cook', date: '2026-12-02T11:00:00.000Z', servings: 1 });
+    const saved = [await saveData(), await first];
+    const afterFirst = window.listState(AppState);
+    saved.push(await saveData()); // the retry runs at an equal version and skips the merge
+    return { saved, afterFirst, states: window.bothListStates() };
+  });
+  expect(result.saved).toEqual([false, true, true]);
+  for (const state of [result.afterFirst, ...result.states]) expect(state).toMatchObject({
+    batches: ['b-batch', 'old-batch'], cooks: ['late-cook', 'b-cook', 'Old Cook'],
+    stores: ['Kept Store', 'Late', 'Old Store', 'Remote Store'] });
+});
+
+test('removing a default store does not bring it back when another device adds one', async ({ page }) => {
+  const stores = await page.evaluate(async () => {
+    window.syncCloud.myStores = [];
+    await loadFromFirestore();
+    window.syncCloud.version++;
+    window.syncCloud.myStores = ['Wet Market / Palengke', 'SM Supermarket', 'Puregold', 'Remote Store'];
+    AppState.myStores = ['SM Supermarket', 'Puregold'];
+    await saveData();
+    return window.syncCloud.myStores;
+  });
+  expect([...stores].sort()).toEqual(['Puregold', 'Remote Store', 'SM Supermarket']);
+});
