@@ -5,6 +5,9 @@
 
 ---
 
+### 2026-12-27 - Release check for PR 35
+- `workers/conversational-bridge/test/mcp-undo.node.js`: one undo test mixed a fixed date with the machine clock and failed from 2026-12-27 on (`undo_expired`, 30 days). It now pins the clock. Test only; no Worker code changed.
+
 ### 2026-12-26 - Release check for AP-MP-20261225-127
 - `style.css`: the Bulk Add text box is 96px (was 128px) on phones up to 700px high. On the Linux check runner the instructions wrap one line more and the box ended behind the new footer.
 - `tests/ffs-release-blockers.spec.js`: wait for the add-item form to focus its name field before filling it.

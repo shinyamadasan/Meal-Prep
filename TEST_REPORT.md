@@ -5,6 +5,10 @@
 
 ---
 
+### 2026-12-27 - Release check for PR 35
+- `npm run test:bridge`: 801 passed, 0 failed. Same result with the machine date shifted 45 and 400 days ahead, so no other test in this suite expires in that way.
+- Before the fix, the pull request run had 1519 local tests passed and this one Worker test failed.
+
 ## AP-MP-20261225-129 · 2026-12-25 (autopilot)
 - `npm test` (local project, LOCAL_APP_PORT=47961 because the default port was in use): 1365 passed, 27 skipped, 0 failed (15.0 min). Regenerated `feature-evidence/**` restored.
 - `tests/mobile-home-review-target.spec.js` (390 and 320px): 18 passed over 3 repeats. On the old CSS the two size cases failed (20px). A vertically centred first version of the overlay failed the open-list cases (about 1px over the first row) and was corrected.

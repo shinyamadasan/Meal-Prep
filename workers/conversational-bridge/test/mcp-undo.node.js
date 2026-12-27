@@ -574,12 +574,15 @@ test('review must-fix: a real edit of the added batch is still refused, with or 
   }
 });
 
-test('review: a revived record carries an updatedAt newer than its old removal record (consistent clocks)', async () => {
+test('review: a revived record carries an updatedAt newer than its old removal record (consistent clocks)', async (t) => {
+  // The inventory write stamps its tombstone with the machine clock. Pin it to the test clock, or this
+  // undo is refused as undo_expired once CLOCK_MS is more than 30 days in the past.
+  t.mock.timers.enable({ apis: ['Date'], now: CLOCK_MS });
   const b = bridge();
   ok(await b.call('mark_out_of_stock', { requestId: 'out-eggs-clk1', ingredientId: 'eggs', expectedRevision: 3 }));
   const tombstone = b.fake.store.fields.deletions.pantry.eggs;
   assert.ok(tombstone);
-  // The inventory write stamps its tombstone with the real clock; run the undo a minute later.
+  // Run the undo a minute after the removal.
   b.clock.ms = Math.max(Date.parse(tombstone), CLOCK_MS) + 60000;
   ok(await b.undo('out-eggs-clk1', 'undo-eggs-clk', 4));
   const eggs = find(b.fake.store.fields.pantry, 'eggs');
