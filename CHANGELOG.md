@@ -4204,4 +4204,10 @@ changed:
 tests: tests/pantry-sync-recheck5-20261216.spec.js (79 pass, 27 skipped)
 blockers: none
 deviations: 15 inline `waitForTimeout` calls remain, all inside `test.skip` bodies. They never run, so a replacement could not be verified.
+## AP-MP-20261227-232 — done (branch: auto/AP-MP-20261227-232)
+changed:
+  - tests/pantry-sync-recheck5-20261216.spec.js (three cases re-enabled, 3 lines): round 19 #2 (snapshot first), round 20 #1 offline rename (snapshot first), round 20 #3b
+tests: tests/pantry-sync-recheck5-20261216.spec.js; full npm test
+blockers: none
+deviations: none. No assertion or app code changed. The failing orders and other failing cases stay skipped.
 → status set to `review` in TASKS.md

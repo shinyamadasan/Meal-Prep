@@ -1369,7 +1369,7 @@ for (const reconnectFirst of [false, true]) {
     expect(await a.evaluate(() => AppState.recipes.some(r => r.id === 'r-sin'))).toBe(true);
   });
 
-  test.skip(`round 19 #2: an older offline rename never overwrites a newer rename made elsewhere (${reconnectFirst ? 'reconnect first' : 'snapshot first'})`, async ({ context }) => {
+  (reconnectFirst ? test.skip : test)(`round 19 #2: an older offline rename never overwrites a newer rename made elsewhere (${reconnectFirst ? 'reconnect first' : 'snapshot first'})`, async ({ context }) => {
     const a = await openLocal(context, sinCloud(), true);
     await signIn(a);
     await a.evaluate(() => { window.syncOffline = true; const r = AppState.recipes.find(x => x.id === 'r-sin');
@@ -1452,7 +1452,7 @@ async function otherDevice(browser, cloud) {
 }
 for (const reconnectFirst of [false, true]) {
   for (const removal of [false, true]) {
-    test.skip(`round 20 #1: a rename saved in the recipe form on another device beats an older offline ${removal ? 'removal' : 'rename'} (${reconnectFirst ? 'reconnect first' : 'snapshot first'})`, async ({ context, browser }) => {
+    (reconnectFirst || removal ? test.skip : test)(`round 20 #1: a rename saved in the recipe form on another device beats an older offline ${removal ? 'removal' : 'rename'} (${reconnectFirst ? 'reconnect first' : 'snapshot first'})`, async ({ context, browser }) => {
       const a = await openLocal(context, sinCloud(), true);
       await signIn(a);
       const b = await otherDevice(browser, await cloudOf(a));
@@ -1509,7 +1509,7 @@ test.skip('round 20 #3: a refused photo migration keeps the legacy inline photo 
   expect(await c.evaluate(() => window.syncCloud.recipes.find(x => x.id === 'r-photo').photo)).toBe('data:image/png;base64,AAAA');
 });
 
-test.skip('round 20 #3b: a confirmed photo migration takes the inline photo out of the household doc', async ({ context }) => {
+test('round 20 #3b: a confirmed photo migration takes the inline photo out of the household doc', async ({ context }) => {
   const cloud = Object.assign(baseCloud(), { recipes: [Object.assign(recipe('r-photo', 'Adobo'), { photo: 'data:image/png;base64,AAAA' })] });
   const c = await openSignedIn(context, cloud, cloud, true);
   await c.waitForFunction(() => typeof window.releaseRead === 'function');

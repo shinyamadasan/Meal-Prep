@@ -14,6 +14,20 @@ acceptance:
   - [x] Stored proteinType behaviour is unchanged; a local Playwright spec covers name and height
 constraints: branch only; no push, merge or deploy.
 verification: npx playwright test --project=local tests/mobile-tap-targets.spec.js; npm test
+### AP-MP-20261227-232 · Re-enable the three skipped recipe-sync tests that now pass
+status: review
+owner: autopilot
+source: discovery (backlog) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (test-only)
+objective: Make round 19 #2 (snapshot first), round 20 #1 offline rename (snapshot first) and round 20 #3b active; keep the failing orders skipped.
+files: tests/pantry-sync-recheck5-20261216.spec.js, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] The three named cases run as normal tests; every failing case stays skipped
+  - [x] Each passes with --repeat-each=3
+  - [x] No assertion is weakened and no app code changes; full local suite passes
+constraints: no app code changes; branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/pantry-sync-recheck5-20261216.spec.js --repeat-each=3; npm test
 
 ### AP-MP-20261226-175 · Cook deduction matches ingredients by identity, not substring
 status: review

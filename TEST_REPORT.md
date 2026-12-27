@@ -3688,3 +3688,10 @@ break-the-guard check (.autopilot/mutate.js; app.js changed temporarily, then re
   - restoreCloudBaseline does nothing: 14 and 14
   - SDK-cache sign-in read accepted as a server read: 1 and 1
 untested: not run on a slower or loaded machine; whole-suite wall-clock saving was not measured; skipped tests are unchanged and not run. `settle` finds the delayed save by the function name `saveToFirestore`: if the app wraps or renames that callback, settle stops waiting for it.
+## AP-MP-20261227-232 · 2026-12-26 (autopilot)
+suite: local project, LOCAL_APP_PORT=47983
+- Before the edit, a temporary copy with every `test.skip` turned on (`-g "round (17|18|19|20|21|22|23) #|shared round 19 #5" --repeat-each=3 --workers=4`): 57 passed, 72 failed. Of the skipped cases only the three named ones passed (3/3 each); the other 24 failed 3/3. The copy was deleted.
+- `tests/pantry-sync-recheck5-20261216.spec.js --repeat-each=3 --workers=4`: 246 passed, 72 skipped, 0 failed.
+- The three re-enabled cases alone, `--repeat-each=3`: 9 passed.
+- `npm test`: 1503 passed, 25 skipped, 0 failed (4.4 min). No tracked files modified by the run.
+untested: no mutation check that each re-enabled case fails when its behaviour is broken; no real device or production check.
