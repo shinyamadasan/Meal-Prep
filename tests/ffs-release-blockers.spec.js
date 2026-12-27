@@ -369,3 +369,85 @@ test('Low, Empty, dismissed and manually listed staples reconcile without Shop-o
     return [changed, checkAndReplenishLowStock(), AppState.groceryList.find(item => item.name === 'Salt').sources[0]];
   })).toEqual([true, false, 'Out']);
 });
+
+// AP-MP-20261227-245: a Kitchen storage move must not clear a past-limit warning.
+const fridgeState = (page, id) => page.evaluate(id => {
+  const p = AppState.pantry.find(x => x.id === id);
+  return { storage: p.storage, safety: pantryDateSignal(p).safety ?? null, available: pantryLotAvailable(p),
+    updatedAt: p.updatedAt ?? null };
+}, id);
+const pastChicken = () => lot('past', 'Chicken Breast', { purchaseDate: '2026-11-23', updatedAt: today });
+const blocked = { storage: 'fridge', safety: 'past-limit', available: false, updatedAt: today };
+
+async function openKitchenRow(page, name) {
+  await page.locator('.tab-btn[data-tab="fridge"]').click();
+  await pantryRow(page, name).click();
+}
+
+async function bulkMove(page, names, storage) {
+  await page.locator('.tab-btn[data-tab="fridge"]').click();
+  await page.evaluate(() => togglePantrySelectMode());
+  for (const name of names) await pantryRow(page, name).click();
+  await page.locator('#pantry-bulk-storage').selectOption(storage);
+  await page.locator('.pantry-bulk-move + button').click();
+}
+
+for (const destination of ['freezer', 'counter']) {
+  test('a past-limit fridge lot is not moved to the ' + destination + ' by the item control', async ({ page }) => {
+    await seed(page, { pantry: [pastChicken()] });
+    await openKitchenRow(page, 'Chicken Breast');
+    await page.locator('#piexp-past .pt-where').selectOption(destination);
+    await expect(page.locator('.error-message')).toContainText('Not moved: Chicken Breast');
+    await expect(page.locator('.error-message')).toContainText('past its fridge safety limit');
+    await expect(page.locator('#piexp-past .pt-where')).toHaveValue('fridge');
+    await expect(page.locator('#piexp-past')).toBeVisible();
+    expect(await fridgeState(page, 'past')).toEqual(blocked);
+  });
+}
+
+test('bulk Move keeps a past-limit lot in the fridge and moves the others, which survive a reload', async ({ page }) => {
+  await seed(page, { pantry: [
+    pastChicken(),
+    lot('fresh', 'Pork chop', { purchaseDate: '2026-11-24', updatedAt: today }),
+    lot('veg', 'Carrot', { category: 'Vegetable', purchaseDate: '2026-05-10', updatedAt: today })
+  ] });
+  await bulkMove(page, ['Chicken Breast', 'Pork chop', 'Carrot'], 'freezer');
+  await expect(page.locator('.error-message')).toContainText('Not moved: Chicken Breast');
+  await expect(page.locator('.error-message')).not.toContainText('Pork chop');
+  await expect(page.locator('#pantry-bulk-storage')).toHaveCount(0);
+  const read = async () => [await fridgeState(page, 'past'), await fridgeState(page, 'fresh'), await fridgeState(page, 'veg')];
+  const after = await read();
+  expect(after[0]).toEqual(blocked);
+  for (const moved of after.slice(1)) {
+    expect(moved).toMatchObject({ storage: 'freezer', safety: null, available: true });
+    expect(moved.updatedAt).not.toBe(today);
+  }
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await waitForAppReady(page);
+  expect(await read()).toEqual(after);
+});
+
+test('lots within their limit or with no limit still move to freezer and counter', async ({ page }) => {
+  await seed(page, { pantry: [
+    lot('fresh', 'Chicken Breast', { purchaseDate: '2026-11-24' }),
+    lot('veg', 'Carrot', { category: 'Vegetable', purchaseDate: '2026-05-10' }),
+    lot('staple', 'Butter', { category: 'Dairy', staple: true, purchaseDate: '2026-05-10' })
+  ] });
+  for (const id of ['fresh', 'veg', 'staple']) {
+    for (const storage of ['counter', 'freezer', 'fridge', 'freezer']) {
+      await page.evaluate(([id, storage]) => setPantryStorage(id, storage), [id, storage]);
+      expect((await fridgeState(page, id)).storage).toBe(storage);
+    }
+  }
+  await expect(page.locator('.error-message')).toHaveCount(0);
+});
+
+test('a lot that passes its limit on the counter cannot then be frozen', async ({ page }) => {
+  await seed(page, { pantry: [lot('chicken', 'Chicken Breast', { purchaseDate: '2026-11-24' })] });
+  await page.evaluate(() => setPantryStorage('chicken', 'counter'));
+  expect((await fridgeState(page, 'chicken')).storage).toBe('counter');
+  await page.clock.setFixedTime(new Date(2026, 10, 29, 12));
+  await page.evaluate(() => setPantryStorage('chicken', 'freezer'));
+  await expect(page.locator('.error-message')).toContainText('Not moved: Chicken Breast');
+  expect((await fridgeState(page, 'chicken')).storage).toBe('counter');
+});

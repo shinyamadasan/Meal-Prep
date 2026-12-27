@@ -4277,3 +4277,17 @@ tests: new spec, sync spec, full npm test
 blockers: held for the owner's yes before release
 deviations: tests/recipe-edit-preservation.spec.js was not in the task's file list; one assertion there contradicted the requested stamp.
 -> status set to `review` in TASKS.md
+## AP-MP-20261227-245 — done (branch: auto/AP-MP-20261227-245)
+changed:
+  - app.js: new `pantryMoveBlocked` and `showPantryMoveRefusal`; `setPantryStorage` and `moveSelectedPantryItems` use them. A fridge or counter lot past its fridge safety limit is not moved to the freezer (or from fridge to counter); it stays where it is and a message names it. Bulk Move still moves and stamps the other selected lots.
+  - tests/ffs-release-blockers.spec.js: 5 new tests, including the first behaviour test of bulk Move.
+  - sw.js: shell manifest refreshed.
+tests: ffs-release-blockers, staple-fridge-limit, food-safety-parity; full npm test
+blockers: none
+deviations: none
+limits (not changed here):
+  - A lot with no bought date still loses its "No bought date" warning when moved to the freezer or counter.
+  - A counter lot is judged by its bought date. A frozen lot with no storage history that was moved to the counter cannot be moved back to the freezer if that date is past the limit.
+  - A lot already moved to the freezer before this change keeps no warning; nothing records where it came from.
+  - The owner exception to D-090 for this change has no docs/DECISIONS.md entry yet (builder does not edit docs/).
+→ status set to `review` in TASKS.md

@@ -14976,6 +14976,21 @@ function togglePantrySelected(id) {
   renderPantry();
 }
 
+// A move out of the fridge or counter must not clear a past fridge safety limit (D-094: such food
+// cannot be frozen). A counter lot is read as a fridge lot, so going through the counter is no way
+// round. A lot already in the freezer is not judged here.
+function pantryMoveBlocked(p, storage) {
+  var from = p.storage || inferStorage(p.name, p.category);
+  if (storage === 'fridge' || storage === from || from === 'freezer') return false;
+  var safety = pantryFridgeSafety(Object.assign({}, p, { storage: 'fridge' }));
+  return !!safety && (safety.daysLeft < 0 || !!safety.unsafeBeforeFreeze);
+}
+
+function showPantryMoveRefusal(lots) {
+  showErrorMessage('Not moved: ' + lots.map(function(p) { return p.name; }).join(', ') +
+    (lots.length === 1 ? ' is past its' : ' are past their') + ' fridge safety limit. Moving does not make food safe.');
+}
+
 function applyPantryStorage(p, storage) {
   p.storage = storage;
   stampUpdated(p);
@@ -14986,15 +15001,19 @@ function moveSelectedPantryItems() {
   var storage = select ? select.value : 'fridge';
   var ids = Array.from(pantrySelectedIds);
   if (ids.length === 0) return;
+  var refused = [];
   ids.forEach(function(id) {
     var p = AppState.pantry.find(function(x) { return String(x.id) === id; });
-    if (p) applyPantryStorage(p, storage);
+    if (!p) return;
+    if (pantryMoveBlocked(p, storage)) refused.push(p);
+    else applyPantryStorage(p, storage);
   });
   pantrySelectMode = false;
   pantrySelectedIds.clear();
   saveData();
   renderPantry();
   refreshFreshnessAlerts();
+  if (refused.length) showPantryMoveRefusal(refused);
 }
 
 function deleteSelectedPantryItems() {
@@ -15248,6 +15267,11 @@ function renderPantryContent() {
 function setPantryStorage(id, storage) {
   var p = AppState.pantry.find(function(x) { return String(x.id) === String(id); });
   if (!p) return;
+  if (pantryMoveBlocked(p, storage)) {
+    showPantryMoveRefusal([p]);
+    renderPantryKeepOpen();   // puts the selector back to the saved place
+    return;
+  }
   applyPantryStorage(p, storage);
   saveData();
   renderPantryKeepOpen();

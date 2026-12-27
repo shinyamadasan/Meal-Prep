@@ -15,6 +15,22 @@ acceptance:
   - [x] sw.js shell manifest regenerated; full npm test passes
 constraints: synthetic data only; do not stamp favourites; no slices 2-5; branch only; no push, merge or deploy.
 verification: npx playwright test --project=local tests/recipe-offline-rename.spec.js tests/pantry-sync-recheck5-20261216.spec.js; npm test
+### AP-MP-20261227-245 · Kitchen move must not clear a past-limit food-safety warning
+status: review
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md; owner approved 2026-12-27 ("yes to all", item 11), build only (release needs another yes)
+depends-on: none
+risk: High (food safety, app write path; solo)
+objective: A fridge lot past its safety limit cannot be made usable by moving it to the freezer (or counter) in Kitchen.
+files: app.js, sw.js, tests/ffs-release-blockers.spec.js, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+constraints: no change to shared/foodSafety.js verdicts; no new stored fields; D-090 app change allowed by the owner for this task only
+acceptance:
+  - [x] A past-limit raw fridge lot moved to freezer with the per-item control stays in the fridge, stays unavailable and shows why
+  - [x] The same for bulk Move; other eligible selected lots move, are stamped and keep the new storage after reload
+  - [x] Lots within their fridge limit, and lots with no safety limit, move to freezer or counter as before
+  - [x] A past-limit lot cannot get round the check through counter
+  - [x] ffs-release-blockers, staple-fridge-limit and food-safety-parity pass; shared/foodSafety.js unchanged
+verification: tests/ffs-release-blockers.spec.js, tests/staple-fridge-limit.spec.js, tests/food-safety-parity.spec.js, npm test
 
 ### AP-MP-20261225-133 · Ready Food card: name the protein selector and make it 44px on phones
 status: review

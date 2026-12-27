@@ -3741,3 +3741,11 @@ suite: local project, synthetic data, mocked Firestore
 - First full `npm test`: 1521 passed, 23 skipped, 1 failed (recipe-edit-preservation expected an unchanged `updatedAt`).
 - After updating that assertion, full `npm test`: 1522 passed, 23 skipped, 0 failed (4.8 min). feature-evidence unchanged.
 untested: real Firestore offline queue, real device, production. No separate test for a form save winning over another device's deletion (D-110).
+## AP-MP-20261227-245 · 2026-12-27 (autopilot)
+suite: local project
+- Before the fix, tests/ffs-release-blockers.spec.js: 12 passed, 4 failed (item control to freezer and to counter, bulk Move, counter-then-freezer).
+- After: tests/ffs-release-blockers.spec.js, tests/staple-fridge-limit.spec.js, tests/food-safety-parity.spec.js: 35 passed.
+- `npm test`: 1522 passed, 25 skipped, 2 failed (14.2 min). Both failures were 30 s test timeouts: staple-fridge-limit "no name and category combination..." and starter-pack "adding brings the install to the full 40...". Rerun of both files alone: 29 passed. The full suite was not rerun.
+- Refusal message rendered at 360px with two lot names: wraps inside the screen. UI quick checks: pass.
+- shared/foodSafety.js is unchanged.
+untested: no real device or signed-in cloud check; the reload check uses the local device copy; 200% text zoom not rendered.
