@@ -2273,3 +2273,20 @@ acceptance:
   - [x] A local Playwright spec with synthetic data covers both behaviours
 constraints: branch only; no push, merge or deploy.
 verification: npx playwright test --project=local tests/mobile-attention-expired.spec.js tests/mobile-home-polish.spec.js; npm test
+### AP-MP-20261227-226 · Replace fixed sleeps in the slowest sync spec with condition waits
+status: review
+owner: autopilot
+source: discovery (workflow) proposal; .autopilot/TASK.md
+depends-on: none
+risk: Low (test-only)
+objective: tests/pantry-sync-recheck5-20261216.spec.js spends most of its time in fixed sleeps. Wait on the awaited condition instead, so the local gate is shorter and less dependent on machine speed.
+files: tests/pantry-sync-recheck5-20261216.spec.js
+acceptance:
+  - [x] Summed test time of the spec falls by at least 30%, before and after on the same machine, both recorded in TEST_REPORT.md
+  - [x] Each removed sleep is replaced by a wait on an observable state, not a shorter sleep
+  - [x] Sleeps that assert nothing happens are replaced by a completion signal that comes after the window of the unwanted write
+  - [x] Same pass and skip counts (79 / 27); no assertion weakened or removed
+  - [x] A sample of data-safety tests still fails when the guarded behaviour is temporarily broken
+  - [x] The spec passes 3 consecutive runs; no app code changes
+constraints: no app code changes; branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/pantry-sync-recheck5-20261216.spec.js (3 times); npm test

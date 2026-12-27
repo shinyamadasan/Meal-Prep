@@ -4198,3 +4198,10 @@ tests: tests/mobile-attention-expired.spec.js (4 cases, all pass)
 blockers: none
 deviations: none. Classification, labels, Remove and 'Remove expired (N)' logic are unchanged. The Use soon and Running low '+ N more' lines are still plain text.
 -> status set to `review` in TASKS.md
+## AP-MP-20261227-226 — done (branch: auto/AP-MP-20261227-226)
+changed:
+  - tests/pantry-sync-recheck5-20261216.spec.js: the shared `settle` sleep (1200 ms) and 22 inline sleeps that ran are now condition waits. `idle` waits for household boot, sign-in merge, held snapshot and in-flight saves. `settle` also waits for the app's delayed `setTimeout(saveToFirestore, 800)`, counted by a test-side `setTimeout` wrapper. `cachedDeletion` waits for another tab's deletion to appear in this tab's localStorage (round 11 #1, round 12 #1). One 50 ms timestamp-ordering sleep now waits for the clock to pass the other device's time.
+tests: tests/pantry-sync-recheck5-20261216.spec.js (79 pass, 27 skipped)
+blockers: none
+deviations: 15 inline `waitForTimeout` calls remain, all inside `test.skip` bodies. They never run, so a replacement could not be verified.
+→ status set to `review` in TASKS.md

@@ -3675,3 +3675,16 @@ targeted: tests/mobile-attention-expired.spec.js and tests/mobile-home-polish.sp
 before the fix: with the original app.js and style.css, 3 of the 4 new cases failed (View, Review, expand); the 4-item case passes both ways.
 rendered check: 390x844 Chromium screenshots, closed and expanded, synthetic data.
 untested: no real device; large text and dark mode not viewed.
+## AP-MP-20261227-226 · 2026-12-26
+suite: tests/pantry-sync-recheck5-20261216.spec.js (local project, JSON reporter, same machine), then npm test
+summed test time before: 139.6 s (wall 141.9 s), 79 passed, 27 skipped
+summed test time after: 44.3 s (wall 46.6 s), 79 passed, 27 skipped: 68% less
+3 further consecutive runs: 44.9 s, 44.4 s, 44.7 s; each 79 passed, 27 skipped, 0 flaky
+npm test: 1500 passed, 28 skipped, 0 failed (3.5 min)
+break-the-guard check (.autopilot/mutate.js; app.js changed temporarily, then restored; original and converted spec run against each). Failing tests were identical in both:
+  - "saved copy changed again" check in resolvePantryConflict removed: 2 and 2
+  - parked-on-load cache rewrite removed: 1 and 1
+  - unseenPantryDeletions returns nothing: 8 and 8
+  - restoreCloudBaseline does nothing: 14 and 14
+  - SDK-cache sign-in read accepted as a server read: 1 and 1
+untested: not run on a slower or loaded machine; whole-suite wall-clock saving was not measured; skipped tests are unchanged and not run. `settle` finds the delayed save by the function name `saveToFirestore`: if the app wraps or renames that callback, settle stops waiting for it.

@@ -33,6 +33,7 @@ async function mock(page, cloud) {
 async function openLocal(context, cloud, clear) {
   const page = await context.newPage();
   await page.route('**/*', r => new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort());
+  await trackDelayedSaves(page);
   if (clear) await page.addInitScript(() => {
     if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); localStorage.clear();
     for (const k of ['mealPrepHelpSeen', 'mealPrepStartDone', 'pantryOnboardingDone', 'mealPrepInitialized']) localStorage.setItem(k, '1');
@@ -46,6 +47,7 @@ async function openLocal(context, cloud, clear) {
 async function openSignedIn(context, cloudAtRead, cloudNow, holdRead) {
   const page = await context.newPage();
   await page.route('**/*', r => new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort());
+  await trackDelayedSaves(page);
   await page.addInitScript(([uid, readCloud, nowCloud, hold]) => {
     const copy = v => JSON.parse(JSON.stringify(v));
     window.syncCloud = nowCloud; window.wrote = 0;
@@ -76,7 +78,29 @@ const cloudK = page => page.evaluate(id => window.syncCloud.pantry.find(x => Str
 const cachedK = page => page.evaluate(id => JSON.parse(localStorage.getItem('mealPrepAppData')).pantry
   .find(x => String(x.id) === String(id)).quantity, KIMCHI_ID);
 const parked = page => page.evaluate(() => loadPantryConflicts().map(e => [e.id, e.phone && e.phone.quantity]));
-const settle = page => page.waitForTimeout(1200);
+// Condition waits (AP-MP-20261227-226). The fixed waitForTimeout calls left in this file are all inside
+// test.skip bodies: they never run, so a replacement could not be verified.
+// idle: the household has booted with an account, sign-in has merged, no held snapshot is left and no
+// cloud save is in flight.
+const idle = page => page.waitForFunction(() => householdBooted && !!AppState.currentUser &&
+  !signInMergePending && !deferredSignInSnapshot && inFlightHouseholdSaves.size === 0);
+// settle: idle, and the save the app schedules 800 ms after sign-in (photo migration / recipe patch)
+// has run too. Negative assertions after it are therefore past the window of any such late write.
+const settle = page => page.waitForFunction(() => window.delayedSaves === 0 && householdBooted &&
+  !!AppState.currentUser && !signInMergePending && !deferredSignInSnapshot && inFlightHouseholdSaves.size === 0);
+// Counts the app's pending setTimeout(saveToFirestore, ...) calls so settle can wait for them.
+const trackDelayedSaves = page => page.addInitScript(() => {
+  const real = window.setTimeout;
+  window.delayedSaves = 0;
+  window.setTimeout = function(fn, ms, ...args) {
+    if (typeof fn !== 'function' || fn.name !== 'saveToFirestore') return real.call(window, fn, ms, ...args);
+    window.delayedSaves++;
+    return real.call(window, () => { window.delayedSaves--; fn(); }, ms);
+  };
+});
+// Another tab's cached deletion reaches this tab's localStorage asynchronously.
+const cachedDeletion = (page, id) => page.waitForFunction(id =>
+  !!normalizeDeletions(JSON.parse(localStorage.getItem('mealPrepAppData')).deletions).pantry[String(id)], id);
 
 test('Option A: pantry edits while the photo list is pending survive repeated saves and reopening', async ({ context }) => {
   const a = await openLocal(context, baseCloud(), true);
@@ -357,7 +381,7 @@ test('round 6 #4: "Use this device" keeps the parked copy until the chosen row i
   expect(await k(c)).toBe(0);
   await c.evaluate(() => window.restoreStorage());
   await c.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
-  await c.waitForTimeout(300);
+  await idle(c);
   expect(await parked(c)).toEqual([]);
   expect(await k(c)).toBe(3);
   expect(await cloudK(c)).toBe(3);
@@ -376,7 +400,7 @@ test('round 6 #4: an explicit restore survives a cloud deletion stamped ahead of
     [{ id: String(KIMCHI_ID), uid: UID, name: 'Kimchi', kind: 'choose', rev: 'r1', at: '2026-12-16T09:00:00.000Z',
       phone: Object.assign({}, kimchi, { quantity: 3 }), cloud: null }]);
   await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
-  await a.waitForTimeout(300);
+  await idle(a);
   expect(await k(a)).toBe(3);
   expect(await cloudK(a)).toBe(3);
   expect(await parked(a)).toEqual([]);
@@ -408,7 +432,7 @@ test('round 7 #1: a confirmation that changes only the cached baseline is kept b
   await signIn(a);
   const b = await openLocal(context, baseCloud());
   await signIn(b);
-  await settle(b); // let both sign-in saves finish first (an in-flight save racing another tab is a separate case)
+  await idle(a); await idle(b); // let both sign-in saves finish first (an in-flight save racing another tab is a separate case)
   await goOffline(a);
   await a.evaluate(id => { const r = AppState.pantry.find(x => String(x.id) === String(id)); r.quantity = 3; stampUpdated(r); return saveData(); }, KIMCHI_ID);
   await b.evaluate(() => saveToLocalStorage()); // B reads A's offline edit (baseline 1)
@@ -531,7 +555,7 @@ test('round 7 #6: a deletion after a restore stamped ahead of this clock still d
     [{ id: String(KIMCHI_ID), uid: UID, name: 'Kimchi', kind: 'choose', rev: 'r1', at: '2026-12-16T09:00:00.000Z',
       phone: Object.assign({}, kimchi, { quantity: 3 }), cloud: live }]);
   await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
-  await a.waitForTimeout(300);
+  await idle(a);
   expect(await cloudK(a)).toBe(3);
   await a.evaluate(async id => { AppState.pantry = AppState.pantry.filter(x => String(x.id) !== String(id)); await saveData(); }, KIMCHI_ID);
   expect(await k(a)).toBe(undefined);
@@ -566,7 +590,7 @@ test('round 8 #1: after a restore stamped ahead of this clock, a deletion after 
     [{ id: String(KIMCHI_ID), uid: UID, name: 'Kimchi', kind: 'choose', rev: 'r1', at: '2026-12-16T09:00:00.000Z',
       phone: Object.assign({}, kimchi, { quantity: 3 }), cloud: live }]);
   await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
-  await a.waitForTimeout(300);
+  await idle(a);
   expect(await cloudK(a)).toBe(3);
   const restored = await cloudOf(a);
   await a.close();
@@ -630,7 +654,7 @@ test('round 9 #2: a restore stamped ahead of this clock is refused when its stam
       phone: Object.assign({}, kimchi, { quantity: 3 }), cloud: live }]);
   await blockStorage(a, ['mealPrepExplicitStamps']);
   await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
-  await a.waitForTimeout(300);
+  await idle(a);
   expect(await parked(a)).toEqual([[String(KIMCHI_ID), 3]]);
   expect(await k(a)).toBe(0);
   expect(await cloudK(a)).toBe(0);
@@ -691,7 +715,7 @@ async function restoreAhead(a, quantity) { // a "Use this device" restore stampe
     [{ id: String(KIMCHI_ID), uid: UID, name: 'Kimchi', kind: 'choose', rev: 'r1', at: '2026-12-16T09:00:00.000Z',
       phone: Object.assign({}, kimchi, { quantity }), cloud: live }]);
   await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
-  await a.waitForTimeout(300);
+  await idle(a);
 }
 
 for (const offset of [-10000, 30000]) {
@@ -710,7 +734,7 @@ for (const offset of [-10000, 30000]) {
       n.deletions = { pantry: { [String(id)]: at } }; window.syncCloud = n; },
       [KIMCHI_ID, new Date(Date.now() + offset).toISOString()]);
     await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
-    await a.waitForTimeout(400);
+    await idle(a);
     expect(await hasKimchi(a)).toBe(false); // not resurrected unseen
     expect(await parked(a)).toEqual([[String(KIMCHI_ID), 3]]); // not lost either
     expect(await k(a)).toBe(undefined);
@@ -718,7 +742,7 @@ for (const offset of [-10000, 30000]) {
     expect(await a.evaluate(() => AppState.pantry.some(x => x.id === 'rice-lot'))).toBe(true);
     // Choosing again, now that the deletion is shown, restores it.
     await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
-    await a.waitForTimeout(400);
+    await idle(a);
     expect(await cloudK(a)).toBe(3);
     expect(await parked(a)).toEqual([]);
   });
@@ -826,8 +850,9 @@ for (const offset of [-60000, 60000]) {
     const gone = deleteKimchi(chat, new Date(Date.now() + offset).toISOString());
     await b.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); }, gone);
     await settle(b);
+    await cachedDeletion(a, KIMCHI_ID);
     await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
-    await a.waitForTimeout(400);
+    await idle(a);
     expect(await parked(a)).toEqual([[String(KIMCHI_ID), 3]]);
     expect(await a.evaluate(() => window.shownErrors.some(m => /changed again/.test(m)))).toBe(true);
     expect(await a.evaluate(() => document.getElementById('sync-conflict-banner').textContent)).toContain('removed');
@@ -924,11 +949,12 @@ test('round 12 #1: resolving one conflict never re-stamps a deletion another tab
   riceGone.deletions = { pantry: { 'rice-lot': new Date(Date.now() - 60000).toISOString() } };
   await b.evaluate(cloud => { window.syncCloud = cloud; window.syncReceive(window.syncSnapshot()); }, riceGone);
   await settle(b);
+  await cachedDeletion(a, 'rice-lot');
   const riceBack = clone(riceGone); riceBack.version++;
   riceBack.pantry.push(Object.assign({}, rice, { quantity: 8, updatedAt: new Date(Date.now() - 30000).toISOString() }));
   await a.evaluate(cloud => { window.syncCloud = cloud; }, riceBack); // tab A has not received this snapshot
   await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
-  await a.waitForTimeout(400);
+  await idle(a);
   expect(await cloudK(a)).toBe(3);
   expect(await a.evaluate(() => (window.syncCloud.pantry.find(x => x.id === 'rice-lot') || {}).quantity)).toBe(8);
 });
@@ -975,7 +1001,7 @@ test('round 12 #4: an unreadable cache aborts "Use this device" with a message',
   const errors = []; a.on('pageerror', e => errors.push(e.message));
   await a.evaluate(() => localStorage.setItem('mealPrepAppData', '{not json'));
   await a.locator('#sync-conflict-banner button', { hasText: 'Use this device' }).click();
-  await a.waitForTimeout(300);
+  await idle(a);
   expect(errors).toEqual([]);
   expect(await a.evaluate(() => window.shownErrors.some(m => /Could not read/.test(m)))).toBe(true);
   expect(await parked(a)).toEqual([[String(KIMCHI_ID), 3]]);
@@ -1112,7 +1138,7 @@ for (const interrupted of [false, true]) {
       const c = await openSignedIn(context, chat, chat, true);
       await c.waitForFunction(() => typeof window.syncReceive === 'function');
       await c.evaluate(() => window.syncReceive(window.syncSnapshot()));
-      await c.waitForTimeout(300);
+      await idle(c);
       cloud = await cloudOf(c);
       await c.close(); // closed before the sign-in read returned
     } else {
@@ -1140,7 +1166,7 @@ for (const button of ['Keep saved', 'Use this device']) {
     await c.waitForFunction(() => typeof window.releaseRead === 'function' && typeof window.syncReceive === 'function');
     await c.evaluate(() => window.syncReceive(window.syncSnapshot()));
     await c.locator('#sync-conflict-banner button', { hasText: button }).click();
-    await c.waitForTimeout(300);
+    await idle(c);
     expect(await c.evaluate(() => JSON.parse(localStorage.getItem('mealPrepAppData')).recipes.some(r => r.id === 'r-offline'))).toBe(true);
     await c.evaluate(() => window.releaseRead());
     await settle(c);
@@ -1160,7 +1186,7 @@ for (const keepSaved of [false, true]) {
     await settle(c);
     if (keepSaved) {
       await c.locator('#sync-conflict-banner button', { hasText: 'Keep saved' }).click();
-      await c.waitForTimeout(300);
+      await idle(c);
     }
     await c.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
       n.pantry.find(x => x.id === 'rice-lot').quantity = 6; n.pantry.find(x => x.id === 'rice-lot').updatedAt = new Date().toISOString();
@@ -1262,7 +1288,7 @@ test('round 18 #2: an edit saved while sign-in photos are still loading survives
   await c.evaluate(() => window.releaseRead());
   await c.waitForFunction(() => typeof window.releasePhotos === 'function');
   expect(await c.evaluate(() => (async () => { const r = AppState.pantry.find(x => x.id === 'rice-lot'); r.quantity = 5; stampUpdated(r); await saveData(); return AppState.lastLocalSaveSucceeded !== false; })())).toBe(true);
-  await c.waitForTimeout(300);
+  await idle(c);
   const cached = await c.evaluate(() => JSON.parse(localStorage.getItem('mealPrepAppData')));
   expect(cached.pantry.find(r => r.id === 'rice-lot').quantity).toBe(5);
   expect(cached.recipes.some(r => r.id === 'r-offline')).toBe(true);
@@ -1500,7 +1526,7 @@ for (const reconnectFirst of [false, true]) {
     const b = await otherDevice(browser, await cloudOf(a));
     await a.evaluate(() => { window.syncOffline = true; });
     await formSaveRecipe(a, 'r-sin', 'Old offline name');
-    await a.waitForTimeout(50);
+    await b.waitForFunction(t => new Date().toISOString() > t, await a.evaluate(() => new Date().toISOString()));
     await b.evaluate(() => { AppState.recipes = AppState.recipes.filter(r => r.id !== 'r-sin'); return saveData(); });
     await settle(b);
     expect(await cloudRecipe(b, 'r-sin')).toBeNull();
@@ -1518,7 +1544,7 @@ for (const reconnectFirst of [false, true]) {
 const photoCloud = () => Object.assign(baseCloud(), { recipes: [Object.assign(recipe('r-photo', 'Adobo'), { photo: 'data:image/png;base64,AAAA' })] });
 test('round 21 #2: a photo another device removed stays removed while this device\'s migration is pending', async ({ context }) => {
   const c = await openSignedIn(context, photoCloud(), photoCloud(), false);
-  await c.waitForTimeout(2000);
+  await settle(c);
   await c.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
     const r = n.recipes.find(x => x.id === 'r-photo'); delete r.photo; r.updatedAt = new Date(Date.now() + 1000).toISOString();
     window.syncCloud = n; window.syncReceive(window.syncSnapshot()); });
@@ -1646,7 +1672,7 @@ test.skip('round 23 #1: an offline favorite never takes back a rename made elsew
 
 test('round 23 #2: a save that finds a photo removal in the cloud never writes the photo back', async ({ context }) => {
   const c = await openSignedIn(context, photoCloud(), photoCloud(), false);
-  await c.waitForTimeout(2000);
+  await settle(c);
   await c.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
     const r = n.recipes.find(x => x.id === 'r-photo'); delete r.photo; r.updatedAt = new Date(Date.now() + 1000).toISOString();
     window.syncCloud = n; }); // not delivered yet
@@ -1728,7 +1754,7 @@ test('Option A pantry round 19 #3: stock saves while the photo list hangs', asyn
   await c.evaluate(() => window.releaseRead());
   await c.waitForFunction(() => typeof window.releasePhotos === 'function');
   await c.evaluate(() => { const r = AppState.pantry.find(x => x.id === 'rice-lot'); r.quantity = 5; stampUpdated(r); return saveData(); });
-  await c.waitForTimeout(300);
+  await idle(c);
   expect(await c.evaluate(() => window.syncCloud.pantry.find(x => x.id === 'rice-lot').quantity)).toBe(5);
 });
 
@@ -1752,9 +1778,9 @@ test('Option A pantry round 19 #4: successive snapshots after another tab closes
 test('Option A pantry round 20 #3: refused photo migration does not block stock save', async ({ context }) => {
   const cloud = Object.assign(baseCloud(), { recipes: [Object.assign(recipe('r-photo', 'Adobo'), { photo: 'data:image/png;base64,AAAA' })] });
   const c = await openSignedIn(context, cloud, cloud, false);
-  await c.waitForTimeout(2000);
+  await settle(c);
   await c.evaluate(() => { const r = AppState.pantry.find(x => x.id === 'rice-lot'); r.quantity = 5; stampUpdated(r); return saveData(); });
-  await c.waitForTimeout(300);
+  await idle(c);
   expect(await c.evaluate(() => window.syncCloud.pantry.find(x => x.id === 'rice-lot').quantity)).toBe(5);
 });
 
@@ -1803,7 +1829,7 @@ test('Option A shared round 20 #2: an in-flight goal save survives another tab',
   expect(newId).not.toBeNull();
   await a.close();
   await b.evaluate(async () => { window.firebase.runTransaction = window.realTx; window.releaseTx(); await window.bSave; });
-  await b.waitForTimeout(50);
+  await idle(b);
   await b.evaluate(() => { const n = JSON.parse(JSON.stringify(window.syncCloud)); n.version++;
     const r = n.pantry.find(x => x.id === 'rice-lot'); r.quantity = 6; r.updatedAt = new Date().toISOString();
     window.syncCloud = n; window.syncReceive(window.syncSnapshot()); });
