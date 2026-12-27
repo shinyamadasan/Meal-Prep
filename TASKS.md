@@ -2354,3 +2354,35 @@ acceptance:
   - [x] The sw.js shell manifest is regenerated and the full npm test passes
 constraints: no redesign; synthetic data only; branch only; held for the owner's yes before release.
 verification: npm test
+### AP-MP-20261225-118 · JSON export and import keep Cook History
+status: review
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md; owner approved 2026-12-25 for build and review only
+depends-on: none
+risk: High (data import/export; red zone; solo)
+objective: exportData() omits cookHistory and the import merge never reads it, so moving a household by JSON file silently loses it.
+files: app.js, tests/export-import-roundtrip.spec.js, sw.js, docs/FEATURES.md, docs/DATA_MODEL.md, plus the export version assertion in tests/home-favorites-air-fryer.spec.js and tests/meal-consumption-events.spec.js
+acceptance:
+  - [x] A local spec exports a seeded household, imports the file into an empty one, and finds the same cookHistory entries (fails before the fix)
+  - [x] Import unions history without duplicates (same recipeId and date), newest-first, capped at 100, and removes no existing entry
+  - [x] Importing the same file twice adds nothing the second time
+  - [x] Files from versions 1.1-1.6 without cookHistory import as before
+  - [x] Imported history text stays escaped where rendered; malformed cookHistory is rejected before any state changes
+  - [x] docs/FEATURES.md and docs/DATA_MODEL.md state the export format change
+constraints: prepModeSession stays out. No push, merge or deploy; no release without a separate owner yes.
+verification: npx playwright test --project=local tests/export-import-roundtrip.spec.js; npm test
+
+### OWN-MP-261227-UPD118 · Update the Cook History export/import fix to current main
+status: review
+owner: autopilot
+source: owner request (orchestrator chat), 2026-12-27; .autopilot/TASK.md
+depends-on: none (re-applies AP-MP-20261225-118, whose entry is above)
+risk: High (data import/export; red zone; solo)
+objective: The reviewed fix on ready/AP-MP-20261225-118 (34fe219) no longer applies to main. Re-apply it and keep both it and the newer main behaviour. No redesign.
+files: app.js, sw.js, tests/export-import-roundtrip.spec.js, tests/home-favorites-air-fryer.spec.js, tests/meal-consumption-events.spec.js, docs/DATA_MODEL.md, docs/FEATURES.md, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] Every regression test from ready/AP-MP-20261225-118 is kept and passes
+  - [x] No behaviour merged to main since that branch was made is lost; each app.js conflict and its resolution is named
+  - [x] sw.js shell manifest regenerated and the full npm test passes
+constraints: Build only; held for the owner's yes before release. Synthetic data only. No push, merge or deploy.
+verification: npx playwright test --project=local tests/export-import-roundtrip.spec.js; npm test

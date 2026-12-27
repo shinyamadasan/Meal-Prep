@@ -504,7 +504,8 @@ otherwise it becomes `null` (unknown) rather than an invented number.
 
 `snapshotData()` / `mealPrepBackup.data` include all locally persisted domain fields, including
 `cookHistory` and `prepModeSession`; cloud revision and last-save bookkeeping are excluded.
-Older backups lacking those two fields restore them as `[]` and `null`. JSON export 1.6 is unchanged.
+Older backups lacking those two fields restore them as `[]` and `null`. JSON export (1.7) carries `cookHistory` but not the transient
+`prepModeSession`.
 Local backups have no account ownership metadata. D-084 therefore restricts `restoreBackup()` to
 an online signed-in account after its cloud read, with the same account checked at confirmation.
 No pending-restore field or scalar merge precedence is added. Refused restore leaves local state
@@ -526,7 +527,12 @@ and defensive `|| []` / `|| {}` defaults on load.
 
 The export payload carries its own `version` string: `1.1` predates the Flavor Library, `1.2`
 adds `flavors`, `1.3` adds `preparedFlavors`, `1.4` adds `inventoryVerifiedAt` (D-075), `1.5` adds
-`mealConsumptions`, `1.6` adds `plannedBatches` (D-076). `importData()` accepts all of them - an older
-file simply has no `flavors`/`preparedFlavors`/`inventoryVerifiedAt`/`plannedBatches` key.
+`mealConsumptions`, `1.6` adds `plannedBatches` (D-076), `1.7` adds `cookHistory`. `importData()` accepts
+all of them - an older file simply has no `flavors`/`preparedFlavors`/`inventoryVerifiedAt`/
+`plannedBatches`/`cookHistory` key.
+Import unions `cookHistory` by `recipeId` + `date` (the existing entry wins), newest-first. Existing
+entries are never removed: imported ones only fill the room left under the 100 cap, newest first.
+A record whose `recipeId`, `recipeName`, `date` or `servings` has a type the app never writes rejects
+the whole file (this also applies to backup restore).
 Unlike the list-type fields, an imported `inventoryVerifiedAt` only replaces the current one when it
 is textually newer (never regresses an existing verification with an older file's value).

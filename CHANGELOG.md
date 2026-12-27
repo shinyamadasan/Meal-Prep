@@ -4251,3 +4251,17 @@ changed:
   - sw.js shell manifest regenerated
 blockers: none
 -> status set to `review` in TASKS.md; held for owner approval (sync code)
+## AP-MP-20261225-118 · 2026-12-25 (autopilot)
+- `app.js`: `exportData()` now writes `cookHistory`; export version 1.6 -> 1.7.
+- Import unions history by `recipeId` + `date` (new `mergeCookHistory()`), newest-first, max 100. Existing entries are never dropped: when room is short, only the newest imported ones are added.
+- Import and backup restore now reject a file whose history record has a type the app never writes (`recipeId`, `recipeName`, `date`, `servings`).
+- Home Cook History now escapes `servings` (it was inserted as raw HTML).
+- `tests/export-import-roundtrip.spec.js` (new, 6 cases). The export version assertion moved to 1.7 in two existing specs. `sw.js` shell manifest regenerated. `docs/FEATURES.md`, `docs/DATA_MODEL.md` updated.
+- Not changed: `prepModeSession` is still not exported; cloud conflict handling of `cookHistory` is unchanged.
+
+## OWN-MP-261227-UPD118 · 2026-12-27 (autopilot)
+- Re-applied AP-MP-20261225-118 (34fe219) on current main (30f52be). Behaviour of the fix is unchanged.
+- `app.js`, one conflict: the Home Cook History `servings` line. AP-MP-20261225-138 on main already escapes it; kept main's `escapeHtml(String(entry.servings || '?'))`, which covers the fix's escaping.
+- `app.js`, merged without conflict: export 1.7, `mergeCookHistory()`, history validation and the import union sit beside main's photo upload, Shop-row and session checks.
+- `docs/FEATURES.md`: kept main's JSON export/import line (with the photo upload) and added the 1.7 sentences.
+- `sw.js`: shell manifest regenerated. Logs: main's text plus the fix's entries.

@@ -3723,3 +3723,14 @@ result: 1525 passed, 0 failed, 25 skipped (11.1 min)
 targeted: concurrent-pantry-save, shop-deletion-sync, import-photo-sync, pantry-sync-recheck5, plan-persistence-and-picker: 220 passed, 24 skipped
 before fix: with app.js at 30f52be, 5 of the 6 AP-MP-20261226-158 cases fail; the own-save-in-flight removal case passes there, as recorded originally
 untested: real Firestore and two real devices; the known limits listed under AP-MP-20261226-158
+## AP-MP-20261225-118 · 2026-12-25 (autopilot)
+- `tests/export-import-roundtrip.spec.js` before the fix: 5 failed, 1 passed (the older-versions case, which should pass both ways). After: all 6 pass.
+- First `npm test`: 1364 passed, 27 skipped, 1 failed (`meal-consumption-events` still expected export version 1.6; assertion updated).
+- Second `npm test`: 1364 passed, 27 skipped, 1 failed (`app-shell-update` "installed old app updates", 60 s timeout). It passed in the first full run, and `tests/app-shell-update.spec.js` run alone passed 10 of 10. Treated as a load flake; no full run was fully green.
+- Run with `LOCAL_APP_PORT=48118` because the default port was in use. `feature-evidence/` screenshots restored.
+- Not checked: a physical phone, real cloud sync, a real household's export file.
+
+## OWN-MP-261227-UPD118 · 2026-12-27 (autopilot)
+- Targeted local specs (export-import-roundtrip, xss-history-goal, import-photo-sync, shop-deletion-sync, reliability-recovery-v1, home-favorites-air-fryer, meal-consumption-events, signin-merge-household, app-shell-update): 152 passed.
+- `npm test`: 1525 passed, 25 skipped, 0 failed (4.7 min). Worktree clean afterwards.
+- Not checked: a physical phone, real cloud sync, a real household's export file.

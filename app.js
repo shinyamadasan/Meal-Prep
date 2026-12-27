@@ -2158,6 +2158,10 @@ function validateSnapshotData(data) {
       if (['pantry', 'groceryList', 'userIngredients', 'customIngredients'].includes(key) && typeof item.name !== 'string') throw new Error('Missing item name');
       if (key === 'customIngredients' && ['storageMethod', 'storageTips'].some(field => typeof item[field] !== 'string')) throw new Error('Missing storage guide text');
       if (['groceryList', 'pantry'].includes(key) && item.quantity != null && (typeof item.quantity !== 'number' || !Number.isFinite(item.quantity))) throw new Error('Invalid stock quantity');
+      // Cook history reaches Home and the suggestion ranking; the app only ever writes these types.
+      if (key === 'cookHistory' && ((item.recipeId != null && !['string', 'number'].includes(typeof item.recipeId)) ||
+          [item.recipeName, item.date].some(v => v != null && typeof v !== 'string') ||
+          (item.servings != null && !Number.isFinite(item.servings)))) throw new Error('Invalid cook history');
       if (item.highlights != null && (!Array.isArray(item.highlights) || item.highlights.some(h => typeof h !== 'string'))) throw new Error('Invalid highlights');
       if (key === 'mealConsumptionConflicts' && !canonicalizeMealConsumptionConflict(item)) throw new Error('Invalid consumption conflict');
       if (item.sources != null && (!Array.isArray(item.sources) || item.sources.some(s => typeof s !== 'string'))) throw new Error('Invalid grocery sources');
@@ -2242,6 +2246,7 @@ function prepareSnapshotChange(data, restoring) {
   } else {
     if (data.weeklyPlan) mergeWeeklyPlan(data.weeklyPlan, next);
     if (data.plannedBatches) mergePlannedBatches(data.plannedBatches, next);
+    next.cookHistory = mergeCookHistory(next.cookHistory, data.cookHistory);
     if (data.inventoryVerifiedAt && data.inventoryVerifiedAt > (next.inventoryVerifiedAt || '')) next.inventoryVerifiedAt = data.inventoryVerifiedAt;
   }
   next.ingredientPrices = restoring ? (data.ingredientPrices || {}) : Object.assign({}, data.ingredientPrices || {}, next.ingredientPrices);
@@ -9692,15 +9697,16 @@ function exportData() {
       cookedMeals: AppState.cookedMeals,
       mealConsumptions: serializableMealConsumptions(AppState.mealConsumptions),
       mealConsumptionConflicts: serializableMealConsumptionConflicts(AppState.mealConsumptionConflicts),
+      cookHistory: AppState.cookHistory,
       recentRecipes: AppState.recentRecipes,
       deletions: normalizeDeletions(AppState.deletions),
       inventoryVerifiedAt: AppState.inventoryVerifiedAt,
       plannedBatches: normalizePlannedBatches(AppState.plannedBatches),
       exportedAt: new Date().toISOString(),
-      // Bumped because the payload gained a field. Import accepts ALL of 1.1-1.6
+      // Bumped because the payload gained a field. Import accepts ALL of 1.1-1.7
       // — an older file simply has no `flavors`/`preparedFlavors`/`inventoryVerifiedAt`/
-      // `mealConsumptions`/`deletions`/`plannedBatches` key and imports as it always did.
-      version: '1.6'
+      // `mealConsumptions`/`deletions`/`plannedBatches`/`cookHistory` key and imports as it always did.
+      version: '1.7'
     };
     
     const dataStr = JSON.stringify(dataToExport, null, 2);
@@ -9784,6 +9790,22 @@ function mergePlannedBatches(incoming, state = AppState) {
   cur.forEach(function(b) { have[b.id] = true; });
   normalizePlannedBatches(incoming).forEach(function(b) { if (!have[b.id]) cur.push(b); });
   state.plannedBatches = cur;
+}
+
+// Union by recipe and date, newest first, capped at 100 like _doMarkCooked(). Existing
+// entries are never dropped: imported ones only fill the room left, newest first.
+function mergeCookHistory(existing, incoming) {
+  var current = (existing || []).slice();
+  var key = h => JSON.stringify([String(h && h.recipeId), String(h && h.date)]);
+  var time = h => Date.parse(h && h.date) || 0;
+  var newestFirst = (a, b) => time(b) - time(a);
+  var have = new Set(current.map(key));
+  var added = (incoming || []).filter(function(h) {
+    if (have.has(key(h))) return false;
+    have.add(key(h));
+    return true;
+  }).sort(newestFirst).slice(0, Math.max(0, 100 - current.length));
+  return added.length ? current.concat(added).sort(newestFirst) : current;
 }
 
 function importData() {
