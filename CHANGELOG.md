@@ -4297,3 +4297,6 @@ changed:
   - app.js: from the combined review, a stale save treats two cook entries as one when they match in everything except the recipe name, so one cook under two names is not kept twice and two different entries for one recipe and date both stay
   - docs/DECISIONS.md: the recipe-stamp decision is renumbered D-110 -> D-111 (two entries had D-110)
 known, not new: cook history changed offline (a cook or an import) is still lost when the app signs in again before it synced. Import while online.
+## Release 2026-12-28 follow-up — production smoke expected the old recipe stamp (branch: fix/smoke-updatedat)
+changed:
+  - tests/production-smoke-low-effort.spec.js: a recipe form save now expects a newer `updatedAt` (D-111), like the local spec. Test only, no app change.
