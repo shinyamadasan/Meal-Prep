@@ -269,7 +269,8 @@ test('recipe edit preservation holds on the deployed site', async ({ page }) => 
   expect(after.sourceUrl).toBe('https://panlasangpinoy.com/pork-adobo');
   expect(after.sourceSite).toBe('panlasangpinoy.com');
   expect(after.importedAt).toBe('2026-08-01T00:00:00.000Z');
-  expect(after.updatedAt).toBe('2026-08-02T00:00:00.000Z');
+  // A form save stamps updatedAt (D-111): never lost, never older than before.
+  expect(after.updatedAt > '2026-08-02T00:00:00.000Z').toBe(true);
   // Fiber and sodium have no inputs and must not be zeroed.
   expect(after.nutrition.fiber).toBe(4);
   expect(after.nutrition.sodium).toBe(900);
