@@ -11552,16 +11552,11 @@ function mergeUntrackedLists(out, remote, local, baseline) {
     out.plannedBatches = rows(normalizePlannedBatches(local.plannedBatches),
       normalizePlannedBatches(remote.plannedBatches), normalizePlannedBatches(baseline.plannedBatches), batch => batch.id);
   }
-  if (has('cookHistory')) { // entries carry no id: recipe and date, as in mergeCookHistory()
-    const same = h => h && h.date ? JSON.stringify([String(h.recipeId), String(h.date)]) : canonicalSyncJSON(h);
-    // A restored backup can hold two different entries with one recipe and date. Keying those
-    // by recipe and date would drop one, so they are compared whole instead.
-    const shared = new Set();
-    [local, remote, baseline].forEach(copy => {
-      const seen = new Set();
-      (copy.cookHistory || []).forEach(h => { if (seen.has(same(h))) shared.add(same(h)); seen.add(same(h)); });
-    });
-    const cook = h => shared.has(same(h)) ? canonicalSyncJSON(h) : same(h);
+  if (has('cookHistory')) {
+    // Entries carry no id and are never edited, so one cook is the same entry on both devices.
+    // Only the recipe name can differ (renamed on one of them); any other difference is another cook.
+    const cook = h => canonicalSyncJSON(h && h.date && h.recipeId != null
+      ? { ...h, recipeId: String(h.recipeId), recipeName: undefined } : h);
     out.cookHistory = rows(local.cookHistory, remote.cookHistory, baseline.cookHistory, cook)
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
       .slice(0, 100);
