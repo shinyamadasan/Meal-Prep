@@ -11553,7 +11553,15 @@ function mergeUntrackedLists(out, remote, local, baseline) {
       normalizePlannedBatches(remote.plannedBatches), normalizePlannedBatches(baseline.plannedBatches), batch => batch.id);
   }
   if (has('cookHistory')) { // entries carry no id: recipe and date, as in mergeCookHistory()
-    const cook = h => h && h.date ? JSON.stringify([String(h.recipeId), String(h.date)]) : canonicalSyncJSON(h);
+    const same = h => h && h.date ? JSON.stringify([String(h.recipeId), String(h.date)]) : canonicalSyncJSON(h);
+    // A restored backup can hold two different entries with one recipe and date. Keying those
+    // by recipe and date would drop one, so they are compared whole instead.
+    const shared = new Set();
+    [local, remote, baseline].forEach(copy => {
+      const seen = new Set();
+      (copy.cookHistory || []).forEach(h => { if (seen.has(same(h))) shared.add(same(h)); seen.add(same(h)); });
+    });
+    const cook = h => shared.has(same(h)) ? canonicalSyncJSON(h) : same(h);
     out.cookHistory = rows(local.cookHistory, remote.cookHistory, baseline.cookHistory, cook)
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
       .slice(0, 100);

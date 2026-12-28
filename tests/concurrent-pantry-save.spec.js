@@ -835,3 +835,18 @@ test('one cook imported on two devices under two recipe names stays one, and pus
   });
   for (const state of result) expect(state).toEqual({ n: 100, dup: ['Name on B'], oldest: true });
 });
+
+test('two different entries with one recipe and date both survive another device adding a cook', async ({ page }) => {
+  await loadSharedLists(page);
+  const result = await page.evaluate(async () => {
+    const soup = servings => ({ recipeId: 'r', recipeName: 'Soup', date: '2026-07-20T10:00:00.000Z', servings });
+    window.syncCloud.cookHistory = [soup(3), soup(1)];
+    await loadFromFirestore();
+    window.syncCloud.version++;
+    window.syncCloud.cookHistory = [{ recipeId: 'x', recipeName: 'Other', date: '2026-07-21T10:00:00.000Z', servings: 2 }, soup(3), soup(1)];
+    AppState.myStores = [...getMyStores(), 'Unrelated edit'];
+    await saveData();
+    return [window.syncCloud, AppState].map(s => s.cookHistory.map(h => h.recipeId + h.servings));
+  });
+  for (const state of result) expect(state).toEqual(['x2', 'r3', 'r1']);
+});
