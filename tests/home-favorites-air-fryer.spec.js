@@ -209,7 +209,7 @@ for (const version of ['1.1', '1.6']) {
     await page.evaluate(() => exportData());
     const file = await (await download).path();
     const exported = JSON.parse(require('fs').readFileSync(file, 'utf8'));
-    expect(exported.version).toBe('1.6');
+    expect(exported.version).toBe('1.7');
     expect(exported.recipes.find(r => r.id === 'imported-air')).toEqual(expect.objectContaining({ equipment: ['air-fryer', 'oven'], favorite: true }));
     await page.reload({ waitUntil: 'domcontentloaded' });
     await waitForRestored(page, () => AppState.recipes.some(r => r.id === 'imported-air'));

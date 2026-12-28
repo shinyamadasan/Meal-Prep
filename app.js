@@ -2158,6 +2158,10 @@ function validateSnapshotData(data) {
       if (['pantry', 'groceryList', 'userIngredients', 'customIngredients'].includes(key) && typeof item.name !== 'string') throw new Error('Missing item name');
       if (key === 'customIngredients' && ['storageMethod', 'storageTips'].some(field => typeof item[field] !== 'string')) throw new Error('Missing storage guide text');
       if (['groceryList', 'pantry'].includes(key) && item.quantity != null && (typeof item.quantity !== 'number' || !Number.isFinite(item.quantity))) throw new Error('Invalid stock quantity');
+      // Cook history reaches Home and the suggestion ranking; the app only ever writes these types.
+      if (key === 'cookHistory' && ((item.recipeId != null && !['string', 'number'].includes(typeof item.recipeId)) ||
+          [item.recipeName, item.date].some(v => v != null && typeof v !== 'string') ||
+          (item.servings != null && !Number.isFinite(item.servings)))) throw new Error('Invalid cook history');
       if (item.highlights != null && (!Array.isArray(item.highlights) || item.highlights.some(h => typeof h !== 'string'))) throw new Error('Invalid highlights');
       if (key === 'mealConsumptionConflicts' && !canonicalizeMealConsumptionConflict(item)) throw new Error('Invalid consumption conflict');
       if (item.sources != null && (!Array.isArray(item.sources) || item.sources.some(s => typeof s !== 'string'))) throw new Error('Invalid grocery sources');
@@ -2242,6 +2246,7 @@ function prepareSnapshotChange(data, restoring) {
   } else {
     if (data.weeklyPlan) mergeWeeklyPlan(data.weeklyPlan, next);
     if (data.plannedBatches) mergePlannedBatches(data.plannedBatches, next);
+    next.cookHistory = mergeCookHistory(next.cookHistory, data.cookHistory);
     if (data.inventoryVerifiedAt && data.inventoryVerifiedAt > (next.inventoryVerifiedAt || '')) next.inventoryVerifiedAt = data.inventoryVerifiedAt;
   }
   next.ingredientPrices = restoring ? (data.ingredientPrices || {}) : Object.assign({}, data.ingredientPrices || {}, next.ingredientPrices);
@@ -4904,6 +4909,7 @@ function saveRecipe(e) {
 
   readRecipeMetaFromForm(recipe); // optional low-effort metadata
 
+  stampUpdated(recipe); // a form save is a real edit: sign-in keeps the cloud copy on a tie (D-111)
   persistRecipe(recipe);
   closeRecipeModal();
 }
@@ -9692,15 +9698,16 @@ function exportData() {
       cookedMeals: AppState.cookedMeals,
       mealConsumptions: serializableMealConsumptions(AppState.mealConsumptions),
       mealConsumptionConflicts: serializableMealConsumptionConflicts(AppState.mealConsumptionConflicts),
+      cookHistory: AppState.cookHistory,
       recentRecipes: AppState.recentRecipes,
       deletions: normalizeDeletions(AppState.deletions),
       inventoryVerifiedAt: AppState.inventoryVerifiedAt,
       plannedBatches: normalizePlannedBatches(AppState.plannedBatches),
       exportedAt: new Date().toISOString(),
-      // Bumped because the payload gained a field. Import accepts ALL of 1.1-1.6
+      // Bumped because the payload gained a field. Import accepts ALL of 1.1-1.7
       // — an older file simply has no `flavors`/`preparedFlavors`/`inventoryVerifiedAt`/
-      // `mealConsumptions`/`deletions`/`plannedBatches` key and imports as it always did.
-      version: '1.6'
+      // `mealConsumptions`/`deletions`/`plannedBatches`/`cookHistory` key and imports as it always did.
+      version: '1.7'
     };
     
     const dataStr = JSON.stringify(dataToExport, null, 2);
@@ -9744,10 +9751,10 @@ function mergeWeeklyPlan(imported, state = AppState) {
 }
 
 // ── Planned batches (meal-prep plan with no day required) ───────────────────
-// A batch is "make N servings of this recipe this week". It is plan state, like
-// weeklyPlan: a whole top-level field, local-wins in mergeCloudConflict(), NOT a
+// A batch is "make N servings of this recipe this week". It is plan state, NOT a
 // TOMBSTONE_KEYS collection (a union merge without tombstones would resurrect a batch
-// the user removed). Prepping a batch turns it into a cookedMeals record and removes it
+// the user removed): a stale save merges it against the last cloud copy seen, see
+// mergeUntrackedLists(). Prepping a batch turns it into a cookedMeals record and removes it
 // from the plan — see completePlannedBatch().
 function normalizePlannedBatch(b) {
   if (!b || typeof b !== 'object') return null;
@@ -9784,6 +9791,22 @@ function mergePlannedBatches(incoming, state = AppState) {
   cur.forEach(function(b) { have[b.id] = true; });
   normalizePlannedBatches(incoming).forEach(function(b) { if (!have[b.id]) cur.push(b); });
   state.plannedBatches = cur;
+}
+
+// Union by recipe and date, newest first, capped at 100 like _doMarkCooked(). Existing
+// entries are never dropped: imported ones only fill the room left, newest first.
+function mergeCookHistory(existing, incoming) {
+  var current = (existing || []).slice();
+  var key = h => JSON.stringify([String(h && h.recipeId), String(h && h.date)]);
+  var time = h => Date.parse(h && h.date) || 0;
+  var newestFirst = (a, b) => time(b) - time(a);
+  var have = new Set(current.map(key));
+  var added = (incoming || []).filter(function(h) {
+    if (have.has(key(h))) return false;
+    have.add(key(h));
+    return true;
+  }).sort(newestFirst).slice(0, Math.max(0, 100 - current.length));
+  return added.length ? current.concat(added).sort(newestFirst) : current;
 }
 
 function importData() {
@@ -11491,8 +11514,10 @@ function generateMealConsumptionId() {
 // elsewhere is lost; scalar/object fields keep the local (being-saved) copy.
 // mealConsumptions is handled separately via mergeMealConsumptions() — see above — because
 // unionById's "local wins on id collision" precedence is wrong for immutable facts.
-function mergeCloudConflict(remote, local, shopBaseline, shopSent) {
+// baseline (optional) is the cloud copy this device's edits started from; see mergeUntrackedLists().
+function mergeCloudConflict(remote, local, shopBaseline, shopSent, baseline) {
   var out = Object.assign({}, local);
+  if (baseline) mergeUntrackedLists(out, remote, local, baseline);
   ['recipes', 'pantry', 'cookedMeals', 'userIngredients', 'groceryList', 'customIngredients', 'customHacks', 'flavors', 'preparedFlavors'].forEach(function(key) {
     out[key] = unionById(local[key] || [], remote[key] || []);
   });
@@ -11508,6 +11533,56 @@ function mergeCloudConflict(remote, local, shopBaseline, shopSent) {
     consumptionResult.conflicts
   );
   return out;
+}
+
+// Planned batches, cook history, stores and prices have no tombstones, so a union would
+// bring back removed entries. Compare both copies with the baseline instead: an addition on
+// either side is kept, a removal on either side stays removed, and where both sides changed
+// the same value the copy being saved wins. A list the cloud doc lacks is left as it is.
+function mergeUntrackedLists(out, remote, local, baseline) {
+  const has = key => remote[key] !== undefined && remote[key] !== null;
+  const rows = (mine, theirs, before, keyOf) => {
+    const index = list => new Map((list || []).map(row => [keyOf(row), row]));
+    const l = index(mine), r = index(theirs), b = index(before);
+    return [...new Set([...l.keys(), ...r.keys()])]
+      .map(key => replayHouseholdEdit(r.get(key), l.get(key), b.get(key)))
+      .filter(row => row !== undefined);
+  };
+  if (has('plannedBatches')) {
+    out.plannedBatches = rows(normalizePlannedBatches(local.plannedBatches),
+      normalizePlannedBatches(remote.plannedBatches), normalizePlannedBatches(baseline.plannedBatches), batch => batch.id);
+  }
+  if (has('cookHistory')) {
+    // Entries carry no id and are never edited, so one cook is the same entry on both devices.
+    // Only the recipe name can differ (renamed on one of them); any other difference is another cook.
+    const cook = h => canonicalSyncJSON(h && h.date && h.recipeId != null
+      ? { ...h, recipeId: String(h.recipeId), recipeName: undefined } : h);
+    const [l, r, b] = [local, remote, baseline].map(copy => new Set((copy.cookHistory || []).map(cook)));
+    out.cookHistory = rows(local.cookHistory, remote.cookHistory, baseline.cookHistory, cook)
+      // A new name is not an edit that outlives a removal on the other device.
+      .filter(h => !b.has(cook(h)) || (l.has(cook(h)) && r.has(cook(h))))
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+      .slice(0, 100);
+  }
+  if (has('myStores')) {
+    if (pantrySyncEqual(local.myStores, baseline.myStores)) out.myStores = remote.myStores;
+    else if (!pantrySyncEqual(remote.myStores, baseline.myStores)) {
+      // An empty list is shown as the default stores (getMyStores), so compare it as that.
+      const shown = list => list && list.length ? list : DEFAULT_MY_STORES;
+      out.myStores = rows(shown(local.myStores), shown(remote.myStores), shown(baseline.myStores), name => name);
+    }
+  }
+  if (has('ingredientPrices')) {
+    const isMap = value => value && typeof value === 'object' && !Array.isArray(value);
+    const merge = (mine, theirs, before) => {
+      if (pantrySyncEqual(mine, before)) return theirs;
+      if (pantrySyncEqual(theirs, before) || !isMap(mine) || !isMap(theirs)) return mine;
+      return Object.fromEntries([...new Set([...Object.keys(mine), ...Object.keys(theirs)])]
+        .map(key => [key, merge(mine[key], theirs[key], before?.[key])])
+        .filter(([, value]) => value !== undefined));
+    };
+    out.ingredientPrices = merge(local.ingredientPrices || {}, remote.ingredientPrices, baseline.ingredientPrices || {});
+  }
 }
 
 // ── Committed-household reconciliation (TASK-121 R1/F1/F5/G5/H6) ───────────────
@@ -11547,7 +11622,13 @@ function reconcileCommittedFields(remote, baseline) {
     const committed = ID_SYNC_FIELDS.has(key) && byId(remote[key]);
     const local = committed && byId(current[key]);
     const before = local && byId(baseline[key]);
-    if (before) {
+    if (key === 'cookHistory' || key === 'myStores') {
+      // Replaying the whole array would drop the other device's entries when this list was
+      // also edited while the save was in flight, so merge it entry by entry.
+      const merged = { ...current };
+      mergeUntrackedLists(merged, remote, current, baseline);
+      next = merged[key];
+    } else if (before) {
       next = [...new Set([...committed.keys(), ...local.keys()])]
         .map(id => key === 'groceryList' && !local.has(id) && shopRowEdited(committed.get(id), before.get(id))
           ? committed.get(id) // removed here, edited elsewhere: the Shop row stays
@@ -11665,7 +11746,8 @@ async function saveToFirestore() {
   const shopSeq = ++shopSaveSeq;
   shopSavesInFlight.add(shopSeq);
   rememberShopSent(pendingPayload.groceryList, shopSeq);
-  const inFlight = inFlightHouseholdSaves.get(savingUserId) || { count: 0, snapshot: null };
+  const listBaseline = lastCloudHousehold?.uid === savingUserId ? lastCloudHousehold.data : null;
+  const inFlight = inFlightHouseholdSaves.get(savingUserId) || { count: 0, snapshot: null, sent: [] };
   inFlight.count++;
   inFlightHouseholdSaves.set(savingUserId, inFlight);
   let observedPantry = null;
@@ -11712,7 +11794,10 @@ async function saveToFirestore() {
       if (snap.exists()) {
         if (remoteVersion > loadedVersion) {
           mergeDeletions(remote.deletions, payload); // retries never mutate local state
-          payload = mergeCloudConflict(remote, payload, shopRead, shopSentBefore);
+          // If the newer doc is this device's own overlapping save, what that save sent is the
+          // baseline: something added and then removed here must not come back.
+          const own = inFlight.sent.find(sent => sent.version === remoteVersion && sent.lastSaved === remote.lastSaved);
+          payload = mergeCloudConflict(remote, payload, shopRead, shopSentBefore, own ? own.payload : listBaseline);
           TOMBSTONE_KEYS.forEach(function (key) { // same LWW rule as applyTombstones(), including explicit restores
             payload[key] = (payload[key] || []).filter(function (it) {
               var deletedAt = it && it.id != null && ownTombstone(payload.deletions[key], it.id);
@@ -11737,6 +11822,7 @@ async function saveToFirestore() {
       // deep-merges maps and never drops absent keys, so a cleared tombstone would silently persist
       // and re-delete the re-imported item on the next sync. See DECISIONS D-031 (reverses D-030).
       tx.set(userDocRef, JSON.parse(JSON.stringify(payload)));
+      inFlight.sent.push({ version: payload.version, lastSaved: payload.lastSaved, payload: pendingPayload });
       committed = payload;
     });
     if (!AppState.currentUser || AppState.currentUser.uid !== savingUserId) return false;
@@ -14897,6 +14983,21 @@ function togglePantrySelected(id) {
   renderPantry();
 }
 
+// A move out of the fridge or counter must not clear a past fridge safety limit (D-094: such food
+// cannot be frozen). A counter lot is read as a fridge lot, so going through the counter is no way
+// round. A lot already in the freezer is not judged here.
+function pantryMoveBlocked(p, storage) {
+  var from = p.storage || inferStorage(p.name, p.category);
+  if (storage === 'fridge' || storage === from || from === 'freezer') return false;
+  var safety = pantryFridgeSafety(Object.assign({}, p, { storage: 'fridge' }));
+  return !!safety && (safety.daysLeft < 0 || !!safety.unsafeBeforeFreeze);
+}
+
+function showPantryMoveRefusal(lots) {
+  showErrorMessage('Not moved: ' + lots.map(function(p) { return p.name; }).join(', ') +
+    (lots.length === 1 ? ' is past its' : ' are past their') + ' fridge safety limit. Moving does not make food safe.');
+}
+
 function applyPantryStorage(p, storage) {
   p.storage = storage;
   stampUpdated(p);
@@ -14907,15 +15008,19 @@ function moveSelectedPantryItems() {
   var storage = select ? select.value : 'fridge';
   var ids = Array.from(pantrySelectedIds);
   if (ids.length === 0) return;
+  var refused = [];
   ids.forEach(function(id) {
     var p = AppState.pantry.find(function(x) { return String(x.id) === id; });
-    if (p) applyPantryStorage(p, storage);
+    if (!p) return;
+    if (pantryMoveBlocked(p, storage)) refused.push(p);
+    else applyPantryStorage(p, storage);
   });
   pantrySelectMode = false;
   pantrySelectedIds.clear();
   saveData();
   renderPantry();
   refreshFreshnessAlerts();
+  if (refused.length) showPantryMoveRefusal(refused);
 }
 
 function deleteSelectedPantryItems() {
@@ -15169,6 +15274,11 @@ function renderPantryContent() {
 function setPantryStorage(id, storage) {
   var p = AppState.pantry.find(function(x) { return String(x.id) === String(id); });
   if (!p) return;
+  if (pantryMoveBlocked(p, storage)) {
+    showPantryMoveRefusal([p]);
+    renderPantryKeepOpen();   // puts the selector back to the saved place
+    return;
+  }
   applyPantryStorage(p, storage);
   saveData();
   renderPantryKeepOpen();

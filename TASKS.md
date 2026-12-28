@@ -1,5 +1,37 @@
 # Tasks
 
+### OWN-MP-261227-RENAME · A recipe renamed offline keeps its new name after the app reopens
+status: review
+owner: autopilot
+source: owner request 2026-12-27; .autopilot/TASK.md; slice 1 of planning/DEFERRED-RECIPE-PHOTO-TRIAGE.md (branch ready/AP-MP-20261227-231)
+depends-on: none
+risk: Medium (sync ordering); held for the owner's yes before release
+objective: A recipe form save is stamped with updatedAt, so sign-in no longer keeps the older cloud copy on a tie.
+files: app.js, sw.js, tests/recipe-offline-rename.spec.js, tests/pantry-sync-recheck5-20261216.spec.js, tests/recipe-edit-preservation.spec.js, docs/DECISIONS.md, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] A local test renames offline, closes before sync, reopens online: new name stays and reaches the fake cloud; it fails without the fix
+  - [x] The two round 20 #1 older-offline-removal cases pass
+  - [x] The side effect (a later form save wins over another device's edit or deletion) is recorded in docs/DECISIONS.md
+  - [x] sw.js shell manifest regenerated; full npm test passes
+constraints: synthetic data only; do not stamp favourites; no slices 2-5; branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/recipe-offline-rename.spec.js tests/pantry-sync-recheck5-20261216.spec.js; npm test
+### AP-MP-20261227-245 · Kitchen move must not clear a past-limit food-safety warning
+status: review
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md; owner approved 2026-12-27 ("yes to all", item 11), build only (release needs another yes)
+depends-on: none
+risk: High (food safety, app write path; solo)
+objective: A fridge lot past its safety limit cannot be made usable by moving it to the freezer (or counter) in Kitchen.
+files: app.js, sw.js, tests/ffs-release-blockers.spec.js, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+constraints: no change to shared/foodSafety.js verdicts; no new stored fields; D-090 app change allowed by the owner for this task only
+acceptance:
+  - [x] A past-limit raw fridge lot moved to freezer with the per-item control stays in the fridge, stays unavailable and shows why
+  - [x] The same for bulk Move; other eligible selected lots move, are stamped and keep the new storage after reload
+  - [x] Lots within their fridge limit, and lots with no safety limit, move to freezer or counter as before
+  - [x] A past-limit lot cannot get round the check through counter
+  - [x] ffs-release-blockers, staple-fridge-limit and food-safety-parity pass; shared/foodSafety.js unchanged
+verification: tests/ffs-release-blockers.spec.js, tests/staple-fridge-limit.spec.js, tests/food-safety-parity.spec.js, npm test
+
 ### AP-MP-20261225-133 · Ready Food card: name the protein selector and make it 44px on phones
 status: review
 owner: autopilot
@@ -2316,3 +2348,73 @@ acceptance:
   - [x] Design only, synthetic examples only.
 constraints: No app, rules, live data or service changes. No paid plan or new account.
 verification: Check against repository sync, backup and rules sources, walk synthetic recovery scenarios and run git diff --check.
+
+### AP-MP-20261226-158 · Stale save erases another device's planned batches, cook history, stores and prices
+status: review
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md; owner approved 2026-12-26 for build only, release needs another yes
+depends-on: none
+risk: High (sync code, red zone; solo)
+objective: When saveToFirestore() finds a newer cloud version, keep the other device's changes to plannedBatches, cookHistory, myStores and ingredientPrices.
+files: app.js, sw.js, tests/concurrent-pantry-save.spec.js, docs/DATA_MODEL.md, docs/DECISIONS.md
+acceptance:
+  - [x] Rework 1: cook history and stores edited during a stale save keep the other device's entries; docs match (D-110)
+  - [x] A stale save keeps a remote planned batch, cook entry, store and price in the cloud and in AppState beside the local edits; fails without the fix
+  - [x] A planned batch or store removed on either device is not resurrected by the save, with a test for each direction; other paths are written down as limits
+  - [x] weeklyPlan behaviour is unchanged (TASK-122 T6b)
+  - [x] Full local suite passes; held for owner approval
+constraints: no release without a separate owner yes. Branch only; no push, merge or deploy.
+verification: npx playwright test --project=local tests/concurrent-pantry-save.spec.js; npm test
+known limits (not changed by this task, found by reading the code):
+  - Sign-in merge (mergeCachedHouseholdEdits()) can restore a planned batch or store removed elsewhere from this device's cache, and takes the cloud cook history over the cached one.
+  - A newer realtime snapshot replaces these four lists, so an edit to them that has not reached the cloud yet is lost there.
+  - If a save commits but its reconciliation fails, the next save compares against the older copy, so an entry removed in between can return.
+  - If another device writes between two overlapping saves from this device, a batch added in the first save and removed before the second comes back.
+possible follow-up (not probed): customStores and recentRecipes are not merged on a stale save either.
+
+### OWN-MP-261227-UPD158 · Re-apply the AP-MP-20261226-158 stale-save fix on current main
+status: review
+owner: autopilot
+source: owner request (orchestrator chat), 2026-12-27; .autopilot/TASK.md
+depends-on: none
+risk: High (sync code, red zone; solo)
+objective: Apply the reviewed commit on `ready/AP-MP-20261226-158` to current main without losing behaviour merged since.
+files: app.js, sw.js, tests/concurrent-pantry-save.spec.js, docs/DECISIONS.md, docs/DATA_MODEL.md
+acceptance:
+  - [x] Every regression test from `ready/AP-MP-20261226-158` is kept and passes
+  - [x] No behaviour merged to main since that branch was made is lost; each app.js conflict is recorded
+  - [x] The sw.js shell manifest is regenerated and the full npm test passes
+constraints: no redesign; synthetic data only; branch only; held for the owner's yes before release.
+verification: npm test
+### AP-MP-20261225-118 · JSON export and import keep Cook History
+status: review
+owner: autopilot
+source: discovery (test-gaps) proposal; .autopilot/TASK.md; owner approved 2026-12-25 for build and review only
+depends-on: none
+risk: High (data import/export; red zone; solo)
+objective: exportData() omits cookHistory and the import merge never reads it, so moving a household by JSON file silently loses it.
+files: app.js, tests/export-import-roundtrip.spec.js, sw.js, docs/FEATURES.md, docs/DATA_MODEL.md, plus the export version assertion in tests/home-favorites-air-fryer.spec.js and tests/meal-consumption-events.spec.js
+acceptance:
+  - [x] A local spec exports a seeded household, imports the file into an empty one, and finds the same cookHistory entries (fails before the fix)
+  - [x] Import unions history without duplicates (same recipeId and date), newest-first, capped at 100, and removes no existing entry
+  - [x] Importing the same file twice adds nothing the second time
+  - [x] Files from versions 1.1-1.6 without cookHistory import as before
+  - [x] Imported history text stays escaped where rendered; malformed cookHistory is rejected before any state changes
+  - [x] docs/FEATURES.md and docs/DATA_MODEL.md state the export format change
+constraints: prepModeSession stays out. No push, merge or deploy; no release without a separate owner yes.
+verification: npx playwright test --project=local tests/export-import-roundtrip.spec.js; npm test
+
+### OWN-MP-261227-UPD118 · Update the Cook History export/import fix to current main
+status: review
+owner: autopilot
+source: owner request (orchestrator chat), 2026-12-27; .autopilot/TASK.md
+depends-on: none (re-applies AP-MP-20261225-118, whose entry is above)
+risk: High (data import/export; red zone; solo)
+objective: The reviewed fix on ready/AP-MP-20261225-118 (34fe219) no longer applies to main. Re-apply it and keep both it and the newer main behaviour. No redesign.
+files: app.js, sw.js, tests/export-import-roundtrip.spec.js, tests/home-favorites-air-fryer.spec.js, tests/meal-consumption-events.spec.js, docs/DATA_MODEL.md, docs/FEATURES.md, TASKS.md, CHANGELOG.md, TEST_REPORT.md
+acceptance:
+  - [x] Every regression test from ready/AP-MP-20261225-118 is kept and passes
+  - [x] No behaviour merged to main since that branch was made is lost; each app.js conflict and its resolution is named
+  - [x] sw.js shell manifest regenerated and the full npm test passes
+constraints: Build only; held for the owner's yes before release. Synthetic data only. No push, merge or deploy.
+verification: npx playwright test --project=local tests/export-import-roundtrip.spec.js; npm test

@@ -4220,3 +4220,80 @@ tests: static source checks and synthetic design walkthroughs only
 blockers: none
 deviations: none
 Status set to review in TASKS.md.
+
+## AP-MP-20261226-158 — done (branch: auto/AP-MP-20261226-158)
+changed:
+  - app.js (mergeUntrackedLists(), new: three-way merge of plannedBatches, cookHistory, myStores and ingredientPrices against the last cloud copy seen; mergeCloudConflict() takes it as an optional baseline; saveToFirestore() passes it, or the payload of this device's own overlapping save)
+  - sw.js (shell manifest)
+tests: tests/concurrent-pantry-save.spec.js (5 new cases, all pass)
+blockers: none
+deviations: none. weeklyPlan merge unchanged. Known limits are listed under the task in TASKS.md.
+→ status set to `review` in TASKS.md; held for owner approval (sync code)
+
+## AP-MP-20261226-158 — rework 1 (branch: auto/AP-MP-20261226-158)
+changed:
+  - app.js (reconcileCommittedFields() merges cookHistory and myStores entry by entry, so edits made while a stale save is in flight keep the other device's entries; normalizePlannedBatch() comment corrected)
+  - docs/DATA_MODEL.md, docs/DECISIONS.md (D-110, amends the local-wins point of D-076)
+  - TASKS.md (added the overlapping-saves limit and the customStores/recentRecipes follow-up)
+  - sw.js (shell manifest)
+tests: tests/concurrent-pantry-save.spec.js (1 new case)
+blockers: none
+
+## OWN-MP-261227-UPD158 — done (branch: auto/OWN-MP-261227-UPD158)
+changed:
+  - re-applied 3e217ff (AP-MP-20261226-158) on main at 30f52be; app.js, sw.js, tests/concurrent-pantry-save.spec.js, docs
+  - app.js conflicts:
+    1. mergeCloudConflict() signature: main added (shopBaseline, shopSent), the fix added (baseline). Kept main's order and added the fix's baseline as a fifth argument. Both merges run.
+    2. saveToFirestore() setup: kept main's Shop baseline capture and unconfirmed-send record, added the fix's listBaseline, and gave inFlight main's count and snapshot plus the fix's sent list.
+    3. saveToFirestore() newer-version branch: one mergeCloudConflict() call now passes shopRead, shopSentBefore and then this device's own overlapping payload or listBaseline.
+  - reconcileCommittedFields() merged without a conflict: main's Shop-row rule and the fix's cookHistory/myStores branch are both present
+  - the fix's decision is renumbered D-109 -> D-110 (main already uses D-109 for Shop rows), also in docs/DATA_MODEL.md and the AP-MP-20261226-158 entries
+  - sw.js shell manifest regenerated
+blockers: none
+-> status set to `review` in TASKS.md; held for owner approval (sync code)
+## AP-MP-20261225-118 · 2026-12-25 (autopilot)
+- `app.js`: `exportData()` now writes `cookHistory`; export version 1.6 -> 1.7.
+- Import unions history by `recipeId` + `date` (new `mergeCookHistory()`), newest-first, max 100. Existing entries are never dropped: when room is short, only the newest imported ones are added.
+- Import and backup restore now reject a file whose history record has a type the app never writes (`recipeId`, `recipeName`, `date`, `servings`).
+- Home Cook History now escapes `servings` (it was inserted as raw HTML).
+- `tests/export-import-roundtrip.spec.js` (new, 6 cases). The export version assertion moved to 1.7 in two existing specs. `sw.js` shell manifest regenerated. `docs/FEATURES.md`, `docs/DATA_MODEL.md` updated.
+- Not changed: `prepModeSession` is still not exported; cloud conflict handling of `cookHistory` is unchanged.
+
+## OWN-MP-261227-UPD118 · 2026-12-27 (autopilot)
+- Re-applied AP-MP-20261225-118 (34fe219) on current main (30f52be). Behaviour of the fix is unchanged.
+- `app.js`, one conflict: the Home Cook History `servings` line. AP-MP-20261225-138 on main already escapes it; kept main's `escapeHtml(String(entry.servings || '?'))`, which covers the fix's escaping.
+- `app.js`, merged without conflict: export 1.7, `mergeCookHistory()`, history validation and the import union sit beside main's photo upload, Shop-row and session checks.
+- `docs/FEATURES.md`: kept main's JSON export/import line (with the photo upload) and added the 1.7 sentences.
+- `sw.js`: shell manifest regenerated. Logs: main's text plus the fix's entries.
+## OWN-MP-261227-RENAME — done (branch: auto/OWN-MP-261227-RENAME)
+changed:
+  - app.js: `saveRecipe()` calls `stampUpdated()` on the saved recipe (slice 1 only; favourites are not stamped)
+  - sw.js: shell manifest regenerated
+  - tests/recipe-offline-rename.spec.js: new; offline rename, close, reopen online
+  - tests/pantry-sync-recheck5-20261216.spec.js: both round 20 #1 older-offline-removal cases re-enabled
+  - tests/recipe-edit-preservation.spec.js: a form edit now expects a newer `updatedAt`, not the unchanged one
+  - docs/DECISIONS.md: D-111 records the side effect
+tests: new spec, sync spec, full npm test
+blockers: held for the owner's yes before release
+deviations: tests/recipe-edit-preservation.spec.js was not in the task's file list; one assertion there contradicted the requested stamp.
+-> status set to `review` in TASKS.md
+## AP-MP-20261227-245 — done (branch: auto/AP-MP-20261227-245)
+changed:
+  - app.js: new `pantryMoveBlocked` and `showPantryMoveRefusal`; `setPantryStorage` and `moveSelectedPantryItems` use them. A fridge or counter lot past its fridge safety limit is not moved to the freezer (or from fridge to counter); it stays where it is and a message names it. Bulk Move still moves and stamps the other selected lots.
+  - tests/ffs-release-blockers.spec.js: 5 new tests, including the first behaviour test of bulk Move.
+  - sw.js: shell manifest refreshed.
+tests: ffs-release-blockers, staple-fridge-limit, food-safety-parity; full npm test
+blockers: none
+deviations: none
+limits (not changed here):
+  - A lot with no bought date still loses its "No bought date" warning when moved to the freezer or counter.
+  - A counter lot is judged by its bought date. A frozen lot with no storage history that was moved to the counter cannot be moved back to the freezer if that date is past the limit.
+  - A lot already moved to the freezer before this change keeps no warning; nothing records where it came from.
+  - The owner exception to D-090 for this change has no docs/DECISIONS.md entry yet (builder does not edit docs/).
+→ status set to `review` in TASKS.md
+## Release 2026-12-28 — four data-safety fixes combined (branch: release/data-20261228)
+changed:
+  - combines OWN-MP-261227-UPD158, OWN-MP-261227-UPD118, OWN-MP-261227-RENAME and AP-MP-20261227-245
+  - app.js: from the combined review, a stale save treats two cook entries as one when they match in everything except the recipe name, so one cook under two names is not kept twice and two different entries for one recipe and date both stay
+  - docs/DECISIONS.md: the recipe-stamp decision is renumbered D-110 -> D-111 (two entries had D-110)
+known, not new: cook history changed offline (a cook or an import) is still lost when the app signs in again before it synced. Import while online.

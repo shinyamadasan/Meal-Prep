@@ -3703,3 +3703,53 @@ untested: no mutation check that each re-enabled case fails when its behaviour i
 suite: Node assertions against app.js, both firestore-security-rules text files and planning/AUTOMATIC_BACKUPS.md, plus git diff --check
 result: Static checks passed for snapshotData, buildFirestorePayload, exportData, backup path absence, design coverage and size arithmetic. Synthetic walkthroughs (expected outcomes only) — restore missing soup while retaining new salad, concurrent version change cancels confirmation, pending offline edits require reconciliation, storage failure preserves earlier dates and blocks unsafe restore.
 untested: Design only. No implementation or applicable browser spec. No npm test, live rules or household access.
+
+## AP-MP-20261226-158 · 2026-12-26
+suite: npm test (local project, synthetic cloud)
+result: 1427 passed, 0 failed, 28 skipped
+before fix: with app.js at HEAD, 4 of the 5 new cases fail; the in-flight case passes there and fails when the own-save baseline is removed from the fix
+untested: real Firestore and two real devices; the known limits listed in TASKS.md
+
+## AP-MP-20261226-158 rework 1 · 2026-12-26
+suite: npm test -- --workers=3 --timeout=120000 (local project, synthetic cloud)
+result: 1428 passed, 0 failed, 28 skipped (14.8 min)
+note: workers and per-test timeout were set because other suites were running on this PC; two earlier attempts with default settings were stopped unfinished and give no verdict
+before fix: with the new cookHistory/myStores branch disabled, the new in-flight case fails ('b-cook' and 'Remote Store' missing)
+untested: real Firestore and two real devices; the known limits listed in TASKS.md
+
+## OWN-MP-261227-UPD158 · 2026-12-27
+suite: npm test (local project, synthetic cloud)
+result: 1525 passed, 0 failed, 25 skipped (11.1 min)
+targeted: concurrent-pantry-save, shop-deletion-sync, import-photo-sync, pantry-sync-recheck5, plan-persistence-and-picker: 220 passed, 24 skipped
+before fix: with app.js at 30f52be, 5 of the 6 AP-MP-20261226-158 cases fail; the own-save-in-flight removal case passes there, as recorded originally
+untested: real Firestore and two real devices; the known limits listed under AP-MP-20261226-158
+## AP-MP-20261225-118 · 2026-12-25 (autopilot)
+- `tests/export-import-roundtrip.spec.js` before the fix: 5 failed, 1 passed (the older-versions case, which should pass both ways). After: all 6 pass.
+- First `npm test`: 1364 passed, 27 skipped, 1 failed (`meal-consumption-events` still expected export version 1.6; assertion updated).
+- Second `npm test`: 1364 passed, 27 skipped, 1 failed (`app-shell-update` "installed old app updates", 60 s timeout). It passed in the first full run, and `tests/app-shell-update.spec.js` run alone passed 10 of 10. Treated as a load flake; no full run was fully green.
+- Run with `LOCAL_APP_PORT=48118` because the default port was in use. `feature-evidence/` screenshots restored.
+- Not checked: a physical phone, real cloud sync, a real household's export file.
+
+## OWN-MP-261227-UPD118 · 2026-12-27 (autopilot)
+- Targeted local specs (export-import-roundtrip, xss-history-goal, import-photo-sync, shop-deletion-sync, reliability-recovery-v1, home-favorites-air-fryer, meal-consumption-events, signin-merge-household, app-shell-update): 152 passed.
+- `npm test`: 1525 passed, 25 skipped, 0 failed (4.7 min). Worktree clean afterwards.
+- Not checked: a physical phone, real cloud sync, a real household's export file.
+## OWN-MP-261227-RENAME · 2026-12-27 (autopilot)
+suite: local project, synthetic data, mocked Firestore
+- With the app.js line removed: the new spec and both round 20 #1 older-offline-removal cases failed (3 failed).
+- With the fix: tests/recipe-offline-rename.spec.js passed; in the sync spec no case failed.
+- First full `npm test`: 1521 passed, 23 skipped, 1 failed (recipe-edit-preservation expected an unchanged `updatedAt`).
+- After updating that assertion, full `npm test`: 1522 passed, 23 skipped, 0 failed (4.8 min). feature-evidence unchanged.
+untested: real Firestore offline queue, real device, production. No separate test for a form save winning over another device's deletion (D-111).
+## AP-MP-20261227-245 · 2026-12-27 (autopilot)
+suite: local project
+- Before the fix, tests/ffs-release-blockers.spec.js: 12 passed, 4 failed (item control to freezer and to counter, bulk Move, counter-then-freezer).
+- After: tests/ffs-release-blockers.spec.js, tests/staple-fridge-limit.spec.js, tests/food-safety-parity.spec.js: 35 passed.
+- `npm test`: 1522 passed, 25 skipped, 2 failed (14.2 min). Both failures were 30 s test timeouts: staple-fridge-limit "no name and category combination..." and starter-pack "adding brings the install to the full 40...". Rerun of both files alone: 29 passed. The full suite was not rerun.
+- Refusal message rendered at 360px with two lot names: wraps inside the screen. UI quick checks: pass.
+- shared/foodSafety.js is unchanged.
+untested: no real device or signed-in cloud check; the reload check uses the local device copy; 200% text zoom not rendered.
+## Release 2026-12-28 (branch: release/data-20261228)
+- New case in tests/concurrent-pantry-save.spec.js fails with the old line (two copies of one cook, oldest cook gone) and passes with the fix.
+- Full suite: see the pull request run.
+untested: real devices, real cloud sync.

@@ -41,7 +41,8 @@ AppState.inventoryVerifiedAt // ISO string or null. A manual "I physically check
                             // scalar, not a collection, absent from TOMBSTONE_KEYS.
 AppState.plannedBatches     // [] this week's meal-prep batches, NO day required (D-076). See
                             // "Planned batch" below. Plan state persisted whole like weeklyPlan:
-                            // NOT in TOMBSTONE_KEYS, local-wins in mergeCloudConflict().
+                            // NOT in TOMBSTONE_KEYS; a stale save merges it against the last
+                            // cloud copy seen (D-110).
 ```
 
 ## Recipe object
@@ -130,8 +131,15 @@ A real clear arrives as `[]`.
 creates a normal `cookedMeals` record through `_doMarkCooked()` and removes the batch. There is
 no "prepared" state on the batch itself: once prepped, the Fridge record is the only truth.
 
-**Known, accepted limitation:** whole-field, local-wins. Two devices editing the plan offline at
-the same time: the last save wins for the whole plan (the same behavior as `weeklyPlan`).
+**Stale save (D-110).** When `saveToFirestore()` finds a newer cloud copy, `mergeUntrackedLists()`
+compares `plannedBatches`, `cookHistory`, `myStores` and `ingredientPrices` with the last cloud copy
+this device saw: an addition on either side is kept, a removal on either side stays removed, and
+where both sides changed the same value the copy being saved wins. A cook is the same cook when its
+entries match in everything except the recipe name.
+
+**Known limitation:** this covers the save path only. A newer realtime snapshot still replaces these
+lists, so an edit that has not reached the cloud yet is lost there, and sign-in can restore a batch
+or store removed elsewhere from this device's cache. `weeklyPlan` stays whole-field, local-wins.
 
 ## Cooked meal object
 ```js
@@ -497,7 +505,8 @@ otherwise it becomes `null` (unknown) rather than an invented number.
 
 `snapshotData()` / `mealPrepBackup.data` include all locally persisted domain fields, including
 `cookHistory` and `prepModeSession`; cloud revision and last-save bookkeeping are excluded.
-Older backups lacking those two fields restore them as `[]` and `null`. JSON export 1.6 is unchanged.
+Older backups lacking those two fields restore them as `[]` and `null`. JSON export (1.7) carries `cookHistory` but not the transient
+`prepModeSession`.
 Local backups have no account ownership metadata. D-084 therefore restricts `restoreBackup()` to
 an online signed-in account after its cloud read, with the same account checked at confirmation.
 No pending-restore field or scalar merge precedence is added. Refused restore leaves local state
@@ -519,7 +528,12 @@ and defensive `|| []` / `|| {}` defaults on load.
 
 The export payload carries its own `version` string: `1.1` predates the Flavor Library, `1.2`
 adds `flavors`, `1.3` adds `preparedFlavors`, `1.4` adds `inventoryVerifiedAt` (D-075), `1.5` adds
-`mealConsumptions`, `1.6` adds `plannedBatches` (D-076). `importData()` accepts all of them - an older
-file simply has no `flavors`/`preparedFlavors`/`inventoryVerifiedAt`/`plannedBatches` key.
+`mealConsumptions`, `1.6` adds `plannedBatches` (D-076), `1.7` adds `cookHistory`. `importData()` accepts
+all of them - an older file simply has no `flavors`/`preparedFlavors`/`inventoryVerifiedAt`/
+`plannedBatches`/`cookHistory` key.
+Import unions `cookHistory` by `recipeId` + `date` (the existing entry wins), newest-first. Existing
+entries are never removed: imported ones only fill the room left under the 100 cap, newest first.
+A record whose `recipeId`, `recipeName`, `date` or `servings` has a type the app never writes rejects
+the whole file (this also applies to backup restore).
 Unlike the list-type fields, an imported `inventoryVerifiedAt` only replaces the current one when it
 is textually newer (never regresses an existing verification with an older file's value).
