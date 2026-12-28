@@ -850,3 +850,18 @@ test('two different entries with one recipe and date both survive another device
   });
   for (const state of result) expect(state).toEqual(['x2', 'r3', 'r1']);
 });
+
+test('a cook removed on another device stays removed when this device holds it under a new name', async ({ page }) => {
+  await loadSharedLists(page);
+  const result = await page.evaluate(async () => {
+    const cook = (recipeId, recipeName, day) => ({ recipeId, recipeName, date: `2026-07-${day}T10:00:00.000Z`, servings: 3 });
+    window.syncCloud.cookHistory = [cook('r', 'Soup', 20), cook('old', 'Old', 10)];
+    await loadFromFirestore();
+    window.syncCloud.version++;
+    window.syncCloud.cookHistory = [cook('new', 'New', 21), cook('old', 'Old', 10)];
+    AppState.cookHistory = [cook('r', 'Stew', 20), cook('old', 'Old', 10)];
+    await saveData();
+    return [window.syncCloud, AppState].map(s => s.cookHistory.map(h => h.recipeId));
+  });
+  for (const state of result) expect(state).toEqual(['new', 'old']);
+});

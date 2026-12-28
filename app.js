@@ -11557,7 +11557,10 @@ function mergeUntrackedLists(out, remote, local, baseline) {
     // Only the recipe name can differ (renamed on one of them); any other difference is another cook.
     const cook = h => canonicalSyncJSON(h && h.date && h.recipeId != null
       ? { ...h, recipeId: String(h.recipeId), recipeName: undefined } : h);
+    const [l, r, b] = [local, remote, baseline].map(copy => new Set((copy.cookHistory || []).map(cook)));
     out.cookHistory = rows(local.cookHistory, remote.cookHistory, baseline.cookHistory, cook)
+      // A new name is not an edit that outlives a removal on the other device.
+      .filter(h => !b.has(cook(h)) || (l.has(cook(h)) && r.has(cook(h))))
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
       .slice(0, 100);
   }
