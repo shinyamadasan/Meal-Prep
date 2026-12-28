@@ -134,7 +134,8 @@ no "prepared" state on the batch itself: once prepped, the Fridge record is the 
 **Stale save (D-110).** When `saveToFirestore()` finds a newer cloud copy, `mergeUntrackedLists()`
 compares `plannedBatches`, `cookHistory`, `myStores` and `ingredientPrices` with the last cloud copy
 this device saw: an addition on either side is kept, a removal on either side stays removed, and
-where both sides changed the same value the copy being saved wins.
+where both sides changed the same value the copy being saved wins. A cook is the same cook when its
+recipe and date match.
 
 **Known limitation:** this covers the save path only. A newer realtime snapshot still replaces these
 lists, so an edit that has not reached the cloud yet is lost there, and sign-in can restore a batch

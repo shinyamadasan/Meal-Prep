@@ -817,3 +817,21 @@ test('removing a default store does not bring it back when another device adds o
   });
   expect([...stores].sort()).toEqual(['Puregold', 'Remote Store', 'SM Supermarket']);
 });
+
+test('one cook imported on two devices under two recipe names stays one, and pushes no other cook out', async ({ page }) => {
+  await loadSharedLists(page);
+  const result = await page.evaluate(async () => {
+    const day = n => new Date(Date.UTC(2026, 6, 1) + n * 864e5).toISOString();
+    const old = Array.from({ length: 99 }, (_, n) => ({ recipeId: 'h' + n, recipeName: 'Cook ' + n, date: day(n), servings: 1 })).reverse();
+    window.syncCloud.cookHistory = old;
+    await loadFromFirestore();
+    const same = recipeName => ({ recipeId: 'dup', recipeName, date: day(120), servings: 2 });
+    window.syncCloud.version++;
+    window.syncCloud.cookHistory = [same('Name on A'), ...old];
+    AppState.cookHistory = mergeCookHistory(AppState.cookHistory, [same('Name on B')]);
+    await saveData();
+    return [window.syncCloud, AppState].map(s => ({ n: s.cookHistory.length,
+      dup: s.cookHistory.filter(h => h.recipeId === 'dup').map(h => h.recipeName), oldest: s.cookHistory.some(h => h.recipeId === 'h0') }));
+  });
+  for (const state of result) expect(state).toEqual({ n: 100, dup: ['Name on B'], oldest: true });
+});

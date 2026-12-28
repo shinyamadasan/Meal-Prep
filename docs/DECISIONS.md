@@ -4579,7 +4579,7 @@ tombstones, so a union would bring back removed entries; comparing with the comm
 **Accepted residuals.** Listed under the task in `TASKS.md`.
 
 Verify: app.js contains "function mergeUntrackedLists(out, remote, local, baseline)"
-## D-110 — A recipe form save stamps updatedAt (OWN-MP-261227-RENAME, 2026-12-27)
+## D-111 — A recipe form save stamps updatedAt (OWN-MP-261227-RENAME, 2026-12-27)
 
 **Decision.** `saveRecipe()` calls `stampUpdated()` on the recipe it saves. This is slice 1 of
 `planning/DEFERRED-RECIPE-PHOTO-TRIAGE.md` (branch `ready/AP-MP-20261227-231`). `toggleFavorite()` and the other

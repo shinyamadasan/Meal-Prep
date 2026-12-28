@@ -4909,7 +4909,7 @@ function saveRecipe(e) {
 
   readRecipeMetaFromForm(recipe); // optional low-effort metadata
 
-  stampUpdated(recipe); // a form save is a real edit: sign-in keeps the cloud copy on a tie (D-110)
+  stampUpdated(recipe); // a form save is a real edit: sign-in keeps the cloud copy on a tie (D-111)
   persistRecipe(recipe);
   closeRecipeModal();
 }
@@ -11552,8 +11552,9 @@ function mergeUntrackedLists(out, remote, local, baseline) {
     out.plannedBatches = rows(normalizePlannedBatches(local.plannedBatches),
       normalizePlannedBatches(remote.plannedBatches), normalizePlannedBatches(baseline.plannedBatches), batch => batch.id);
   }
-  if (has('cookHistory')) { // entries carry no id: the whole entry is its identity
-    out.cookHistory = rows(local.cookHistory, remote.cookHistory, baseline.cookHistory, canonicalSyncJSON)
+  if (has('cookHistory')) { // entries carry no id: recipe and date, as in mergeCookHistory()
+    const cook = h => h && h.date ? JSON.stringify([String(h.recipeId), String(h.date)]) : canonicalSyncJSON(h);
+    out.cookHistory = rows(local.cookHistory, remote.cookHistory, baseline.cookHistory, cook)
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
       .slice(0, 100);
   }

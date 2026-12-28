@@ -4272,7 +4272,7 @@ changed:
   - tests/recipe-offline-rename.spec.js: new; offline rename, close, reopen online
   - tests/pantry-sync-recheck5-20261216.spec.js: both round 20 #1 older-offline-removal cases re-enabled
   - tests/recipe-edit-preservation.spec.js: a form edit now expects a newer `updatedAt`, not the unchanged one
-  - docs/DECISIONS.md: D-110 records the side effect
+  - docs/DECISIONS.md: D-111 records the side effect
 tests: new spec, sync spec, full npm test
 blockers: held for the owner's yes before release
 deviations: tests/recipe-edit-preservation.spec.js was not in the task's file list; one assertion there contradicted the requested stamp.
@@ -4291,3 +4291,9 @@ limits (not changed here):
   - A lot already moved to the freezer before this change keeps no warning; nothing records where it came from.
   - The owner exception to D-090 for this change has no docs/DECISIONS.md entry yet (builder does not edit docs/).
 → status set to `review` in TASKS.md
+## Release 2026-12-28 — four data-safety fixes combined (branch: release/data-20261228)
+changed:
+  - combines OWN-MP-261227-UPD158, OWN-MP-261227-UPD118, OWN-MP-261227-RENAME and AP-MP-20261227-245
+  - app.js: from the combined review, a stale save recognises a cook by recipe and date, like the import does, so one cook under two names is not kept twice
+  - docs/DECISIONS.md: the recipe-stamp decision is renumbered D-110 -> D-111 (two entries had D-110)
+known, not new: cook history changed offline (a cook or an import) is still lost when the app signs in again before it synced. Import while online.

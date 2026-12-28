@@ -3740,7 +3740,7 @@ suite: local project, synthetic data, mocked Firestore
 - With the fix: tests/recipe-offline-rename.spec.js passed; in the sync spec no case failed.
 - First full `npm test`: 1521 passed, 23 skipped, 1 failed (recipe-edit-preservation expected an unchanged `updatedAt`).
 - After updating that assertion, full `npm test`: 1522 passed, 23 skipped, 0 failed (4.8 min). feature-evidence unchanged.
-untested: real Firestore offline queue, real device, production. No separate test for a form save winning over another device's deletion (D-110).
+untested: real Firestore offline queue, real device, production. No separate test for a form save winning over another device's deletion (D-111).
 ## AP-MP-20261227-245 · 2026-12-27 (autopilot)
 suite: local project
 - Before the fix, tests/ffs-release-blockers.spec.js: 12 passed, 4 failed (item control to freezer and to counter, bulk Move, counter-then-freezer).
@@ -3749,3 +3749,7 @@ suite: local project
 - Refusal message rendered at 360px with two lot names: wraps inside the screen. UI quick checks: pass.
 - shared/foodSafety.js is unchanged.
 untested: no real device or signed-in cloud check; the reload check uses the local device copy; 200% text zoom not rendered.
+## Release 2026-12-28 (branch: release/data-20261228)
+- New case in tests/concurrent-pantry-save.spec.js fails with the old line (two copies of one cook, oldest cook gone) and passes with the fix.
+- Full suite: see the pull request run.
+untested: real devices, real cloud sync.
